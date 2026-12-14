@@ -1,0 +1,1 @@
+ALTER TABLE "mentor_quota_reservations" ADD COLUMN "reserved_at" timestamp with time zone DEFAULT now() NOT NULL;

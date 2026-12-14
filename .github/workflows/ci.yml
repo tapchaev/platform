@@ -1,0 +1,83 @@
+name: CI
+
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      AI_PROVIDER: mock
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: corepack pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: corepack pnpm lint
+
+      - name: Prepare isolated browser test environment
+        run: |
+          node scripts/prepare-e2e.mjs
+          source ./.env.e2e
+          printf '::add-mask::%s\n' "$POSTGRES_TEST_PASSWORD" "$AUTH_SECRET" "$DATABASE_URL"
+          cat .env.e2e >> "$GITHUB_ENV"
+          docker compose --env-file .env.e2e -f compose.e2e.yaml up -d --wait db
+
+      - name: Migrate browser test database
+        run: corepack pnpm --filter @cyber-obarg/web db:migrate
+
+      - name: Type check
+        run: corepack pnpm typecheck
+
+      - name: Unit tests
+        run: corepack pnpm test
+
+      - name: Build
+        run: corepack pnpm build
+
+      - name: Browser tests
+        run: corepack pnpm test:e2e
+
+      - name: Admin browser test
+        env:
+          RUN_ADMIN_E2E: "1"
+        run: corepack pnpm --filter @cyber-obarg/web exec playwright test admin-content.spec.ts --project=1440px --workers=1 --output=test-results/playwright-admin
+
+      - name: Verify backup and restore
+        run: node scripts/verify-backup-restore.mjs
+
+      - name: Lighthouse
+        working-directory: apps/web
+        run: |
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-max-time 60 --max-time 5 --output /dev/null http://127.0.0.1:3100/
+          corepack pnpm test:lighthouse
+
+      - name: Upload reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: verification-reports
+          path: |
+            apps/web/test-results/playwright/
+            apps/web/test-results/playwright-admin/
+            apps/web/test-results/lighthouse/
+          if-no-files-found: ignore
+          retention-days: 7

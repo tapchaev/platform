@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797132155570,
+      "tag": "0000_aspiring_cardiac",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797136568180,
+      "tag": "0001_mentor_quota",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797171245147,
+      "tag": "0002_mentor_solution_replay",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797171566562,
+      "tag": "0003_mentor_vector_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797172791716,
+      "tag": "0004_mentor_reservation_lease",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797278555693,
+      "tag": "0005_user_roles",
+      "breakpoints": true
+    }
+  ]
+}

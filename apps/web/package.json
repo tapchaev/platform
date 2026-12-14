@@ -1,0 +1,42 @@
+{
+  "name": "@cyber-obarg/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run lib",
+    "test:e2e": "playwright test",
+    "test:lighthouse": "node scripts/lighthouse.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "mentor:index": "tsx scripts/mentor-index.ts"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "drizzle-orm": "0.45.4",
+    "next": "16.5.1",
+    "next-auth": "5.0.0-beta.31",
+    "postgres": "3.4.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^20.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "drizzle-kit": "0.31.11",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "16.5.1",
+    "lighthouse": "13.8.0",
+    "playwright-core": "1.65.2",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0"
+  }
+}

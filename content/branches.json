@@ -1,0 +1,61 @@
+{
+  "linux": {
+    "title": "Linux",
+    "contentReady": true,
+    "prerequisiteGroups": []
+  },
+  "networks": {
+    "title": "Сети",
+    "contentReady": false,
+    "prerequisiteGroups": []
+  },
+  "python": {
+    "title": "Python",
+    "contentReady": false,
+    "prerequisiteGroups": [{ "anyOf": ["linux"] }, { "anyOf": ["networks"] }]
+  },
+  "golang": {
+    "title": "Golang",
+    "contentReady": false,
+    "prerequisiteGroups": [{ "anyOf": ["linux"] }, { "anyOf": ["networks"] }]
+  },
+  "frontend": {
+    "title": "Frontend",
+    "contentReady": false,
+    "prerequisiteGroups": [{ "anyOf": ["linux"] }, { "anyOf": ["networks"] }]
+  },
+  "backend": {
+    "title": "Backend",
+    "contentReady": false,
+    "prerequisiteGroups": [{ "anyOf": ["python", "golang"] }]
+  },
+  "data": {
+    "title": "Data",
+    "contentReady": false,
+    "prerequisiteGroups": [{ "anyOf": ["python"] }]
+  },
+  "ml": {
+    "title": "ML",
+    "contentReady": false,
+    "prerequisiteGroups": [{ "anyOf": ["data"] }]
+  },
+  "devops": {
+    "title": "DevOps",
+    "contentReady": false,
+    "prerequisiteGroups": [{ "anyOf": ["linux"] }, { "anyOf": ["networks"] }]
+  },
+  "mlops": {
+    "title": "MLOps",
+    "contentReady": false,
+    "prerequisiteGroups": [{ "anyOf": ["ml"] }, { "anyOf": ["devops"] }]
+  },
+  "architect": {
+    "title": "Архитектор",
+    "contentReady": false,
+    "prerequisiteGroups": [
+      { "anyOf": ["backend"] },
+      { "anyOf": ["devops"] },
+      { "anyOf": ["networks"] }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "cyber-obarg",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "content:init": "node packages/content/versioned-content.mts init",
+    "content:build": "corepack pnpm content:init && node packages/content/versioned-content.mts bundle",
+    "content:candidate": "node packages/content/versioned-content.mts build",
+    "content:publish": "node packages/content/versioned-content.mts publish",
+    "dev": "corepack pnpm content:build && corepack pnpm --filter @cyber-obarg/web dev",
+    "build": "corepack pnpm content:build && corepack pnpm --filter @cyber-obarg/web build",
+    "start": "corepack pnpm --filter @cyber-obarg/web start",
+    "test": "node --test packages/content/*.test.mts && corepack pnpm --filter @cyber-obarg/web test",
+    "test:e2e": "corepack pnpm content:build && corepack pnpm --filter @cyber-obarg/web test:e2e",
+    "test:lighthouse": "corepack pnpm --filter @cyber-obarg/web test:lighthouse",
+    "lint": "corepack pnpm --filter @cyber-obarg/web lint",
+    "typecheck": "corepack pnpm content:build && corepack pnpm --filter @cyber-obarg/web typecheck"
+  }
+}
