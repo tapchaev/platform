@@ -1,0 +1,5 @@
+/index.html -diff linguist-generated=true
+/web/** -diff linguist-generated=true
+*.cmd -text
+*.command text eol=lf
+*.sh text eol=lf

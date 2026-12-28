@@ -1,0 +1,101 @@
+// State belongs to this tab. The URL holds the filter, not a second copy of progress.
+function createCourseNavigation(React,path,titles){
+  const h=React.createElement
+  const pages={'/':'Обзор','/courses':'Программа','/project':'Мой проект','/lab':'Лаборатория','/profile':'Профиль','/register':'Имя ученика','/review':'Повторение','/shop':'Витрина DAYMAYR'}
+  const positions=new Map(),origins=new Map()
+  const section=hash=>hash.slice(1).split('?')[0]
+  const lesson=hash=>Number(section(hash).match(/^\/lesson\/(\d+)$/)?.[1])
+  const params=()=>new URLSearchParams(location.hash.split('?')[1])
+  function screenTitle(route,search){
+    const id=lesson('#'+route),c=path.chapters.find(c=>route==='/courses/'+c.id)
+    if(titles[id])return path.number(id)+'. '+titles[id]
+    if(c)return 'Глава '+c.id+' · '+c.title
+    if(route==='/review')return new URLSearchParams(search).get('mode')==='lpic1'?'LPIC-1':'Карточки · Повторение'
+    return pages[route]||'Cyborg Obarg'
+  }
+  path.screenTitle=screenTitle
+  function save(key,value){
+    const q=params()
+    if(value)q.set(key,value);else q.delete(key)
+    const suffix=q.toString()
+    window.history.replaceState(window.history.state,'',location.hash.split('?')[0]+(suffix?'?'+suffix:''))
+  }
+  function capture(event){
+    if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return
+    const a=event.target.closest?.('a[href^="#"]')
+    if(!a||!location.hash.startsWith('#/'))return
+    const dest=a.hash,from=location.hash,id=lesson(dest)
+    if(from===dest)return
+    if(id&&/^#\/(courses|lab|project)([/?]|$)/.test(from))origins.set(id,from)
+    if(id&&section(from)==='/')origins.delete(id)
+    const thread=document.querySelector('#root .thread')
+    positions.set(from,{dest,y:window.scrollY,thread:thread?.scrollTop})
+    if(positions.size>50)positions.delete(positions.keys().next().value)
+  }
+  function Keeper(){
+    const {pathname,search}=yn()
+    const previous=React.useRef('')
+    React.useEffect(()=>{
+      document.addEventListener('click',capture,true)
+      return ()=>document.removeEventListener('click',capture,true)
+    },[])
+    React.useLayoutEffect(()=>{
+      if(!location.hash.startsWith('#/'))return
+      if(params().get('laboratory')==='1'&&['/','/courses','/lab'].includes(pathname)){
+        location.replace('#/lab')
+        return
+      }
+      document.title=screenTitle(pathname,search)+' — Linux'
+      const before=previous.current
+      previous.current=pathname
+      if(pathname==='/lab'&&(params().has('pending')||params().has('q')||params().get('tab')==='work')){
+        const p=params()
+        p.set('tab','work')
+        location.replace('#/courses?'+p)
+        return
+      }
+      if(before===pathname&&pathname!=='/review')return
+      const hash=location.hash, pos=positions.get(hash)
+      const restore=pos&&(section(pos.dest)===before||before==='/review'&&lesson(hash))
+      let frame,tries=0
+      function land(){
+        if(location.hash!==hash)return
+        const heading=document.querySelector('#root main h1')
+        if(!heading&&tries++<90){frame=requestAnimationFrame(land);return}
+        if(document.querySelector('dialog[open]')||params().has('practice')||params().has('lab'))return
+        const link=restore&&Array.from(document.querySelectorAll('#root main a')).find(a=>a.hash===pos.dest)
+        if(restore){
+          window.scrollTo({top:pos.y,behavior:'instant'})
+          const thread=document.querySelector('#root .thread')
+          if(thread&&pos.thread!=null)thread.scrollTop=pos.thread
+        }
+        if(heading)heading.tabIndex=-1
+        if((restore&&link)||(before&&before!==pathname))(link||heading)?.focus({preventScroll:true})
+      }
+      frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(land)})
+      return ()=>cancelAnimationFrame(frame)
+    },[pathname,search])
+    return null
+  }
+  function Back(){
+    const id=Number($x().id),href=origins.get(id)||'#/'
+    const label=href.startsWith('#/courses/')?'К главе':pages[section(href)]||'Обзор'
+    return h('a',{className:'sp-text',href},'← '+label)
+  }
+  function program(){
+    const match=Array.from(positions).reverse().find(([hash,pos])=>section(hash)==='/courses'&&pos.dest===location.hash)
+    return match?.[0]||'#/courses'
+  }
+  function fromLesson(){
+    const id=lesson(location.hash)||Number(params().get('from'))
+    return path.order.includes(id)?id:null
+  }
+  function review(mode){
+    const q=new URLSearchParams()
+    if(mode)q.set('mode',mode)
+    const id=fromLesson()
+    if(id)q.set('from',id)
+    return '#/review'+(q.size?'?'+q:'')
+  }
+  return {Keeper,Back,program,review,fromLesson,params,save}
+}

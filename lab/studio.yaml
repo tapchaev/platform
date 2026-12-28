@@ -1,0 +1,40 @@
+vmType: vz
+arch: aarch64
+cpus: 2
+memory: 2GiB
+disk: 16GiB
+mounts: []
+containerd:
+  system: false
+  user: false
+ssh:
+  loadDotSSHPubKeys: false
+  forwardAgent: false
+user:
+  name: student
+  home: /home/student
+images:
+  - location: "IMAGE_PATH"
+    arch: aarch64
+    digest: "sha256:988fa609ca9078ab9374d7574adb0c86ff108340a1afd24e1131018dcf9fb6c5"
+portForwards:
+  - guestPort: 80
+    hostIP: "127.0.0.1"
+    hostPort: 18080
+  - guestPort: 443
+    hostIP: "127.0.0.1"
+    hostPort: 18443
+  - guestPortRange: [1, 65535]
+    guestIP: "0.0.0.0"
+    guestIPMustBeZero: true
+    ignore: true
+  - guestPortRange: [1, 65535]
+    ignore: true
+provision:
+  - mode: system
+    script: |
+      #!/bin/sh
+      set -eu
+      hostnamectl set-hostname photo-server
+      getent passwd d.ivanov >/dev/null || useradd -m d.ivanov
+      install -d -o student -g student /home/student/sites /home/student/documents

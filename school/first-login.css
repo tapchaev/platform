@@ -1,0 +1,91 @@
+body:has(.fl) { background:#081312 }
+#root:has(.fl)>header,#root:has(.fl) .header {display:none}
+#root main.wrap:has(.fl) {width:min(1140px,91vw);padding:0 0 42px;margin:auto}
+.fl {--a:#6df2c0;--quiet:#a9c2bc;--rule:#253c37;--mono:ui-monospace,Menlo,Consolas,monospace;color:#f1faf6;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+.fl * {box-sizing:border-box}
+.fl h1,.fl h2,.fl p,.fl ol,.fl pre {margin:0;padding:0}
+.fl button,.fl a,.fl input {font:inherit;letter-spacing:normal;color:inherit;background:none;border:0;text-decoration:none;padding:0;min-height:0}
+.fl a:hover,.fl button:hover {color:var(--a)}
+.fl button:focus-visible,.fl a:focus-visible {outline:2px solid var(--a);outline-offset:3px}
+.fl-nav,.fl-top,.fl-progress div,.fl-bar,.fl-foot,.fl form,.fl-steps li,.fl-box {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fl-nav {font-size:14px;color:var(--quiet);padding-block:20px;border-bottom:1px solid var(--rule)}
+.fl-nav span {color:#ebf9f4;font-weight:550}
+.fl-top {margin:32px 0 24px}
+.fl-label {color:var(--a);font:12px/1.45 var(--mono);letter-spacing:1.6px;text-transform:uppercase}
+.fl h1 {font-size:clamp(29px,3.8vw,48px);font-weight:640;letter-spacing:-.043em;line-height:1.08;margin-top:8px}
+.fl-progress {color:var(--quiet);width:190px;font-size:14px}
+.fl-progress b {color:#ebf9f4}
+.fl progress {appearance:none;height:6px;display:block;margin-top:10px;width:100%;background:#213631;overflow:hidden;border:0;border-radius:4px}
+.fl progress::-webkit-progress-bar {background:#213631}
+.fl progress::-webkit-progress-value {background:var(--a);transition:width .25s ease}
+.fl progress::-moz-progress-bar {background:var(--a)}
+.fl-grid {display:grid;grid-template-columns: minmax(0, .86fr) minmax(0,1.14fr);gap:22px;align-items:start}
+.fl-instruction,.fl-desk {background:#0e1e1b;border:1px solid #26413c;border-radius:19px;min-width:0;overflow:hidden}
+.fl-instruction {padding:clamp(18px,2.4vw,32px)}
+.fl h2 {margin:12px 0;font-size:clamp(22px,2.1vw,30px);letter-spacing:-.035em;line-height:1.1;overflow-wrap:anywhere}
+.fl p {font-size:17px;color:#c5d8d2;line-height:1.5;overflow-wrap:anywhere}
+.fl code {font:15px/1.5 var(--mono);color:var(--a);overflow-wrap:anywhere}
+.fl-box {background:#0a1413;padding:13px 15px;border-radius:10px;margin-top:16px;font-size:14px;color:var(--quiet);flex-wrap:wrap}
+.fl .fl-tip {display:block;font-size:14px;color:var(--a);margin-top:14px;cursor:pointer}
+.fl .fl-help {font-size:15px;margin-top:10px}
+.fl-steps {list-style:none;border-top:1px solid var(--rule);margin-top:22px!important;padding-top:12px!important}
+.fl-steps li {justify-content:start;padding:5px 0;font-size:14px;color:var(--quiet)}
+.fl-steps span {display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid #3a544e;font:12px var(--mono)}
+.fl-steps li[aria-current],.fl-steps li[data-done=true] span {color:var(--a)}
+.fl-steps li[aria-current] span {background:var(--a);color:#08241b;border-color:transparent}
+.fl-desk {background:#040b0b;box-shadow:0 20px 70px #0003}
+.fl-bar {font-size:14px;padding:17px 22px;background:#102421;border-bottom:1px solid var(--rule)}
+.fl-bar b {font:600 15px var(--mono);color:var(--a)}
+.fl-bar span,.fl-foot {color:var(--quiet);font-size:13px}
+.fl-log {height:clamp(185px,30vh,355px);overflow:auto;scrollbar-color:#32524a transparent;padding:22px;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.65 var(--mono)}
+.fl-note {color:#99b7ae;margin-bottom:17px}
+.fl-line span,.fl form label {color:var(--a)}
+.fl-line pre {color:#c3d9d4;font:inherit;white-space:pre-wrap;margin:2px 0 10px;background:none;border:none}
+.fl form {border:1px solid #395e54;border-radius:12px;margin:0 18px 18px;padding:7px 7px 7px 14px;flex-wrap:wrap}
+.fl form:focus-within {border-color:var(--a)}
+.fl form label {font:15px var(--mono);overflow-wrap:anywhere}
+.fl form input {flex:1;min-width:110px;width:120px;outline:none;font:15px var(--mono);caret-color:var(--a);box-shadow:none;border:0;height:40px}
+.fl .fl-main,.fl .fl-main:hover {display:inline-flex;align-items:center;justify-content:center;min-height:43px;background:var(--a);color:#06241a;border-radius:9px;padding:8px 16px;font-weight:600;font-size:15px;cursor:pointer}
+.fl .fl-main:hover {background:#97fad7}
+.fl-status {background:#0e201d;color:#b9e8d8;border-top:1px solid var(--rule);font-size:15px;padding:16px 21px;overflow-wrap:anywhere}
+.fl-status[data-error=true] {background:#272013;color:#ffd69d}
+.fl-foot {padding:15px 21px;font-size:12px}
+.fl-foot a {flex-shrink:0;color:var(--a);font-size:14px}
+.fl-actions {margin-top:18px}
+@media(max-width:850px) {
+  .fl-grid {grid-template-columns:1fr;gap:16px}
+  .fl-nav {padding-block:15px}
+  .fl-top {margin:20px 0}
+  .fl-log {height:154px;padding:15px}
+  .fl-steps {display:none}
+  .fl-progress {width:140px}
+  .fl p {font-size:16px}
+  .fl-bar,.fl-status,.fl-foot {padding:13px 15px}
+}
+@media(max-width:580px){
+  body:has(.fl) #lesson-banner {font-size:0!important}
+  body:has(.fl) #lesson-banner a {font-size:13px}
+  body:has(.fl) #lesson-banner::after {content:"Демо · глава 1";font-size:13px}
+  .fl-nav span {display:none}
+  .fl-top {display:block;margin:16px 0}
+  .fl-progress {display:flex;gap:12px;align-items:center;width:100%;margin-top:12px}
+  .fl-progress div {white-space:nowrap;font-size:12px}
+  .fl progress {margin:0}
+  .fl form {margin:0 12px 12px;padding:8px;gap:7px}
+  .fl form input {font-size:16px}
+  .fl form .fl-main {width:100%}
+  .fl-log {height:clamp(85px,14svh,116px);font-size:14px}
+  .fl-box {margin-top:12px;padding:9px}
+  .fl-foot {flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.fl progress::-webkit-progress-value{transition:none}}
+
+.fl .fl-history{margin-top:14px;border-top:1px solid var(--rule);padding-top:8px}
+.fl .fl-history button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 0;color:var(--a);font-size:15px;cursor:pointer;min-height:40px}
+.fl-history [role=region]{overflow-y:auto;max-height:min(340px,46svh);scrollbar-width:thin;padding:4px;overflow-wrap:anywhere;line-height:1.55}
+.fl-history [role=region]:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+.fl-history [role=region]>div{margin-bottom:10px;padding:12px;border-radius:12px;background:#172e29;font-size:15px}
+.fl-history [role=region] .learner{margin-left:8%;background:#184235}
+.fl-history b{display:block;color:#9be5cf;font-size:13px;margin-bottom:4px}
+.fl .fl-history code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+

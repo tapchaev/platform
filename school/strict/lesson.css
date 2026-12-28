@@ -1,0 +1,178 @@
+/* Keep the existing React reader, simulator, homework, and VM dock in charge of their states. */
+body:not([data-school]):has(#root .ed-links)::before{content:none}
+#root main.wrap:has(.ed-links){
+  width:min(92vw,1440px);max-width:100%;margin:auto;padding:0;
+  --a:var(--ed-accent);--quiet:var(--ed-muted);--rule:var(--ed-line);--line:var(--rule);
+  font-family:var(--ed-font);color:var(--ed-ink);
+  & :is(.fl,.sp,.studyDesk){--a:var(--ed-accent);--quiet:var(--ed-muted);--rule:var(--ed-line);--line:var(--rule);--surface:var(--ed-panel);font-family:var(--ed-font);color:var(--ed-ink)}
+  & :is(.fl-nav,.sp-rail){
+    margin:0;padding:10px 0;gap:16px;justify-content:flex-start;min-height:65px;border-bottom:1px solid var(--rule)
+  }
+  & :is(.fl-nav,.sp-rail)>:is(a,small,span){font:440 14px/1.35 var(--ed-font);color:var(--quiet);background:none;padding:0;margin:0;text-shadow:none}
+  & :is(.fl-nav,.sp-rail)>:is(small,span){margin-right:auto;flex-basis:auto}
+  & :is(.fl-nav,.sp-rail)>a{white-space:nowrap;display:inline-flex;align-items:center;min-height:36px;color:var(--ed-ink);border:0}
+  & .fl-nav span{text-transform:none}
+  & .fl-top .fl-progress{background:none;border:0;padding:0;color:var(--quiet)}
+  & .fl .fl-progress progress,& .fl .fl-progress progress::-webkit-progress-bar{background:var(--line)}
+  & .fl .fl-outline summary{color:var(--a)}
+  & .pilot .pilot-turn{background:#24252c;border-color:var(--line);border-radius:8px}
+  & .pilot .pilot-turn.student{background:var(--ed-focus)}
+  & .pilot .pilot-composer{background:var(--ed-panel);border-color:var(--line)}
+  & .studyDesk .responses .turn.learner{flex-direction:row-reverse}
+  & .studyDesk .responses .talk>b{text-align:left}
+  & :is(.fl-nav,.sp-rail)>a:hover{color:var(--a)}
+  & .vm-entry,& button.ridge-link{font:480 14px/1.3 var(--ed-font);color:var(--a);border:1px solid #474659;background:#22222d;border-radius:6px;padding:8px 13px}
+  & button.ridge-link{margin-left:auto;background:none;color:var(--quiet);border-color:transparent}
+  & :is(.vm-entry,button.ridge-link):hover{background:var(--ed-focus);color:#e6e5ff}
+  & .vm-entry em{border-color:var(--rule);color:var(--quiet)}
+  & :is(.fl-top,.between.heading){margin:0;padding:14px 0;gap:15px}
+  & .dm-story-heading{gap:14px}
+  & .dm-story-heading :is(.dm-story-caption,.fl-label){display:none}
+  & .dm-story-heading h1{font-size:clamp(23px,2.1vw,34px);line-height:1.16;font-weight:580;letter-spacing:-.033em;text-shadow:none;color:var(--ed-ink);overflow-wrap:anywhere}
+  & .dm-story-lesson{width:39px;height:39px;border-radius:6px}
+  & .dm-story-lesson span{right:1px;bottom:1px;padding:2px;background:#141518c9}
+  & .heading .badge{background:none;color:var(--quiet);font:440 14px/1.35 var(--ed-font);padding:0}
+  & .sp-practice,& .sp-extra,& .sp-vm{background:var(--ed-panel);border-color:var(--line);border-radius:8px}
+  & .sp-practice{padding:10px 16px;margin:0 0 14px}
+  & .sp-practice>summary{font-size:15px;line-height:1.45;color:var(--a)}
+  & .sp-practice .hw-name{color:var(--ed-ink)}
+  & :is(.vm-inline,.hw-home,.hw-line,.sp-check,.hw-result,.hw-work,.hw-steps li,.hw-columns h4,.vm-scope){border-color:var(--line);color:#dddde4}
+  & :is(.hw-result,.vm-inline,.hw-line,.sp-source>.snippet){background:var(--ed-floor);border-radius:7px}
+  & .hw-question{background:var(--ed-floor);border-color:#454556;border-radius:8px}
+  & .hw-actions button{border-color:#5b596d;color:var(--ed-accent)}
+  & .hw-actions button:last-child{color:var(--quiet);border-color:transparent}
+  & .hw-actions button:is(:hover,[aria-expanded=true]){background:var(--ed-focus);color:var(--ed-ink);border-color:var(--ed-accent)}
+  & .hw-lab .hw-response:not(:empty){border-color:var(--line)}
+  & :is(.hw-line b,.sp-practice code,.hw-columns h4 span,.sp-text,.hw-work h4 span){color:var(--a)}
+  & .studyDesk{border-radius:9px;overflow:hidden;border:1px solid var(--line);box-shadow:none;background:var(--ed-floor)}
+  & .studyDesk:is(:fullscreen,.expanded){border-radius:0}
+  & :is(.chat,.thread,.pilot-thread,.responses,.fl-instruction,.pilot-read,.pilot-read .fl-foot,.chat-typing,.reader-saved,.reader-stages){background:var(--ed-panel);border-color:var(--line);color:#d8d9e2}
+  & :is(.thread,.pilot-thread,.workbench,.fl-log){scrollbar-color:#555665 transparent}
+  & .studyDesk :is(.editorHead,.chatTop),& .fl-bar{background:var(--ed-cap);color:var(--ed-ink);border-color:var(--line);font-size:14px}
+  & .studyDesk :is(.editorHead,.chatTop){min-height:58px;padding:10px 15px}
+  /* The label switches between Вниз and В начало as the transcript scrolls.
+     Its width must not change the height of the chat and trigger another scroll. */
+  @media(min-width:1250px){
+    & .studyDesk .chatTop button.chat-jump:not(.unread){min-width:102px}
+  }
+  @media(min-width:851px) and (max-width:1399px){
+    & .studyDesk .chatTop button.chat-jump:not(.unread){min-width:34px;padding-inline:5px}
+    & .studyDesk .chatTop button.chat-jump:not(.unread) span{display:none}
+  }
+  & .studyDesk :is(.editorHead,.chatTop,.mobileTools,.tips) button,& .pilot-chat-tools button,& .fl-history button{
+    font-family:var(--ed-font);background:transparent;color:var(--quiet);border-color:#44454e;border-radius:6px;box-shadow:none;font-weight:480
+  }
+  & .studyDesk :is(.editorHead,.chatTop,.mobileTools,.tips) button:is([aria-pressed=true],[aria-expanded=true],:hover:not(:disabled)),& .pilot-chat-tools button:hover{color:var(--a);border-color:#78759d;background:var(--ed-focus)}
+  & .studyDesk .turn .talk,& .studyDesk .turn.mentor .talk{padding:0;border:none;background:none;box-shadow:none;max-width:100%;min-width:0;color:#d9dae3;font-size:16px;line-height:1.55}
+  & .studyDesk .thread .turn{gap:13px;margin:0 0 22px}
+  & .studyDesk .turn .talk>b{font:550 14px/1.45 var(--ed-font);letter-spacing:0;text-transform:none;color:var(--ed-ink)}
+  & .studyDesk .turn.learner .talk>b,& :is(.pilot-turn.student,.pilot-turn.student b:first-child,.pilot-turn.student p){color:var(--a)}
+  & .studyDesk .thread .turn.learner{justify-content:flex-start;flex-direction:row-reverse;text-align:left}
+  & .studyDesk .thread .turn.learner .talk>div{background:var(--ed-focus);border-color:#454356;border-radius:8px}
+  & .studyDesk .thread .turn.learner .talk{color:var(--quiet);text-align:left}
+  & .studyDesk .turn .face{width:33px;height:33px;flex:none;border-radius:50%;font-size:0;background:#373649;color:transparent;box-shadow:none;border:0}
+  & .studyDesk .turn.mentor .face{background:var(--ridge-aslan) center/cover}
+  & .studyDesk .turn.learner .face:after{content:'Я';color:#dedbff;font:550 14px/1 var(--ed-font)}
+  & .studyDesk :is(.responses .turn .talk,.finalProject){width:100%;text-align:left}
+  & .studyDesk .responses .turn{justify-content:flex-end;gap:12px}
+  & .studyDesk .responses button,& .pilot .pilot-send{
+    border:1px solid #69658c;box-shadow:none;background:#242431;border-radius:7px;color:#dedbff;font:480 15px/1.45 var(--ed-font);padding:11px 15px
+  }
+  & .studyDesk .responses button:hover,& .pilot .pilot-send:hover{background:#323148;border-color:var(--a)}
+  & :is(.responses button,.pilot-send) svg{color:var(--a);background:none}
+  & .studyDesk .editorHead .execute,& :is(.reader-try,.reader-stages button,.workbench .full,.fl-main,.sp-cta){
+    background:var(--a);color:#16152a;border:0;border-radius:6px;box-shadow:none;font-family:var(--ed-font);font-weight:550
+  }
+  & .studyDesk .editorHead .execute:hover:not(:disabled),& :is(.fl-main,.workbench .full,.reader-try,.reader-stages button):hover{background:#d4d1ff;color:#151523}
+  & :is(.rich code,.fl-box code,.reader-stop,.reader-saved button,.mentor-brief summary,.fl-history button,.sp-check a,.recall-task small,.pilot-turn.teacher>b,.pilot-back,.chat-jump){color:var(--a)}
+  & :is(.mentor-brief,.pilot-turn,.pilot-divider,.turn .snippet){border-color:var(--rule)}
+  & :is(.rich code,.response-copy,.pilot-output,.reader-stages select,.fl-box,.chat-transcript .snippet){background:var(--ed-floor);border-radius:5px}
+  & .studyDesk .mobileTools,& :is(.recall-panel:not([hidden]),.fl-status:not([data-error=true]),.first-route,.pilot-divider,.fl-history [role=region]>div){background:var(--ed-cap);color:#dbdce6;border-color:var(--line)}
+  & .studyDesk :is(.workbench,.codeArea,.workbench textarea,.recall-log,.workbench>pre),& .fl-desk:not(.pilot-read){background:#0e0f12;color:#e3e5ef;border-color:var(--line)}
+  & .studyDesk .workbench{border-left-color:var(--line)}
+  & .studyDesk .workbench :is(.codeArea,.codeArea textarea){background:#14151b;font-family:var(--ed-code)}
+  & .workbench :is(.recall-panel code,.recall-panel button,.recall-insert,.recall-insert code,.tips button:first-child){color:var(--a)}
+  & .workbench :is(.recall-insert,.tips,.consoleTitle){background:#191a1f;color:var(--quiet);border-color:var(--line)}
+  & .workbench .practicePrompt{background:var(--ed-panel);border-color:var(--rule);color:#dfe0e7;line-height:1.5}
+  & .workbench button.ridge-chain{background:var(--ed-floor);color:var(--quiet);border-color:var(--rule)}
+  & .workbench .ridge-chain span:before{border-color:var(--a);box-shadow:none}
+  & .workbench .ridge-chain span:last-child:before,& .reader-stop:after{background:var(--a)}
+  & .workbench .ridge-chain span+span:after{background:#4b4a60}
+  & .workbench .codeArea:focus-within{box-shadow:inset 0 0 0 1px var(--a)}
+  & .workbench .codeArea textarea{caret-color:var(--a)}
+  & .fl :is(.fl-instruction,.fl-desk,.first-route,.fl-box,.first-invite){border-color:var(--line);border-radius:8px;box-shadow:none}
+  & .fl h2{letter-spacing:-.03em}
+  & .fl .fl-instruction>.fl-label{display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font:500 14px/1.4 var(--ed-font)}
+  & .fl .fl-instruction>.fl-label:before{content:'';width:32px;height:32px;border-radius:50%;background:var(--ridge-aslan) center/cover}
+  & .fl :is(.fl-steps li,.fl-foot,.fl-bar span,.fl-note,.fl-progress b,.pilot-turn.teacher p,.fl-instruction p,.fl-line pre){color:var(--quiet)}
+  & .fl :is(.fl-steps span,.fl-progress progress,.fl-box,.fl-log,.first-invite,.pilot-read .fl-foot){border-color:var(--line)}
+  & .fl .fl-steps li[aria-current]{color:var(--ed-ink)}
+  & .fl .fl-steps li[data-done=true] span{color:var(--a);background:var(--ed-focus)}
+  & .fl .fl-steps li[aria-current] span{background:var(--a);color:var(--ed-floor)}
+  & .fl form{border-color:#494a54;background:var(--ed-panel);border-radius:7px}
+  & .fl form:focus-within{border-color:var(--a)}
+  & .fl .ridge-signal{background:var(--ed-panel);border-color:var(--line)}
+  & .fl .ridge-signal :is(span,strong,svg){color:var(--quiet)}
+  & .fl .ridge-signal [data-ready=true] strong{color:var(--a)}
+  & .ed-links{display:flex;align-items:center;gap:22px;min-height:64px;color:var(--quiet)}
+  & .ed-links a{display:inline-flex;gap:7px;align-items:center;background:none;color:inherit;text-decoration:none;padding:0;font:440 14px/1.4 var(--ed-font);min-height:42px}
+  & .ed-links a:first-child{margin-right:auto}
+  & .ed-links a:hover{color:var(--a)}
+  & :is(button,input,summary,select,a):focus-visible{outline:2px solid var(--ed-accent);outline-offset:2px}
+}
+@media(min-width:851px){
+  #root main.wrap:has(.ed-links) .studyDesk:not(.expanded):not(:fullscreen){
+    grid-template-columns:minmax(0,46%) minmax(0,1fr);height:clamp(500px,calc(100dvh - var(--reading-top,195px) - 53px),860px)
+  }
+  #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-grid{align-items:stretch;gap:0}
+  #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-instruction{border-radius:8px 0 0 8px}
+  #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-desk{border-left:0;border-radius:0 8px 8px 0;display:flex;flex-direction:column}
+  #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-log{flex:1}
+}
+@media(max-width:850px){
+  #root main.wrap:has(.ed-links){
+    width:94%;padding-top:0;
+    & :is(.fl-nav,.sp-rail,.sp-rail:has(.vm-entry),.fl-nav:has(.vm-entry)){gap:9px;min-height:48px;flex-wrap:wrap;margin:0;padding:6px 0}
+    & .sp-rail:has(.vm-entry)>small{display:block;order:2;width:100%;flex-basis:100%;font-size:12px}
+    & .fl-nav>span{display:none}
+    & .dm-story-heading .fl-label{display:block;font:440 11px/1.2 var(--ed-font);letter-spacing:0;text-transform:none;color:var(--quiet);margin-bottom:3px}
+    & :is(.fl-nav,.sp-rail) .vm-entry{font-size:13px;padding:7px 10px;margin-left:auto}
+    & .fl-top,& .between.heading{padding:11px 0;gap:8px}
+    & .dm-story-heading h1{font-size:21px}
+    & .dm-story-heading{gap:10px}
+    & .dm-story-lesson{height:34px;width:34px}
+    & .between.heading{display:grid;grid-template-columns:1fr auto}
+    & .heading .badge{font-size:12px;max-width:95px;white-space:normal;text-align:right}
+    & .studyDesk :is(.editorHead,.chatTop){padding:8px 9px;min-height:45px}
+    & .studyDesk .responses button{font-size:14px;padding:10px}
+    & .sp-practice{padding:8px 12px;margin-bottom:8px}
+    & .sp-practice>summary{font-size:13px}
+    & .ed-links{gap:14px;min-height:50px}
+    & .ed-links a{font-size:13px}
+  }
+}
+@media(max-width:560px){
+  #root main.wrap:has(.ed-links) .between.heading:has(.dm-story-heading){
+    grid-template-columns:38px minmax(0,1fr);gap:3px 9px;
+    & .badge{max-width:none;padding:0;text-align:left}
+  }
+}
+@media(max-width:460px){
+  #root main.wrap:has(.ed-links){
+    & .ed-links{gap:12px}
+    & .ed-links a{font-size:12px;gap:4px}
+    & .ed-links svg{display:none}
+    & .dm-story-heading h1{font-size:18px}
+    & .fl form{margin-inline:11px}
+    & .fl .fl-main{font-size:14px}
+    & .sp-rail .vm-entry em{display:none}
+  }
+}
+/* The machine inventory is an agent-owned frame inside the existing local dialog. */
+#root dialog.vm-picker{
+  --ed-lab:#0b141e;background:var(--ed-lab);border:1px solid #304658;color:#e6edf6;border-radius:12px;
+  & .vm-strip,& .vm-find,& .vm-catalog,& .vm-limit{background:var(--ed-lab);color:#cedae7;border-color:#273948}
+  & .vm-strip .vm-close,& .vm-catalog>a,& .vm-find input{background:#101f2c;color:#e4edf5;border:1px solid #2e4355;border-radius:6px}
+  & .vm-caption svg,& .vm-catalog :is(i,b),& .vm-find strong{color:#60edd7}
+  & .vm-catalog a:hover{border-color:#60edd7}
+}

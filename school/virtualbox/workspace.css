@@ -1,0 +1,71 @@
+/* One lesson. The inactive desk remains mounted so SSH and the dialogue keep their place. */
+#root main.wrap:has(.ed-links){
+  & .vm-modes{display:flex;gap:3px;background:var(--ed-floor);padding:3px;border:1px solid var(--rule);border-radius:8px;align-items:stretch}
+  & .vm-modes :is(.vm-entry,.vm-train){display:inline-flex;align-items:center;justify-content:center;flex:1 0 auto;padding:8px 13px;border:0;border-radius:5px;font:500 14px/1.35 var(--ed-font);background:transparent;color:var(--quiet);margin:0;min-height:36px;white-space:nowrap;box-shadow:none}
+  & .vm-modes button[aria-pressed=true]{color:#e2dfff;background:var(--ed-focus);box-shadow:inset 0 0 0 1px #575574}
+  & .vm-modes button:hover{color:var(--a)}
+  & .vm-room[hidden]{display:none}
+  &:has(.vm-room:not([hidden])){
+    & :is(.studyDesk,.pilot>.fl-grid,.pilot>.first-route,.heading .badge),& > .columns{display:none!important}
+    & .fl.pilot{min-height:0;height:auto;margin-bottom:0;padding-bottom:0}
+  }
+  & .vm-room{display:grid;grid-template-columns:minmax(0,39fr) minmax(0,61fr);gap:16px;margin:0 0 16px;align-items:start;color:var(--ed-ink);line-height:1.55}
+  & .vm-mentor,& .vm-bench{min-width:0;background:var(--ed-panel);border:1px solid var(--rule);border-radius:9px;overflow:hidden}
+  & .vm-mentor{height:clamp(530px,calc(100dvh - 210px),880px);display:flex;flex-direction:column}
+  & .vm-mentor header{display:flex;align-items:center;gap:10px;padding:13px 20px;border-bottom:1px solid var(--rule);color:var(--a);background:var(--ed-cap)}
+  & .vm-mentor header i{width:34px;height:34px;border-radius:50%;background:var(--ridge-aslan) center/cover}
+  & .vm-mentor header span{font-size:14px;color:var(--quiet);margin-left:auto}
+  & .vm-brief{overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin;padding:19px 21px;min-height:0}
+  & .vm-brief>h2{font:600 23px/1.22 var(--ed-font);letter-spacing:-.025em;margin:0 0 10px}
+  & .vm-brief>p{margin:0 0 15px;font-size:16px}
+  & .vm-brief .sp-practice{padding:0;margin:0;box-shadow:none;background:none;border:0;font:400 15px/1.55 var(--ed-font)}
+  & .vm-brief :is(.hw-columns,.hw-line,.hw-home,.vm-scope,.vm-inline,.hw-moves li){display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0}
+  & .vm-brief .hw-columns{gap:16px;margin-top:16px}
+  & .vm-brief :is(.hw-tools,.hw-line,.hw-home,.vm-inline,.hw-question,.hw-result){padding:12px 14px}
+  & .vm-brief .hw-line{gap:2px}
+  & .vm-brief details.hw-dialogue{display:block;margin:10px 0}
+  & .vm-brief details.hw-dialogue summary{display:list-item;cursor:pointer;color:var(--a);font-size:14px;padding-block:5px}
+  & .vm-brief details.hw-dialogue .hw-line{margin:6px 0}
+  & .vm-brief :is(.hw,.hw-work,.hw-steps,.hw-result,.sp-source,.hw-columns,.hw-steps li,.hw-line p,.sp-brief,.hw-home){min-width:0;max-width:100%;margin-inline:0;width:auto}
+  & .vm-brief .hw-home{padding:0}
+  & .vm-brief .vm-inline{margin:13px 0}
+  & .vm-brief .vm-scope strong{color:var(--a)}
+  & .vm-brief .vm-inline .vm-temporary{color:#f3d9a1}
+  & .vm-brief .hw-steps li::before,& .vm-brief .snippet{background:var(--ed-floor);color:var(--a)}
+  & .vm-brief .hw-result pre{white-space:pre-wrap;overflow-wrap:anywhere}
+  & .vm-brief :is(.hw-line p,.hw-home,.hw-work p,.hw-steps p,.hw-tools,.hw-result p,.sp-brief p,.hw-question p,.vm-inline small){font:400 15px/1.52 var(--ed-font);overflow-wrap:anywhere;white-space:normal}
+  & .vm-brief h3{margin:12px 0;font:580 18px/1.35 var(--ed-font)}
+  & .vm-brief :is(pre,.snippet){max-width:100%;overflow:auto;white-space:pre;font-size:13px}
+  & .vm-brief .snippet code{white-space:pre}
+  & .vm-bench{display:flex;flex-direction:column;min-height:0;position:sticky;top:8px}
+  & .vm-controls{max-height:min(65vh,560px);overflow:auto;scrollbar-width:thin}
+  & .vm-controls iframe{border:0;width:100%;display:block;background:var(--ed-panel);margin:0}
+  & .vm-controls{position:relative}
+  /* Measure the real viewport before the first agent handshake. */
+  & .vm-controls iframe.vm-wait{position:absolute;inset:0;visibility:hidden;pointer-events:none}
+  & .vm-controls .vm-help{display:block;position:static;background:var(--ed-panel);padding:24px;color:var(--ed-ink)}
+  & .vm-help :is(h2,p){color:inherit}
+  & .vm-bench .vm-console{border-top:1px solid var(--rule);height:clamp(355px,calc(100dvh - 410px),660px);background:var(--ed-floor)}
+  & .vm-result:empty{display:none}
+  & .vm-result{border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;align-items:center;gap:9px 16px;padding:13px 18px;font-size:14px;color:var(--ed-muted);max-height:36vh;overflow:auto}
+  & .vm-result a,& .vm-result summary{color:var(--a);cursor:pointer}
+  & .vm-result .vm-next{margin-left:auto;font-weight:600}
+  & .vm-result .vm-review{background:none;color:var(--ed-muted);display:flex;gap:12px;flex-wrap:wrap;padding:0;border:0;font-size:14px;min-width:0}
+  & .vm-result .vm-correction{flex:1 0 100%;color:var(--ed-ink);overflow-wrap:anywhere;min-width:0}
+  & .vm-result .vm-correction p{margin:5px 0}
+  & .vm-result .vm-review a{color:var(--a)}
+  @media(max-width:900px){
+    & .vm-room{grid-template-columns:minmax(0,1fr);gap:10px}
+    & .vm-mentor{height:auto;max-height:40dvh;min-height:180px}
+    & .vm-mentor header{padding:8px 13px}
+    & .vm-brief{padding:13px}
+    & .vm-brief>h2{font-size:20px}
+    & .vm-bench{position:static}
+    & .vm-modes{flex-basis:100%;order:4;min-width:0}
+    & .vm-modes :is(.vm-entry,.vm-train){font-size:13px;white-space:normal;padding:7px 5px;flex:1 1 50%;min-width:0}
+    & :is(.fl-nav,.sp-rail):has(.vm-modes){display:flex;flex-wrap:wrap}
+    & .vm-modes{width:100%;grid-column:1/-1}
+    & .vm-modes button.vm-entry{margin:0}
+  }
+}
+#root .vm-brief .vm-project-link{color:var(--a);font-weight:550;text-decoration:underline;text-underline-offset:4px}

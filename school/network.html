@@ -1,0 +1,96 @@
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#84a69f"/><stop offset="1" stop-color="#345453"/></linearGradient>
+    <linearGradient id="front" x2="0" y2="1"><stop stop-color="#415958"/><stop offset="1" stop-color="#112323"/></linearGradient>
+    <linearGradient id="face" x2=".4" y2="1"><stop stop-color="#244542"/><stop offset="1" stop-color="#071816"/></linearGradient>
+    <symbol id="box" viewBox="0 0 112 100">
+      <g stroke="#90b5ad" stroke-width=".7" stroke-linejoin="round">
+        <path fill="url(#top)" d="m8 26 39-19 57 16-39 21Z"/>
+        <path fill="#102120" d="m65 44 39-21v20L65 65Z"/>
+        <path fill="url(#front)" d="m8 26 57 18v21L8 47Z"/>
+        <path d="m14 33 44 14v11L14 44Z" fill="#091918" stroke="#607674"/>
+      </g>
+      <path d="m71 48 26-14m-26 18 26-14" stroke="#456160" stroke-width="2"/>
+      <path d="m19 39 15 5" stroke="currentColor" stroke-width="3"/>
+      <path d="m42 45 11 4" stroke="#668581" stroke-dasharray="2 2" stroke-width="4"/>
+    </symbol>
+    <symbol id="rack" viewBox="0 0 112 100">
+      <use href="#box" y="34"/><use href="#box" y="14"/><use href="#box" y="-6"/>
+      <path d="m42 16 15 4 9-5-15-4Z" fill="#173633"/><path d="m45 16 11 3 6-3" stroke="currentColor" fill="none" stroke-width="2"/>
+    </symbol>
+    <symbol id="dns-box" viewBox="0 0 112 100">
+      <use href="#box" y="34"/><use href="#box" y="14"/>
+      <g stroke="currentColor" stroke-width="1.7" fill="none">
+        <circle cx="56" cy="31" r="28" fill="url(#face)"/>
+        <ellipse cx="56" cy="31" rx="13" ry="28"/>
+        <path d="M28 31h56M56 3v56M32 17Q56 25 80 17M32 45Q56 37 80 45"/>
+      </g>
+    </symbol>
+    <symbol id="laptop" viewBox="0 0 112 100">
+      <g stroke="#97bbb1" stroke-linejoin="round">
+        <path fill="url(#front)" d="M7 72 77 54l30 17v6L36 97 7 79Z"/>
+        <path fill="url(#top)" d="M7 72 77 54l30 17L36 91Z"/>
+        <path fill="#152727" d="m17 72 56-15 17 10-56 16Z"/>
+        <path fill="url(#front)" d="M7 72V23q0-4 5-6L75 2q5-1 5 4v48Z"/>
+        <path fill="#051c1b" d="M12 66V23L75 8v42Z"/>
+      </g>
+      <path d="m29 34 8 5-8 9m12-3 14-4" stroke="currentColor" stroke-width="3" fill="none"/>
+      <path d="m24 72 48-13m-43 16 48-13m-43 16 48-13" stroke="#a2c2bc" stroke-dasharray="3 2" stroke-width="2"/>
+    </symbol>
+    <symbol id="angle" viewBox="0 0 24 24"><path d="m5 5 7 7-7 7m9 0h6"/></symbol>
+    <symbol id="back-icon" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="retry" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="map-icon" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4m-7 4v-4h14v4"/></symbol>
+    <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM10 22h4"/></symbol>
+  </defs>
+</svg>
+<header><div class="wrap bar">
+  <a href="#map" class="brand"><svg class="ico"><use href="#angle"/></svg>Cyborg <span>Obarg</span></a>
+  <a href="#map" class="back"><svg class="ico"><use href="#back-icon"/></svg>К дереву курсов</a>
+</div></header>
+<main class="wrap">
+  <div class="row heading">
+    <div class="kicker"><b>Сети</b><i>/</i>DAYMAYR Boutique</div>
+    <button id="tickets" aria-haspopup="dialog"><svg class="ico"><use href="#map-icon"/></svg>Все заявки <b id="score"></b>⌄</button>
+  </div>
+  <h1></h1>
+  <p class="lead"></p>
+  <div class="workspace">
+    <section class="canvas panel">
+      <div class="row cap">
+        <h2><svg class="ico"><use href="#map-icon"/></svg>Схема сети</h2>
+        <button id="hint" aria-haspopup="dialog"><svg class="ico" aria-hidden="true"><use href="#bulb"/></svg>Подсказка</button>
+        <button id="restart" aria-label="Начать сначала"><svg class="ico"><use href="#retry"/></svg><span>Сначала</span></button>
+      </div>
+      <div class="board">
+        <svg class="paths" viewBox="0 0 700 340" preserveAspectRatio="none" aria-hidden="true">
+          <path id="wire-dns" d="M116 154V80Q116 57 139 57H332"/>
+          <path id="wire-old" d="M116 154H440Q464 154 464 130V81Q464 57 488 57H581"/>
+          <path id="wire-new" d="M116 154H364Q388 154 388 178V216Q388 240 412 240H581"/>
+          <g id="packets"></g>
+        </svg>
+        <button class="device" data-host="client"><svg><use href="#laptop"/></svg>Посетитель<code>daymayr.test</code></button>
+        <button class="device" data-host="dns"><svg><use href="#dns-box"/></svg>DNS-сервер<code>Запись A</code></button>
+        <button class="device" data-host="old"><svg><use href="#rack"/></svg>Старый сервер<code>192.0.2.10</code></button>
+        <button class="device" data-host="new"><svg><use href="#rack"/></svg>Новый сервер<code>192.0.2.20</code></button>
+        <div id="tag"></div>
+      </div>
+      <div id="inspect" aria-label="Инструменты устройства"></div>
+      <div id="signal" role="status"></div>
+    </section>
+    <aside class="panel" aria-label="Задание">
+      <div id="summary"></div>
+      <div class="preview">
+        <div class="address"><span></span>daymayr.test <small id="source"></small></div>
+        <div class="photo"><strong id="collection"></strong><small id="version"></small></div>
+      </div>
+      <div id="task" aria-live="polite"></div>
+    </aside>
+    <section class="console panel">
+      <div class="row"><h2><svg class="ico"><use href="#angle"/></svg>Терминал</h2><button id="help">Справочник</button></div>
+      <div id="output" role="log" tabindex="0" aria-label="История команд"></div>
+      <form autocomplete="off"><label for="shell">visitor:~$</label><input id="shell" placeholder="Введи команду или используй кнопки" aria-label="Команда" spellcheck="false" autocapitalize="off" maxlength="160"><button aria-label="Выполнить">↵</button></form>
+    </section>
+  </div>
+</main>
+<dialog aria-labelledby="dialogtitle"><div class="row"><h2 id="dialogtitle"></h2><button id="close" aria-label="Закрыть">×</button></div><div id="content"></div></dialog>

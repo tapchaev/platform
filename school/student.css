@@ -1,0 +1,25 @@
+#root:has(.student-welcome)>header,body:has(.student-welcome) #lesson-banner a[href="#linux-lab"] {display:none}
+main:has(.student-welcome) {padding:0}
+.student-welcome {display:grid;place-items:center;min-height:calc(100dvh - 44px);padding:clamp(16px,4dvh,40px) 0}
+.student-welcome form {width:min(100%,480px);min-width:0;padding:clamp(22px,4vw,36px);border:1px solid #33514e;border-radius:22px;background:linear-gradient(145deg,#172e2b,#141c22 60%)}
+.student-tag {font:600 .77rem/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:#77edc5}
+.student-welcome h1 {margin:12px 0;font-size:clamp(1.7rem,4vw,2.1rem);letter-spacing:-.04em;line-height:1.12}
+.student-welcome p {line-height:1.5;margin:0 0 24px;color:#c3d6d3}
+.student-welcome input {font-size:1.02rem;width:100%}
+.student-welcome .field {margin:0}
+.student-example {font-size:.92rem;color:#a6e2d4;margin:12px 0 24px;line-height:1.45;overflow-wrap:anywhere}
+.student-welcome button {min-height:44px;width:100%}
+.student-welcome small {display:block;text-align:center;line-height:1.5;color:#aabac0;margin-top:12px}
+@media(max-height:700px) {
+  .student-welcome form {padding:20px}
+  .student-welcome p,.student-example {margin-bottom:14px}
+  .student-welcome small {margin-top:4px}
+}
+.turn.learner b,.pilot-turn b,.fl-instruction p,.recall-task,.student-welcome,.header .user b {overflow-wrap:anywhere}
+.header .user b {display:block;max-width:16ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#root:has(.author-preview)>header{display:none}
+.local-profile p,.author-preview p{line-height:1.55}
+.author-preview>section:first-child{margin-bottom:20px}
+.author-preview nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.author-preview nav a{color:var(--a);text-decoration:underline;text-underline-offset:3px}

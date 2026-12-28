@@ -1,0 +1,20 @@
+<svg viewBox="-25 -81 50 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+<ellipse cy="0" rx="14" ry="3" fill="#12172a" opacity=".52"/>
+<g id="legs" stroke-linecap="round" stroke-linejoin="round" stroke="#131d32">
+ <g id="legL"><path d="M-5-34 -7-17 -6-4" stroke-width="8"/><path d="M-6-6 -7-2 -3-2" stroke="#090f20" stroke-width="5"/><path d="M-8-27 -9-18" stroke="#465b71" stroke-width="2"/></g>
+ <g id="legR"><path d="M5-34 7-17 6-4" stroke-width="8"/><path d="M6-6 7-2 10-2" stroke="#090f20" stroke-width="5"/><path d="M8-26 9-16" stroke="#485e77" stroke-width="2"/></g>
+</g>
+<g id="pack">
+ <path d="M-9-42 9-42 10-28 -10-28Z" fill="#192642"/>
+ <path d="M-8-69Q-10-79 0-79Q9-79 8-69L6-61H-6Z" fill="#171526" stroke="#2b2132"/>
+ <path d="M-8-68Q-12-71-8-74L-9-77 -5-76Q1-82 6-77L10-78 7-74 10-72 7-68Z" fill="#141728"/>
+ <path d="M-7-74Q-5-79 2-78" stroke="#a66039" stroke-width="1.5"/>
+ <g id="armL"><path d="M-9-56Q-14-55-15-45L-16-33 -11-32 -5-48" stroke="#632515" stroke-width="1.4" fill="#ee5819"/><path d="M-13-52 -15-40" stroke="#ffae4f" stroke-width="2.5"/><path d="M-16-35 -11-34 -12-28 -16-29Z" fill="#192033"/></g>
+ <g id="armR"><path d="M9-56Q14-55 15-45L16-33 11-32 5-48" stroke="#672111" stroke-width="1.4" fill="#d94717"/><path d="M14-49 15-39" stroke="#ff943b" stroke-width="2.5"/><path d="M16-35 11-34 12-28 16-29Z" fill="#161c2f"/></g>
+ <path d="M0-61Q-13-58-12-51L-10-40 -12-33Q0-29 12-33L10-40 12-51Q13-58 0-61Z" fill="#ff671b" stroke="#922211" stroke-width="1.5"/>
+ <path d="M-11-62Q-8-67 0-65Q10-67 11-62L8-56 0-51 -9-56Z" fill="#fb641d" stroke="#a1350d" stroke-width="1.2"/>
+ <path d="M-11-61Q-4-66 7-63M-5-61 1-59 8-61" stroke="#ffb639" stroke-width="1.6"/>
+ <path d="M-8-54C-8-59 8-59 8-54L10-37Q9-32 0-34Q-9-32-10-37Z" stroke="#070f22" stroke-width="1.5" fill="#1e334e"/>
+ <path d="M-6-54Q0-58 6-54L7-49Q0-46-7-49Z" fill="#314c6b"/><path d="M-6-46Q0-48 6-46V-36H-6Z" fill="#0e1e33" stroke="#435875"/>
+ <path d="M-8-43H8M0-55V-50" stroke="#597390"/><path d="M-1-45H1V-42H-1Z" fill="#ed9849"/>
+</g></svg>

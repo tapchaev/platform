@@ -1,0 +1,43 @@
+vmType: vz
+arch: aarch64
+cpus: 2
+memory: 3GiB
+# Keep the time zone selected by the student on subsequent starts.
+timezone: ""
+disk: 16GiB
+mounts: []
+containerd:
+  system: false
+  user: false
+ssh:
+  loadDotSSHPubKeys: false
+  forwardAgent: false
+user:
+  name: student
+  home: /home/student
+images:
+  - location: "IMAGE_PATH"
+    arch: aarch64
+    digest: "sha256:988fa609ca9078ab9374d7574adb0c86ff108340a1afd24e1131018dcf9fb6c5"
+portForwards:
+  - guestIP: "127.0.0.1"
+    guestPort: 8846
+    hostIP: "127.0.0.1"
+    hostPort: 18046
+  - guestPortRange: [1, 65535]
+    guestIP: "0.0.0.0"
+    guestIPMustBeZero: true
+    ignore: true
+  - guestPortRange: [1, 65535]
+    ignore: true
+provision:
+  - mode: system
+    script: |
+      #!/bin/sh
+      set -eu
+      if [ ! -f /etc/daymayr-mail-lab ]; then
+        hostnamectl set-hostname mail-lab
+        timedatectl set-timezone Etc/UTC
+        printf '\n127.0.0.1 mail.daymayr.test mail-lab\n' >> /etc/hosts
+        touch /etc/daymayr-mail-lab
+      fi

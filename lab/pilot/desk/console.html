@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="link" content="@@NONCE@@">
+<title>SSH · Моя лаборатория</title>
+<link rel="stylesheet" href="/vendor/xterm.css"><link rel="stylesheet" href="/console.css">
+<script defer src="/vendor/xterm.js"></script><script defer src="/vendor/addon-fit.js"></script>
+<script defer src="/common.js"></script><script defer src="/console.js"></script>
+</head>
+<body data-parents="@@PARENTS@@">
+<header><nav aria-label="Сеансы SSH"></nav><button id="manage">Управление ВМ</button></header>
+<section id="shop" hidden></section>
+<div id="status" role="status">Подключаюсь к лаборатории…</div>
+<main id="screens"></main>
+<footer><span id="hint">Команды выполняются на выбранной ВМ.</span><button id="retry" hidden>Подключиться снова</button><button id="disconnect" hidden>Отключиться</button></footer>
+</body></html>

@@ -1,0 +1,232 @@
+// Run against a standalone course build with Playwright and isolated Chrome profiles.
+import {createRequire} from 'node:module'
+import {join} from 'node:path'
+import assert from 'node:assert/strict'
+import {cards} from '../school/review/cards.mjs'
+import {chapters} from '../school/path.mjs'
+const {chromium}=createRequire(import.meta.url)('playwright')
+const [base='http://127.0.0.1:58618/',screens]=process.argv.slice(2)
+const browser=await chromium.launch({channel:'chrome'})
+const errors=[]
+const key='cyborg.linux.path.v1'
+const prefix='cyborg.linux.review.v1.'
+async function open(width=1440){
+  const p=await browser.newPage({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600})
+  p.setDefaultTimeout(10500)
+  p.on('pageerror',e=>errors.push(String(e)))
+  p.on('request',req=>{if(/^https?:/.test(req.url())&&!req.url().startsWith(base))errors.push(req.url())})
+  return p
+}
+async function fit(p){
+  const shape=await p.evaluate(()=>{
+    const card=document.querySelector('.rv-sheet')
+    return [document.documentElement.scrollWidth<=innerWidth,card.scrollHeight<=card.clientHeight+1,
+      card.scrollWidth<=card.clientWidth+1,card.querySelector('img').naturalWidth>0]
+  })
+  assert.ok(shape.every(Boolean),'Viewport, height, width, image '+shape+' at '+p.viewportSize().width)
+}
+const snap=async(p,name)=>{if(screens)await p.screenshot({path:join(screens,name+'.png'),fullPage:true})}
+const stored=p=>p.evaluate(prefix=>Object.keys(localStorage).filter(k=>k.startsWith(prefix)).sort().map(k=>[k,localStorage.getItem(k)]),prefix)
+const profile=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
+const go=async(p,hash)=>{await p.goto(base+'#/'+hash)}
+const show=p=>p.locator('.rv form button').click()
+const rate=(p,value)=>p.locator('[data-rating="'+value+'"]').click()
+try{
+  const p=await open()
+  await p.clock.setFixedTime(new Date(2026,1,1,9,30))
+  await go(p,'')
+  await p.locator('.ed-nav-review').click()
+  await p.waitForSelector('#rv-input')
+  assert.equal(await p.locator('.rv-answer').count(),0)
+  assert.equal(await p.locator('.rv-modes').count(),0)
+  await snap(p,'demo')
+  for(const [i,width] of [1440,320,768].entries()){
+    await p.setViewportSize({width,height:830})
+    await p.locator('.rv-image img').evaluate(img=>img.decode())
+    await fit(p)
+    assert.equal(await p.inputValue('#rv-input'),'')
+    const draft=i===1?'да'.repeat(300):'свой вариант'
+    await p.fill('#rv-input',draft)
+    await p.press('#rv-input','Control+Enter')
+    await p.locator('.rv-answer').waitFor()
+    assert.equal(await p.locator('.rv-draft pre').textContent(),draft)
+    await fit(p)
+    assert.equal(await p.locator('.rv-grades button').count(),2)
+    await rate(p,i===1?'again':'good')
+  }
+  await p.waitForSelector('.rv-summary')
+  await p.getByText('Повторить сложные · 1').click()
+  await p.waitForSelector('#rv-input')
+  assert.match(await p.innerText('#rv-question'),/disabled/)
+  assert.deepEqual(await stored(p),[])
+  assert.deepEqual((await profile(p)).history,[])
+  console.log('Demo, long draft, keyboard reveal, retry and no progress writes')
+  await go(p,'lesson/1')
+  for(const cmd of ['hostname','whoami','pwd','hostname']){
+    await p.fill('#fl-in',cmd)
+    await p.press('#fl-in','Enter')
+  }
+  await p.waitForSelector('.rv-link')
+  const before=await profile(p)
+  assert.equal(before.history.length,1)
+  await p.click('.rv-link')
+  await p.waitForSelector('#rv-input')
+  assert.equal(await p.inputValue('#rv-input'),'')
+  await p.fill('#rv-input','hostname')
+  await show(p)
+  assert.equal(await p.locator('.rv-answer pre').textContent(),'hostname')
+  await p.setViewportSize({width:1024,height:810})
+  await fit(p)
+  await snap(p,'grade')
+  await rate(p,'again')
+  await show(p)
+  await rate(p,'good')
+  await p.waitForSelector('.rv-summary')
+  assert.match(await p.innerText('.rv-summary'),/Следующее повторение/)
+  const scores=await stored(p)
+  assert.equal(scores.length,2)
+  assert.equal(JSON.stringify(scores).includes('hostname'),false)
+  assert.deepEqual(await profile(p),before)
+  await go(p,'review')
+  await p.waitForSelector('.rv-summary')
+  assert.match(await p.innerText('.rv-summary'),/Всё повторено/)
+  assert.match(await p.innerText('.rv-modes button'),/в 09:40/)
+  await p.reload()
+  await p.waitForSelector('.rv-summary')
+  // The intro module restores its own completion timestamp on reload.
+  const restored=await profile(p)
+  assert.deepEqual(restored.history.map(r=>r.id),before.history.map(r=>r.id))
+  assert.equal(restored.history[0].time,await p.evaluate(()=>JSON.parse(localStorage['cyborg.linux.first.v1'])[1].time))
+  await p.click('.rv-modes button')
+  await p.getByRole('link',{name:/Собеседование/}).click()
+  await p.waitForSelector('#rv-input')
+  await show(p)
+  assert.equal(await p.locator('.rv-grades button').count(),2)
+  await rate(p,'again')
+  await p.waitForSelector('.rv-summary')
+  assert.deepEqual(await stored(p),scores)
+  assert.deepEqual(await profile(p),restored)
+  assert.equal((await profile(p)).last,before.last)
+  await go(p,'')
+  await p.waitForSelector('.co-today')
+  assert.match(await p.innerText('.co-today'),/Следующее повторение/)
+  await p.close()
+  console.log('Real lesson unlock, XP and bookmark isolation, next date and interview mode')
+  const menu=await open(1280)
+  await menu.addInitScript(key=>{
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({history:[1,35].map(id=>({id,time:Date.now()}))}))
+  },key)
+  await go(menu,'review')
+  await menu.waitForSelector('#rv-input')
+  const modes=menu.getByRole('navigation',{name:'Режимы повторения'})
+  const trigger=modes.getByRole('button')
+  await trigger.waitFor()
+  assert.match(await trigger.innerText(),/Повторить сегодня\s*4 карточки/)
+  await snap(menu,'today')
+  await trigger.press('Enter')
+  assert.equal(await trigger.getAttribute('aria-expanded'),'true')
+  assert.equal(await modes.locator('a[aria-current="page"]').count(),1)
+  assert.match(await modes.innerText(),/Все темы\s*4 карточки/)
+  assert.match(await modes.innerText(),/Собеседование\s*2 из 4 карточек/)
+  assert.match(await menu.locator('.co-tabs').innerText(),/LPIC-1\s*· после урока 7/)
+  assert.match(await modes.innerText(),/Демо\s*3 примера/)
+  for(const width of [1280,768,390,320]){
+    await menu.setViewportSize({width,height:840})
+    await fit(menu)
+    assert.ok(await modes.evaluate(n=>[...n.querySelectorAll('button,a')].every(el=>{
+      const r=el.getBoundingClientRect()
+      return r.left>=0&&r.right<=innerWidth+1&&r.height>=44&&el.scrollWidth<=el.clientWidth+1
+    })))
+    if(width===1280||width===390)await snap(menu,'modes-'+width)
+  }
+  await menu.setViewportSize({width:1440,height:910})
+  await menu.evaluate(()=>{document.documentElement.style.zoom='2'})
+  await fit(menu)
+  await menu.evaluate(()=>{document.documentElement.style.zoom=''})
+  await menu.keyboard.press('Tab')
+  await menu.keyboard.press('ArrowDown')
+  assert.match(await menu.locator(':focus').innerText(),/Все темы/)
+  await menu.keyboard.press('Escape')
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+  assert.equal(await trigger.evaluate(n=>document.activeElement===n),true)
+  await trigger.press('Space')
+  await menu.click('.co-heading h1')
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false')
+  await menu.setViewportSize({width:1024,height:830})
+  for(const label of ['3 карточки','2 карточки','1 карточка','Всё повторено']){
+    await show(menu)
+    await rate(menu,'good')
+    assert.ok((await trigger.innerText()).includes(label),label)
+  }
+  await menu.waitForSelector('.rv-summary')
+  await snap(menu,'complete')
+  await trigger.click()
+  await modes.getByRole('link',{name:/Все темы/}).click()
+  await menu.waitForSelector('#rv-input')
+  assert.match(await trigger.innerText(),/Все темы\s*4 карточки/)
+  assert.equal((await stored(menu)).length,4)
+  await menu.close()
+  console.log('Daily count, free modes, labels, keyboard, touch sizes and empty queue OK')
+  const phone=await open(390)
+  const ids=chapters.flatMap(c=>c.ids)
+  await phone.addInitScript(({key,ids})=>{
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({history:ids.map(id=>({id,time:Date.now()}))}))
+  },{key,ids})
+  await go(phone,'review')
+  await phone.waitForSelector('#rv-input')
+  assert.equal(await phone.locator('.rv progress').getAttribute('max'),'5')
+  await snap(phone,'phone')
+  for(let i=0;i<5;i++){
+    await show(phone)
+    await fit(phone)
+    await rate(phone,'hard')
+  }
+  await phone.waitForSelector('.rv-summary')
+  assert.match(await phone.innerText('.rv-summary'),/ещё 59/)
+  await phone.locator('.rv-summary button.sp-cta').click()
+  await phone.waitForSelector('#rv-input')
+  assert.equal(await phone.innerText('#rv-question'),cards[5].question)
+  await phone.click('.rv-modes button')
+  await phone.getByRole('link',{name:/Все темы/}).click()
+  await phone.locator('.rv progress[max="64"]').waitFor()
+  await phone.setViewportSize({width:320,height:680})
+  await phone.tap('.rv-modes button')
+  assert.ok(await phone.locator('.rv-mode-name').evaluateAll(nodes=>nodes.every(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1)))
+  await phone.tap('.rv-modes button')
+  for(const card of cards){
+    await phone.locator('#rv-input').waitFor()
+    assert.equal(await phone.innerText('#rv-question'),card.question)
+    assert.equal(await phone.locator('.rv-foot a').getAttribute('href'),'#/lesson/'+card.lesson)
+    assert.equal(await phone.locator('.rv-answer').count(),0)
+    await phone.locator('.rv-image img').evaluate(img=>img.decode())
+    await fit(phone)
+    await show(phone)
+    await fit(phone)
+    assert.ok((await phone.textContent('.rv-answer')).includes(card.answer))
+    await rate(phone,'good')
+  }
+  await phone.waitForSelector('.rv-summary')
+  assert.equal((await stored(phone)).length,5)
+  await phone.close()
+  console.log('Five-card rounds, all 64 questions and reveals, 320px layout and source links')
+  const blocked=await open(375)
+  await blocked.addInitScript(prefix=>{
+    const write=Storage.prototype.setItem
+    Storage.prototype.setItem=function(k,v){
+      if(k.startsWith(prefix))throw Error('quota')
+      return write.call(this,k,v)
+    }
+  },prefix)
+  await go(blocked,'lesson/1')
+  for(const cmd of ['hostname','whoami','pwd','hostname']){
+    await blocked.fill('#fl-in',cmd)
+    await blocked.press('#fl-in','Enter')
+  }
+  await blocked.click('.rv-link')
+  await show(blocked)
+  await rate(blocked,'hard')
+  await blocked.waitForSelector('.rv [role=alert]')
+  assert.deepEqual(await stored(blocked),[])
+  assert.deepEqual(errors,[])
+  console.log('Storage failure fallback, no page errors or external requests')
+}finally{await browser.close()}
