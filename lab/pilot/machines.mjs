@@ -32,7 +32,7 @@ export const company=[
  {id:'final-01',role:'Магазин',checks:{nginx:'Nginx',php:'PHP-FPM',maria:'MariaDB'},url:'https://127.0.0.1:48449/',link:'Открыть магазин',
   guide:'Собери магазин по заданию 49. Внутри final-01 оставь daymayr.test на 127.0.0.1. Для остальных узлов адрес магазина — 192.168.56.49.'},
  {id:'net-01',role:'DNS, Samba и почта',checks:{dns:'DNS',smb:'Samba',mail:'Stalwart',webmail:'Roundcube'},url:'http://127.0.0.1:48446/',link:'Открыть почту',
-  guide:'На одном диске повтори настройку BIND и Samba из уроков 20 и 25. Добавь зону daymayr.test с адресом 192.168.56.49, а mail.daymayr.test направь на 192.168.56.53. По практикуму почты настрой Stalwart и Roundcube на этом же сервере. Сохрани имя net-01 и локальный порт 8846.'},
+  guide:'Проверь, что BIND и Samba из уроков 20 и 25 работают на этой ВМ. Добавь зону daymayr.test с адресом 192.168.56.49, а mail.daymayr.test направь на 192.168.56.53. На net-01 пройди установку Stalwart и Roundcube по уроку 46. Пропусти смену имени через hostnamectl. Оставь имя net-01 и порт 8846.'},
  {id:'pbx-01',role:'Телефония',checks:{pbx:'Asterisk и FreePBX',numbers:'Номера 201–203'},url:'http://127.0.0.1:48045/',link:'Открыть FreePBX',
   guide:'Используй станцию из урока 45. Дождись загрузки вложенной Debian. Проверь внутренние номера в FreePBX.'},
  {id:'monitor-01',role:'Мониторинг',checks:{zabbix:'Zabbix Server',panel:'Веб-интерфейс'},url:'http://127.0.0.1:48047/zabbix/',link:'Открыть Zabbix',

@@ -1,3 +1,5 @@
+import http from 'node:http'
+import https from 'node:https'
 import {createServer} from 'node:net'
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
@@ -94,4 +96,28 @@ export function workstation(connect=openStream,local=ports){
   }
  }
  return {open,close,active:()=>listeners.length===services.length}
+}
+
+// The student explicitly triggers one visit from the host. No cookies, response
+// body or redirect target is forwarded. Only the local shop uses a training cert.
+function pageStatus(url){
+ return new Promise((resolve,reject)=>{
+  const shop=url==='https://127.0.0.1:48449/'
+  if(!shop&&!url.startsWith('http://127.0.0.1:'))return reject(Error('Invalid endpoint'))
+  const transport=shop?https:http
+  const options={agent:false,signal:AbortSignal.timeout(7000)}
+  if(shop)Object.assign(options,{servername:'daymayr.test',rejectUnauthorized:false})
+  transport.get(url,options,res=>{
+   resolve(res.statusCode)
+   res.destroy()
+  }).once('error',reject)
+ })
+}
+export async function probePages(inventory,connected,request=pageStatus){
+ const result={}
+ await Promise.all(company.map(async ({id,url})=>{
+  if(!inventory.find(m=>m.id===id)?.ready||id==='net-01'&&!connected)return
+  try{result[id]=await request(url)}catch{result[id]=0}
+ }))
+ return result
 }

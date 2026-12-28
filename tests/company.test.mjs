@@ -66,3 +66,28 @@ test('Readiness alone never proves that services work',async()=>{
  assert.equal(result['pbx-01'],null)
  assert.equal(result['monitor-01'],undefined)
 })
+
+test('The workstation makes only explicit, fixed requests and reports actual HTTP errors',async()=>{
+ const {probePages}=await import('../lab/pilot/company.mjs')
+ const calls=[]
+ const request=async url=>{
+  calls.push(url)
+  if(url.includes('48045'))throw Error('offline')
+  return url.includes('48047')?302:200
+ }
+ const result=await probePages(inventory(ids),false,request)
+ assert.deepEqual(result,{'final-01':200,'monitor-01':302,'pbx-01':0})
+ assert.deepEqual(calls,['https://127.0.0.1:48449/','http://127.0.0.1:48045/','http://127.0.0.1:48047/zabbix/'])
+ assert.deepEqual(await probePages(inventory(['net-01']),true,request),{'net-01':200})
+ assert.equal(calls.at(-1),'http://127.0.0.1:48446/')
+})
+test('Partially opened workstation is rolled back on a port conflict',async t=>{
+ const {createServer}=await import('node:net')
+ const other=createServer().listen(0,'127.0.0.1')
+ t.after(()=>other.close())
+ await once(other,'listening')
+ const local=workstation(undefined,[0,other.address().port,0])
+ t.after(()=>local.close())
+ await assert.rejects(local.open(),/уже занят/)
+ assert.equal(local.active(),false)
+})

@@ -121,7 +121,7 @@ function draw(){
  const banner=message?`<div role="status" class="notice">${esc(message)} ${b(error?'retry':'dismiss',error?'Повторить':'×','',data?.busy?'disabled':'aria-label="Закрыть сообщение"')}</div>`:''
  if(!data){if(error)root.innerHTML=banner;return}
  const html=`<div class="heading"><h1>Моя лаборатория</h1><div class="capacity">
- <span>${ico('vm',19)} ${data.version?'VirtualBox · локально':'VirtualBox не найден'}</span><b>Запущено ВМ · ${running().length} · ${running().reduce((sum,m)=>sum+m.ram,0)} ГиБ</b></div></div>
+ <span>${ico('vm',19)} ${data.version?'VirtualBox · локально':'VirtualBox не найден'}</span><b>ВМ в работе · ${running().length} · ${running().reduce((sum,m)=>sum+m.ram,0)} ГиБ</b></div></div>
  ${banner}<div class="desk"><div class="left">${hero()}${machines()}</div>${inspector()}</div>`
  if(rendered===html)return
  const focus=document.activeElement,act=focus?.dataset.do
@@ -196,7 +196,7 @@ root.addEventListener('click',e=>{
  if(action==='single'||action==='project')lesson(49,action==='project')
  if(action==='project-stop')panel=action
  if(action==='project-stop-confirm')return submit('project-stop')
- if(['project-start','project-check','connect-host','disconnect-host'].includes(action))return submit(action)
+ if(['project-start','project-check','project-pages','connect-host','disconnect-host'].includes(action))return submit(action)
  if(action==='lesson')return channel(action,{n})
  if(action==='open')return channel('terminal',{n:taskFor(selected).n,id:selected})
  if(action==='first')lesson(3)

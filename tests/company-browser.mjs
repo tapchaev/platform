@@ -10,7 +10,7 @@ const course='http://127.0.0.1:'+(staging?58718:58618)
 const agent='http://127.0.0.1:'+(staging?58717:58715)
 const browser=await chromium.launch({channel:'chrome'})
 const errors=[],requests=[]
-let running=false,connected=false,notice=null,report=null
+let running=false,connected=false,notice=null,report=null,pages=null
 try{
  const page=await browser.newPage({viewport:{width:1440,height:960}})
  page.setDefaultTimeout(7500)
@@ -25,6 +25,7 @@ try{
     if(body.action==='project-stop')running=false
     if(body.action==='connect-host')connected=true
     if(body.action==='disconnect-host')connected=false
+    if(body.action==='project-pages')pages={time:Date.now(),results:{'final-01':200,'net-01':502,'monitor-01':0,'pbx-01':302}}
     if(body.action==='project-check')report={time:Date.now(),results:{'final-01':['nginx','php','maria'],'net-01':['dns','smb'],'monitor-01':null,'pbx-01':['pbx']}}
     notice={...body,ok:true,serial:requests.length,text:'Готово'}
     return r.fulfill({status:202,json:{serial:notice.serial}})
@@ -41,7 +42,7 @@ try{
    vm.state=vm.ready?'running':'poweroff'
   }
   Object.assign(data,{notice,version:'7',busy:null})
-  Object.assign(data.project,{workstation:connected,report,launch:{ram:12,limit:4,reason:''},blocked:{},switchLessons:[]})
+  Object.assign(data.project,{workstation:connected,report,pages,launch:{ram:12,limit:4,reason:''},blocked:{},switchLessons:[]})
   return r.fulfill({json:data})
  })
  const f=page.frameLocator('iframe.vm-cabinet')
@@ -61,6 +62,9 @@ try{
  await button('connect-host').click()
  await f.locator('.host-commands').waitFor()
  assert.equal(await f.locator('.endpoint-list a').count(),4)
+ await button('project-pages').click()
+ await f.locator('.endpoint-list small').nth(3).waitFor()
+ assert.deepEqual(await f.locator('.endpoint-list small').allTextContents(),['HTTP 200','HTTP 502','HTTP 302','Нет ответа'])
  await button('project-check').click()
  await f.locator('.service-time').waitFor()
  assert.ok(await f.getByText('× Stalwart',{exact:true}).isVisible())
@@ -74,7 +78,7 @@ try{
  await page.setViewportSize({width:1440,height:960})
  await button('project-stop').click()
  await button('cancel').first().click()
- assert.deepEqual(requests,['project-start','connect-host','project-check'].map(action=>({n:49,action})))
+ assert.deepEqual(requests,['project-start','connect-host','project-pages','project-check'].map(action=>({n:49,action})))
  await button('open').click()
  const term=page.frameLocator('iframe.vm-console')
  await term.locator('nav button').first().waitFor()
@@ -83,7 +87,7 @@ try{
  assert.equal(await term.locator('nav button[aria-pressed=true]').innerText(),'net-01')
  await term.locator('nav button').last().click()
  await term.locator('#retry').waitFor()
- assert.deepEqual(requests.slice(3),[{n:49,id:'net-01'},{n:49,id:'monitor-01'}])
+ assert.deepEqual(requests.slice(4),[{n:49,id:'net-01'},{n:49,id:'monitor-01'}])
  await snap('console')
  assert.deepEqual(errors,[])
  console.log('DAYMAYR desktop, host links, controls, status and terminal tabs OK')

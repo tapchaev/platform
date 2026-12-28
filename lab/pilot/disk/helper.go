@@ -178,7 +178,7 @@ func shell(session *ssh.Session, cols, rows int) error {
 }
 
 // One local workstation stream through the pinned course SSH connection.
-func workstation(conn *ssh.Client, dest string) error {
+func workstation(conn *ssh.Client, dest string, input io.Reader, output io.Writer) error {
 	switch dest {
 	case "192.168.56.53:53", "192.168.56.53:445", "127.0.0.1:8846":
 	default:
@@ -189,8 +189,15 @@ func workstation(conn *ssh.Client, dest string) error {
 		return err
 	}
 	defer remote.Close()
-	go func() { _, _ = io.Copy(remote, os.Stdin); remote.Close() }()
-	_, err = io.Copy(os.Stdout, remote)
+	go func() {
+		_, _ = io.Copy(remote, input)
+		if half, ok := remote.(interface{ CloseWrite() error }); ok {
+			half.CloseWrite()
+		} else {
+			remote.Close()
+		}
+	}()
+	_, err = io.Copy(output, remote)
 	return err
 }
 func remote(args []string) (error, bool) {
@@ -200,7 +207,7 @@ func remote(args []string) (error, bool) {
 	}
 	defer conn.Close()
 	if args[0] == "workstation" {
-		return workstation(conn, args[3]), false
+		return workstation(conn, args[3], os.Stdin, os.Stdout), false
 	}
 	session, err := conn.NewSession()
 	if err != nil {

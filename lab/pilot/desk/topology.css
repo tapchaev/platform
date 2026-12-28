@@ -98,3 +98,11 @@ html,body{background:#141518}
  & .service-list .bad{color:#ffb6a2}
  @container (max-width:980px){ & .inv-heading{flex-wrap:wrap} }
 }
+
+#co-laboratory{
+ & .capacity b{padding:5px 10px}
+ & .endpoint-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:12px 0}
+ & .endpoint-list a{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:14px;text-decoration:none}
+ & .endpoint-list a:hover{color:var(--ink)}
+ & .endpoint-list a small{font:13px/1.45 ui-monospace,Menlo,monospace}
+}
