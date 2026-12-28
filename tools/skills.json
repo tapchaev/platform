@@ -1,0 +1,87 @@
+[
+  {
+    "repo": "addyosmani/agent-skills",
+    "revision": "702dac3bb2282d8c88c003acb15070e21331cd08",
+    "folders": {
+      "accessibility-engineering": "skills/accessibility-engineering",
+      "api-and-interface-design": "skills/api-and-interface-design",
+      "browser-testing-with-devtools": "skills/browser-testing-with-devtools",
+      "ci-cd-and-automation": "skills/ci-cd-and-automation",
+      "code-review-and-quality": "skills/code-review-and-quality",
+      "code-simplification": "skills/code-simplification",
+      "constraint-driven-development": "skills/constraint-driven-development",
+      "context-engineering": "skills/context-engineering",
+      "debugging-and-error-recovery": "skills/debugging-and-error-recovery",
+      "deprecation-and-migration": "skills/deprecation-and-migration",
+      "documentation-and-adrs": "skills/documentation-and-adrs",
+      "doubt-driven-development": "skills/doubt-driven-development",
+      "frontend-ui-engineering": "skills/frontend-ui-engineering",
+      "git-workflow-and-versioning": "skills/git-workflow-and-versioning",
+      "idea-refine": "skills/idea-refine",
+      "incremental-implementation": "skills/incremental-implementation",
+      "interview-me": "skills/interview-me",
+      "observability-and-instrumentation": "skills/observability-and-instrumentation",
+      "performance-optimization": "skills/performance-optimization",
+      "planning-and-task-breakdown": "skills/planning-and-task-breakdown",
+      "security-and-hardening": "skills/security-and-hardening",
+      "shipping-and-launch": "skills/shipping-and-launch",
+      "source-driven-development": "skills/source-driven-development",
+      "spec-driven-development": "skills/spec-driven-development",
+      "test-driven-development": "skills/test-driven-development",
+      "using-agent-skills": "skills/using-agent-skills"
+    },
+    "sha256": "298ed8ee6afe173edcd531564dfe1c9c9a08008ea25762be4afecb137a083ff9"
+  },
+  {
+    "repo": "DietrichGebert/ponytail",
+    "revision": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+    "folders": {
+      "ponytail": "skills/ponytail",
+      "ponytail-audit": "skills/ponytail-audit",
+      "ponytail-debt": "skills/ponytail-debt",
+      "ponytail-gain": "skills/ponytail-gain",
+      "ponytail-help": "skills/ponytail-help",
+      "ponytail-review": "skills/ponytail-review",
+      "ponytail-task-to-pr": "skills/ponytail-task-to-pr"
+    },
+    "sha256": "88aa19cd940d831366cd1af8ebdb379b43ca319da7f73150dd473e7df55a52ac"
+  },
+  {
+    "repo": "vercel-labs/agent-skills",
+    "revision": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+    "folders": {
+      "deploy-to-vercel": "skills/deploy-to-vercel",
+      "vercel-cli-with-tokens": "skills/vercel-cli-with-tokens",
+      "vercel-composition-patterns": "skills/composition-patterns",
+      "vercel-optimize": "skills/vercel-optimize",
+      "vercel-react-best-practices": "skills/react-best-practices",
+      "vercel-react-native-skills": "skills/react-native-skills",
+      "vercel-react-view-transitions": "skills/react-view-transitions",
+      "web-design-guidelines": "skills/web-design-guidelines",
+      "writing-guidelines": "skills/writing-guidelines"
+    },
+    "sha256": "5b6020a6c88cd3744dfada92d9e1bb3897e86b2c170ae470b018b2ff039d9c95"
+  },
+  {
+    "repo": "Graphify-Labs/graphify",
+    "revision": "1ecd1cd3829bd02332ef0f11e3ea66ded9602560",
+    "folders": {
+      "graphify": "graphify/skills/codex"
+    },
+    "sha256": "5194ef9aa745e19e000b5a4f4db115f00a2ccc5cd269d65fe1ba956d9d4ea594"
+  },
+  {
+    "repo": "pbakaus/impeccable",
+    "revision": "4216d6b1d942f86182a098b63badabaff4019138",
+    "folders": {
+      "impeccable": ".agents/skills/impeccable"
+    },
+    "sha256": "b1a5e670b30a3e113a18f956d4ecb6bfadb17d4b8b7c6d47259c1609c58ce519"
+  },
+  {
+    "folders": {
+      "open-ui": "skills/open-ui",
+      "be-ambitious": "skills/be-ambitious"
+    }
+  }
+]
