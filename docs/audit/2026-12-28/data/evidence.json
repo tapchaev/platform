@@ -1,0 +1,796 @@
+{
+  "revision": "8ed2a14bb9c2127dcace135fdfb5a22d80a427cd",
+  "node": "v26.15.1",
+  "platform": "darwin arm64",
+  "source": "Только код. Обработчики в памяти, подставленные ответы и временные файлы. Реальных ВМ, браузера и сети нет.",
+  "totals": {
+    "chapters": 15,
+    "lessons": 49,
+    "machines": 22,
+    "companyServers": 4,
+    "work": 47,
+    "formats": {
+      "train": 22,
+      "exam": 12,
+      "project": 13
+    },
+    "checks": 247,
+    "perFormat": {
+      "train": 99,
+      "exam": 60,
+      "project": 88
+    },
+    "topics": 144,
+    "questions": 13,
+    "lessonsWithHomeworkQuestions": 12,
+    "recall": 29,
+    "exact": 18,
+    "dialogueTurns": 5954,
+    "studentTurns": 2751,
+    "referenceBlocks": 335,
+    "rawCommandBlocks": 334,
+    "exactAnswerInDialogue": 31,
+    "canonicalCommands": 47,
+    "negativeInputs": 141,
+    "scoredByUser": 47,
+    "cardMutations": 247,
+    "generatedLessonFiles": 49,
+    "scriptFiles": 55,
+    "ignoredControlCases": 141
+  },
+  "review": {
+    "baseCards": 64,
+    "commands": 49,
+    "nonCommand": 15,
+    "labCards": 47,
+    "baseQuestions": 47,
+    "lessonsWithEarlyQuestions": 24,
+    "extraQuestions": 78,
+    "allQuestions": 125,
+    "input": 8,
+    "choice": 117,
+    "seenCorrectAfterRetry": 125
+  },
+  "examStats": [
+    {
+      "exam": "101",
+      "count": 65
+    },
+    {
+      "exam": "102",
+      "count": 60
+    }
+  ],
+  "restricted": {
+    "statements": 144,
+    "topicsWithOneCriterion": 73,
+    "topicsWithMoreThanOne": 71,
+    "criteriaSharingTopics": 174
+  },
+  "route": {
+    "guidedLessons": 49,
+    "practicePassed": 22,
+    "examsPassed": 0,
+    "projectsPassed": 0,
+    "LPIC": 125,
+    "shopWithTickets": 15,
+    "shopWithoutTickets": 9
+  },
+  "directPractice": {
+    "lessons": 49,
+    "guidedHistory": 2,
+    "completedAssignments": 47,
+    "optionalRestoreMarked": false,
+    "paceText": "На незавершённые задания по плану отведено 15 мин. При твоём темпе это около 1 нед."
+  },
+  "projectUsers": [
+    [
+      21,
+      "john_coffee"
+    ],
+    [
+      25,
+      "Бухгалтер"
+    ],
+    [
+      28,
+      "saad_store"
+    ],
+    [
+      29,
+      "istore"
+    ],
+    [
+      39,
+      "saad_store"
+    ],
+    [
+      41,
+      "saad_store"
+    ],
+    [
+      43,
+      "Команда сайта"
+    ],
+    [
+      44,
+      "john_coffee"
+    ],
+    [
+      45,
+      "istore"
+    ],
+    [
+      46,
+      "Амина"
+    ],
+    [
+      47,
+      "saad_store"
+    ],
+    [
+      48,
+      "Второй кадр"
+    ],
+    [
+      49,
+      "Амина"
+    ]
+  ],
+  "allClients": {
+    "saad_store": [
+      6,
+      20,
+      26,
+      28,
+      30,
+      39,
+      41,
+      47
+    ],
+    "john_coffee": [
+      21,
+      44
+    ],
+    "Бухгалтер": [
+      25
+    ],
+    "istore": [
+      13,
+      22,
+      24,
+      29,
+      34,
+      45
+    ],
+    "Амина": [
+      10,
+      12,
+      14,
+      18,
+      23,
+      27,
+      31,
+      33,
+      40,
+      46,
+      49
+    ],
+    "Первый кадр": [
+      15
+    ],
+    "Напарник": [
+      7,
+      35,
+      36,
+      37,
+      38
+    ],
+    "Второй кадр": [
+      11,
+      48
+    ],
+    "Команда сайта": [
+      43
+    ],
+    "Клиент": [
+      16,
+      17
+    ],
+    "Разработчик": [
+      8,
+      32
+    ],
+    "Коллега": [
+      42
+    ],
+    "Отдел кадров": [
+      9
+    ],
+    "Аналитик": [
+      19
+    ]
+  },
+  "routeCompare": {
+    "overview": 49,
+    "overlay": "2 из 49 уроков",
+    "overlayResume": "К уроку 03",
+    "coldLanding": 2,
+    "coldResume": "#/lesson/3",
+    "readyResume": "#/courses",
+    "mapListenerInLanding": false,
+    "mapListenerInBundle": true
+  },
+  "assistance": {
+    "exactOnly": [
+      11,
+      13,
+      27,
+      30,
+      34,
+      38,
+      39,
+      45
+    ],
+    "projectWork": [
+      {
+        "n": 21,
+        "directBlocks": 4,
+        "delayedAnswers": 1,
+        "sender": "john_coffee",
+        "where": "Ubuntu 24.04 · `blog-01` · на своём компьютере `http://127.0.0.1:48021`"
+      },
+      {
+        "n": 25,
+        "directBlocks": 5,
+        "delayedAnswers": 0,
+        "sender": "Бухгалтер",
+        "where": "Папки на `net-01` · `/srv/samba`  ·  Проверка на `client-01`"
+      },
+      {
+        "n": 28,
+        "directBlocks": 4,
+        "delayedAnswers": 0,
+        "sender": "saad_store",
+        "where": "Скрипт на `mysql-01` · `/home/student/backup.sh`"
+      },
+      {
+        "n": 29,
+        "directBlocks": 9,
+        "delayedAnswers": 1,
+        "sender": "istore",
+        "where": "Скрипты `/home/student/istore` · отчёт `/tmp/my_report.txt`"
+      },
+      {
+        "n": 39,
+        "directBlocks": 1,
+        "delayedAnswers": 0,
+        "sender": "saad_store",
+        "where": "`raid-01` · два дополнительных диска по 2 ГиБ · `/srv/backup`"
+      },
+      {
+        "n": 41,
+        "directBlocks": 23,
+        "delayedAnswers": 1,
+        "sender": "saad_store",
+        "where": "Только `volume-01` · `/mnt/storage1` и `/mnt/lvm_data`"
+      },
+      {
+        "n": 43,
+        "directBlocks": 1,
+        "delayedAnswers": 0,
+        "sender": "Команда сайта",
+        "where": "`app-server` · `10.10.10.2`  /  `db-server` · `10.10.10.3`"
+      },
+      {
+        "n": 44,
+        "directBlocks": 13,
+        "delayedAnswers": 2,
+        "sender": "john_coffee",
+        "where": "АТС на `voice-01` · два софтфона на своём компьютере"
+      },
+      {
+        "n": 45,
+        "directBlocks": 0,
+        "delayedAnswers": 0,
+        "sender": "istore",
+        "where": "Веб-панель FreePBX 17 · Debian 12 amd64 внутри `pbx-01`"
+      },
+      {
+        "n": 46,
+        "directBlocks": 8,
+        "delayedAnswers": 0,
+        "sender": "Амина",
+        "where": "Папка на `mail-01` · `/home/student/audit`"
+      },
+      {
+        "n": 47,
+        "directBlocks": 0,
+        "delayedAnswers": 0,
+        "sender": "saad_store",
+        "where": "Zabbix `monitor-01` · `192.168.56.30`  /  База `db-01` · `192.168.56.40`"
+      },
+      {
+        "n": 48,
+        "directBlocks": 4,
+        "delayedAnswers": 0,
+        "sender": "Второй кадр",
+        "where": "Обработчик `web-01` · `192.168.56.10`  /  Zabbix `monitor-01`"
+      },
+      {
+        "n": 49,
+        "directBlocks": 24,
+        "delayedAnswers": 1,
+        "sender": "Амина",
+        "where": "Учебный сервер `final-01` · сайт `/var/www/daymayr` · `daymayr.test`"
+      }
+    ],
+    "projectQuestions": 6,
+    "projectWithNoHiddenAnswer": [
+      25,
+      28,
+      39,
+      43,
+      45,
+      46,
+      47,
+      48
+    ],
+    "projectWithNoCopyBlock": [
+      45,
+      47
+    ]
+  },
+  "monitor": {
+    "mixedItemsTotal": 9,
+    "experimentFailed": [
+      "maria",
+      "fresh"
+    ],
+    "experimentCard": "Как проверить доступность MariaDB внутри db-01?"
+  },
+  "copyFeedback": [
+    {
+      "method": "symlinkSync",
+      "cmpExit": "0"
+    },
+    {
+      "method": "linkSync",
+      "cmpExit": "0"
+    }
+  ],
+  "postRestart": [
+    {
+      "n": 36,
+      "initial": "4/4",
+      "restart": "3/4",
+      "receipt": null,
+      "retained": "4/4",
+      "card": false,
+      "recoveryReported": true,
+      "serverObserved": [
+        "boot-A",
+        "boot-B"
+      ],
+      "unchangedBootRejected": true
+    },
+    {
+      "n": 38,
+      "initial": "4/4",
+      "restart": "3/4",
+      "receipt": null,
+      "retained": "4/4",
+      "card": false,
+      "recoveryReported": true,
+      "serverObserved": [
+        "boot-A",
+        "boot-B"
+      ],
+      "unchangedBootRejected": true
+    },
+    {
+      "n": 39,
+      "initial": "5/5",
+      "restart": "4/5",
+      "receipt": null,
+      "retained": "5/5",
+      "card": false,
+      "recoveryReported": true,
+      "serverObserved": [
+        "boot-A",
+        "boot-B"
+      ],
+      "unchangedBootRejected": true
+    },
+    {
+      "n": 49,
+      "initial": "9/9",
+      "restart": "8/9",
+      "receipt": null,
+      "retained": "9/9",
+      "card": false,
+      "recoveryReported": true,
+      "serverObserved": [
+        "boot-A",
+        "boot-B"
+      ],
+      "unchangedBootRejected": true
+    }
+  ],
+  "introTrace": [
+    {
+      "n": 19,
+      "term": "grep -c",
+      "inTalkThroughN": []
+    },
+    {
+      "n": 22,
+      "term": "ip route",
+      "inTalkThroughN": []
+    },
+    {
+      "n": 22,
+      "term": "traceroute",
+      "inTalkThroughN": []
+    },
+    {
+      "n": 22,
+      "term": "ss -",
+      "inTalkThroughN": []
+    },
+    {
+      "n": 24,
+      "term": "ssh-keygen",
+      "inTalkThroughN": []
+    },
+    {
+      "n": 24,
+      "term": "Fail2ban",
+      "inTalkThroughN": []
+    },
+    {
+      "n": 33,
+      "term": "oneshot",
+      "inTalkThroughN": []
+    },
+    {
+      "n": 33,
+      "term": "ps aux --sort",
+      "inTalkThroughN": []
+    },
+    {
+      "n": 33,
+      "term": "crontab",
+      "inTalkThroughN": [
+        27,
+        28,
+        31
+      ]
+    },
+    {
+      "n": 41,
+      "term": "lvs / lvcreate",
+      "inTalkThroughN": [
+        40
+      ]
+    }
+  ],
+  "simulator": [
+    {
+      "n": 19,
+      "cmd": "grep ./-c ERROR data/raw/events.log",
+      "ok": true
+    },
+    {
+      "n": 20,
+      "cmd": "nslookup git.office.local",
+      "ok": true
+    },
+    {
+      "n": 20,
+      "cmd": "dig +short git.office.local",
+      "ok": true
+    },
+    {
+      "n": 20,
+      "cmd": "dig @10.0.1.10 git.office.local +short",
+      "ok": false
+    },
+    {
+      "n": 49,
+      "cmd": "curl ./-I http://daymayr.test",
+      "ok": true
+    },
+    {
+      "n": 49,
+      "cmd": "curl --head http://daymayr.test/",
+      "ok": true
+    }
+  ],
+  "cardsExamples": [
+    {
+      "n": 4,
+      "key": "copy",
+      "criterion": "Предпросмотр совпадает с photo1.jpg и является отдельным файлом",
+      "question": "Как узнать, совпадает ли копия фотографии с оригиналом побайтно?",
+      "answer": "cd ~/project_catalog && cmp images/photo1.jpg catalog/preview.jpg\nКод возврата 0 означает совпадение."
+    },
+    {
+      "n": 12,
+      "key": "files",
+      "criterion": "Созданы четыре файла проверки ролей",
+      "question": "Как проверить, что маска прав сотрудника применяется в новом сеансе?",
+      "answer": "Войди под его учётной записью, проверь umask, создай новый файл и посмотри его права через ls -l."
+    },
+    {
+      "n": 15,
+      "key": "report",
+      "criterion": "В отчёте есть служба, автозапуск и данные о ресурсах",
+      "question": "Как подтвердить в отчёте, что служба отвечает по HTTP?",
+      "answer": "Выполни curl -I по адресу и порту задания. Запиши код HTTP вместе с состоянием службы и автозапуска."
+    },
+    {
+      "n": 19,
+      "key": "structure",
+      "criterion": "Созданы дерево, файл конфигурации и заглушки",
+      "question": "Как проверить, что файлы с метриками попали в копию без изменений?",
+      "answer": "Сравни файлы через cmp или два дерева каталогов через diff -qr. Сверь также число строк в источнике через wc -l."
+    },
+    {
+      "n": 27,
+      "key": "site",
+      "criterion": "Есть три файла блога",
+      "question": "Почему скрипт резервного копирования может работать вручную и не находить файлы из cron?",
+      "answer": "У задания cron могут отличаться рабочий каталог и PATH. Проверь абсолютные пути, права и окружение."
+    },
+    {
+      "n": 27,
+      "key": "script",
+      "criterion": "Скрипт прошёл bash -n и содержит путь к блогу",
+      "question": "Почему скрипт резервного копирования может работать вручную и не находить файлы из cron?",
+      "answer": "У задания cron могут отличаться рабочий каталог и PATH. Проверь абсолютные пути, права и окружение."
+    },
+    {
+      "n": 36,
+      "key": "auto",
+      "criterion": "Автоматическое монтирование включено",
+      "question": "Как проверить постоянное монтирование по UUID до перезагрузки?",
+      "answer": "Сверь UUID из blkid с записью в /etc/fstab. Проверь файл через findmnt --verify и убедись, что нет опции noauto."
+    },
+    {
+      "n": 47,
+      "key": "maria",
+      "criterion": "MariaDB на db-01 отвечает на SELECT 1",
+      "question": "Как проверить доступность MariaDB внутри db-01?",
+      "answer": "systemctl is-active mariadb\nsudo mariadb-admin ping"
+    }
+  ],
+  "fixtures": [
+    {
+      "n": 4,
+      "label": "Контроль, настоящая копия",
+      "method": "Неизменённый check4.sh, локальные файлы",
+      "passed": [
+        "assets",
+        "photos",
+        "html",
+        "copy",
+        "moved"
+      ],
+      "total": 5
+    },
+    {
+      "n": 4,
+      "label": "Символическая ссылка",
+      "method": "Неизменённый check4.sh, локальные файлы",
+      "passed": [
+        "assets",
+        "photos",
+        "html",
+        "moved"
+      ],
+      "total": 5
+    },
+    {
+      "n": 4,
+      "label": "Жёсткая ссылка",
+      "method": "Неизменённый check4.sh, локальные файлы",
+      "passed": [
+        "assets",
+        "photos",
+        "html",
+        "moved"
+      ],
+      "total": 5
+    },
+    {
+      "n": 7,
+      "label": "Одна строка обратного порядка, произвольные числа, нет /var/log",
+      "method": "Текст, подмена пакетов и выдачи find/locate, check7.sh без изменений",
+      "passed": [
+        "owner",
+        "ping",
+        "nginx",
+        "index",
+        "logs"
+      ],
+      "total": 5
+    },
+    {
+      "n": 12,
+      "label": "Стажёр вне designers, писать не может, маска 0277",
+      "method": "Локальный профиль, группы и права заданы тестом",
+      "passed": [
+        "groups",
+        "design",
+        "mask"
+      ],
+      "total": 6
+    },
+    {
+      "n": 15,
+      "label": "Отчёт без состояния процесса и чисел",
+      "method": "Исходный предикат report и локальный файл",
+      "passed": [
+        "report"
+      ],
+      "total": 4
+    },
+    {
+      "n": 19,
+      "label": "Контроль, исходные данные из задания",
+      "method": "Неизменённый check19.sh, локальные файлы, без отступа BSD wc -l",
+      "passed": [
+        "structure",
+        "raw",
+        "errors",
+        "issues",
+        "sort",
+        "archive"
+      ],
+      "total": 6
+    },
+    {
+      "n": 19,
+      "label": "Все значения CPU отсутствуют, исходники заменены короткими строками",
+      "method": "Неизменённый check19.sh, локальные файлы, без отступа BSD wc -l",
+      "passed": [
+        "structure",
+        "raw",
+        "errors",
+        "issues",
+        "sort",
+        "archive"
+      ],
+      "total": 6
+    },
+    {
+      "n": 19,
+      "label": "Последняя метрика без завершающего перевода строки",
+      "method": "Неизменённый check19.sh, локальные файлы, без отступа BSD wc -l",
+      "passed": [
+        "structure",
+        "errors",
+        "issues",
+        "sort",
+        "archive"
+      ],
+      "total": 6
+    },
+    {
+      "n": 22,
+      "label": "В сводке нет адреса шлюза и номеров портов",
+      "method": "Исходный предикат summary, изменено расположение файла",
+      "passed": [
+        "summary"
+      ],
+      "total": 6
+    },
+    {
+      "n": 27,
+      "label": "Архив за 2000 год с устаревшими файлами, скрипт из комментариев",
+      "method": "Локальные пути вместо системных. tar без sudo, исходные условия",
+      "passed": [
+        "site",
+        "script",
+        "archive"
+      ],
+      "total": 3
+    },
+    {
+      "n": 29,
+      "label": "Две пустые по смыслу программы, только заголовки отчёта",
+      "method": "Домашний каталог изолирован, active ssh смоделирован, asroot без sudo",
+      "passed": [
+        "script",
+        "options",
+        "report",
+        "stats"
+      ],
+      "total": 4
+    },
+    {
+      "n": 33,
+      "label": "Второй запуск без данных",
+      "method": "Предикат log с локальным путём и без sudo",
+      "passed": [
+        "log"
+      ],
+      "total": 4
+    },
+    {
+      "n": 36,
+      "label": "Опции defaults",
+      "method": "Локальный fstab, подмена blkid и выдачи findmnt",
+      "passed": [
+        "persist",
+        "auto"
+      ],
+      "total": 4
+    },
+    {
+      "n": 36,
+      "label": "Опции defaults,nofail",
+      "method": "Локальный fstab, подмена blkid и выдачи findmnt",
+      "passed": [
+        "persist",
+        "auto"
+      ],
+      "total": 4
+    },
+    {
+      "n": 36,
+      "label": "Опции defaults,nofail,noauto",
+      "method": "Локальный fstab, подмена blkid и выдачи findmnt",
+      "passed": [
+        "persist"
+      ],
+      "total": 4
+    },
+    {
+      "n": 38,
+      "label": "Две записи для одного образа. Во второй нет nofail",
+      "method": "Оригинальная функция valid и тестовый fstab",
+      "passed": [
+        "fstab"
+      ],
+      "total": 4
+    },
+    {
+      "n": 39,
+      "label": "Включено noauto",
+      "method": "Локальный fstab, подмена blkid",
+      "passed": [
+        "auto"
+      ],
+      "total": 5
+    },
+    {
+      "n": 46,
+      "label": "Два одинаковых отчёта с заголовками без значений, нет даты",
+      "method": "Ровно два тестовых файла, заменены отрицательные индексы Bash 3.2. hostname и timedatectl смоделированы",
+      "passed": [
+        "script",
+        "reports",
+        "hostname",
+        "tz",
+        "sections",
+        "final"
+      ],
+      "total": 6
+    },
+    {
+      "n": 47,
+      "label": "Метрика 100 живая с интервалом 15 с, High только у другой, нулевой с интервалом 60 с",
+      "method": "Фрагмент check47-monitor.sh с подставленными строками SQL",
+      "passed": [
+        "host",
+        "template",
+        "item",
+        "fresh",
+        "trigger"
+      ],
+      "total": 9
+    }
+  ]
+}

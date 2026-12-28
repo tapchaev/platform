@@ -1,0 +1,98 @@
+[
+  {
+    "part": "all",
+    "width": "1440",
+    "pages": 204,
+    "controls": 3676,
+    "activated": 3539,
+    "disabled": 137,
+    "failed": 0,
+    "changed": 0,
+    "observe": 669,
+    "axePages": 45
+  },
+  {
+    "part": "all",
+    "width": "390",
+    "pages": 204,
+    "controls": 3205,
+    "activated": 3110,
+    "disabled": 92,
+    "failed": 3,
+    "changed": 0,
+    "observe": 563,
+    "axePages": 10
+  },
+  {
+    "part": "graduate",
+    "width": "1440",
+    "pages": 14,
+    "controls": 346,
+    "activated": 343,
+    "disabled": 3,
+    "failed": 0,
+    "changed": 0,
+    "observe": 51,
+    "axePages": 13
+  },
+  {
+    "part": "graduate",
+    "width": "390",
+    "pages": 14,
+    "controls": 343,
+    "activated": 340,
+    "disabled": 3,
+    "failed": 0,
+    "changed": 0,
+    "observe": 51,
+    "axePages": 0
+  },
+  {
+    "part": "links",
+    "width": "1440",
+    "pages": 87,
+    "controls": 1693,
+    "activated": 1692,
+    "disabled": 0,
+    "failed": 1,
+    "changed": 0,
+    "observe": 286,
+    "axePages": 86
+  },
+  {
+    "part": "links",
+    "width": "390",
+    "pages": 87,
+    "controls": 1676,
+    "activated": 1675,
+    "disabled": 0,
+    "failed": 1,
+    "changed": 0,
+    "observe": 255,
+    "axePages": 15
+  },
+  {
+    "part": "filters",
+    "width": "1440",
+    "pages": 94,
+    "controls": 2201,
+    "activated": 2201,
+    "disabled": 0,
+    "failed": 0,
+    "changed": 0,
+    "observe": 188,
+    "axePages": 94
+  },
+  {
+    "part": "filters",
+    "width": "390",
+    "pages": 94,
+    "controls": 2201,
+    "activated": 2201,
+    "disabled": 0,
+    "failed": 0,
+    "changed": 0,
+    "observe": 188,
+    "axePages": 0
+  }
+]

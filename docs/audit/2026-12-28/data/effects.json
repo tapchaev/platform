@@ -1,0 +1,24 @@
+{
+  "seen": 2251,
+  "activation": {
+    "activated": 2251
+  },
+  "observations": {
+    "focus": 1226,
+    "position": 299,
+    "effect": 701,
+    "none": 25
+  },
+  "signals": {
+    "focus": 2112,
+    "position": 705,
+    "text": 396,
+    "ui": 467,
+    "state": 118,
+    "inputs": 53,
+    "popup": 228,
+    "blocked": 228,
+    "download": 45
+  },
+  "errors": 0
+}

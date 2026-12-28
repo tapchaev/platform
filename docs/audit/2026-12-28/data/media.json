@@ -1,0 +1,72 @@
+[
+  {
+    "id": "noble-arm64",
+    "url": "https://cloud-images.ubuntu.com/noble/20261215/noble-server-cloudimg-arm64.img",
+    "utc": "2026-12-28T19:44:55.211Z",
+    "status": [
+      200
+    ],
+    "bytes": 604613120,
+    "ok": true,
+    "lastHost": "cloud-images.ubuntu.com"
+  },
+  {
+    "id": "noble-amd64",
+    "url": "https://cloud-images.ubuntu.com/noble/20261215/noble-server-cloudimg-amd64.img",
+    "utc": "2026-12-28T19:44:55.682Z",
+    "status": [
+      200
+    ],
+    "bytes": 607831552,
+    "ok": true,
+    "lastHost": "cloud-images.ubuntu.com"
+  },
+  {
+    "id": "install-amd64",
+    "url": "https://cdimage.debian.org/mirror/cdimage/archive/12.15.0/amd64/iso-cd/debian-12.15.0-amd64-netinst.iso",
+    "utc": "2026-12-28T19:44:56.038Z",
+    "status": [
+      302,
+      200
+    ],
+    "bytes": 709885952,
+    "ok": true,
+    "lastHost": "laotzu.ftp.acc.umu.se"
+  },
+  {
+    "id": "arm64",
+    "url": "https://cloud.debian.org/images/cloud/bookworm/20261217-2695/debian-12-generic-arm64-20261217-2695.qcow2",
+    "utc": "2026-12-28T19:44:56.799Z",
+    "status": [
+      302,
+      200
+    ],
+    "bytes": 435355648,
+    "ok": true,
+    "lastHost": "laotzu.ftp.acc.umu.se"
+  },
+  {
+    "id": "amd64",
+    "url": "https://cloud.debian.org/images/cloud/bookworm/20261217-2695/debian-12-generic-amd64-20261217-2695.qcow2",
+    "utc": "2026-12-28T19:44:57.609Z",
+    "status": [
+      302,
+      200
+    ],
+    "bytes": 448004096,
+    "ok": true,
+    "lastHost": "chuangtzu.ftp.acc.umu.se"
+  },
+  {
+    "id": "install-arm64",
+    "url": "https://cdimage.debian.org/mirror/cdimage/archive/12.15.0/arm64/iso-cd/debian-12.15.0-arm64-netinst.iso",
+    "utc": "2026-12-28T19:44:58.406Z",
+    "status": [
+      302,
+      200
+    ],
+    "bytes": 555003904,
+    "ok": true,
+    "lastHost": "laotzu.ftp.acc.umu.se"
+  }
+]
