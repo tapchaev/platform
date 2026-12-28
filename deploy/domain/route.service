@@ -1,0 +1,14 @@
+[Unit]
+Description=Separate the course web listeners from the private lab
+Wants=network-online.target
+After=network-online.target nginx.service docker.service
+Requires=nginx.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/etc/daymayr-edge/route up
+ExecStop=/etc/daymayr-edge/route down
+
+[Install]
+WantedBy=multi-user.target

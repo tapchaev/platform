@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the course DNS while waiting for the first certificate
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=5min
+AccuracySec=15s
+Unit=daymayr-certificate.service
+
+[Install]
+WantedBy=timers.target

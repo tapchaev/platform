@@ -1,0 +1,26 @@
+#!/bin/sh
+# Keep the existing INPUT and DOCKER-USER access restrictions in place.
+set -eu
+rule() {
+    table=$1 chain=$2
+    shift 2
+    if [ "$mode" = up ]; then
+        iptables -w 10 -t "$table" -C "$chain" "$@" 2>/dev/null ||
+            iptables -w 10 -t "$table" -I "$chain" 1 "$@"
+    elif iptables -w 10 -t "$table" -C "$chain" "$@" 2>/dev/null; then
+        iptables -w 10 -t "$table" -D "$chain" "$@"
+    fi
+}
+mode=$1
+case "$mode" in up|down) ;; *) exit 2 ;; esac
+route() {
+    external=$1
+    listener=$2
+    rule filter INPUT -i {{ public_interface }} -p tcp --dport "$listener" \
+        -m conntrack ! --ctorigdstport "$external" -m comment --comment daymayr-edge -j DROP
+    rule nat PREROUTING -i {{ public_interface }} ! -s {{ lab_network }} -d {{ course_ipv4 }} \
+        -p tcp --dport "$external" -m comment --comment daymayr-edge \
+        -j REDIRECT --to-ports "$listener"
+}
+route 80 18080
+route 443 18443

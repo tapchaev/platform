@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+domain={{ course_domain }}
+ip={{ course_ipv4 }}
+root=/var/lib/daymayr-edge
+cd "$root"
+if [[ -s /etc/letsencrypt/live/$domain/fullchain.pem ]]; then
+    exec /etc/daymayr-edge/activate
+fi
+for ns in 1.1.1.1 8.8.8.8; do
+    for host in "$domain" "www.$domain"; do
+        for type in A AAAA; do
+            expected=
+            if [[ $type == A ]]; then expected=$ip; fi
+            answers=$(dig +time=4 +tries=1 +noall +comments +answer "@$ns" "$host." "$type" || true)
+            if [[ $answers != *'status: NOERROR,'* ]] ||
+               [[ $(awk -v t="$type" '$4==t {print $5}' <<<"$answers") != "$expected" ]]; then
+                echo "Waiting for DNS ($ns $host $type)"
+                exit 0
+            fi
+        done
+    done
+done
+# Back off between actual issuance attempts even if a DNS cache or CA is unavailable.
+if [[ -f attempted && -n $(find attempted -mmin -60 -print) ]]; then exit 0; fi
+touch attempted
+certbot certonly --non-interactive --agree-tos --register-unsafely-without-email \
+    --webroot -w "$root/www" --cert-name "$domain" -d "$domain" -d "www.$domain" \
+    --keep-until-expiring
+exec /etc/daymayr-edge/activate

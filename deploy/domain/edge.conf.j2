@@ -1,0 +1,49 @@
+# The public listeners only serve the registered names. The pre-existing
+# address-restricted default virtual hosts keep their own ports.
+server {
+    listen 18080 default_server;
+    server_name _;
+    return 444;
+}
+server {
+    listen 18443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+    return 444;
+}
+
+server {
+    listen 80;
+    listen 18080;
+    server_name {{ course_domain }} www.{{ course_domain }};
+    server_tokens off;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/lib/daymayr-edge/www;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+    location / {
+{% if secure %}
+        return 308 https://{{ course_domain }}$request_uri;
+{% else %}
+        include /etc/daymayr-edge/proxy.inc;
+{% endif %}
+    }
+}
+{% if secure %}
+server {
+    listen 443 ssl;
+    listen 18443 ssl;
+    server_name {{ course_domain }} www.{{ course_domain }};
+    server_tokens off;
+    ssl_certificate /etc/letsencrypt/live/{{ course_domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ course_domain }}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    if ($host = www.{{ course_domain }}) {
+        return 308 https://{{ course_domain }}$request_uri;
+    }
+    location / {
+        include /etc/daymayr-edge/proxy.inc;
+    }
+}
+{% endif %}

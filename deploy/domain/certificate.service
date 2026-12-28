@@ -1,0 +1,10 @@
+[Unit]
+Description=Issue the initial certificate once DNS reaches the course host
+After=network-online.target daymayr-route.service
+Requires=daymayr-route.service
+ConditionPathExists=!/var/lib/daymayr-edge/secured
+
+[Service]
+Type=oneshot
+ExecStart=/etc/daymayr-edge/certificate
+TimeoutStartSec=5min

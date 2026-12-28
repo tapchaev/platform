@@ -1,0 +1,36 @@
+#!/bin/bash
+# Apply only a complete nginx configuration. Keep a working configuration on failure.
+set -euo pipefail
+domain={{ course_domain }}
+conf=/etc/nginx/conf.d/daymayr-edge.conf
+root=/var/lib/daymayr-edge
+exec 8>/run/daymayr-edge.lock
+flock -w 10 8
+variant=http
+if [[ -s /etc/letsencrypt/live/$domain/fullchain.pem && -s /etc/letsencrypt/live/$domain/privkey.pem ]]; then
+    variant=https
+fi
+template=/etc/daymayr-edge/$variant.conf
+if [[ -f $conf ]]; then
+    cp -p "$conf" "$root/previous.conf"
+else
+    rm -f "$root/previous.conf"
+fi
+install -m 0644 "$template" "$conf.new"
+mv -f "$conf.new" "$conf"
+if nginx -t && systemctl reload nginx; then
+    if [[ $variant == https ]]; then
+        touch "$root/secured"
+    else
+        rm -f "$root/secured"
+    fi
+    echo "Activated $variant"
+else
+    if [[ -f $root/previous.conf ]]; then
+        cp -p "$root/previous.conf" "$conf"
+    else
+        rm -f "$conf"
+    fi
+    nginx -t && systemctl reload nginx
+    exit 1
+fi
