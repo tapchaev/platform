@@ -44,7 +44,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & .co-topic strong{color:var(--ed-ink);font:525 clamp(16px,1.3vw,18px)/1.35 var(--ed-font);letter-spacing:-.012em}
   & .co-topic small{display:block;color:var(--quiet);font:400 14px/1.42 var(--ed-font);margin-top:5px;font-variant-numeric:tabular-nums}
   & .co-status{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:10px 12px;font-size:14px;min-height:44px;color:var(--co-wait);border-radius:6px}
-  & .co-status[data-pass=true]{color:var(--co-pass)}
+  & .co-status[data-complete=true]{color:var(--co-pass)}
   & .co-status:hover{background:#303139;color:var(--ed-ink)}
   & .sp-group .sp-row>svg,& .co-project>.sp-row>svg{color:var(--quiet)}
   & :is(.sp-row,.sp-hit,.sp-case):is(:hover,:focus-visible){background:var(--ed-cap)}

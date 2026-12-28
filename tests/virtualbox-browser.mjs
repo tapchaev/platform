@@ -1,6 +1,7 @@
 // Run with the main course and the local agent. Do not start/stop VMs or run exercises.
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {chapters} from '../school/path.mjs'
 import {lessons} from '../lab/pilot/lessons.mjs'
 import {byID} from '../lab/pilot/machines.mjs'
@@ -26,7 +27,8 @@ try{
  for(const route of ['','courses','courses/1']){
   await go(route)
   await page.locator('.ed-nav-courses').click()
-  await page.locator('.co-tools a[href*="tab=work"]').click()
+  await page.locator('.co-tools a[href*="tab=plan"]').click()
+  await page.locator('.lp-plan a[href*="tab=work"]').click()
   await page.locator('.vm-catalog a').first().waitFor()
   assert.deepEqual(await page.locator('.vm-catalog a').evaluateAll(a=>a.map(x=>x.hash)),lessons.map(l=>'#/lesson/'+order[l.n-1]+'?lab=1'))
   await page.locator('.co-courses .co-tools input[type=search]').fill('4')
@@ -42,12 +44,13 @@ try{
   const id=order[t.n-1]
   await go('courses')
   await page.locator('.ed-nav-courses').click()
-  await page.locator('.co-tools a[href*="tab=work"]').click()
+  await page.locator('.co-tools a[href*="tab=plan"]').click()
+  await page.locator('.lp-plan a[href*="tab=work"]').click()
   await page.locator('.vm-catalog a').first().waitFor()
   await page.locator('.vm-catalog a[href="#/lesson/'+id+'?lab=1"]').click()
   await panel.locator('#lab[data-n="'+t.n+'"]').waitFor()
   assert.equal(await panel.locator('.vm-name b').innerText(),t.ids.join(' + '))
-  assert.ok((await page.locator('.vm-brief').innerText()).includes(t.goal))
+  assert.ok((await page.locator('.vm-brief').innerText()).includes(t.n===4?'с зелёным пиджаком':t.goal))
   if(await panel.locator('.vm-memory').count()){
    const need=t.ids.reduce((sum,id)=>sum+byID(id).ram,0)
    assert.equal(await panel.locator('.vm-memory b').innerText(),t.ids.length+' ВМ · '+need+' ГиБ ОЗУ')
@@ -62,6 +65,7 @@ try{
   assert.equal(await page.locator('.sp-check input').count(),0)
   await page.locator('.vm-modes .vm-entry').click()
   await panel.locator('.vm-name').first().waitFor()
+  await openPracticeGuide(page,id)
   const brief=await page.locator('.sp-practice .sp-brief').first().textContent()
   if(t.n===5)assert.match(brief,/sudo -iu d\.ivanov/)
   if(t.n===7)assert.match(brief,/useradd -m testuser/)

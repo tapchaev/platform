@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {serveDesk,frameName} from '../lab/pilot/desk/assets.mjs'
 import {lessons} from '../lab/pilot/lessons.mjs'
+import {practiceTask} from '../school/virtualbox/formats.mjs'
 import {byID} from '../lab/pilot/vbox.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const course='http://127.0.0.1:58618/',agent='http://127.0.0.1:58715'
@@ -157,11 +158,45 @@ try{
     if([3,5,25,47,49].includes(l.n))await snap('ssh-'+l.n)
     assert.equal(await p.locator('.vm-mentor').count(),1)
     assert.equal(await p.locator('.vm-mentor').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'overflow '+l.n)
+    const exam=practiceTask(l).kind==='exam'
+    if(exam){
+      assert.deepEqual(await p.locator('.lp-criteria li').evaluateAll(nodes=>nodes.map(el=>el.lastChild.textContent)),Object.values(l.checks))
+      assert.equal(await p.locator('.hw-guide,.hw-work').count(),0)
+      assert.equal(await panel.locator('.reference').count(),l.n===42?1:0,'No step-by-step reference before assessment')
+    }
+    if(l.n===4){
+      await submit(['copy'])
+      await p.locator('.lp-criteria li[data-check=copy][data-state=miss]').waitFor()
+      assert.equal(await p.locator('.lp-criteria li[data-state=pass]').count(),4)
+      assert.equal(await p.locator('.vm-next').count(),0)
+      assert.match(await p.locator('.vm-result').innerText(),/4 из 5/)
+      await snap('exam-4-of-5')
+      await p.getByRole('button',{name:'Разобрать с Асланом',exact:true}).click()
+      await p.locator('.hw-guide').waitFor()
+      await p.getByRole('button',{name:'← К условиям зачёта'}).click()
+      await p.goto(course+'#/lab?kind=exam')
+      assert.match(await p.innerText('.ed-progress'),/0 из 12/)
+      assert.match(await p.locator('.lp-line').first().innerText(),/4 из 5/)
+      await p.locator('.lp-line').first().click()
+      await p.locator('.lp-criteria li[data-check=copy][data-state=miss]').waitFor()
+      await panel.locator('#lab[data-n="4"]').waitFor()
+    }
     const previous=await saved()
     await submit([])
     await p.locator('.vm-next').waitFor()
     assert.equal(await p.locator('.vm-next').getAttribute('href'),lessons.find(x=>x.n===l.n+1)?'#/lesson/'+lessons.find(x=>x.n===l.n+1).id+'?practice=1':'#/courses')
     assert.deepEqual(await saved(),previous)
+    if(exam)assert.equal(await p.locator('.lp-criteria li[data-state=pass]').count(),Object.keys(l.checks).length)
+    if(l.n===4){
+      assert.match(await p.locator('.vm-result').innerText(),/Зачёт сдан · 5 из 5/)
+      await snap('exam-5-of-5')
+      await p.goto(course+'#/lab?kind=exam')
+      await p.reload()
+      assert.match(await p.innerText('.ed-progress'),/1 из 12/)
+      assert.match(await p.locator('.lp-line').first().innerText(),/Зачёт сдан/)
+      await p.locator('.lp-line').first().click()
+      await panel.locator('#lab[data-n="4"]').waitFor()
+    }
     const key=Object.keys(l.checks).at(-1)
     await submit([key])
     await p.waitForSelector('.vm-review a')
@@ -173,6 +208,7 @@ try{
   await p.goto(course+'#/')
   await p.waitForSelector('.ed-progress')
   assert.match(await p.innerText('.ed-progress'),/47 из 49 уроков/)
+  assert.deepEqual(await p.locator('.lp-meter progress').evaluateAll(nodes=>nodes.map(n=>[n.value,n.max])),[[22,22],[12,12],[13,13]])
   await p.locator('.ed-nav-review').click()
   await p.waitForSelector('#rv-input')
   assert.ok(parseInt((await p.innerText('.rv-modes button')).match(/\d+/)[0],10)>=47)

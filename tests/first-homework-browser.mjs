@@ -2,6 +2,7 @@
 import {createRequire} from 'node:module'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {chapters} from '../school/path.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const base=process.argv[2]||'http://127.0.0.1:58618/'
@@ -56,6 +57,7 @@ async function run(width,height){
       }else{
         await press(el('.fl-nav .vm-entry'))
       }
+      await openPracticeGuide(p,id)
       await homework.waitFor()
       assert.equal(await p.locator('.vm-room:not([hidden])').count(),1)
       assert.ok((await el('.vm-brief>h2').boundingBox()).y<height/2,'Assignment heading in view '+id)
@@ -91,6 +93,7 @@ async function run(width,height){
       assert.ok(await el(id===11?'.thread':'.pilot-thread').isVisible())
       await jump('lesson/'+id+'?practice=1')
       await p.reload()
+      await openPracticeGuide(p,id)
       await homework.waitFor()
       assert.equal(await p.locator('.vm-next').count(),0)
       assert.equal(await p.evaluate(id=>JSON.parse(localStorage.getItem('cyborg.linux.path.v1')).history.some(h=>h.id===id),id),false)

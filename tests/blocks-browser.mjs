@@ -2,6 +2,7 @@
 import {createRequire} from 'node:module'
 import {writeFileSync,readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {chapters} from '../school/path.mjs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
@@ -15,7 +16,7 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const source=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
 const order=chapters.flatMap(c=>c.ids)
 const work=JSON.parse(html.split('const courseLab=createCourseLab(P,schoolPath,')[1].split(',reviewBook)')[0])
-const create=runInNewContext(readFileSync(new URL('../school/virtualbox/ui.js',import.meta.url),'utf8')+'\ncreateCourseLab',{location:{origin:new URL(url).origin}})
+const create=runInNewContext(['plan','exam','ui'].map(name=>readFileSync(new URL('../school/virtualbox/'+name+'.js',import.meta.url),'utf8')).join('\n')+'\ncreateCourseLab',{location:{origin:new URL(url).origin}})
 const lab=create({},{order,number:id=>order.indexOf(id)+1},work,{})
 // Exercise the real click handler without replacing the user's clipboard.
 await p.addInitScript(()=>{
@@ -58,7 +59,7 @@ function presentation(id,blocks){
 try{
   for(const id of chapters.flatMap(c=>c.ids.slice()).filter(i=>i>2)){
     await p.goto(url+'#/lesson/'+id+'?practice=1')
-    await p.locator('.sp-check').waitFor()
+    await openPracticeGuide(p,id)
     const find=s=>p.locator(s).evaluateAll(rawText)
     assert.equal(await p.locator('.hw-response .snippet').count(),0)
     for(const actions of await p.locator('.hw-actions').all())
@@ -85,6 +86,8 @@ try{
     if(id===15)assert.ok(commands.includes('sudo /usr/local/bin/video_converter.py'))
     if(id===9)assert.match(await p.locator('.sp-brief').innerText(),/без паролей и PIN-кодов/)
     const turns=[]
+    await p.locator('.vm-modes .vm-train').click()
+    await p.locator('.vm-room').waitFor({state:'hidden'})
     if(id===3||id===4){
       await p.locator('.pilot-mode').click()
       for(let j=0;j<(id===3?8:9);j++){

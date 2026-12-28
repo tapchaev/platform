@@ -81,8 +81,8 @@ try{
    await p.evaluate(({profile,history})=>localStorage.setItem(profile,JSON.stringify({history})),{profile,history:ids.slice(0,n).map(id=>({id,time:Date.now()}))})
    await go('')
    await p.reload()
-   // All simulated lessons, no server receipts: resume at the first unsubmitted practice.
-   const id=n===ids.length?3:ids[n]
+   // A finished dialogue includes training. The first independent task remains open.
+   const id=n===ids.length?4:ids[n]
    assert.equal(await p.locator('.sp-hero .sp-cta').getAttribute('href'),'#/lesson/'+id+(n===ids.length?'?practice=1':''))
    await p.locator('.ed-nav-project').click()
    await p.locator('.dm-story-index').click()

@@ -12,7 +12,7 @@ function createLpicUI(React,path,story,practice,firstLesson){
     return h('article',{className:'rv-sheet'},
       h(story.CardArt,{card:{id:'cmd-'+firstLesson}}),
       div('rv-summary',div('sp-tag','Подготовка к LPIC-1'),
-        h('h2',null,'Первый вопрос откроется после зачёта урока '+path.number(firstLesson)),
+        h('h2',null,'Первый вопрос откроется после прохождения урока '+path.number(firstLesson)),
         h('p',null,'Дальше вопросы будут появляться по мере прохождения курса.'),
         div('rv-actions',resume(true))))
   }

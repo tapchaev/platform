@@ -4,8 +4,8 @@ function createCourseLab(React,path,work,book){
   const host='http://127.0.0.1:58715'
   const course='http://127.0.0.1:58618'
   const supportedOrigin=[course,'http://localhost:58618'].includes(location.origin)
-  const byID=id=>work.find(task=>task.n===path.number(id))
-  const href=task=>'#/lesson/'+path.order[task.n-1]+'?lab=1'
+  const byID=id=>work.find(task=>task.id===id)
+  const href=task=>'#/lesson/'+task.id+'?lab=1'
   const normalized=s=>s.trim().toLowerCase().replaceAll('ё','е')
   function match(t,query,extra=[]){
     const value=normalized(query)
@@ -65,6 +65,11 @@ function createCourseLab(React,path,work,book){
       return true
     }
     const receipt={passed:r.passed,total:r.total,time:r.time,example:r.example,...(r.verified===true&&r.passed===r.total&&[36,38,39,49].includes(task.n)?{verified:true}:{})}
+    if(task.kind==='exam'&&!r.example&&Array.isArray(r.failed)){
+      const checks=labCards.find(card=>card.lesson===id)?.checks
+      const failed=Object.keys(checks||{}).filter(key=>r.failed.includes(key))
+      if(failed.length===r.total-r.passed)receipt.failed=failed
+    }
     saveCredit(id,independent(id,receipt)?receipt:prior)
     memory.set(id,receipt)
     try{localStorage.setItem(key(id),JSON.stringify(receipt))}catch{}
@@ -82,6 +87,8 @@ function createCourseLab(React,path,work,book){
     },[])
     return id?last(id):null
   }
+  const plan=createPracticePlan(React,path,work,{credited,last,href,useReceipt,local:supportedOrigin})
+  const {Exam,Example}=createIndependentExam(React)
   const score=r=>r.passed+' из '+r.total
   const summary=r=>(r.example?'Пример':r.verified?'Проверено после перезапуска':'Проверка')+' · '+score(r)+' · '+new Date(r.time).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
   // Frames live at the agent origin. Only navigation and display events cross
@@ -109,8 +116,9 @@ function createCourseLab(React,path,work,book){
     if(offline||!supportedOrigin)return h('div',{className:'vm-fallback'},
       h('strong',null,offline?'Нет связи с лабораторией':'Для ВМ нужна локальная версия курса'),
       h('p',null,howToLaunch),
+      !supportedOrigin&&h('p',null,'Сайт и локальный курс хранят прогресс отдельно. Результаты проверок на ВМ смотри в DAYMAYR Lab.'),
       supportedOrigin?h('button',{className:'vm-close',onClick:()=>{fail(false);retry(v=>v+1)}},'Подключиться снова'):
-      h('a',{href:course+'/#/lab',target:'_blank',rel:'noopener noreferrer'},'Открыть локально ↗'))
+      h('a',{href:course+'/'+(machine==='daymayr'?'#/lab?project=daymayr':plan.url(null,path.chapterOf(path.order[taskNumber-1]).id)),target:'_blank',rel:'noopener noreferrer'},'Открыть локально ↗'))
     return h('iframe',{ref,key:attempt,className:'vm-'+mode,title:mode==='cabinet'?'Управление виртуальными машинами':'Терминал SSH · Урок '+taskNumber,
       style:mode==='cabinet'?{height}:undefined,src:host+'/'+mode+'/'+taskNumber+(machine?'#'+machine:''),
       referrerPolicy:'no-referrer',onLoad:()=>ref.current?.contentWindow?.postMessage({type:'daymayr.desk.open',n:taskNumber},host)})
@@ -118,8 +126,6 @@ function createCourseLab(React,path,work,book){
   let pendingConsole=null
   function LabRoute(){
     const [params]=I_()
-    const project=params.get('project')==='daymayr'
-    const id=path.order.includes(Wn.last)?Wn.last:path.order[0]
     function navigate(msg){
       const target=path.order[msg.n-1],task=byID(target)
       if(!target||!Number.isInteger(msg.n))return
@@ -129,33 +135,30 @@ function createCourseLab(React,path,work,book){
       }else if(msg.action==='lesson')location.hash='/lesson/'+target
       else if(msg.action==='practice'&&task)location.hash=href(task)
     }
-    return h(Fragment,null,
-      h('div',{className:'co-heading'},h('h1',null,'Лаборатория'),h('small',null,'Управление ВМ · VirtualBox')),
-      h(DeskFrame,{taskNumber:project?49:path.number(id),machine:project?'daymayr':null,onAction:navigate}),h(studioUI.Lab))
+    return h(plan.Overview,{params,DeskFrame,navigate})
   }
   function Directory(){
     useReceipt()
     const params=courseNavigation.params()
     const [q,setQ]=useState(()=>params.get('q')||'')
     const [pending,setPending]=useState(()=>params.get('pending')==='1')
-    const solved=work.filter(task=>credited(path.order[task.n-1])).length
+    const solved=plan.total(work)
     const visible=work.filter(t=>{
-      const key=path.order[t.n-1]
-      return (!pending||!credited(key))&&match(t,q,[lessonAliases.get(key)])
+      return (!pending||!plan.finished(t.id))&&match(t,q,[lessonAliases.get(t.id),plan.info(t.id).name,plan.info(t.id).title])
     })
     return h(Fragment,null,
-        h('a',{href:'#/courses',className:'co-back'},'← Программа'),
-        h('div',{className:'co-heading'},h('h1',null,'Практика на ВМ'),h('small',null,'Зачтено ',solved,' из ',work.length)),
-        h('p',null,'Уроки 1 и 2 проходят в тренажёре. С урока 3 задания выполняются на ВМ прямо в уроке.'),
+        h('a',{href:'#/courses?tab=plan',className:'co-back'},'← Практика по главам'),
+        h('div',{className:'co-heading'},h('h1',null,'Поиск по заданиям'),h('small',null,'Пройдено ',solved,' из ',work.length)),
+        h('p',null,'Тренировки входят в уроки. Зачёты и этапы проекта проверяются на твоей ВМ.'),
         h('div',{className:'co-tools'},h('input',{type:'search',name:'q',autoComplete:'off',value:q,placeholder:'Урок, тема или имя ВМ…','aria-label':'Поиск по заданиям',
           onChange:e=>{setQ(e.target.value);courseNavigation.save('q',e.target.value)}}),
-          h('label',null,h('input',{type:'checkbox',checked:pending,onChange:()=>{setPending(!pending);courseNavigation.save('pending',!pending?'1':'')}}),'Осталась практика')),
-        h('p',{role:'status'},visible.length?'Заданий · '+visible.length:pending&&solved===work.length?'Вся практика зачтена.':'Совпадений нет. Измени запрос или фильтр.'),
+          h('label',null,h('input',{type:'checkbox',checked:pending,onChange:()=>{setPending(!pending);courseNavigation.save('pending',!pending?'1':'')}}),'Только непройденные')),
+        h('p',{role:'status'},visible.length?'Заданий · '+visible.length:pending&&solved===work.length?'Все задания пройдены.':'Совпадений нет. Измени запрос или фильтр.'),
         h('div',{className:'vm-catalog'},...visible.map(task=>{
-          const key=path.order[task.n-1],r=last(key),credit=credited(key)
+          const key=task.id,r=last(key),credit=plan.finished(key),format=plan.info(key)
           return h('a',{href:href(task),key:task.n},
-            h('i',null,'Урок ',path.pad(task.n)),h('div',null,h('strong',null,task.title),h('small',null,task.ids.join(' + ')),
-              h('small',{className:credit?'vm-passed':''},credit?'✓ Практика зачтена':'Практика ожидает сдачи'),
+            h('i',null,'Урок ',path.pad(task.n)),h('div',null,h('strong',null,task.title),h('small',null,format.name,' · ',task.ids.join(' + ')),
+              h('small',{className:credit?'vm-passed':''},credit?'✓ '+format.success:format.action),
               r&&h('small',null,summary(r))),h('b',null,'→'))
         })))
   }
@@ -167,25 +170,26 @@ function createCourseLab(React,path,work,book){
     function choose(vm){
       if(vm===active)return
       const next=new URLSearchParams(params)
-      for(const key of ['practice','lab','blog','setup'])next.delete(key)
+      for(const key of ['practice','lab','blog','setup','sample'])next.delete(key)
       if(vm)next.set('practice','1')
       update(next,{replace:true,preventScrollReset:true})
     }
     if(!byID(id))return null
     return h('div',{className:'vm-modes',role:'group','aria-label':'Режим урока'},
       h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'Разбор с Асланом'),
-      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:'Знаешь тему? Сдай задание без разбора.',onClick:()=>choose(true)},credited(id)?'✓ Практика на ВМ':'Практика на ВМ'))
+      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label))
   }
   // The reader and the trusted SSH frame stay mounted when the learner switches modes.
   function Workspace({id}){
     const [params]=I_()
     const active=practiceMode(params)
-    const [visited,visit]=useState(active)
+    const sample=id===4&&params.get('sample')==='1'
+    const [visited,visit]=useState(active&&!sample)
     const room=useRef(null)
     const blog=params.get('blog')==='1'
     useLayoutEffect(()=>{
       if(!active)return
-      visit(true)
+      if(!sample)visit(true)
       const frame=requestAnimationFrame(()=>{
         const extra=blog&&room.current?.querySelector('.hw-extra')
         if(extra){
@@ -195,18 +199,19 @@ function createCourseLab(React,path,work,book){
         }else document.querySelector('#root .vm-modes')?.scrollIntoView({block:'nearest'})
       })
       return ()=>cancelAnimationFrame(frame)
-    },[active,blog])
+    },[active,blog,sample])
     if(!byID(id)||(!visited&&!active))return null
-    return h('section',{ref:room,className:'vm-room',hidden:!active,'aria-label':'Практика на ВМ'},
-      h(Session,{task:byID(id),id}))
+    return h('section',{ref:room,className:'vm-room',hidden:!active,'data-sample':sample,'aria-label':'Практика на ВМ'},
+      (visited||!sample)&&h(Session,{key:id,task:byID(id),id}),sample&&h(Example))
   }
   function Session({id,task}){
     const receipt=useReceipt(id)
     const [machine,openConsole]=useState(()=>pendingConsole?.id===id?pendingConsole.machine:null)
     useLayoutEffect(()=>{pendingConsole=null},[])
-    const [issue,feedback]=useState(null)
+    const [issued,feedback]=useState(null)
+    const issue=receipt?.failed?.[0]||issued
     const [height,resize]=useState(160)
-    const next=path.order[task.n]
+    const next=path.order[task.n],format=plan.info(id),exam=task.kind==='exam'
     const passed=credited(id),guided=Wn.history.some(entry=>entry.id===id)
     const card=labCards.find(card=>card.lesson===id)
     const topic=card?.topics.find(t=>t.keys.includes(issue))
@@ -245,17 +250,17 @@ function createCourseLab(React,path,work,book){
     const success=passed&&independent(id,receipt)
     return h(Fragment,null,
       h('div',{className:'vm-mentor'},
-        h('header',null,h('i',{'aria-hidden':true}),h('strong',null,'Аслан'),h('span',null,'Задание ',task.n-2,' из ',work.length)),
+        h('header',null,h('i',{'aria-hidden':true}),h('strong',null,exam?'Самостоятельный зачёт':'Аслан'),h('span',null,exam?'':task.kind==='train'?'Тренировка ':'Этап проекта ',plan.ordinal(task))),
         h('div',{className:'vm-brief',tabIndex:0,role:'region','aria-label':'Условия задания'},
-          h('h2',null,ox[id].homework?.title||task.workTitle||task.title),
-          h('p',null,task.goal),
+          h('h2',null,id===4?'Запрос Амины':ox[id].homework?.title||task.workTitle||task.title),
+          id===4?h('p',{className:'lp-request'},ox[id].homework.request):h('p',null,task.goal),
           task.projectIds&&h('p',null,h('a',{className:'vm-project-link',href:'#/lab?project=daymayr'},'Открыть четыре сервера DAYMAYR →')),
-          h(studioUI.Practice,{id}))),
+          exam?h(Exam,{task,card,receipt,passed,local:supportedOrigin}):h(studioUI.Practice,{id}))),
       h('div',{className:'vm-bench'+(machine?' with-ssh':'')},
         h('div',{className:'vm-controls'},
         supportedOrigin&&h('iframe',{ref:frame,key:attempt,src:host+'/embed/'+task.n+'#lesson',style:{height},title:'VirtualBox · '+task.title,
           referrerPolicy:'no-referrer',className:state==='ready'?'vm-loaded':'vm-wait','aria-hidden':state!=='ready',
-          onLoad:()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.open',n:task.n,fromTerminal:!!machine,finished:path.completedLessons().has(id)},host)}),
+          onLoad:()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.open',n:task.n,fromTerminal:!!machine,finished:path.completedLessons().has(id),independent:exam},host)}),
         state!=='ready'&&h('div',{className:'vm-help',role:'status'},
           h('div',null,
             h('h2',null,state==='loading'?'Подключаюсь к VirtualBox…':elsewhere?'Открой локальную версию курса':'Нет связи с лабораторией'),
@@ -263,13 +268,14 @@ function createCourseLab(React,path,work,book){
             h(Fragment,null,h('p',null,requirements+' '+howToLaunch),
               elsewhere?h('a',{className:'vm-entry',href:course+'/'+href(task),target:'_blank',rel:'noopener noreferrer'},'Открыть этот урок локально ↗'):
               h('button',{type:'button',className:'vm-entry',onClick:()=>{set('loading');retry(v=>v+1)}},'Подключиться снова'),
-              h('p',null,'Пока можно продолжить разбор с Асланом.'))))),
+              h('p',null,elsewhere?'Результаты сохраняются в локальной версии курса на этом компьютере.':'Пока можно продолжить разбор с Асланом.'))))),
         h('div',{className:'vm-result',role:'status'},
           check&&!success&&h('div',{className:'vm-correction'},
             h('strong',null,'Аслан · Проверь пункт «'+check+'»'),
             topic&&h('details',null,h('summary',null,'Подсказка'),h('p',null,topic.question),h('p',null,topic.answer))),
-          receipt&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ Урок пройден · практика зачтена':passed?'Зачёт сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
+          receipt&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ '+format.success:passed?'Результат сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
           passed&&h('a',{className:'vm-next',href:next?'#/lesson/'+next+(guided?'':'?practice=1'):'#/courses'},next?(guided?'К уроку ':'К практике урока ')+(task.n+1)+' →':'К программе →'),
+          exam&&receipt&&h('a',{href:plan.url(null,path.chapterOf(id).id)},'В лабораторию →'),
           (added||book.labDue(id))&&h('div',{className:'vm-review'},
             h('span',null,book.saved()?'Карточка на сегодня':'Карточка доступна до перезагрузки'),
             h('a',{href:courseNavigation.review('lab-'+id)},'Повторить тему →'))),
@@ -346,7 +352,7 @@ function createCourseLab(React,path,work,book){
     if(n===49)return source.replace('7. Создай базу данных и пользователя для приложения:', '7. Создай базу и пользователя приложения. Замени пример пароля в SQL и PHP одним и тем же собственным учебным паролем.').replace('## Часть 6. Добавление записи в /etc/hosts и тестирование','## Часть 6. Проверка сайта\n\nРедактируй /etc/hosts внутри final-01. Открой магазин из панели в браузере на своём компьютере и проверь учебный сертификат.')
     return source
   }
-  return {LabRoute,Directory,Launch,Workspace,Practice,passedAt,requirements,howToLaunch,instructions,matches:(id,q,extra)=>match(byID(id),q,extra),credited,changed,useReceipt,local:supportedOrigin,goal:id=>byID(id)?.goal,targets:id=>byID(id)?.ids||[],title:id=>byID(id)?.title,href:id=>href(byID(id)),supports:id=>!!byID(id),caption(id){
+  return {...plan,LabRoute,Directory,Launch,Workspace,Practice,passedAt,requirements,howToLaunch,instructions,matches:(id,q,extra)=>match(byID(id),q,extra),credited,changed,useReceipt,local:supportedOrigin,goal:id=>byID(id)?.goal,targets:id=>byID(id)?.ids||[],title:id=>byID(id)?.title,href:id=>href(byID(id)),supports:id=>!!byID(id),caption(id){
     const r=last(id)
     return r?'  ·  VirtualBox '+(r.example?'(пример) ':'')+r.passed+'/'+r.total:byID(id)?'  ·  VirtualBox':''
   }}

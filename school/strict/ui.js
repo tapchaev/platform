@@ -4,6 +4,7 @@ function createStrictUI(React,path){
   const div=(className,...children)=>h('div',{className},...children)
   const a=(href,className,...children)=>h('a',{href,className},...children)
   const paths={
+    ridge:'m2 19 7-14 5 9 2-4 6 9z M6 13l3-1 2 1 1-2',down:'m6 9 6 6 6-6',
     home:'M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z',
     book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
     server:'M4 3h16q2 0 2 2v3q0 2-2 2H4q-2 0-2-2V5q0-2 2-2z M4 14h16q2 0 2 2v3q0 2-2 2H4q-2 0-2-2v-3q0-2 2-2z M6 6.5h.3M6 17.5h.3',
@@ -46,7 +47,9 @@ function createStrictUI(React,path){
   function Frame({section,children}){
     return h('section',{className:'sp ed-home co-frame co-'+section},
       h(Skip),h(Sidebar,{section}),
-      h('div',{className:'ed-body',tabIndex:-1},div('ed-content',children)))
+      h('div',{className:'ed-body',tabIndex:-1},
+        ['lab','courses','profile','project'].includes(section)&&h(courseLab.Header,{section:({lab:'Лаборатория',courses:'Программа',profile:'Профиль',project:'Мой проект'})[section]}),
+        div('ed-content',section==='profile'&&a('#/lab','co-back',icon('server'),'Моя лаборатория →'),children)))
   }
   function Rows({lessons,resume,done,choices,c}){
     return div('ed-table',
@@ -80,7 +83,7 @@ function createStrictUI(React,path){
             progress),
           h(Rows,{key:c.id,c,lessons,resume,done,choices}),
           h(reviewUI.GraduateEntry),
-          div('ed-options',pace,order.some(i=>courseLab.supports(i)&&!courseLab.credited(i))&&a('#/courses?tab=work&pending=1','','Осталась практика',icon('right',14))))))
+          div('ed-options',pace,a('#/courses?tab=plan','','Практика по главам',icon('right',14))))))
   }
   function LessonLinks(){
     const id=Number($x().id),c=chapterOf(id)
@@ -88,5 +91,5 @@ function createStrictUI(React,path){
     return h('nav',{className:'ed-links','aria-label':'Материалы урока'},
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы'),a(courseNavigation.review(),'ed-review',icon('cards'),'Повторение'))
   }
-  return {Home,LessonLinks,title,Frame,...catalog}
+  return {Home,LessonLinks,title,Frame,icon,...catalog}
 }

@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
 import {chapters} from '../school/path.mjs'
+import {openPracticeGuide} from './practice-guide.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const browser=await chromium.launch({channel:'chrome'})
 const base=process.argv[2]||'http://127.0.0.1:58618/'
@@ -104,14 +105,16 @@ try{
   await p.locator('.fl-actions').waitFor()
   assert.match(await text('.fl-tree'),/images/)
   await go('/lesson/4?practice=1')
+  await openPracticeGuide(p,4)
   for(const [i,v] of ['css','js','images','images','images','catalog','catalog','catalog'].entries())await p.locator('.sp-files select').nth(i).selectOption(v)
   await p.locator('.sp-preview button').first().click()
   await p.locator('.sp-photo').waitFor()
-  await p.locator('.co-personal summary').click()
-  await p.check('.sp-check input')
+  assert.equal(await p.locator('.sp-check input').count(),0)
   await p.reload()
+  await openPracticeGuide(p,4)
   await p.locator('.sp-photo').waitFor()
-  assert.ok(await p.isChecked('.sp-check input'))
+  assert.equal(await p.evaluate(()=>localStorage.getItem('cyborg.linux.vbox.last.v1.4')),null)
+  assert.equal(await p.locator('.vm-next').count(),0)
   await go('/lesson/3')
   const details=p.locator('.mentor-brief')
   await details.waitFor()
@@ -169,7 +172,7 @@ try{
     else {
       await p.locator('.sp-rail small').filter({hasText:'Урок '+(index+1)+' из 49'}).waitFor()
     }
-    if(id>=3)await p.waitForSelector('.co-personal summary')
+    if(id>=3)await openPracticeGuide(p,id)
     const w=await p.evaluate(()=>document.documentElement.scrollWidth)
     assert.ok(w<=390,'Overflow '+id+': '+w)
   }

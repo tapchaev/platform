@@ -127,5 +127,5 @@ function EndDialogue({reader,openCode,id,exitFull}){
     h('b',null,'Твоя очередь'),
     h('p',null,'Введи команду в симуляторе. Если захочешь свериться, открой подсказку.'),
     h('button',{type:'button',className:'reader-try',onClick:()=>{openCode(true);reader.focusInput()}},'К самопроверке →'),
-    h('button',{type:'button',className:'reader-homework',onClick:homework},'К практике на ВМ →'))
+    h('button',{type:'button',className:'reader-homework',onClick:homework},courseLab.info(id).action+' →'))
 }

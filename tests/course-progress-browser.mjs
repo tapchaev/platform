@@ -30,26 +30,28 @@ async function visit(width,profile){
 }
 try{
  for(const [profile,w,expected,target] of [
-  ['new',1360,[0,0,0,0],'#/lesson/1'],
-  ['fast',1360,[49,0,0,9],'#/lesson/3?practice=1'],
-  ['direct',1360,[49,47,0,9],'#linux-lab/1'],
-  ['practised',390,[49,47,0,9],'#linux-lab/1'],
-  ['all',1360,[49,47,6,15],'#/shop'],
-  ['fast',320,[49,0,0,9],'#/lesson/3?practice=1']
+  ['new',1360,[0,0,0,0,0,0],'#/lesson/1'],
+  ['fast',1360,[49,22,0,0,0,9],'#/lesson/4?practice=1'],
+  ['direct',1360,[49,22,12,13,0,9],'#linux-lab/1'],
+  ['practised',390,[49,22,12,13,0,9],'#linux-lab/1'],
+  ['all',1360,[49,22,12,13,6,15],'#/shop'],
+  ['fast',320,[49,22,0,0,0,9],'#/lesson/4?practice=1']
  ]){
   const p=await visit(w,profile)
   const meters=p.locator('.sp-stat progress')
   const rows=await meters.evaluateAll(a=>a.map(x=>[x.value,x.max]))
-  assert.deepEqual(rows,expected.map((n,i)=>[n,[49,47,6,15][i]]),profile)
+  assert.deepEqual(rows,expected.map((n,i)=>[n,[49,22,12,13,6,15][i]]),profile)
   assert.equal(await p.locator('.sp-hero .sp-cta').getAttribute('href'),target)
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
   assert.ok(await p.locator('.sp-stat').evaluate(el=>el.getBoundingClientRect().top<innerHeight))
   if(process.env.EVIDENCE)await p.screenshot({path:process.env.EVIDENCE+'/path-'+profile+'-'+w+'.jpg',quality:86})
   console.log(profile,w,rows.map(r=>r.join('/')).join(', '),target)
   await p.locator('.sp-pace summary').click()
-  const pending=profile==='fast'||profile==='new'?47:0
-  assert.ok((await p.locator('.sp-pace-pending').innerText()).includes(pending+' из 47'),profile)
-  assert.equal((await p.locator('.sp-pace').innerText()).includes('FreePBX'),pending>0,profile)
+  const progress=await p.locator('.sp-pace-pending').innerText()
+  assert.ok(progress.includes('Тренировки · '+expected[1]+' из 22'),profile)
+  assert.ok(progress.includes('Зачёты · '+expected[2]+' из 12'),profile)
+  assert.ok(progress.includes('Проект · '+expected[3]+' из 13'),profile)
+  assert.equal((await p.locator('.sp-pace').innerText()).includes('FreePBX'),expected[3]<13,profile)
   await p.locator('.sp-pace summary').click()
   if(profile==='fast'){
     await p.locator('.sp-hero .sp-cta').click()

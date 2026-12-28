@@ -1,6 +1,7 @@
 // Separate profile. Exercise real controls, without touching the host clipboard or starting VMs.
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {chapters} from '../school/path.mjs'
 import {changes,createChecker,matchesPractice} from '../school/recall.mjs'
 
@@ -37,6 +38,7 @@ try{
     for(const [n,groups] of answers){
       const id=order[n-1]
       await page.goto(base+'#/lesson/'+id+'?practice=1')
+      await openPracticeGuide(page,id)
       const sheet=page.locator('.sp-practice[data-lesson="'+id+'"]').first()
       const questions=sheet.locator('.hw-question')
       await questions.first().waitFor()

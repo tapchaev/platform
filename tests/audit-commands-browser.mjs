@@ -2,6 +2,7 @@
 // credit, and equivalent commands must never award the same lesson twice.
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {chapters} from '../school/path.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const url=process.argv[2]||'http://127.0.0.1:58618/'
@@ -45,6 +46,7 @@ try{
   }
   for(const [n,words] of [[22,['/tmp/test_download.html','/tmp/network_summary.txt']],[29,['/tmp/my_report.txt']],[43,['/tmp/blog_backup.tar.gz']],[49,['200','Nginx','перенаправления']]]){
    await p.goto(url+'#/lesson/'+ids[n-1]+'?practice=1')
+   await openPracticeGuide(p,ids[n-1])
    const note=p.locator('.sp-practice .hw-work p').filter({hasText:n===49?'Если сразу увидел 200':/после перезагрузки/i}).first()
    await note.waitFor({state:'attached'})
    const text=await note.innerText()

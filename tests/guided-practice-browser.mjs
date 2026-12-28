@@ -4,6 +4,7 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {lessons} from '../lab/pilot/lessons.mjs'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {serveCourse} from '../lab/pilot/web.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const server=createServer(serveCourse)
@@ -30,7 +31,7 @@ try{
   const click=name=>guide.getByRole('button',{name,exact:true}).click()
   for(const {id,n} of lessons){
     await page.goto(base+'#/lesson/'+id+'?practice=1')
-    await room.locator('.sp-practice[data-lesson="'+id+'"]').waitFor()
+    await openPracticeGuide(page,id)
     const headings=room.locator('.hw-work h4')
     const count=await headings.count()
     assert.ok(count>0,n)

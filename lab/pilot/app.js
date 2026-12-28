@@ -19,7 +19,7 @@ const inLesson=embedded&&location.hash==='#lesson'
 if(inLesson)document.body.classList.add('in-lesson')
 const lockedLesson=embedded?Number(location.pathname.split('/').pop()):null
 function current(){return data.lessons.find(l=>l.n===(lockedLesson||Number(location.hash.slice(1))))||data.lessons[0]}
-let courseOrigin,fromTerminal=false,lessonPassed=false,lessonAction=null
+let courseOrigin,fromTerminal=false,lessonPassed=false,lessonAction=null,independent=false
 // The agent also checks at boot and on reconnect. Pair only the learner's button
 // with its own accepted request and the corresponding completed agent action.
 const pendingKey='daymayr.lab.pending.'+lockedLesson
@@ -65,6 +65,8 @@ if(embedded){
   courseOrigin=e.origin
   fromTerminal=e.data.fromTerminal===true
   lessonPassed=e.data.finished===true
+  independent=e.data.independent===true
+  if(independent&&$('.criteria'))$('.criteria').open=false
   if(data)draw()
   sizeLesson()
   notifyCourse()
@@ -137,7 +139,7 @@ function workspacePanel(l,prev){
 function draw(){
  if(!data)return
  const l=current(),all=l.ids.map(get),active=running(),connected=all.every(m=>m.ready)
- const state=JSON.stringify([data,l.n,online,sending,localError,fromTerminal,lessonPassed])
+ const state=JSON.stringify([data,l.n,online,sending,localError,fromTerminal,lessonPassed,independent])
  if(state===last)return
  last=state
  const prev=$('details')?.open&&$('#lab').dataset.n===String(l.n)
@@ -195,7 +197,7 @@ function draw(){
  let body
  if(inLesson){
   const wasOpen=selector=>$(selector)?.open?'open':''
-  const showCriteria=$('.criteria')?wasOpen('.criteria'):!fromTerminal&&innerWidth>=520?'open':''
+  const showCriteria=$('.criteria')?wasOpen('.criteria'):!fromTerminal&&!independent&&innerWidth>=520?'open':''
   const stateLabel=connected?'На связи':installing?'Установка':data.busy?'Подготовка':'Ожидает запуска'
   const open=connected&&!fromTerminal?btn('console','Открыть терминал','shell',l.ids[0],'primary'):''
   const check=btn('check',sample?'Проверить пример':'Проверить работу','check','',fromTerminal?'primary':'',!connected)
@@ -203,6 +205,9 @@ function draw(){
   const showNotice=error||data.busy||!connected||msg&&!reportVisible
   const report=c?(c.installing?'Установка продолжается':(sample?'Пример · без зачёта':'Состояние ВМ')+' · '+done+' из '+total):'Что проверяется · '+total
   const tools=workspacePanel(l,$('.solution')?.open)
+  // Independent work has its own brief. Keep the installation instructions available
+  // until the student can reach install-01 via SSH.
+  const reference=independent&&!sample&&l.n!==42?'':instructions
   body=`<div class="intro row split">
    <div class="vm-name"><i class="dot ${connected?'good':''}"></i><b>${html(l.ids.join(' + '))}</b> · ${stateLabel}</div>
    <div class="lesson-buttons">${controls}${special}${site}</div></div>
@@ -211,7 +216,7 @@ function draw(){
    ${!connected&&!installing?memoryNote(all,active,limit):''}
    <div class="lesson-info">
    <details class="criteria" ${showCriteria}><summary>${html(report)}</summary>${items}</details>
-   <details class="reference" ${wasOpen('.reference')}><summary>Справка по ВМ</summary>${instructions}</details>
+   ${reference?`<details class="reference" ${wasOpen('.reference')}><summary>Справка по ВМ</summary>${reference}</details>`:''}
    ${tools?'<details class="examples" '+(!$('.examples')&&sample?'open':wasOpen('.examples'))+'><summary>Пример и попытки</summary>'+tools+'</details>':''}
    </div>${reboot}`
  }else body=`<div class="intro row split"><div><div class="eyebrow">Урок ${num(l.n)} · ${html(l.tag)}</div><h1>${html(l.title)}</h1><p>${html(l.goal)}</p>${!connected&&!installing?memoryNote(all,active,limit):''}${l.scope?'<p><b>Где работаешь</b> · '+html(l.scope[0])+'</p><p><b>Что проверяем</b> · '+html(l.scope[1])+'</p>':''}</div>

@@ -58,7 +58,7 @@ const row=page=>page.locator('.vm-catalog a[href="'+href+'"]')
 async function cabinet(page,kind){
  const receipt=kind+' · '+passed.length+' из '+passed.length
  // Wait for the course to receive the iframe's own postMessage before closing it.
- await page.locator('.vm-result').getByText(kind==='Пример'?/Пример · без зачёта/:/практика зачтена/).waitFor()
+ await page.locator('.vm-result').getByText(kind==='Пример'?/Пример · без зачёта/:/Тренировка пройдена/).waitFor()
  await page.goto(course+'/#/courses?tab=work')
  const counter=page.locator('.co-heading small')
  const current=await counter.innerText()
@@ -72,14 +72,14 @@ try{
  const panel=student.frameLocator('iframe.vm-loaded')
  await panel.locator('#lab[data-n="3"] .intro [data-action=check]').click()
  const earned=await cabinet(student,'Проверка')
- assert.equal(earned,'Зачтено 1 из '+lessons.length)
+ assert.equal(earned,'Пройдено 1 из '+lessons.length)
 
  // The agent still has a successful result. A new profile must submit its own work.
  const fresh=await profile()
  await fresh.locator('iframe.vm-loaded').waitFor()
  assert.equal(await fresh.locator('.vm-next').count(),0)
  await fresh.goto(course+'/#/courses?tab=work')
- assert.equal(await fresh.locator('.co-heading small').innerText(),'Зачтено 0 из '+lessons.length)
+ assert.equal(await fresh.locator('.co-heading small').innerText(),'Пройдено 0 из '+lessons.length)
  await fresh.context().close()
  await row(student).click()
  await panel.locator('.examples > summary').click()
@@ -94,6 +94,6 @@ try{
  console.log('P02 · своя работа, затем пример ·',earned,'→',afterExample)
  console.log('P02 · другой профиль, только пример ·',exampleOnly)
  assert.deepEqual(errors,[])
- assert.equal(exampleOnly,'Зачтено 0 из '+lessons.length,'P02 · пример не даёт самостоятельного зачёта')
+ assert.equal(exampleOnly,'Пройдено 0 из '+lessons.length,'P02 · пример не даёт самостоятельного зачёта')
  assert.equal(afterExample,earned,'P02 · проверка примера не должна отменять самостоятельный зачёт урока 3')
 }finally{await browser.close()}

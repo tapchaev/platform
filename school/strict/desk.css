@@ -27,7 +27,7 @@ body:not([data-school]):has(#root :is(.ed-home,.ed-links)) #lesson-banner:has(#p
   & .ed-side{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;min-height:min(100dvh,100%);height:100dvh;overflow-y:auto;background:var(--ed-floor);border-right:1px solid var(--line);padding:0 16px 18px}
   & .ed-brand{font-size:clamp(18px,1.65vw,23px);font-weight:660;letter-spacing:-.05em;min-height:var(--ed-header);display:flex;gap:10px;align-items:center;margin-left:9px}
   & .ed-brand svg{color:var(--a)}
-  & .sp-heading{display:flex;align-items:stretch;flex-direction:column;flex-wrap:nowrap;flex:none;gap:5px;margin:clamp(20px,3vh,44px) 0}
+  & .sp-heading{display:flex;order:0;height:auto;align-items:stretch;flex-direction:column;flex-wrap:nowrap;flex:none;gap:5px;margin:clamp(20px,3vh,44px) 0}
   & .sp-heading>a,& .sp-heading>.vm-entry,& .ed-base>a{
     display:flex;align-items:center;justify-content:flex-start;background:none;color:var(--quiet);font:440 clamp(14px,1.14vw,16px)/1.35 var(--ed-font);padding:10px 12px;gap:12px;min-height:45px;margin:0;border:0;border-radius:6px;overflow:visible;flex:none
   }

@@ -174,7 +174,7 @@ function createShopUI(React,path,history,model){
 
     function stepList(){
       return div('dm-progress',
-        h('p',null,demo?'Выбери главу, чтобы увидеть результат. Демо не влияет на зачёты и корзину курса.':'Зачёты и решённые заявки меняют твою витрину. В главах с заявками проверь сайт от лица покупателя.'),
+        h('p',null,demo?'Выбери главу, чтобы увидеть результат. Демо не влияет на прогресс и корзину курса.':'Пройденные уроки и решённые заявки меняют твою витрину. В главах с заявками проверь сайт от лица покупателя.'),
         s.steps.map(step=>{
           const ids=path.chapters[step.id-1].ids
           const art=step.ready?ids.at(-1):ids.find(id=>!s.done(id))||ids.at(-1)
@@ -308,7 +308,7 @@ function createShopUI(React,path,history,model){
         has(2)&&!featured&&div('dm-story',div('dm-cover'),div('dm-story-copy',span('dm-kicker','Образ сезона'),
           h('h2',null,'Цвет хвои'),h('p',null,'Шерстяной пиджак, светлая рубашка и тёплый акцент терракоты.'),
           button('Посмотреть пиджак →',()=>open(model.products[0]),'dm-text')))),
-      div('dm-bottom',span('',demo?'Демо · Без зачётов и сохранения покупок':'DAYMAYR Boutique · Учебный магазин'),div('dm-links',
+      div('dm-bottom',span('',demo?'Демо · Прогресс и покупки не сохраняются':'DAYMAYR Boutique · Учебный магазин'),div('dm-links',
         (has(5)||has(14))&&button(span('dm-link',icon('pulse'),'Сервисы'),()=>open('system')),
         button('Этапы',()=>open('steps')),a('#/','Вернуться в курс →'))),
       panel&&h(Drawer,{title,close},message&&div('dm-notice',h('span',{role:'status'},message)),drawer()))

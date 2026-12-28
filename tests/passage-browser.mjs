@@ -6,6 +6,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {chapters} from '../school/path.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const [base='http://127.0.0.1:58618/',out,snapshot]=process.argv.slice(2)
@@ -104,7 +105,7 @@ const visit=async id=>{
       }
     }
     await click('.vm-modes .vm-entry')
-    await loc('.vm-room .sp-practice').waitFor()
+    await openPracticeGuide(p,id)
     await fit(id,'practice')
     item.practice=(await loc('.sp-brief').innerText()).length
     assert.ok(item.practice)
@@ -149,8 +150,9 @@ const visit=async id=>{
       const a=loc('.sp-reward a[href*="practice=1"]')
       const url=p.url()
       await hit(a)
-      await p.waitForTimeout(140)
-      item.practiceFromReward=await loc('.sp-check').isVisible()
+      const task=loc('.vm-room:visible .sp-practice[data-lesson="'+id+'"]')
+      await task.waitFor()
+      item.practiceFromReward=await task.isVisible()&&p.url().endsWith('#/lesson/'+id+'?practice=1')
       if(!item.practiceFromReward)data.warnings.push([id,'practice link'])
       if(p.url()!==url)await p.goBack()
       if(!await loc('.sp-reward').isVisible())await go('/lesson/'+id)

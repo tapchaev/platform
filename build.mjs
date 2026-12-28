@@ -17,6 +17,8 @@ import {cards} from './school/review/cards.mjs'
 import {createReviewBook} from './school/review/book.mjs'
 import {fullLpicBank,createLpicPractice} from './school/review/lpic.mjs'
 import {lessons as vmLessons} from './lab/pilot/lessons.mjs'
+import {practiceTask} from './school/virtualbox/formats.mjs'
+import {machines,company} from './lab/pilot/machines.mjs'
 
 const dir = fileURLToPath(new URL('.', import.meta.url))
 const file = name => readFileSync(join(dir,name),'utf8')
@@ -85,6 +87,8 @@ const courseTitles=${JSON.stringify(courseTitles).replaceAll('<','\\u003c')}
 const lessonAliases=new Map(e0.flatMap(c=>c.lessons.map(l=>[l.id,l.title])))
 for(const c of e0)for(const l of c.lessons)l.title=courseTitles[l.id]||l.title
 schoolPath.initialize(e0,Wn)
+${file('school/virtualbox/plan.js')}
+${file('school/virtualbox/exam.js')}
 ${file('school/virtualbox/ui.js')}
 ${file('school/story/ui.js')}
 const boutiqueStory=createBoutiqueStory(P,schoolPath,${JSON.stringify(storyArt).replaceAll('<','\\u003c')})
@@ -94,9 +98,13 @@ const reviewCards=${JSON.stringify(cards).replaceAll('<','\\u003c')}
 const reviewStore={
   getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
 }
+const labInventory=${JSON.stringify({
+  machines:machines.map(({id,title,os,ram,size,ip})=>({id,title,os,ram,size,ip})),
+  company:company.map(({id,role,checks})=>({id,role,services:Object.values(checks)}))
+}).replaceAll('<','\\u003c')}
 const labCards=${JSON.stringify(createLabCards(vmLessons)).replaceAll('<','\\u003c')}
 const reviewBook=(${createReviewBook.toString()})(reviewCards,reviewStore,labCards)
-const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(vmLessons.map(({n,title,workTitle,ids,projectIds,checks,goal,steps,command,topics,scope,temporary})=>({n,title,workTitle,ids,projectIds,topics,scope,temporary,goal,count:Object.keys(checks).length,guide:[35,36,37,38,42,43].includes(n)?{goal,steps,command}:undefined}))).replaceAll('<','\\u003c')},reviewBook)
+const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(vmLessons.map(practiceTask)).replaceAll('<','\\u003c')},reviewBook)
 schoolPath.usePractice(courseLab.passedAt)
 const lpicBank=${JSON.stringify(fullLpicBank).replaceAll('<','\\u003c')}
 const lpicPractice=(${createLpicPractice.toString()})(lpicBank,reviewStore)
@@ -221,6 +229,8 @@ change('  </head>\n  <body>', `<style>
   ${file('school/strict/lesson.css')}
   ${file('school/virtualbox/workspace.css')}
   ${file('school/strict/platform.css').replace('CO_STORE_IMAGE','data:image/webp;base64,'+photo)}
+  ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
+    'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
 </style></head>\n  <body>`)
 change('<body><div style="background:#173932;', `<body data-school>
   <script>

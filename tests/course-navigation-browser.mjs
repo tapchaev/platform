@@ -59,7 +59,7 @@ try{
   await p.locator('.ed-links .ed-review').click()
   await p.getByText('Вернуться к уроку 17',{exact:false}).waitFor()
   await p.locator('.co-tabs a').last().click()
-  await p.getByRole('heading',{name:/после зачёта урока 7/}).waitFor()
+  await p.getByRole('heading',{name:/после прохождения урока 7/}).waitFor()
   await p.locator('.co-back').click()
   await p.locator('.sp-rail a').first().click()
   await p.waitForSelector('.sp-hit:focus')
@@ -105,7 +105,8 @@ try{
   assert.equal(await g.locator('.co-status[data-pass=false]').count(),2)
   assert.equal(await g.locator('.co-status[data-pass=true]').count(),0)
   await g.locator('.ed-nav-courses').click()
-  await g.locator('a[href="#/courses?tab=work&pending=1"]').click()
+  await g.locator('a[href="#/courses?tab=plan"]').click()
+  await g.locator('.lp-plan a[href="#/courses?tab=work"]').click()
   await g.waitForSelector('.vm-catalog a')
   assert.equal(await g.locator('.vm-catalog a').count(),47)
   await g.getByRole('searchbox').fill('linux-01')
@@ -123,6 +124,13 @@ try{
   console.log('Keyboard selection, mode switch and return to the same task on linux-01 OK')
   await g.getByRole('searchbox').fill('')
   await fit(g)
+  await g.getByRole('checkbox').check()
+  assert.equal(await g.locator('.vm-catalog a').count(),25,'Training is complete with the lesson')
+  await g.evaluate(()=>{
+    const k='cyborg.linux.path.v1',path=JSON.parse(localStorage.getItem(k))
+    path.history=[]
+    localStorage.setItem(k,JSON.stringify(path))
+  })
   const count=Object.keys(lessons.find(t=>t.n===3).checks).length
   for(const [example,passed,total] of [[true,count,47],[false,1,47],[false,count,46]]){
     await g.evaluate(({count,example,passed})=>{

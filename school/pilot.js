@@ -151,7 +151,7 @@ function FirstRoute({inReview,passed}){
     driver:'В Linux пока не загрузился драйвер VirtualBox. Заверши установку VirtualBox для своего ядра и повтори проверку.',
     virtualbox:setupHelp||'Открой DAYMAYR Lab и заверши установку VirtualBox. Потом проверь связь ещё раз.',
     agent:'Лаборатория пока не отвечает. '+courseLab.howToLaunch,
-    ready:'VirtualBox на связи. Выбери «Практика на ВМ», чтобы открыть задание и терминал.'
+    ready:'VirtualBox на связи. Выбери «Тренировка на ВМ», чтобы открыть задание и терминал.'
   }[status]
   const hide=()=>{
     show(false)
@@ -170,10 +170,10 @@ function FirstRoute({inReview,passed}){
         h('span',{'aria-hidden':true},complete?'✓':i+1),name)
     })),
     setup?h('div',{className:'first-setup'},
-      h('strong',null,'Первая практика на ВМ'),
+      h('strong',null,'Первая тренировка на ВМ'),
       h('div',{role:'status'},h('span',null,text)),
       (status==='remote'||status==='unsupported')&&h('p',null,courseLab.howToLaunch+' Прогресс хранится в этом браузере и сам на другое устройство не переносится.'),
-      h('p',null,'Начни с разбора и самопроверки в симуляторе. Уже знаком с темой? Сразу выбери «Практика на ВМ». Сдай задание на linux-01, чтобы пройти урок. Для первого запуска нужен интернет.'),
+      h('p',null,'Начни с разбора и самопроверки в симуляторе. Чтобы попробовать команды на linux-01, выбери «Тренировка на ВМ». Отдельно сдавать тренировку после разбора не нужно. Для первого запуска нужен интернет.'),
       h('div',{className:'first-buttons'},
         (['agent','virtualbox','version','service','driver','package'].includes(status))&&h('button',{className:'fl-tip',type:'button',onClick:again},'Проверить связь'),
         h('button',{className:'fl-main',type:'button',onClick:hide},passed?'Вернуться к уроку →':inReview?'К самопроверке →':'К разбору с Асланом →'))):
@@ -271,15 +271,15 @@ function Pilot({id,done}){
     h('h2',null,xp?'Разбор пройден!':'Разбор повторён!'),
     h('p',null,recallTasks[id].success),
     h(ascentUI.Open,{id,variant:'reward'}),
-    needsPractice&&h('p',null,'Теперь выполни задание на linux-01. Я помогу по шагам и разберу с тобой результат проверки.'),
+    needsPractice&&h('p',null,courseLab.info(id).note),
     h('div',{className:'fl-actions'},
       needsPractice&&h('a',{href:'#/lesson/'+id+'?practice=1',className:'fl-main',onClick:e=>{
         if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return
         e.preventDefault()
         studioUI.showPractice(id)
-      }},'К практике на ВМ →'),
-      id===3?link('#/lesson/4',needsPractice?'Урок 4 · практику пройду позже':'Дальше · Урок 4 →',needsPractice?'fl-tip':'fl-main'):link('#/courses/1','К итогам главы →',needsPractice?'fl-tip':'fl-main'),
-      !needsPractice&&link('#/lesson/'+id+'?practice=1','✓ Практика зачтена'),
+      }},courseLab.info(id).action+' →'),
+      id===3?link('#/lesson/4','Дальше · Урок 4 →',needsPractice?'fl-tip':'fl-main'):link('#/courses/1','К итогам главы →',needsPractice?'fl-tip':'fl-main'),
+      !needsPractice&&link('#/lesson/'+id+'?practice=1','✓ '+courseLab.info(id).success),
       id===4&&link('#linux-lab/1','Заявка № 1 · Пропала обложка коллекции →'),
       button('Повторить разбор',replayChat,'fl-tip'),h(reviewUI.LessonLink,{id})),h(shopUI.Result,{id}))
   const guide=fast?'Весь шаг перед тобой. Пролистай вверх, если хочешь перечитать прошлые сообщения.':'Чтобы ответить Аслану, нажми на свою реплику внизу. Историю можно листать вверх.'
@@ -289,7 +289,7 @@ function Pilot({id,done}){
     h('div',{className:'fl-grid'},
       h('div',{className:'fl-instruction'},
         h('div',{className:'fl-label'},finished?'Результат':id===3?(recall?'Самопроверка':'Разбор · шаг '+(step+1)+' из '+last):(done(id)?'Повтор · ':'')+'Шаг '+(step+1)+' из '+(last+1)),
-        h('h2',null,finished?(needsPractice?'Осталась практика на ВМ':'Практика зачтена'):names[step]),
+        h('h2',null,finished?(needsPractice?courseLab.info(id).name:courseLab.info(id).success):names[step]),
         h('p',null,finished?(schoolPath.saved()?'Результат сохранён в этом браузере.':'Результат доступен до перезагрузки.'):recall?'Теперь твоя очередь. Введи команду по памяти. Подсказки можно открыть в любой момент.':guide),
         recall&&!finished&&button('← К переписке',()=>go(last-1),'fl-tip'),
         recall&&!finished&&button('Пройти диалог заново',replayChat,'fl-tip'),

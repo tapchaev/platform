@@ -1,6 +1,7 @@
 // Disposable Chrome profiles on a local standalone build. No customer data or external requests.
 import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {chapters} from '../school/path.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const base=process.argv[2]||'http://127.0.0.1:58618/'
@@ -32,7 +33,8 @@ const order=async p=>{
 try{
   const p=await open(1320)
   await p.goto(base+'#/')
-  await p.locator('.dm-entry').click()
+  await p.locator('.ed-nav-project').click()
+  await p.locator('.co-store a[href="#/shop"]').click()
   await p.locator('.dm').waitFor()
   assert.match(await p.innerText('.dm-track'),/0 \/ 15/)
   await p.locator('.dm-action').click()
@@ -43,6 +45,7 @@ try{
   await p.locator('.dm-result').click()
   assert.match(await p.innerText('.dm-status'),/на связи/)
   await p.goto(base+'#/lesson/4?practice=1')
+  await openPracticeGuide(p,4)
   for(const [i,v] of ['css','js','images','images','images','catalog','catalog','catalog'].entries())await p.locator('.sp-files select').nth(i).selectOption(v)
   await p.locator('.sp-preview button').first().click()
   await p.locator('.sp-preview a[href="#/shop"]').click()

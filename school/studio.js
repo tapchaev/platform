@@ -15,7 +15,7 @@ function createStudio(React,path){
     return h('details',cls('sp-vm'),h('summary',null,'Как запустить лабораторию на своём компьютере'),
       h('p',null,courseLab.requirements),
       h('p',null,courseLab.howToLaunch+' При первом создании ВМ нужен интернет.'),
-      h('p',null,'В уроке выбери «Практика на ВМ» и нажми «Запустить ВМ». Машины появятся в VirtualBox в группе DAYMAYR-Linux. После работы их можно выключить в панели. Файлы останутся на дисках ВМ.'))
+      h('p',null,'В уроке открой тренировку, зачёт или этап проекта и нажми «Запустить ВМ». Машины появятся в VirtualBox в группе DAYMAYR-Linux. После работы их можно выключить в панели. Файлы останутся на дисках ВМ.'))
   }
   function MailLab(){
     return box('sp sp-topic mail-lab',
@@ -41,7 +41,7 @@ function createStudio(React,path){
     const {daily,days}=mode
     // The plan has total lesson minutes, not separate theory/lab estimates.
     // Keep the full budget until both parts are finished; never guess a split.
-    const pending=practices.filter(id=>!courseLab.credited(id))
+    const pending=practices.filter(id=>!courseLab.finished(id))
     const partial=pending.filter(done)
     const left=time(order.filter(id=>!done(id)||pending.includes(id)))+
       chapters.filter(c=>c.ticket&&!path.solved(c.ticket)).length*25+
@@ -57,14 +57,14 @@ function createStudio(React,path){
     return h('details',cls('sp-vm sp-pace'),h('summary',null,'Мой темп · '+format(daily)+' × '+days),
       box('sp-line',choice('На занятие','daily',[60,90,100,120]),choice('Дней в неделю','days',[5,6,7])),
       h('p',{'aria-live':'polite'},left?'На незавершённые задания по плану отведено '+format(left)+'. При твоём темпе это около '+Math.ceil(left/weekly)+' нед.':'Уроки, работы на серверах и заявки пройдены.'),
-      h('p',{className:'sp-pace-pending'},'Без зачёта на сервере — '+pending.length+' из '+practices.length+'. ',
+      h('p',{className:'sp-pace-pending'},courseLab.groups.map(g=>g.title+' · '+courseLab.total(g.tasks)+' из '+g.tasks.length).join(' / ')+' ',
         partial.length>0&&link(lesson(partial[0])+'?practice=1','Продолжить практику · урок '+number(partial[0])+' →','sp-text')),
       partial.length>0&&small('Уроков, где осталась только работа на сервере, — '+partial.length+'. На каждый пока заложено полное время, включая уже пройденный разбор.'),
       small('Считаем целые уроки с запасом 20%, заявки по 25 минут и восстановление файла за 15 минут. Личная галочка не заменяет проверку на сервере.'),
       pending.includes(9)&&small('Отдельно оставь время на установку FreePBX в уроке 45. На тестовом Mac она заняла 2 ч 32 мин.'))
   }
   const practices=order.filter(courseLab.supports)
-  function Progress({n,solved,remaining,store,trail=false}){
+  function Progress({n,solved,store,trail=false}){
     function row(name,value,max){
       return box('sp-meter',box('sp-line',h('span',null,name),h('strong',null,value+' из '+max)),
         h('progress',{value,max,'aria-label':name}))
@@ -72,10 +72,11 @@ function createStudio(React,path){
     return box('sp-stat',title(2,'Твой путь в Linux'),
       trail&&h(ascentUI.Trail,{count:n}),
       row('Пройдено уроков',n,order.length),
-      row('Практика на серверах',practices.length-remaining.length,practices.length),
+      ...courseLab.groups.map(g=>h('a',{className:'lp-meter',key:g.kind,href:courseLab.url(g.kind)},
+        row(g.kind==='project'?'Этапы проекта':g.title,courseLab.total(g.tasks),g.tasks.length))),
       row('Заявки Амины',solved,tasks.length),
       row('Магазин DAYMAYR',store.count,store.steps.length),
-      small('Урок можно пройти с Асланом или сдать практику на ВМ. Практика учитывается отдельно.'))
+      small('Тренировки входят в уроки. Зачёты и этапы проекта засчитываются после проверки на ВМ.'))
   }
   function Board({courses,mode}){
     const params=$x(), {choices}=Ea(courses)
@@ -85,13 +86,13 @@ function createStudio(React,path){
     const all=courses.flatMap(c=>c.lessons)
     const next=all.find(item=>item.id===Wn.last&&!done(item.id))||all.find(item=>!done(item.id))
     const store=shopUI.current()
-    const remaining=practices.filter(i=>!courseLab.credited(i))
+    const remaining=practices.filter(i=>!courseLab.finished(i))
     const pending=chapters.find(x=>x.ticket&&!path.solved(x.ticket))?.ticket
     const active=path.chapterOf(next?.id??remaining[0])||chapters.find(x=>pending&&x.ticket===pending)||chapters.at(-1)
     const c=mode==='chapter'?chapters[Number(params.id)-1]:active
     // Completing all simulations does not imply a single server or incident pass.
     const extra=mode==='home'&&!next&&(remaining.length?
-      {title:courseLab.title(remaining[0]),note:'Ты прошёл все уроки. Теперь попробуй выполнить работу на сервере и запусти проверку.',href:lesson(remaining[0])+'?practice=1',cta:'Продолжить практику →',tag:'Практика  /  Урок '+pad(number(remaining[0]))}:
+      {title:courseLab.title(remaining[0]),note:courseLab.info(remaining[0]).note,href:lesson(remaining[0])+'?practice=1',cta:courseLab.info(remaining[0]).action+' →',tag:courseLab.info(remaining[0]).name+'  /  Урок '+pad(number(remaining[0]))}:
       pending?{title:tasks[pending-1],note:'Амина ждёт. Выясни, что случилось, и проверь, помогло ли исправление.',href:ticket(pending),cta:'Открыть заявку →',tag:'Заявка '+pad(pending)}:
       {title:'Магазин работает',note:'Ты прошёл все уроки, сдал практику на серверах и закрыл заявки Амины. Загляни на витрину DAYMAYR.',href:'#/shop',cta:'Открыть магазин →',tag:'Все этапы пройдены'})
 
@@ -101,7 +102,7 @@ function createStudio(React,path){
     const resume=lessons.find(l=>l.id===next?.id)||lessons.find(l=>!done(l.id))
     const heroId=next?.id??remaining[0]??order.at(-1)
     if(mode==='home')return h(strictUI.Home,{lessons,c,heroId,resume,choices,done,n,extra,
-      progress:h(Progress,{n,solved,remaining,store,trail:true}),pace:h(Pace,{done})})
+      progress:h(Progress,{n,solved,store,trail:true}),pace:h(Pace,{done})})
     if(mode==='project')return h(strictUI.Frame,{section:'project'},h(strictUI.Project,{store,tasks,heroId,solved}))
     return h(strictUI.Frame,{section:'courses'},h(strictUI.Catalog,{courses,done,choices,active,c,mode,tasks,heroId}))
   }
@@ -202,7 +203,7 @@ function createStudio(React,path){
   }
   function Homework({id,source,work,stepIndex}){
     if(work.checks)return h(LabHomework,{id,source,work,stepIndex})
-    const {steps,project,tools,tree,check,extra,archive}=work
+    const {steps,project,tools,tree,check,extra}=work
     const code=Array.from(source.matchAll(/^bash\n(.+(?:\n.+)*)/gm),match=>match[1])
     const snippet=(value,key)=>h(bx,{key,value})
     function step({title,text,moves,blocks,hint},index){
@@ -229,14 +230,19 @@ function createStudio(React,path){
           h('p',null,BE(check)),
           h('pre',{'aria-label':'Папки и файлы после работы',tabIndex:0},tree))),
       id===4&&h(CatalogPreview),
-      extra&&h('details',{className:'hw-extra',open:location.hash.endsWith('?blog=1')||undefined},
-        h('summary',null,extra.title,h('small',null,'Не входит в 5 проверок каталога')),
-        h('p',null,BE(extra.text)),h('p',null,BE(extra.html)),snippet(archive[0],0),
-        h('p',null,extra.check),snippet(archive[1],1),
-        location.hash.endsWith('?blog=1')&&link('#/lesson/16?practice=1','Вернуться к заданию 43 →','hw-return')),
+      extra&&h(Archive,{work}),
       h('p',cls('hw-credit'),id===11?
         'Результат проверки появится здесь.':
         'Разбор с Асланом и практика на ВМ учитываются отдельно.'))
+  }
+  function Archive({work}){
+    const {extra,archive}=work
+    const blog=courseNavigation.params().get('blog')==='1'
+    return h('details',{className:'hw-extra',open:blog||undefined},
+      h('summary',null,extra.title,h('small',null,'Не входит в 5 проверок каталога')),
+      h('p',null,BE(extra.text)),h('p',null,BE(extra.html)),h(bx,{value:archive[0]}),
+      h('p',null,extra.check),h(bx,{value:archive[1]}),
+      blog&&link('#/lesson/16?practice=1','Вернуться к заданию 43 →','hw-return'))
   }
   function Practice({id}){
     const [stepIndex,setStep]=React.useState(null)
@@ -266,8 +272,8 @@ function createStudio(React,path){
     courseLab.useReceipt(id)
     const credit=courseLab.credited(id)
     return box('sp sp-reward',h('p',null,path.saved()?'Результат сохранён в этом браузере.':'Результат доступен до перезагрузки.'),
-      !credit&&h('p',null,'Осталась практика. В терминале ты можешь пройти задание по шагам с Асланом.'),
-      link(lesson(id)+'?practice=1',credit?'✓ Практика зачтена':'К практике на ВМ →',credit?'sp-text':'sp-cta'),
+      !credit&&h('p',null,courseLab.info(id).note),
+      link(lesson(id)+'?practice=1',credit?'✓ '+courseLab.info(id).success:courseLab.info(id).action+' →',credit?'sp-text':'sp-cta'),
       related(id),h(shopUI.Result,{id}),h(reviewUI.LessonLink,{id}),
       !next&&h(ascentUI.Open,{id,variant:'reward'}),
       !next&&box('sp-extra',chip('Цель практики главы'),h('p',null,c.result),
@@ -294,5 +300,5 @@ function createStudio(React,path){
       ready&&link('#/shop','Открыть собранную витрину →','sp-text'),
       ready&&box('sp-photo',small('DAYMAYR   /   BOUTIQUE'),title(2,'Новая коллекция'),h('span',null,'✓ Амина видит обложку')))
   }
-  return {Board,Lab,Practice,LessonHeader,Reward,Brief,Talk,showPractice}
+  return {Board,Lab,Practice,Archive,LessonHeader,Reward,Brief,Talk,showPractice}
 }
