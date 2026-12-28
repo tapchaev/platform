@@ -9,6 +9,8 @@ import {randomUUID} from 'node:crypto'
 import {mkdtemp,writeFile,mkdir,rm,realpath} from 'node:fs/promises'
 import path from 'node:path'
 import child from 'node:child_process'
+import fs from 'node:fs'
+import {fileURLToPath} from 'node:url'
 import http from 'node:http'
 import os from 'node:os'
 import timers from 'node:timers/promises'
@@ -17,6 +19,11 @@ test('локальный агент · ни одной команды управ
  const dir=await realpath(await mkdtemp(path.join(os.tmpdir(),'daymayr-budget-')))
  const mask=process.umask()
  t.after(async()=>{t.mock.restoreAll();syncBuiltinESMExports();process.umask(mask);await rm(dir,{recursive:true,force:true})})
+ // Outside macOS an unbundled checkout has no system SSH fallback.
+ // Advertise only the package helper, whose execution is intercepted below.
+ const exists=fs.existsSync
+ const helper=fileURLToPath(new URL('../lab/pilot/bin/lab-tool'+(process.platform==='win32'?'.exe':''),import.meta.url))
+ if(process.platform!=='darwin')t.mock.method(fs,'existsSync',f=>f===helper||exists(f))
  const fake=(key,value)=>t.mock.method(os,key,()=>value)
  const root=path.join(dir,'.cyborg-obarg/pilot/vbox')
  const all=new Map(),history=[]
@@ -51,7 +58,7 @@ test('локальный агент · ни одной команды управ
    return ok('UUID="'+uuid+'"\nCfgFile="'+m.config+'"\nVMState="'+m.state+'"\nmemory='+m.memory)
   }
   if(op==='startvm'){history.push('boot:'+m.id);m.state='running';return ok('')}
-  if(/ssh(\.exe)?$|lab-tool(\.exe)?$/i.test(program)){
+  if(/ssh(\.exe)?$/i.test(program)||program===helper){
    if(input.includes('/proc/sys/kernel/random/boot_id'))return ok('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
    if(input.startsWith('if test -f /etc/systemd/system/daymayr-pbx.service'))return ok('done')
    if(input.includes('systemctl enable --now daymayr-pbx')){history.push('nested');return ok('')}
