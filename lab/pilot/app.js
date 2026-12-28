@@ -82,7 +82,7 @@ function btn(action,text,icon,id='',cls='',disabled=false){
  return `<button class="${cls}" data-action="${action}" data-id="${id}" ${disabled||data.supported===false||!data.version||!online||sending||data.busy?'disabled':''} ${!text?'aria-label="Выключить '+id+'" title="Выключить '+id+'"':''}>${svg(icon)}${text}</button>`
 }
 // The estimate includes running machines from other lessons if they stay on.
-// This is a heads-up, never an extra requirement for launching or passing.
+// Static sizing is only guidance. The local agent checks current host memory.
 function memoryNote(all,active,limit){
  const lesson=all.reduce((total,m)=>total+m.ram,0)
  const other=limit?0:active.reduce((total,m)=>total+(all.includes(m)?0:m.ram),0)
@@ -105,7 +105,7 @@ function machine(m){
  const label=ready?'Готова':({absent:'Не создана',running:m.os==='install'?'Установка / SSH':'Загрузка',poweroff:'Выключена',saved:'Сохранена',paused:'Пауза',aborted:'Прервана',unavailable:'Нет связи',unfinished:'Не готова'})[state]||'Переход'
  return `<div class="vm"><div class="rack">${svg('vm',40)}<div><h3>${id}</h3><small>${title}</small></div><div class="chip ${ready?'good':on?'warn':''}"><i class="dot"></i>${label}</div></div>
  <div class="ip"><code>${ip}</code><small>${m.os==='ubuntu'?'Ubuntu 24.04':'Debian 12'} · ${ram} ГиБ ОЗУ · ${[m.size,...m.disks.map(s=>s/1024)].join(' + ')} ГиБ VDI</small></div>
- <div class="row">${on?(embedded&&(lockedLesson!==3||data.examples.includes(3)||complete(current()))?btn('console','SSH в уроке','shell',id,lockedLesson===3?'':'primary',!ready):'')+(data.platform==='darwin'||!data.platform?btn('terminal',embedded?'На Mac':'Терминал','shell',id,'',!ready):embedded?'':btn('standalone','Открыть терминал','shell',id,'',!ready))+btn('stop','','power',id,'stop'):missing?btn('create',state==='unfinished'?'Продолжить создание':'Создать ВМ','plus',id):btn('start','Запустить','play',id,'',!['poweroff','saved','aborted'].includes(state)||!!data.project?.blocked[id])}</div></div>`
+ <div class="row">${on?(embedded&&(lockedLesson!==3||data.examples.includes(3)||complete(current()))?btn('console','SSH в уроке','shell',id,lockedLesson===3?'':'primary',!ready):'')+(data.platform==='darwin'||!data.platform?btn('terminal',embedded?'На Mac':'Терминал','shell',id,'',!ready):embedded?'':btn('standalone','Открыть терминал','shell',id,'',!ready))+btn('stop','','power',id,'stop'):m.mayStop?btn('stop','Выключить','power',id,'stop'):missing?btn('create',state==='unfinished'?'Продолжить создание':'Создать ВМ','plus',id):btn('start','Запустить','play',id,'',!['poweroff','saved','aborted'].includes(state)||!!data.project?.blocked[id])}</div></div>`
 }
 const solutions={
  3:'Сначала подготовь место для дампа и настроек. В db/backup будет database_dump.sql, в scripts — init.sh. Файл config.prod нужен в двух местах, в config и в её копии logs/config.',
@@ -138,7 +138,7 @@ function workspacePanel(l,prev){
 }
 function draw(){
  if(!data)return
- const l=current(),all=l.ids.map(get),active=running(),connected=all.every(m=>m.ready)
+ const l=current(),all=l.ids.map(get),active=running(),connected=online&&all.every(m=>m.ready)
  const state=JSON.stringify([data,l.n,online,sending,localError,fromTerminal,lessonPassed,independent])
  if(state===last)return
  last=state
@@ -198,7 +198,7 @@ function draw(){
  if(inLesson){
   const wasOpen=selector=>$(selector)?.open?'open':''
   const showCriteria=$('.criteria')?wasOpen('.criteria'):!fromTerminal&&!independent&&innerWidth>=520?'open':''
-  const stateLabel=connected?'На связи':installing?'Установка':data.busy?'Подготовка':'Ожидает запуска'
+  const stateLabel=!online?'Нет связи':connected?'На связи':installing?'Установка':data.busy?'Подготовка':'Ожидает запуска'
   const open=connected&&!fromTerminal?btn('console','Открыть терминал','shell',l.ids[0],'primary'):''
   const check=btn('check',sample?'Проверить пример':'Проверить работу','check','',fromTerminal?'primary':'',!connected)
   const controls=connected?open+check:installing?lead:limit?btn('switch','Переключить ВМ','play','','primary'):btn('boot',all.every(m=>m.state==='running')?'Дождаться загрузки':'Запустить ВМ','play','','primary')

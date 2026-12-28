@@ -34,7 +34,7 @@ export async function desktop(diagnose,usage,input=process.stdin,send=msg=>conso
    const fingerprint=JSON.stringify(state)
    if(state.busy){confirmed=null;send({status:'busy'});continue}
    if(command==='confirm'&&fingerprint===confirmed)return
-   if(!state.sessions&&!state.phones&&!state.running.length)return
+   if(!state.unknown&&!state.sessions&&!state.phones&&!state.running.length)return
    confirmed=fingerprint
    send({status:'confirm',...state})
   }

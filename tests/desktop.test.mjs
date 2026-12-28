@@ -26,3 +26,9 @@ test('Меню Mac · новый SSH-сеанс или смена ВМ отме�
  assert.equal(log[0].sessions,1)
  assert.equal(log[2].phones,true)
 })
+
+test('Меню Mac · неизвестное состояние ВМ не означает, что все машины выключены',async()=>{
+ const unknown={...idle,unknown:true}
+ const log=await run(['quit','confirm','status'],[unknown,unknown])
+ assert.deepEqual(log,[{status:'confirm',...unknown}])
+})

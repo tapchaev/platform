@@ -7,13 +7,14 @@ import os from 'node:os'
 import {host as desktop,openLocal,readyOnHost,setupHint} from './platform.mjs'
 import {randomBytes} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
-import {mountInstallerKey,root,dir,version,inspect,bootID,ready,create,start,stop,terminal,machines,byID} from './vbox.mjs'
+import {mountInstallerKey,root,dir,version,inspect,bootID,ready,create,start,stop,duringStop,terminal,machines,byID} from './vbox.mjs'
 import {lessons} from './lessons.mjs'
 import {connectVoice,disconnectVoice,voiceConnected} from './voice.mjs'
 import {prepare,ensureTools,preserveLessonName} from './prepare.mjs'
 import {checkResult,example} from './grading.mjs'
 import {openWorkspaces} from './workspaces.mjs'
-import {waitForState,newBoot} from './lifecycle.mjs'
+import {waitForState,newBoot,workspaceActions,keepInventory,readInventory} from './lifecycle.mjs'
+import {requireBudget,separatePBX} from './host-memory.mjs'
 import {responder,name as agentName} from './agent-health.mjs'
 
 // An independently launched agent has no owner. Only follow the dedicated
@@ -23,25 +24,41 @@ if(process.channel&&process.argv.includes('--course-child')){
 }
 
 const workspaces=await openWorkspaces(dir,lessons,machines)
-const workspaceActions=['example','own','resume']
 
 const host='127.0.0.1',port=58715,origin='http://'+host+':'+port
 const nonce=randomBytes(32).toString('hex')
 const local=workstation()
 let report,pages
-const capacity=(ids,inventoryNow=inventory)=>plan(inventoryNow,ids,Math.round(os.totalmem()/2**30))
-function requireSpace(ids,now){
- const {reason}=capacity(ids,now)
+function capacity(ids,rows=inventory){
+ const total=os.totalmem()
+ const result=plan(rows,ids,total/2**30)
+ result.reason ||= separatePBX(desktop.platform,total,rows.filter(v=>ids.includes(v.id)||activeStates.has(v.state)))
+ return result
+}
+async function requireSpace(ids,releasing=[]){
+ const retained=inventory.filter(v=>!releasing.includes(v.id)||ids.includes(v.id))
+ const {reason}=capacity(ids,retained)
  if(reason)throw Error(reason)
+ await requireBudget(inventory,ids,releasing)
+}
+async function startOne(vm){
+ await start(vm,inventory)
+ // The next machine in a batch must count this one, including during boot.
+ inventory=inventory.map(v=>v.id===vm.id?{...v,state:'running'}:v)
 }
 function projectState(vms){
  const single=m=>capacity([m.id],vms).reason
+ const launch=capacity(projectIds,vms)
  return {
   servers:company,workstation:local.active(),report:report&&{time:report.time,results:report.results},
   pages:pages&&{time:pages.time,results:pages.results},
-  launch:capacity(projectIds,vms),
+  launch,
   blocked:Object.fromEntries(vms.map(m=>[m.id,single(m)]).filter(([,reason])=>reason)),
-  switchLessons:lessons.filter(l=>capacity(l.ids,vms).reason).map(l=>l.n)
+  // Offer a switch only when stopping other running guests can help.
+  switchLessons:lessons.filter(({ids})=>{
+   const retained=vms.filter(v=>v.state!=='running'||ids.includes(v.id))
+   return retained.length<vms.length&&capacity(ids,vms).reason&&!capacity(ids,retained).reason
+  }).map(l=>l.n)
  }
 }
 const checks=new Map(),connection=new Map()
@@ -62,14 +79,17 @@ async function getVM(m){
  }else connection.delete(m.id)
  const memory=Number(info?.match(/^memory="?(\d+)"?$/m)?.[1])
  return {...m,ram:memory>0?memory/1024:m.ram,state,epoch,ready:Boolean(epoch)}
- }catch{return {...m,state:'unavailable',ready:false}}
+ }catch{
+  const old=inventory?.find(v=>v.id===m.id)
+  return {...m,state:'unavailable',ready:false,mayStop:old?.state==='running'||!!old?.mayStop}
+ }
 }
 async function status(force=false){
  // Polling showvminfo takes a shared session lock. Do not race disk attachment.
- if(!force&&inventory&&(Date.now()-updated<1800||['project-start','project-stop','create','boot','start','switch','key','restart','snapshot','restore','verify-shop','verify-restart',...workspaceActions].includes(busy?.action)))return inventory
+ if(!force&&inventory&&(Date.now()-updated<6000||keepInventory(busy?.action)))return inventory
  if(!pending)pending=(async()=>{
    try{lib=await version()}catch{lib=''}
-   inventory=lib?await Promise.all(machines.map(getVM)):machines.map(m=>({...m,state:'unavailable'}))
+   inventory=lib?await readInventory(machines,getVM):machines.map(m=>({...m,state:'unavailable'}))
    if(!get('net-01').ready)local.close()
    if(report&&report.boot!==projectBoot())report=undefined
    if(pages&&(pages.boot!==projectBoot()||pages.connected!==local.active()))pages=undefined
@@ -113,9 +133,23 @@ async function powerDown(vm){
  endSessions(vm.id)
  connection.delete(vm.id)
 }
+// A partial inventory must never be reported as a successful shutdown.
+// Try all known running guests, without touching unrelated VirtualBox VMs.
+async function shutDownGroup(ids){
+ const uncertain=[]
+ for(const id of ids){
+  const state=get(id).state
+  if(state==='running'){
+   progress('Выключаю '+id)
+   try{await powerDown(byID(id))}
+   catch{uncertain.push(id)}
+  }else if(activeStates.has(state)||state==='unavailable')uncertain.push(id)
+ }
+ if(uncertain.length)throw Error('Не удалось подтвердить выключение ВМ. Проверь в VirtualBox: '+uncertain.slice(0,5).join(', ')+(uncertain.length>5?'…':'.'))
+}
 async function switchWorkspace(action,l){
  const batch=l.ids.map(byID)
- requireSpace(l.ids)
+ await requireSpace(l.ids,l.ids)
  if(batch.some(vm=>!['absent','poweroff','aborted','running','unfinished'].includes(get(vm.id).state)))throw Error('Заверши работу машин этого урока, затем попробуй ещё раз.')
  if(action==='resume'&&!workspaces.current(l.n).some(s=>s.n===l.n))throw Error('Режим уже изменился. Обнови лабораторию.')
  for(const vm of batch){
@@ -132,10 +166,11 @@ async function switchWorkspace(action,l){
  // even a partially configured demo can never turn into an independent result.
  await workspaces.select(l.n,action)
  await status(true)
+ await requireSpace(l.ids)
  for(const vm of batch){
   await create(vm,progress)
   progress('Запускаю '+vm.id)
-  await start(vm);await waitFor(vm,'up')
+  await startOne(vm);await waitFor(vm,'up')
   await ensureTools(vm,progress)
  }
  connection.clear()
@@ -169,13 +204,7 @@ async function execute(action,l,m,body){
   report={boot,results,time:Date.now()}
   return
  }
- if(action==='project-stop'){
-  for(const id of projectIds)if(get(id).state==='running'){
-   progress('Выключаю '+id)
-   await powerDown(byID(id))
-  }
-  return
- }
+ if(action==='project-stop')return shutDownGroup(projectIds)
  if(workspaceActions.includes(action))return switchWorkspace(action,l)
  if(action==='snapshot'||action==='restore'){
    await checkpoint(await inspect(m),action,body.uuid)
@@ -191,16 +220,17 @@ async function execute(action,l,m,body){
    const result=checks.get(l.n)
    if(!before||before!==get(vm.id).epoch||result?.boot!==epoch(l)||result.passed.length!==Object.keys(l.checks).length)
     throw Error('Сначала пройди проверку на запущенной машине.')
+   await requireSpace([vm.id],[vm.id])
    progress('Перезапускаю '+vm.id+'. Как только сервер поднимется, снова проверю работу.')
    await powerDown(vm)
    checks.delete(l.n)
-   await start(vm);await waitFor(vm,'up')
+   await startOne(vm);await waitFor(vm,'up')
    connection.delete(vm.id);await status(true)
    if(!newBoot(before,get(vm.id).epoch))throw Error('Не удалось подтвердить перезапуск '+vm.id+'. Проверь машину в лаборатории.')
    return grade(l,false,true)
  }
  if(action==='restart'){
-   requireSpace([m.id])
+   await requireSpace([m.id],[m.id])
    if(get(m.id).state!=='running')throw Error('Машина не запущена.')
    progress('Выключаю '+m.id)
    await powerDown(m)
@@ -210,7 +240,7 @@ async function execute(action,l,m,body){
    const old=byID(body.replace)
    if(!old||get(old.id).state!=='running'||!['absent','unfinished','poweroff','aborted','saved'].includes(get(m.id).state)||inventory.filter(v=>activeStates.has(v.state)).length!==2)throw Error('Состояние машин изменилось. Обнови лабораторию.')
    if(!capacity([m.id]).reason)throw Error('Машину можно запустить без замены. Обнови лабораторию.')
-   requireSpace([m.id],inventory.filter(v=>v.id!==old.id))
+   await requireSpace([m.id],[old.id])
    progress('Выключаю '+old.id);await powerDown(old)
    await status(true)
  }
@@ -222,17 +252,16 @@ async function execute(action,l,m,body){
  }
  if(action==='manager'){await openLocal('manager');return}
  if(action==='terminal'){await terminal(m);return}
- if(action==='stop'||action==='halt'){
-   const targets=action==='stop'?[m]:machines.filter(m=>get(m.id).state==='running')
-   for(const target of targets){
-    progress('Завершаю работу '+target.id);await powerDown(target)
-   }
+ if(action==='halt')return shutDownGroup(machines.map(vm=>vm.id))
+ if(action==='stop'){
+   progress('Завершаю работу '+m.id)
+   await duringStop(m,()=>powerDown(m))
    return
  }
- if(action==='create'){await create(m,progress);return}
+ if(action==='create'){await requireSpace([m.id]);await create(m,progress);return}
  if(action==='switch'){
   const others=machines.filter(vm=>!l.ids.includes(vm.id)&&get(vm.id).state==='running')
-  requireSpace(l.ids,inventory.filter(v=>!others.some(m=>m.id===v.id)))
+  await requireSpace(l.ids,others.map(vm=>vm.id))
   for(const vm of others){
    progress('Выключаю '+vm.id)
    await powerDown(vm)
@@ -241,7 +270,7 @@ async function execute(action,l,m,body){
  }
  if(['start','restart','boot','switch','project-start'].includes(action)){
   const group=action==='project-start'?projectIds.map(byID):['start','restart'].includes(action)?[m]:batch
-  requireSpace(group.map(v=>v.id))
+  await requireSpace(group.map(v=>v.id))
   const blocked=group.find(v=>!['absent','unfinished','poweroff','aborted','running','saved'].includes(get(v.id).state))
   if(blocked)throw Error('Проверь состояние '+blocked.id+' в VirtualBox.')
 
@@ -250,7 +279,7 @@ async function execute(action,l,m,body){
    if(action==='project-start'&&get(vm.id).ready)continue
    if(state==='absent'||state==='unfinished')await create(vm,progress)
    progress('Запускаю '+vm.id+' в VirtualBox')
-   await start(vm)
+   await startOne(vm)
    if(vm.os==='install')continue
    if(!get(vm.id).ready){
     progress('Загружается Linux · '+vm.id)
@@ -261,10 +290,11 @@ async function execute(action,l,m,body){
   connection.clear();await status(true)
   if(l.manual||!batch.every(v=>get(v.id).ready))return
  }else if(!batch.every(v=>get(v.id).ready))throw Error('Дождись готовности всех машин урока.')
+ if(action==='prepare'&&l.n===45)await requireSpace(l.ids,l.ids)
  const verified=checks.get(l.n)?.verified===true&&checks.get(l.n).boot===epoch(l)
  checks.delete(l.n)
  if(action==='prepare'){
-  await prepare(l,progress)
+  await prepare(l,progress,()=>requireSpace(l.ids,l.ids))
   if(l.n===45)return
  }
  await grade(l,action!=='check',verified)
@@ -299,7 +329,7 @@ const courseOrigins=['http://127.0.0.1:58618','http://localhost:58618']
 // Only the desktop owner can ask for this over its private pipe, never over HTTP.
 export async function usage(){
  const vms=busy?[]:await status(true)
- return {busy:!!busy,sessions:sessionCount(),phones:voiceConnected(),
+ return {busy:!!busy,sessions:sessionCount(),phones:voiceConnected(),unknown:vms.some(v=>v.state==='unavailable'),
   running:vms.filter(vm=>activeStates.has(vm.state)).map(vm=>vm.id)}
 }
 const server=http.createServer(async(req,res)=>{

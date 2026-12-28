@@ -36,8 +36,8 @@ def build(directory, cache, out, identity):
     helper.symlink_to(os.path.relpath(helpers/'lab-tool', helper.parent))
 
     info = dict(CFBundleName=APP, CFBundleDisplayName=APP, CFBundleExecutable=binary.name,
-                CFBundleIdentifier='app.daymayr.lab', CFBundleShortVersionString='0.2.0',
-                CFBundleVersion='3', CFBundleInfoDictionaryVersion='6.0', CFBundleIconFile='Lab.icns',
+                CFBundleIdentifier='app.daymayr.lab', CFBundleShortVersionString='0.2.1',
+                CFBundleVersion='4', CFBundleInfoDictionaryVersion='6.0', CFBundleIconFile='Lab.icns',
                 CFBundlePackageType='APPL', CFBundleDevelopmentRegion='ru', LSUIElement=True,
                 LSMultipleInstancesProhibited=True, LSMinimumSystemVersion=MIN_OS,
                 NSHighResolutionCapable=True, NSPrincipalClass='NSApplication')

@@ -22,6 +22,7 @@ export function plan(inventory,requested,memory){
  let reason=''
  if(requested.some(id=>!group.some(v=>v.id===id&&v.state!=='unavailable')))reason='Проверь доступность машин в VirtualBox.'
  else if(group.length>limit)reason='Вместе можно запустить только серверы DAYMAYR. Вне проекта — '+other.map(v=>v.id).join(', ')+'. Сначала сохрани работу и выключи лишние ВМ.'
+ else if(group.length<=2&&ram+2>memory)reason='Недостаточно памяти. Оставь минимум 2 ГиБ для системы и браузера.'
  else if(group.length>2&&ram+4>memory)reason='Серверам нужно '+ram+' ГиБ. Оставь ещё 4 ГиБ для системы и браузера. Запускай серверы по очереди.'
  return {ram,limit,reason}
 }

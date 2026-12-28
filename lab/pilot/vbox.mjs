@@ -3,6 +3,7 @@ import path from 'node:path'
 import os from 'node:os'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {execFile} from 'node:child_process'
+import {AsyncLocalStorage} from 'node:async_hooks'
 import {host,root,vbox,bundled,helper,valueOf as field,guestType,isChild,readyOnHost} from './platform.mjs'
 import {prepareTemplate} from './images.mjs'
 export {root,vbox}
@@ -11,24 +12,33 @@ export const dir=path.join(os.homedir(),'.cyborg-obarg/pilot/vbox')
 const vmroot=path.join(dir,'machines'),seedroot=path.join(dir,'seed')
 import {machines,byID} from './machines.mjs'
 import {media} from './media.mjs'
-import {readMachineInfo} from './lifecycle.mjs'
+import {readMachineInfo,serviceGate} from './lifecycle.mjs'
+import {requireBudget} from './host-memory.mjs'
+const callService=serviceGate()
+// A single explicit shutdown may re-read its own VM during the pause.
+// Keep the background inventory, other requests and all starts blocked.
+const stopScope=new AsyncLocalStorage()
+export const duringStop=(m,fn)=>stopScope.run(m.id,fn)
 export {machines,byID}
 const secondary=new Set()
 export function run(file,args,{input,timeout=30000,maxBuffer=1024*1024}={}){
  return new Promise((resolve,reject)=>{
   const p=execFile(file,args,{timeout,maxBuffer,windowsHide:true,env:host.win?process.env:{...process.env,PATH:'/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin',LANG:'en_US.UTF-8'}},(err,out,stderr)=>{
-    if(err){const e=new Error((stderr.trim()||out.trim()||file+' exited '+err.code).slice(-1800));e.code=err.code;reject(e)}
+    if(err){const e=new Error((stderr.trim()||out.trim()||file+' exited '+err.code).slice(-1800));e.code=err.code;e.signal=err.signal;e.killed=err.killed;reject(e)}
     else resolve(out.trim())
   })
-  p.stdin.on('error',()=>{})
-  p.stdin.end(input)
+  p.stdin?.on('error',()=>{})
+  p.stdin?.end(input)
  })
 }
 export async function vb(...args){
  // VirtualBox may still hold the medium or session lock just after cloning.
  const setup=['modifyvm','modifymedium','storagectl','storageattach'].includes(args[0])
  for(let attempt=0;;attempt++){
-  try{return await run(vbox,args,{timeout:180000})}
+  try{
+   const timeout=['showvminfo','list','--version'].includes(args[0])?10000:180000
+   return await callService(args[0],()=>run(vbox,args,{timeout}))
+  }
   catch(e){
    if(!setup)throw e
    const locked=/locked for a session|being unlocked|locked for (read|writ)|VBOX_E_OBJECT_IN_USE|VERR_SHARING_VIOLATION|VBOX_E_INVALID_OBJECT_STATE|E_ACCESSDENIED|VBOX_E_INVALID_VM_STATE/i.test(e.message)
@@ -57,7 +67,12 @@ export async function inspect(m){
  const rec=await read(registry(m))
  if(!/^[a-f0-9-]{36}$/.test(rec.uuid))throw Error('Повреждён идентификатор ВМ.')
  let info
- try{info=await readMachineInfo(()=>vb('showvminfo',rec.uuid,'--machinereadable'))}
+ try{
+  const args=['showvminfo',rec.uuid,'--machinereadable']
+  info=stopScope.getStore()===m.id
+   ?await callService('showvminfo',()=>run(vbox,args,{timeout:10000}),true)
+   :await readMachineInfo(()=>vb(...args))
+ }
  catch(err){if(!rec.ready&&/VBOX_E_OBJECT_NOT_FOUND|Could not find|не найдена/i.test(err.message))return {state:'unfinished',rec};throw err}
  const cfg=field(info,'CfgFile')
  if(!cfg||!isChild(await fs.realpath(vmroot),await fs.realpath(cfg))||field(info,'UUID')!==rec.uuid)throw Error('ВМ находится за пределами лаборатории.')
@@ -255,10 +270,15 @@ export async function mountInstallerKey(){
  await cloudInit(m,rec)
  await vb('storageattach',rec.uuid,'--storagectl','LabSATA','--port','2','--device','0','--type','dvddrive','--medium',iso)
 }
-export async function start(m){
- const {state,rec}=await inspect(m)
+export async function start(m,inventory){
+ const {state,rec,info}=await inspect(m)
  if(state==='running')return
  if(!['poweroff','aborted','saved'].includes(state))throw Error('Сначала создай виртуальную машину.')
+ // The disk may have taken minutes to prepare. Re-read the actual VM size
+ // and remeasure the host here, including when restoring saved RAM.
+ const ram=Number(field(info,'memory'))/1024
+ const current=(inventory||[]).map(v=>v.id===m.id?{...v,state,ram}:v)
+ await requireBudget(current,[m.id])
  await vb('startvm',rec.uuid,'--type',m.os==='install'?'gui':'headless')
 }
 export async function stop(m){

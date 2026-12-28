@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto'
 import {byID,guest,ready,connection,vb} from './vbox.mjs'
 import {lessons} from './lessons.mjs'
 
-export const activeStates=new Set(['running','starting','paused','stopping','saving','restoring','snapshotting','teleporting'])
+export {activeStates} from './lifecycle.mjs'
 export const isUUID=s=>typeof s==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(s)
 export function snapshotEntries(text){
  const fields=new Map(text.split(/\r?\n/).map(line=>line.match(/^(Snapshot(?:Name|UUID)(?:-\d+)*)="([^"]*)"$/)?.slice(1)).filter(Boolean))

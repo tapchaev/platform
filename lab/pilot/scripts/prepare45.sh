@@ -3,10 +3,8 @@ export DEBIAN_FRONTEND=noninteractive
 dir=/var/lib/daymayr-pbx
 unit=/etc/systemd/system/daymayr-pbx.service
 home=/home/student
-if test -f "$unit"; then
- systemctl enable --now daymayr-pbx
- exit
-fi
+# The host rechecks its budget after this script returns, before activation.
+if test -f "$unit"; then exit 0; fi
 [ ! -e "$home/pbx" ] || exit 40
 command -v qemu-system-x86_64 && command -v cloud-localds && command -v qemu-img || {
  apt-get -o Acquire::Retries=2 update
@@ -64,4 +62,3 @@ ProtectHome=true
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable --now daymayr-pbx

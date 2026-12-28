@@ -20,6 +20,8 @@ test('Company reuses four trained servers, the host is the workstation',()=>{
 })
 
 test('Only the four company servers share the larger limit, including resumed machines',()=>{
+ assert.match(plan(inventory(),['pbx-01'],6).reason,/памяти/)
+ assert.match(plan(inventory(['linux-01']),['pbx-01'],8).reason,/памяти/)
  assert.deepEqual(plan(inventory(),ids,16),{ram:12,limit:4,reason:''})
  assert.equal(plan(inventory(ids.slice(0,3)),ids,16).reason,'')
  assert.match(plan(inventory(),ids,8).reason,/12 ГиБ/)

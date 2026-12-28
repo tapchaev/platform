@@ -195,6 +195,10 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
                 dialog.messageText = running.isEmpty ? "Есть активное подключение" :
                     running.joined(separator: ", ") + (running.count == 1 ? " продолжит работать" : " продолжат работать")
                 dialog.informativeText = "Связь с терминалом прервётся. Чтобы освободить память, сначала выключи учебные машины в лаборатории."
+                if value["unknown"] as? Bool == true {
+                    dialog.messageText = "Состояние ВМ неизвестно"
+                    dialog.informativeText = "Машины могут продолжить работу после выхода. Проверь их состояние в VirtualBox."
+                }
                 dialog.addButton(withTitle: "Моя лаборатория")
                 dialog.addButton(withTitle: "Отмена")
                 dialog.addButton(withTitle: "Всё равно выйти")
