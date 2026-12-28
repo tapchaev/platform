@@ -66,9 +66,12 @@ try{
  await pending
  await p.goto(base+'#/lesson/15')
  release()
- await p.locator('details[data-lesson="15"]').waitFor({state:'attached'})
+ // The assignment is mounted on the first switch to the VM tab.
  await p.locator('.thread').first().waitFor()
- assert.equal(await p.locator('details[data-lesson="14"]').count(),0)
+ assert.ok(p.url().endsWith('#/lesson/15'))
+ await p.locator('.vm-modes .vm-entry').click()
+ await p.locator('.vm-room .sp-practice[data-lesson="15"]').waitFor()
+ assert.equal(await p.locator('.sp-practice[data-lesson="14"]').count(),0)
  // A tab open while the site is rebuilt may refer to a retired lesson hash.
  let missing=0
  await p.route('**/assets/lesson-16-*.json',r=>missing++===0?r.fulfill({status:404}):r.continue())
