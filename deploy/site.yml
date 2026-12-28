@@ -1,0 +1,100 @@
+---
+- name: Publish the DAYMAYR Linux course
+  hosts: all
+  gather_facts: false
+  serial: 1
+  vars:
+    web_port: 8081
+    web_image: nginx@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    release_root: /opt/daymayr-linux/releases
+    project: "{{ playbook_dir | dirname }}"
+    revision: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' rev-parse --verify HEAD') }}"
+  tasks:
+    - name: Check release and port
+      ansible.builtin.assert:
+        that:
+          - revision is match('^[a-f0-9]{40}$')
+          - web_port | int >= 1024 and web_port | int <= 65535
+    - name: Identify any existing course container
+      community.docker.docker_container_info:
+        name: daymayr-linux
+      register: current
+    - name: Do not replace an unrelated container
+      ansible.builtin.assert:
+        that: "current.container.Config.Labels.get('com.daymayr.service') == 'linux-course'"
+      when: current.exists
+    - name: Save previously deployed version for recovery
+      ansible.builtin.set_fact:
+        previous: "{{ current.container.Config.Labels['org.opencontainers.image.revision'] if current.exists else '' }}"
+    - name: Check whether this release has already been unpacked
+      ansible.builtin.stat:
+        path: "{{ release_root }}/{{ revision }}/.ready"
+      register: prepared
+    - name: Install only files from the exact Git revision
+      when: not prepared.stat.exists
+      block:
+        - name: Prepare release directory
+          ansible.builtin.file:
+            path: "{{ release_root }}/{{ revision }}"
+            mode: "0755"
+            state: directory
+        - name: Allocate local archive
+          ansible.builtin.tempfile:
+            state: file
+            suffix: .tar.gz
+          register: archive
+          delegate_to: localhost
+          become: false
+        - name: Package the public site and its container configuration
+          ansible.builtin.command:
+            argv:
+              - git
+              - -C
+              - "{{ project }}"
+              - archive
+              - --format=tar.gz
+              - "--output={{ archive.path }}"
+              - "{{ revision }}"
+              - web/assets
+              - web/index.html
+              - web/index.html.gz
+              - deploy/nginx.conf
+          delegate_to: localhost
+          become: false
+          changed_when: false
+        - name: Transfer the web release
+          ansible.builtin.unarchive:
+            src: "{{ archive.path }}"
+            dest: "{{ release_root }}/{{ revision }}"
+            owner: root
+            group: root
+        - name: Mark release ready
+          ansible.builtin.copy:
+            dest: "{{ release_root }}/{{ revision }}/.ready"
+            mode: "0644"
+            content: "{{ revision }}\n"
+      always:
+        - name: Remove the temporary archive
+          ansible.builtin.file:
+            path: "{{ archive.path }}"
+            state: absent
+          when: archive.path is defined
+          delegate_to: localhost
+          become: false
+    - name: Isolate the course from other Docker services
+      community.docker.docker_network:
+        name: daymayr-linux
+        state: present
+    - name: Deploy and check the new version
+      block:
+        - ansible.builtin.include_tasks: container.yml
+          vars:
+            version: "{{ revision }}"
+      rescue:
+        - name: Restore previously running version
+          ansible.builtin.include_tasks: container.yml
+          vars:
+            version: "{{ previous }}"
+          when: previous is match('^[a-f0-9]{40}$') and previous != revision
+        - ansible.builtin.fail:
+            msg: "Course deployment failed. Check the container health and the published port."
