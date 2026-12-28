@@ -1,46 +1,47 @@
 // Same lesson IDs, sign-up handler and completion ledger as the course.
-const desktop=matchMedia('(min-width:1000px)')
 const programPath=window.linuxPath
 const pathStages=programPath.chapters
 const stageNames=['Подножие','Подвесной мост','Хвойный лес','Горная тропа','Водопад','Смотровая площадка','Каменные башни','Горное озеро','Ветреный гребень','Ущелье','Ледник','Над облаками','Станция связи','Последний склон','Вершина']
 
 const ridge=$('#ridge'),picker=$('#tracks')
-const featured=[1,0,3]
-const desc=['15 глав · 49 уроков','Тренажёр · 6 заявок','Пробная задача']
-const putCard=i=>{
- const course=courses[featured[i]]
- const poster=$('.course-poster')
- poster.dataset.choice=i
- poster.querySelector('h2').textContent=course.name
- poster.querySelector('p').textContent=i===0?'Подготовь сервер DAYMAYR Boutique к запуску коллекции. Начни с терминала и дойди до собственного сервера с мониторингом.':course.about
- $('.path-meta').innerHTML=icon(course.id)+desc[i]
- for(const [j,button] of [...$('#directions').children].entries())button.setAttribute('aria-pressed',j===i)
- const action=document.createElement(i===2?'button':'a')
- action.className='primary'
- action.innerHTML=['Открыть курс','Открыть тренажёр','Попробовать'][i]+icon('arrow')
- if(i===2)action.onclick=()=>showCourse(3,action)
- else action.href=i===0?'#ridge':'#networks'
- $('#start-course').replaceChildren(action)
+const directions=$('#directions')
+const cards=[
+ {id:'terminal',href:'#ridge',meta:'15 глав · 49 уроков',text:'Подними сервер магазина DAYMAYR и настрой мониторинг.',action:'К подножию'},
+ {id:'network',href:'#networks',meta:'Тренажёр · 6 заявок',text:'Найди причину сбоя и верни команде доступ к сети.',action:'Открыть тренажёр'},
+ {id:'secure',meta:'Пробная задача',text:'Проверь, как защитить учётную запись после утечки пароля.',action:'Попробовать'}
+]
+for(const {id,href,meta,text,action} of cards){
+ const index=courses.findIndex(course=>course.id===id)
+ const card=document.createElement(href?'a':'button')
+ card.className='track-card'
+ card.dataset.course=id
+ if(href)card.href=href
+ else {
+   card.setAttribute('aria-haspopup','dialog')
+   card.onclick=()=>showCourse(index,card)
+ }
+ card.innerHTML='<span class="track-art" aria-hidden="true"></span><span class="track-text">'+
+   '<span class="track-meta">'+icon(id)+meta+'</span><strong>'+courses[index].name+'</strong>'+
+   '<span class="track-desc">'+text+'</span><span class="track-action">'+action+icon('arrow')+'</span></span>'
+ directions.append(card)
 }
-featured.forEach((index,i)=>{
- const course=courses[index],button=document.createElement('button')
- button.innerHTML=icon(course.id)+'<span><b>'+course.name+'</b><small>'+desc[i]+'</small></span>'+icon('arrow')
- button.onclick=()=>putCard(i)
- $('#directions').append(button)
-})
-$('.more-tracks').onclick=e=>showCourse(undefined,e.currentTarget)
-$('#all-tracks').onclick=e=>showCourse(undefined,e.currentTarget)
+const soon=courses.findIndex(c=>c.level==='soon')
+const upcoming=$('#upcoming')
+upcoming.innerHTML=icon(courses[soon].id)+'Скоро <span>'+courses[soon].name+'</span>'
+upcoming.onclick=()=>showCourse(soon,upcoming)
 function renderJourney(){
  const hash=location.hash
  const baseMatch=hash.match(/^#ridge(?:\/([1-9]|1[0-5]))?$/)
- const baseOpen=desktop.matches&&!!baseMatch
- const select=desktop.matches&&hash==='#tracks'
+ const baseOpen=!!baseMatch
+ const select=hash==='#tracks'
  picker.hidden=!select
  ridge.hidden=!baseOpen
  if(!baseOpen&&!select){delete host.dataset.land;return}
  host.dataset.land=baseOpen?'ridge':'tracks'
  if(select){
-   putCard(0)
+   const state=programPath.start()
+   directions.querySelector('[data-course="terminal"] .track-action').innerHTML=
+     (state.finished?'Маршрут курса':state.continue?'Продолжить курс':'К подножию')+icon('arrow')
    $('#pick-title').focus({preventScroll:true})
    return
  }
@@ -78,7 +79,6 @@ function renderJourney(){
  }))
  $('#ridge-title').focus({preventScroll:true})
 }
-desktop.addEventListener('change',renderJourney)
-window.addEventListener('storage',()=>{if(!ridge.hidden)renderJourney()})
+window.addEventListener('storage',()=>{if(!ridge.hidden||!picker.hidden)renderJourney()})
 // The deferred lesson bundle initializes the stored profile on a direct link.
 window.addEventListener('load',()=>{if(!ridge.hidden)renderJourney()})

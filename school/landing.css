@@ -52,7 +52,6 @@ h1 span, .text-link, code, .shell label { color: var(--mint) }
 .legend { width:57%; justify-content:center; gap:clamp(24px,2.5vw,44px); color:#b7c6c3; font-size:14px; letter-spacing:-.12px }
 .open { --tone: #61f4be }
 .soon { --tone: #f5bb65 }
-.future { --tone: #a1adbb }
 .legend span,.state { display:inline-flex; align-items:center; gap:10px }
 .legend span::before,.state::before,.dot { content:""; width:7px; height:7px; border-radius:50%; background:var(--tone); flex:none }
 .open .dot,.open::before { box-shadow: 0 0 11px #58ecbb94 }
@@ -81,7 +80,6 @@ h1 span, .text-link, code, .shell label { color: var(--mint) }
   box-shadow:0 0 16px color-mix(in srgb,currentColor 48%,transparent),inset 0 0 8px #61f4be21;
   color:var(--tone); opacity:0; scale:.66; transition:opacity .12s,scale .2s;
 }
-.marker.future { color:#95e4ff }
 .marker::before { content:""; position:absolute; inset:-17%; border:1px solid currentColor; opacity:.38; border-radius:50% }
 .marker svg { width:52%; height:52% }
 .zoomed .marker { opacity:1; scale:1; transition:opacity .18s .3s,scale .4s .3s cubic-bezier(.2,.8,.2,1) }
@@ -115,7 +113,6 @@ h1 span, .text-link, code, .shell label { color: var(--mint) }
 .wires circle { fill: var(--tone); filter: drop-shadow(0 0 6px var(--tone)) }
 .wires .halo { fill: none; stroke:var(--tone); stroke-width:1; opacity:.55 }
 .branch,.node { --light:var(--tone); transition:opacity .2s, border-color .2s, box-shadow .2s, background-color .2s }
-.branch.future,.node.future { --light:#95e4ff }
 .map.tracing .branch:not(.lit) { opacity:.38 }
 .branch.lit .wire { opacity:1; stroke:var(--light); stroke-width:2; filter:drop-shadow(0 0 4px var(--light)) }
 .branch.lit .halo { stroke:var(--light); stroke-width:3; opacity:1 }

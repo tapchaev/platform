@@ -22,11 +22,11 @@ const open=async hash=>{await p.goto(base+'#'+hash,{timeout:35000})}
 const snap=async name=>{if(process.env.RIDGE_OUT)await p.screenshot({path:resolve(process.env.RIDGE_OUT,name+'.png')})}
 try{
  await open('map')
- await click('.ridge-foot a')
- await click('#directions button:nth-child(2)')
- assert.equal(await p.getAttribute('#start-course a','href'),'#networks')
- await click('#directions button:first-child')
- await click('#start-course a')
+ await click('#links [data-act="catalog"]')
+ await p.locator('#tracks').waitFor()
+ assert.equal(await p.getAttribute('#directions [data-course="network"]','href'),'#networks')
+ assert.equal(await p.getAttribute('#directions [data-course="terminal"]','href'),'#ridge')
+ await click('#directions [data-course="terminal"]')
  await p.locator('#scheme').waitFor()
  const initial=await saved()
  for(const c of chapters){
@@ -132,7 +132,10 @@ try{
  await snap('Summit')
  await p.setViewportSize({width:390,height:844})
  await map.waitFor({state:'detached'})
- assert.equal(await p.locator('#start-linux').isVisible(),true)
+ assert.equal(await p.locator('#ridge[data-chapter="2"]').isVisible(),true)
+ assert.equal(await p.getAttribute('#launch-step','href'),'#/lesson/'+chapters[1].ids[0])
+ await click('#back-tree')
+ await p.locator('#start-linux').waitFor()
  assert.deepEqual(await done(),[1,2,3,4])
  assert.deepEqual(errors,[])
  console.log('Tree, 15 chapters, 4 graded lessons, chapter award, climb, next lesson, saved progress, 60 graph layouts, mobile fallback OK')

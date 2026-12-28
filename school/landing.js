@@ -6,7 +6,7 @@ if (!host.shadowRoot) {
 const root = host.shadowRoot
 const $ = sel => root.querySelector(sel)
 const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
-const status = { open:'Доступно', soon:'Скоро', future:'В планах' }
+const status = { open:'Доступно', soon:'Скоро' }
 const state = key => '<span class="state ' + key + '">' + status[key] + '</span>'
 const courses = [
   {name:'Сети', id:'network', level:'open', at:[27,74],
@@ -22,22 +22,13 @@ const courses = [
   {name:'Кибербезопасность', id:'secure', level:'open', at:[50,54],
     about:'Научись защищать учётные записи, ограничивать права и замечать подозрительные события в журналах сервера.',
     topics:['Пароли и многофакторная аутентификация','Права пользователей и доступ к файлам','Безопасная настройка сервера','Журналы событий и разбор инцидента'],
-    quiz:['Что снижает риск входа в аккаунт, если пароль уже утёк?', ['Скрытый логин','Второй фактор входа','Очистка истории браузера'],1,'Для входа потребуется отдельное подтверждение. Скомпрометированный пароль тоже нужно заменить.', 'Нужно дополнительное подтверждение личности при входе.']},
-  {name:'DevSecOps', id:'devsecops', level:'future', at:[86,48],
-    about:'Встрой проверки безопасности в процесс разработки, чтобы команда замечала проблемы до развёртывания.',
-    topics:['Моделирование угроз','Проверка зависимостей и образов','Хранение и ротация секретов','Политики безопасности в CI/CD']},
-  {name:'ML', id:'ml', level:'future', at:[24,25],
-    about:'Построй первую модель машинного обучения и оцени, насколько хорошо она работает на новых данных.',
-    topics:['Подготовка и анализ данных','Разделение выборки для обучения и теста','Обучение первой модели','Метрики качества и анализ ошибок']},
-  {name:'MLOps', id:'mlops', level:'future', at:[76,25],
-    about:'Соедини машинное обучение с инженерной практикой. Научись воспроизводить эксперименты и запускать модели в рабочей среде.',
-    topics:['Версии данных и экспериментов','Автоматизация обучения','Развёртывание модели как сервиса','Мониторинг качества модели']},
-  {name:'Архитектор', id:'layers', level:'future', at:[50,7],
-    about:'Спроектируй систему под заданную нагрузку и обоснуй решения с учётом надёжности, безопасности и стоимости.',
-    topics:['Требования и оценка нагрузки','Границы сервисов и потоки данных','Масштабирование и отказоустойчивость','Защита архитектурного решения']}
+    quiz:['Что снижает риск входа в аккаунт, если пароль уже утёк?', ['Скрытый логин','Второй фактор входа','Очистка истории браузера'],1,'Для входа потребуется отдельное подтверждение. Скомпрометированный пароль тоже нужно заменить.', 'Нужно дополнительное подтверждение личности при входе.']}
 ]
+const desktop = matchMedia('(min-width:1000px)')
 const mobile = matchMedia('(max-width:730px)')
-const spots = [[23,74],[77,74],[16,44],[50,56],[82,44],[21,24],[77,24],[50,7]]
+const spots = [[23,74],[77,74],[16,44],[50,56]]
+const wideSpots = [[28.6,82.3],[71.4,82.3],[17,52],[50,61.5]]
+const spot = i => desktop.matches ? wideSpots[i] : mobile.matches ? spots[i] : courses[i].at
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const tree = $('.tree')
 function windLayers() {
@@ -58,16 +49,11 @@ const rightRoot = 'M1068 1054 C1012 1011 925 1054 873 998 Q850 978 786 961'
 const west = leftRoot + ' C510 921 523 916 565 900 S656 882 684 832'
 const east = rightRoot + ' C738 941 661 946 672 899 Q690 854 684 832'
 const trunk = ' C675 783 619 758 621 704 S652 650 659 612'
-const fork = ' C651 541 638 524 641 474'
 const trails = {
   network: leftRoot,
   terminal: rightRoot,
   devops: west + trunk + ' C655 565 590 513 547 504 S450 466 407 481 Q375 493 357 486',
-  secure: east + trunk + ' Q653 558 623 545',
-  devsecops: east + trunk + ' C659 536 702 466 756 461 Q817 457 841 438',
-  ml: west + trunk + fork + ' C623 424 595 363 554 349 Q501 319 462 317',
-  mlops: east + trunk + fork + ' C637 394 686 348 729 331 Q745 324 756 322',
-  layers: west + trunk + fork + ' C622 399 664 360 640 300 S611 251 627 191'
+  secure: east + trunk + ' Q653 558 623 545'
 }
 const map = $('.map')
 const wires = $('.wires')
@@ -89,16 +75,20 @@ function illuminate(i) {
 }
 nodes.innerHTML = courses.map((c,i) => '<button class="node ' + c.level + '" data-index="' + i + '" aria-haspopup="dialog" aria-label="' + c.name + ', ' + status[c.level] + '">' + icon(c.id) + c.name + '<i class="dot"></i></button>').join('')
 function positionNodes() {
+  // The wide canvas and the compact tree use different artwork bounds.
+  const transform = desktop.matches ? 'scale(.8 .95)' : 'translate(-35 -20) scale(0.85326954)'
   wires.innerHTML = courses.map((course,i) => {
-    const [x,y] = mobile.matches ? spots[i] : course.at
+    const [x,y] = spot(i)
     const node = nodes.children[i]
+    if (desktop.matches && course.modules) node.removeAttribute('aria-haspopup')
+    else node.setAttribute('aria-haspopup','dialog')
     node.style.left = x + '%'
     node.style.top = y + '%'
     const strokes = ['aura','vein','core','spark'].map(name =>
       '<path class="'+name+'" pathLength="100" d="'+trails[course.id]+'"/>').join('')
     const radius = mobile.matches ? 6 : 4
     return '<g class="branch '+course.level+(i===active?' lit':'')+'">'+
-      '<g class="sap" transform="translate(-35 -20) scale(0.85326954)">'+strokes+'</g>'+
+      '<g class="sap" transform="'+transform+'">'+strokes+'</g>'+
       '<path class="wire"/><g class="end"><circle class="pin" r="'+radius+'"/><circle class="halo" r="'+(radius+5)+'"/></g></g>'
   }).join('')
   // Derive the leaders from the actual endpoints, including for the compact layout.
@@ -106,13 +96,15 @@ function positionNodes() {
     const line = group.querySelector('.core')
     const tip = line.getPointAtLength(line.getTotalLength()).matrixTransform(line.parentNode.transform.baseVal.consolidate().matrix)
     tips[i] = {x:tip.x/1000, y:tip.y/1000}
-    const [x,y] = mobile.matches ? spots[i] : courses[i].at
-    group.querySelector('.wire').setAttribute('d', 'M'+x*10+' '+y*10+' H'+(x*4+tip.x*.6)+' L'+tip.x+' '+tip.y)
+    const [x,y] = spot(i)
+    const bend = desktop.matches ? '' : ' H'+(x*4+tip.x*.6)
+    group.querySelector('.wire').setAttribute('d', 'M'+x*10+' '+y*10+bend+' L'+tip.x+' '+tip.y)
     group.querySelector('.end').setAttribute('transform','translate('+tip.x+' '+tip.y+')')
   }
 }
 positionNodes()
 mobile.addEventListener('change', positionNodes)
+desktop.addEventListener('change', positionNodes)
 let hovered = -1, focused = -1, touched = -1, touchTimer
 function restoreLight() {
   clearTimeout(touchTimer)
@@ -230,7 +222,7 @@ function showCourse(index,source) {
   if (!c) {
     releaseBranch()
     delete dialog.dataset.side
-    info.innerHTML = '<h2 id="heading">Все курсы</h2>' + courses.map((item,i) =>
+    info.innerHTML = '<h2 id="heading">Все направления</h2>' + courses.map((item,i) =>
       '<button class="row '+item.level+'" data-index="'+i+'">'+icon(item.id)+item.name+state(item.level)+'</button>').join('')
   } else {
     info.innerHTML = state(c.level)+'<h2 id="heading">'+c.name+'</h2><p>'+c.about+'</p>'+program(c)
@@ -257,7 +249,7 @@ function showCourse(index,source) {
     document.documentElement.style.overflow='hidden'
     dialog.showModal()
   }
-  if (c && !desktop.matches) focusBranch(index)
+  if (c && !desktop.matches && !host.dataset.land) focusBranch(index)
   dialog.scrollTop=0
   $('#exit').focus({preventScroll:true})
 }
@@ -265,14 +257,22 @@ function showCourse(index,source) {
 root.addEventListener('click', event => {
   const target = event.target.closest('button,a')
   if (event.composedPath().includes($('#menu'))) return
-  if(target?.dataset.act==='catalog'&&desktop.matches&&!dialog.open){location.hash='tracks';return}
+  if (target?.dataset.act==='catalog' && (desktop.matches || host.dataset.land)) {
+    if (dialog.open) dialog.close()
+    location.hash='tracks'
+    return
+  }
   if (target?.dataset.act === 'catalog') {
     showCourse(undefined,target)
     if (target.closest('nav') && $('#links').classList.contains('visible')) returnTo = $('#menu')
   }
   if (target?.hasAttribute('data-index')) {
     const index = Number(target.dataset.index)
-    if(desktop.matches && index===1 && !dialog.open){location.hash='tracks';return}
+    if ((desktop.matches || host.dataset.land) && courses[index]?.modules) {
+      if (dialog.open) dialog.close()
+      location.hash='ridge'
+      return
+    }
     touched = event.pointerType==='touch' && target.classList.contains('node') ? index : -1
     showCourse(index,target)
   }
@@ -340,6 +340,11 @@ function linuxStart(){return window.linuxPath.start()}
 prepareLinuxFrame($('#netlab'),$('#linuxlab'))
 const network = createInvestigationLab($('#netlab'))
 const linuxLab = createInvestigationLab($('#linuxlab'),true)
+function updateStart() {
+  const start = linuxStart()
+  $('#start-linux').href = desktop.matches && !start.finished ? '#ridge' : start.href
+  $('#start-linux').innerHTML = (start.finished?'Программа Linux':start.continue?'Продолжить Linux':'Начать с Linux')+icon('arrow')
+}
 function route() {
   const netMatch=location.hash.match(/^#networks(?:\/([1-6]))?$/)
   const lab = !!netMatch
@@ -351,9 +356,7 @@ function route() {
   const school = !location.hash.startsWith('#/')
   if (school) {
     $('.account span').textContent=window.studentDisplay.values().name||'Личный кабинет'
-    const start=linuxStart()
-    $('#start-linux').href=start.href
-    $('#start-linux').innerHTML=(start.finished?'Программа Linux':start.continue?'Продолжить Linux':'Начать с Linux')+icon('arrow')
+    updateStart()
   }
   document.body.toggleAttribute('data-school',school)
   renderJourney()
@@ -363,4 +366,5 @@ function route() {
 }
 route()
 window.addEventListener('hashchange',route)
+desktop.addEventListener('change',updateStart)
 

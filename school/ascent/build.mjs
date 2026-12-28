@@ -29,7 +29,6 @@ export function ascentBundle(file) {
     code,
     styles:fonts+'\n:root{'+textures+'}\n'+part('entry.css')+'\n'+part('trail.css'),
     landing:part('landing.html'),
-    wires:part('roots.svg'),
     landingStyle:part('landing.css'),
     landingScript:part('landing.js')
   }

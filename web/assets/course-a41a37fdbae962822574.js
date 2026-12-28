@@ -3651,12 +3651,12 @@ function createStrictUI(React,path){
     const dest=section==='home'?'':section
     const register='#/register?next='+encodeURIComponent('/'+dest)
     return h('aside',{className:'ed-side'},
-      a('#/','ed-brand',brand,'Cyborg Obarg'),
+      h('a',{href:'#map',className:'ed-brand','aria-label':'Cyborg Obarg, на главную'},brand,'Cyborg Obarg'),
       h('nav',{className:'sp-heading','aria-label':'Разделы курса'},
         ...items.map(([id,glyph,text])=>h('a',{key:id,href:id==='home'?'#/':'#/'+id,
           className:'ed-nav-'+id,'aria-current':section===id?'page':undefined},
           icon(glyph),h('span',null,text),id==='review'&&due.length>0&&h('span',{className:'ed-count'},due.length,h('span',{className:'ed-sr'},' на сегодня'))))),
-      div('ed-base',a('#map','ed-tree',icon('tree'),'Дерево курсов'),
+      div('ed-base',a('#map','ed-tree',icon('tree'),'На главную'),
         h('a',{href:name||section==='register'||section==='profile'?'#/profile':register,className:'ed-profile',
           'aria-label':name?'Открыть профиль · '+name:section==='profile'||section==='register'?'Открыть профиль':'Указать имя',
           'aria-current':section==='profile'?'page':undefined},

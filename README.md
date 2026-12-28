@@ -36,6 +36,7 @@ node --test tests/*.test.mjs
 Браузерные проверки требуют Playwright и Google Chrome. Для заданий и зачётов можно выполнить следующие команды из корня проекта.
 
 ```sh
+node tests/course-tree-browser.mjs
 node tests/practice-plan-browser.mjs
 node tests/guided-practice-browser.mjs
 node tests/lab-review-browser.mjs

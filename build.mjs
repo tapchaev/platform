@@ -54,7 +54,7 @@ change('Готово к проверке · Ctrl + Enter','Введи коман
 const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString('base64')
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
-const landing = file('school/landing.html').replace('TREE_SOURCE','data:image/png;base64,' + art).replace('ASCENT_VIEWS',()=>ascent.landing).replace('RIDGE_WIRES',()=>ascent.wires) + lab
+const landing = file('school/landing.html').replace('TREE_SOURCE','data:image/png;base64,' + art).replace('ASCENT_VIEWS',()=>ascent.landing) + lab
 const styles = file('school/landing.css') + '\n' + ascent.landingStyle
 const logic = ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('/* ASCENT_NAV */',()=>ascent.landingScript)
 // Integrate with the preview's React router, user history and XP accounting.
