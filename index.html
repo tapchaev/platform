@@ -3360,9 +3360,10 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
         h('span',{className:'co-number'},passed?'✓':number(id)),
         div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),h('small',null,(current?'Ты здесь. ':begun?'Начат. ':'')+format(minutes[id])))),
       div('co-marks',
-        h('span',{'data-pass':talk},h('i',{'aria-hidden':true}),'В браузере',h('span',{className:'ed-sr'},talk?', пройдено':', не пройдено')),
-        info&&h('a',{href:courseLab.href(id),'data-pass':credit,'aria-label':'Урок '+number(id)+' на сервере: '+info.label.toLowerCase()+(credit?', сдано':', по желанию')},
-          h('i',{'aria-hidden':true}),'На сервере',h('small',null,info.label.toLowerCase()))))
+        h('a',{href:lesson(id),'data-pass':talk,'aria-label':'Урок '+number(id)+', разбор в браузере'+(talk?', пройдено':', не пройдено')},
+          h('i',{'aria-hidden':true}),'Разбор в браузере'),
+        !info?h('span',{'aria-hidden':true}):h('a',{href:courseLab.href(id),'data-pass':credit,'aria-label':'Урок '+number(id)+' на сервере: '+info.label.toLowerCase()+(credit?', сдано':', по желанию')},
+          h('i',{'aria-hidden':true}),info.label+' на сервере')))
   }
   function Group({item,done,active}){
     const {id,ids,title:name}=item,n=ids.filter(done).length
@@ -3583,7 +3584,8 @@ function createStrictUI(React,path,freedom,thoughts){
           div('tr-act',a(extra?extra.href:'#/lesson/'+id,'tr-go',extra?extra.cta:(started?'Продолжить урок ':'Начать урок ')+number(id)),
             !extra&&h('span',null,format(minutes[id])+', прямо в браузере'+(minutes[id]>=60?'. Можно с привалами, место сохранится':''))),
           !!extra?.server&&a('#/courses?kind=left','tr-quiet tr-level','Повторить на своём сервере: '+extra.server+' '+plural(extra.server,'задание','задания','заданий')),
-          n===0&&!extra&&!started&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень')),
+          n===0&&!extra&&!started&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень'),
+          n===0&&!extra&&started&&id!==1&&a('#/lesson/1','tr-quiet tr-level','Начать с самого начала, с урока 1')),
         h(Stops,{lessons,c,heroId:id,done,extra}),
         h(Freed,{c,done}),
         !extra&&h('section',{className:'tr-why'},h('i',{className:'co-cover','aria-hidden':true}),
@@ -7892,10 +7894,10 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 #root .tr-ch{padding:0;color:var(--moon)}
 #root .tr-ch:after{display:none}
 #root .tr-ch>button{position:relative;isolation:isolate;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 22px;align-items:center;min-height:178px;align-content:center;padding:22px max(var(--edge),calc(50vw - 544px));border:0;border-radius:0;background:var(--night);color:var(--moon);overflow:hidden;transition:--lamp .45s ease-out}
-#root .tr-ch>button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--night) 0,var(--night) 38%,#0b1a2000 66%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 12%)}
+#root .tr-ch>button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--night) 0,var(--night) 38%,#0b1a2000 66%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 26%,#0b1a2000 74%,#0b1a20 100%)}
 #root .tr-view,#root .tr-lamp{position:absolute;inset:0;z-index:-3;background:var(--scene) 100% 52%/max(64vw,760px) auto no-repeat}
 #root .tr-ch.here .tr-view{background-position:50% 46%;background-size:cover}
-#root .tr-ch:not(.done):not(.here) .tr-view{filter:grayscale(.75) brightness(.3)}
+#root .tr-ch:not(.done):not(.here) .tr-view{filter:grayscale(.35) brightness(.55)}
 #root .tr-lamp{z-index:-2;mask-image:radial-gradient(circle var(--lamp) at var(--x,72%) var(--y,50%),#000 0,#000a 45%,#0000 100%)}
 #root .tr-ch>button:is(:hover,:focus-visible){--lamp:360px}
 #root .tr-ch>button:focus-visible{outline-offset:-5px!important}
@@ -8163,13 +8165,13 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .ed-home .co-kind select{min-height:56px;max-width:100%;padding:0 14px;border:2px solid var(--soft);border-radius:var(--key);background:var(--snow);color:var(--ink);font:500 17px/1.3 var(--ed-font)}
 #root .ed-home .co-about{max-width:46em;margin:0 0 20px;font-size:17px;line-height:1.55}
 #root .ed-home .co-line{display:flex;align-items:center;gap:8px}#root .ed-home .co-line>a{flex:1 1 auto;min-width:0}
-#root .co-marks{flex:none;display:flex;gap:4px;padding-right:14px;font-size:16px}
-#root .co-marks>*{display:flex;align-items:center;gap:8px;min-height:44px;width:8.4em;box-sizing:border-box;padding:0 8px;color:var(--soft);text-decoration:none;white-space:nowrap}
-#root .co-marks>a{width:14.2em;border-radius:9px}#root .co-marks>a:hover{background:var(--hover);color:var(--ink)}
-#root .co-marks i{flex:none;width:16px;height:16px;box-sizing:border-box;border:2px solid currentColor;border-radius:50%;opacity:.7}
+#root .co-marks{flex:none;display:grid;grid-template-columns:11.4em 14.6em;gap:4px;font-size:16px}
+#root .co-marks>*{display:flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 8px;color:var(--soft);text-decoration:none;white-space:nowrap}
+#root .co-marks>a{border-radius:9px}#root .co-marks>a:hover{background:var(--hover);color:var(--ink)}
+/* An empty circle looked like a switch, so only a finished part carries a mark. */
+#root .co-marks i{flex:none;width:16px}
 #root .co-marks [data-pass=true]{color:var(--trail)}
 #root .co-marks [data-pass=true] i{opacity:1;border:0;border-radius:0;width:9px;height:15px;margin:0 4px 4px 3px;border:solid;border-width:0 3px 3px 0;transform:rotate(42deg)}
-#root .co-marks small{font-size:16px;color:inherit}#root .co-marks small:before{content:"("}#root .co-marks small:after{content:")"}
 #root .ed-home .tr-stages{margin:0 0 30px;font-size:17px}
 /* «Мой сервер»: one card, one button, the rest is folded. */
 #root .ed-home .srv-head p{max-width:42em}
@@ -8201,11 +8203,11 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root main.wrap:has(.ed-links) .sp-done .tr-go{min-height:46px;padding:8px 20px;font-size:18px}
 #root main.wrap:has(.ed-links) .bench-body .tr-quiet{color:var(--mint);min-height:0}
 #root .tr-level{margin-top:18px;color:#e8f3f3}
-@media(max-width:1180px){#root .tr-nav a{padding:0 9px}#root .co-marks>*{width:auto}#root .co-marks>a{width:auto}#root .co-marks small{display:none}}
+@media(max-width:1180px){#root .tr-nav a{padding:0 9px}#root .co-marks{grid-template-columns:11.2em 13.6em;gap:0}#root .tr-ch:not(.here)>button:before{background:linear-gradient(90deg,var(--night) 0,var(--night) 52%,#0b1a2000 86%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 26%,#0b1a2000 74%,#0b1a20 100%)}}
 @media(max-width:760px){
   #root .tr-tabs{grid-template-columns:repeat(5,1fr)}#root .tr-tabs a{font-size:12px;text-align:center}#root .tr-logo{margin-right:auto}
   #root .tr-switch{display:grid;grid-template-columns:1fr 1fr}#root .tr-switch a{padding:8px 12px;gap:8px;justify-content:center}
-  #root .ed-home .co-line{display:block}#root .co-marks{padding:0 0 8px 50px;gap:0 8px;flex-wrap:wrap}#root .co-marks>*{min-height:44px}
+  #root .ed-home .co-line{display:block}#root .co-marks{display:flex;padding:0 0 8px 42px;gap:0 6px;flex-wrap:wrap}#root .co-marks>span{display:none}#root .co-marks [data-pass=false] i{display:none}#root .co-marks>*{min-height:44px;padding:0 8px}
   #root .ed-home .co-tools .co-kind{flex:1 1 100%}#root .ed-home .co-kind select{flex:1;min-width:0}
   #root .ed-home .srv-card{padding:26px 20px}#root .ed-home .srv-act>a{width:100%;box-sizing:border-box;justify-content:center}
   #root .ed-home .srv-act>.tr-quiet{justify-content:flex-start}
@@ -8216,6 +8218,9 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .fl-instruction .dm-result{color:var(--trail)!important}
 @media(max-width:850px){#root main.wrap .fl .fl-instruction:has(>.fl-outline){align-items:center;padding:4px 14px;min-height:52px;box-sizing:border-box}}
 @media(min-width:900px){#root main.wrap:has(.ed-links) .pilot .fl-grid{align-items:stretch}}
+
+#root .ed-home .tr-inside>.co-line+.sp-case{border-top:1px solid var(--rule-2)}
+#root .ed-home .tr-inside>.co-back{text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--rule-2)}#root .ed-home .tr-inside>.co-back:hover{text-decoration-color:currentColor}
 
 </style></head>
   <body data-school>

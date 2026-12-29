@@ -18,9 +18,10 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
         h('span',{className:'co-number'},passed?'✓':number(id)),
         div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),h('small',null,(current?'Ты здесь. ':begun?'Начат. ':'')+format(minutes[id])))),
       div('co-marks',
-        h('span',{'data-pass':talk},h('i',{'aria-hidden':true}),'В браузере',h('span',{className:'ed-sr'},talk?', пройдено':', не пройдено')),
-        info&&h('a',{href:courseLab.href(id),'data-pass':credit,'aria-label':'Урок '+number(id)+' на сервере: '+info.label.toLowerCase()+(credit?', сдано':', по желанию')},
-          h('i',{'aria-hidden':true}),'На сервере',h('small',null,info.label.toLowerCase()))))
+        h('a',{href:lesson(id),'data-pass':talk,'aria-label':'Урок '+number(id)+', разбор в браузере'+(talk?', пройдено':', не пройдено')},
+          h('i',{'aria-hidden':true}),'Разбор в браузере'),
+        !info?h('span',{'aria-hidden':true}):h('a',{href:courseLab.href(id),'data-pass':credit,'aria-label':'Урок '+number(id)+' на сервере: '+info.label.toLowerCase()+(credit?', сдано':', по желанию')},
+          h('i',{'aria-hidden':true}),info.label+' на сервере')))
   }
   function Group({item,done,active}){
     const {id,ids,title:name}=item,n=ids.filter(done).length
