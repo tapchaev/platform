@@ -23,6 +23,7 @@ import {freedom} from './school/trail/freedom.mjs'
 import {thoughts} from './school/trail/thoughts.mjs'
 import {netCards} from './school/net/cards.mjs'
 import {createBackup} from './school/backup.mjs'
+import {createCarry} from './school/carry.mjs'
 import {netModule} from './school/net/build.mjs'
 import {lessons as netLessons} from './school/net/lessons.mjs'
 import {practiceTask} from './school/virtualbox/formats.mjs'
@@ -119,6 +120,9 @@ const labCards=${JSON.stringify(createLabCards(vmLessons)).replaceAll('<','\\u00
 const reviewBook=(${createReviewBook.toString()})(reviewCards,reviewStore,labCards)
 const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(vmLessons.map(practiceTask)).replaceAll('<','\\u003c')},reviewBook)
 const progressFile=(${createBackup.toString()})(localStorage,schoolPath.order)
+const carry=(${createCarry.toString()})(window,progressFile,viewSettings.normalize)
+${file('school/carry-ui.js')}
+const carryUI=createCarryUI(P,carry,(...forms)=>strictUI.plural(...forms))
 schoolPath.usePractice(courseLab.passedAt)
 const lpicBank=${JSON.stringify(fullLpicBank).replaceAll('<','\\u003c')}
 const lpicPractice=(${createLpicPractice.toString()})(lpicBank,reviewStore)

@@ -39,7 +39,8 @@ export function createBackup(store,order){
   }
   const finished=value=>new Set(clean(path,value).history.map(e=>e.id)).size
   const passed=value=>Object.keys(clean(net,value).done).length
-  const describe=get=>({lessons:finished(get(path)),net:passed(get(net))})
+  const display='cyborg.linux.display.v1',earned=/^cyborg\.linux\.vbox\.earned\.v1\./
+  const describe=(get,all)=>({lessons:finished(get(path)),net:passed(get(net)),works:all.filter(key=>earned.test(key)).length})
   function save(now=Date.now()){
     const data={}
     for(const key of keys()){
@@ -54,7 +55,8 @@ export function createBackup(store,order){
     if(file.version!==version)return {error:'Этот файл из более новой версии курса. Обнови страницу и попробуй ещё раз.'}
     const data=new Map()
     for(const [key,value] of Object.entries(file.data))if(known(key)&&value!=null)data.set(key,clean(key,value))
-    return {data,saved:time(file.saved)?file.saved:0,file:describe(key=>data.get(key)),here:describe(here)}
+    return {data,saved:time(file.saved)?file.saved:0,file:describe(key=>data.get(key),[...data.keys()]),here:describe(here,keys()),
+      name:data.get(display)?.name,mine:here(display)?.name}
   }
   function join(key,mine,theirs){
     if(key===path){
@@ -86,6 +88,15 @@ export function createBackup(store,order){
     }
     return mine===undefined?theirs:mine
   }
+  // Whether loading would change anything at all.
+  function news(opened){
+    for(const [key,value] of opened.data){
+      const mine=here(key),next=join(key,mine,value)
+      const before=key===path||key===net?clean(key,mine):mine
+      if(next!==mine&&JSON.stringify(next)!==JSON.stringify(before))return true
+    }
+    return false
+  }
   function add(opened){
     try{
       for(const [key,value] of opened.data){
@@ -95,5 +106,5 @@ export function createBackup(store,order){
       return true
     }catch{return false}
   }
-  return {save,open,add}
+  return {save,open,add,news}
 }

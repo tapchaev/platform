@@ -95,7 +95,7 @@ function createCourseNavigation(React,path,titles){
       frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(land)})
       return ()=>cancelAnimationFrame(frame)
     },[pathname,search])
-    return null
+    return h(carryUI.Door)
   }
   function Back(){
     const id=Number($x().id),href=origins.get(id)||'#/'

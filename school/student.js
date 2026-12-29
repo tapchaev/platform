@@ -54,11 +54,11 @@ function LocalProfile(){
 }
 // One file carries the progress to another browser. Loading only adds.
 function MoveProgress(){
-  const h=P.createElement,{plural}=strictUI
+  const h=P.createElement
   const [found,set]=P.useState(null),[note,tell]=P.useState(()=>{
     try{const seen=sessionStorage.getItem('cyborg.moved');sessionStorage.removeItem('cyborg.moved');return seen?'Готово. Прогресс из файла добавлен.':''}catch{return ''}
   })
-  const amount=({lessons,net})=>lessons+' '+plural(lessons,'урок','урока','уроков')+' Linux и '+net+' '+plural(net,'урок','урока','уроков')+' по сетям'
+  const amount=carryUI.amount
   function save(){
     const url=URL.createObjectURL(new Blob([progressFile.save()],{type:'application/json'}))
     const link=document.createElement('a')
@@ -81,6 +81,10 @@ function MoveProgress(){
     location.reload()
   }
   return h('div',{className:'tr-move'},
+    carry.partner&&h(P.Fragment,null,
+      h('h3',null,'Сайт и DAYMAYR Lab'),
+      h('p',null,carry.inLab?'Открой сайт отсюда, и он добавит результаты из Lab, в том числе работы на сервере.':'Открой Lab отсюда или из урока, и она добавит прогресс с сайта. Программа должна быть запущена.'),
+      h('div',{className:'tr-move-act'},h('a',{className:'tr-calm',...carry.link('#/profile')},carry.inLab?'Отправить результаты на сайт':'Перенести прогресс в Lab'))),
     h('h3',null,'Перенести на другое устройство'),
     h('p',null,'Сохрани файл здесь и загрузи его там. В файле твоё имя и результаты, он никуда не отправляется.'),
     h('div',{className:'tr-move-act'},

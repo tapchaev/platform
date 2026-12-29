@@ -15,7 +15,7 @@ test('a new browser receives the whole progress',()=>{
   const text=createBackup(old,order).save(5000),fresh=memory(),backup=createBackup(fresh,order)
   assert.equal(text.includes('secret'),false)
   const opened=backup.open(text)
-  assert.deepEqual([opened.file,opened.here,opened.saved],[{lessons:2,net:1},{lessons:0,net:0},5000])
+  assert.deepEqual([opened.file,opened.here,opened.saved],[{lessons:2,net:1,works:1},{lessons:0,net:0,works:0},5000])
   assert.equal(backup.add(opened),true)
   assert.equal(fresh.read(path).last,3)
   assert.equal(fresh.read(path).choices[3],'nnn')

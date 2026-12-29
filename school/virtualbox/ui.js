@@ -116,9 +116,9 @@ function createCourseLab(React,path,work,book){
     if(offline||!supportedOrigin)return h('div',{className:'vm-fallback'},
       h('strong',null,offline?'Нет связи с DAYMAYR Lab':'Серверами управляет DAYMAYR Lab на твоём компьютере'),
       h('p',null,offline?howToLaunch:'Сайт показывает задания, но включать серверы внутри твоего компьютера ему нельзя. Это делает DAYMAYR Lab: открывает тот же курс у тебя и рядом даёт кнопки запуска, терминал и проверку.'),
-      !supportedOrigin&&h('p',null,'Прогресс на сайте и в Lab хранится отдельно. Перенести его можно файлом в кабинете.'),
+      !supportedOrigin&&h('p',null,'Прогресс перейдёт вместе с тобой: Lab спросит и добавит его к своему.'),
       supportedOrigin?h('button',{className:'vm-close',onClick:()=>{fail(false);retry(v=>v+1)}},'Подключиться снова'):
-      h('a',{href:course+'/'+(machine==='daymayr'?'#/lab?project=daymayr':plan.url(null,path.chapterOf(path.order[taskNumber-1]).id)),target:'_blank',rel:'noopener noreferrer'},'Открыть в DAYMAYR Lab ↗'))
+      h('a',carry.link(machine==='daymayr'?'#/lab?project=daymayr':plan.url(null,path.chapterOf(path.order[taskNumber-1]).id)),'Открыть в DAYMAYR Lab ↗'))
     return h('iframe',{ref,key:attempt,className:'vm-'+mode,title:mode==='cabinet'?'Управление виртуальными машинами':'Терминал SSH · Урок '+taskNumber,
       style:mode==='cabinet'?{height}:undefined,src:host+'/'+mode+'/'+taskNumber+(machine?'#'+machine:''),
       referrerPolicy:'no-referrer',onLoad:()=>ref.current?.contentWindow?.postMessage({type:'daymayr.desk.open',n:taskNumber},host)})
@@ -180,7 +180,8 @@ function createCourseLab(React,path,work,book){
             elsewhere?h(Fragment,null,
               h('li',null,h('b',null,'Поставь DAYMAYR Lab, один раз'),h(plan.Install)),
               h('li',null,h('b',null,'Открой этот же урок в Lab'),h('span',null,howToLaunch),
-                h('div',{className:'bench-act'},h('a',{className:'vm-entry',href:target,target:'_blank',rel:'noopener noreferrer'},'Открыть урок в DAYMAYR Lab')))):
+                h('div',{className:'bench-act'},h('a',{className:'vm-entry',...carry.link(target)},'Открыть урок в DAYMAYR Lab'),
+                  carry.partner&&h('p',null,'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.')))):
               h('li',null,h('b',null,'Открой DAYMAYR Lab'),h('span',null,howToLaunch)),
             h('li',null,h('b',null,'Запусти '+names),h('span',null,'Кнопка запуска появится на этом месте. Первый запуск скачает диск с Linux, это около 600 МБ.')),
             h('li',null,h('b',null,'Работай и проверяй'),h('span',null,'Терминал откроется здесь же. Когда закончишь, нажми «Проверить работу».'))))),
@@ -291,13 +292,14 @@ function createCourseLab(React,path,work,book){
         supportedOrigin&&h('iframe',{ref:frame,key:attempt,src:host+'/embed/'+task.n+'#lesson',style:{height},title:'VirtualBox · '+task.title,
           referrerPolicy:'no-referrer',className:state==='ready'?'vm-loaded':'vm-wait','aria-hidden':state!=='ready',
           onLoad:()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.open',n:task.n,fromTerminal:!!machine,finished:path.completedLessons().has(id),independent:exam},host)}),
-        state!=='ready'&&h(Bench,{state,ids:task.ids,kind:task.kind,href:course+'/'+href(task),again:()=>{set('loading');retry(v=>v+1)}})),
+        state!=='ready'&&h(Bench,{state,ids:task.ids,kind:task.kind,href:href(task),again:()=>{set('loading');retry(v=>v+1)}})),
         h('div',{className:'vm-result',role:'status'},
           check&&!success&&h('div',{className:'vm-correction'},
             h('strong',null,'Аслан · Проверь пункт «'+check+'»'),
             topic&&h('details',null,h('summary',null,'Подсказка'),h('p',null,topic.question),h('p',null,topic.answer))),
           receipt&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ '+format.success:passed?'Результат сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
           passed&&h('a',{className:'vm-next',href:next?'#/lesson/'+next+(guided?'':'?practice=1'):'#/courses'},next?(guided?'К уроку ':'К практике урока ')+(task.n+1)+' →':'К программе →'),
+          passed&&carry.inLab&&h('a',carry.link('#/lesson/'+id),'Отметить на сайте ↗'),
           exam&&receipt&&h('a',{href:plan.url(null,path.chapterOf(id).id)},'В лабораторию →'),
           (added||book.labDue(id))&&h('div',{className:'vm-review'},
             h('span',null,book.saved()?'Карточка на сегодня':'Карточка доступна до перезагрузки'),

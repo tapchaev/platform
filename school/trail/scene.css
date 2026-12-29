@@ -287,3 +287,15 @@ body:has(.dm-story-heading){overflow-x:clip}
 @media(max-width:600px){#root .bench-steps li{padding-left:44px}#root .lab-get .snippet{padding:14px 46px 14px 14px}#root .lab-get .snippet code{font-size:15px}
   #root main.wrap:has(.ed-links) .vm-help .bench-bar{display:block;min-height:0}#root main.wrap:has(.ed-links) .vm-help .bench-bar>*{display:block;margin:0}}
 #root main.wrap:has(.ed-links) .first-buttons .fl-main{font:650 16px/1.3 var(--ed-font)}
+
+/* Progress that arrives with the student */
+#root dialog.carry{width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:32px;border:0;border-radius:var(--pane);background:var(--snow);color:var(--ink);font:400 17px/1.55 var(--ed-font);box-shadow:0 40px 90px -30px #04141a}
+#root dialog.carry::backdrop{background:#061216c7}
+#root .carry h2{margin:0 0 20px;font:680 31px/1.12 var(--sign);letter-spacing:-.03em;color:var(--ink)}
+#root .carry dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 20px;margin:0 0 18px;padding:16px 0;border-block:1px solid var(--rule-2)}#root .carry dt{color:var(--soft)}#root .carry dd{margin:0;font-weight:600}
+#root .carry p{margin:0 0 12px;color:var(--soft)}#root .carry .carry-names{color:var(--ink);padding-left:14px;border-left:3px solid var(--jacket)}
+#root .carry .tr-move-act{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:22px}
+#root .carry .tr-go{min-height:52px;padding:12px 24px;border:0;border-radius:var(--key);background:var(--jacket);color:var(--on-jacket);font:680 18px/1.15 var(--sign);cursor:pointer}#root .carry .tr-go:hover{background:var(--jacket-hi)}#root .carry .tr-go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#root .tr-move .tr-move-act+h3{margin-top:30px}
+#root .carry-note{position:fixed;z-index:60;left:50%;bottom:28px;translate:-50%;margin:0;padding:14px 22px;border-radius:var(--key);background:#0f2a30;color:#fff;font:600 16px/1.4 var(--ed-font);box-shadow:0 18px 44px -16px #04141acc}
+@media(max-width:700px){#root .carry-note{bottom:88px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}}
