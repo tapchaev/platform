@@ -24,7 +24,7 @@ function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
         h('ol',{className:'tf-steps','aria-label':'Пройдено '+at+' '+plural(at,'урок','урока','уроков')+(dev?' маршрута из ':' главы из ')+steps.length},
           ...steps.map(x=>h('li',{key:x,'data-done':done.has(x),'data-here':x===id,'aria-hidden':true}))),
         div('tf-act',h(studioUI.Next,{id}),next&&h('span',null,title(next)+', '+format(path.talk[next]))),
-        h('p',{className:'tf-saved'},path.saved()?'Результат сохранён в этом браузере.':'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.')),
+        h('p',{className:'tf-saved'},h(accountUI.Saved))),
       note&&h('p',{className:'tf-note'},note),
       short&&h('p',{className:'tf-note'},'Самопроверка сдана, а разбор пройден не до конца. Он останется в уроке, вернуться можно в любой момент.'),
       whole&&h('section',{className:'tf-thought','aria-label':'Мысль на привале'},h('h2',null,thought),h('p',null,words)),

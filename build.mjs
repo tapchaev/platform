@@ -28,6 +28,9 @@ import {brandMark,headerMarkup,sections} from './school/strict/header.mjs'
 import {netCards} from './school/net/cards.mjs'
 import {createBackup} from './school/backup.mjs'
 import {createCarry} from './school/carry.mjs'
+import {createAccount} from './school/account.mjs'
+import {owner,checkOwner} from './school/owner.mjs'
+checkOwner(owner)
 import {netModule} from './school/net/build.mjs'
 import {lessons as netLessons} from './school/net/lessons.mjs'
 import {practiceTask} from './school/virtualbox/formats.mjs'
@@ -50,7 +53,7 @@ function changeBetween(from, to, value) {
   html = html.slice(0, start) + value + html.slice(end + to.length)
 }
 const mailBundle = readFileSync(join(dir,'lab/daymayr-mail.zip')).toString('base64')
-const art = readFileSync(join(dir,'assets/engineering-tree.png')).toString('base64')
+const art = readFileSync(join(dir,'assets/engineering-tree.webp')).toString('base64')
 change('name:"Амир",last:1','name:"",last:1')
 // The export meant its own header, but styled every nav on a middle-sized screen.
 change('nav{order:3;width:100%;height:50px;justify-content:center}','.header nav{order:3;width:100%;height:50px;justify-content:center}')
@@ -75,10 +78,10 @@ change('Готово к проверке · Ctrl + Enter','Введи коман
 const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString('base64')
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
-const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length)).replace('TREE_SOURCE','data:image/png;base64,' + art)
+const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
   .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html')) + lab
 const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + file('school/trail/landing.css')
-const logic = ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>l.title)))
+const logic = ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>[l.id,l.title])))
 // Integrate with the preview's React router, user history and XP accounting.
 // The original Wolf-Emerald file remains the source for every rebuild.
 const lessonView = file('school/first-login.js')
@@ -146,6 +149,14 @@ const progressFile=(${createBackup.toString()})(siteStore,schoolPath.order)
 const carry=(${createCarry.toString()})(window,progressFile,viewSettings.normalize)
 ${file('school/carry-ui.js')}
 const carryUI=createCarryUI(P,carry,(...forms)=>strictUI.plural(...forms))
+// The Lab and a saved file have no accounts.
+const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(${createAccount.toString()})(window,progressFile,{
+  normalize:viewSettings.normalize,erase:eraseRecords,restart:startAgain,
+  // The page treats news from the account like news from another tab.
+  apply:()=>{for(const key of ['cyborg.linux.path.v1','cyborg.linux.display.v1','cyborg.linux.investigations.v1'])window.dispatchEvent(new StorageEvent('storage',{key}))}
+})
+${file('school/account-ui.js')}
+const accountUI=createAccountUI(P,account,${JSON.stringify(owner)},carryUI.amount)
 schoolPath.usePractice(courseLab.passedAt)
 const lpicBank=${JSON.stringify(fullLpicBank).replaceAll('<','\\u003c')}
 const lpicPractice=(${createLpicPractice.toString()})(lpicBank,reviewStore)
@@ -159,7 +170,7 @@ ${file('school/strict/catalog.js')}
 ${file('school/strict/finish.js')}
 ${file('school/strict/ui.js')}
 ${netModule(file)}
-const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,siteStore))
+const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads,place},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,siteStore))
 const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark,developer})})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)
@@ -208,7 +219,7 @@ change('p.jsx(ME,{})','p.jsx(courseNavigation.Keeper,{})')
 change('function ch(){return p.jsxs(p.Fragment,{children:[p.jsx("h1",{children:"Страница не найдена"}),p.jsx(st,{className:"text",to:"/",children:"В кабинет"})]})}','function ch(){return p.jsx(strictUI.Missing,{})}')
 change('path:"/profile",element:p.jsx(YE,{courses:c})','path:"/profile",element:p.jsx(strictUI.Frame,{section:"profile",children:p.jsx(strictUI.Cabinet,{children:p.jsx(YE,{courses:c})})})')
 change('p.jsx(Jn,{path:"/profile",','p.jsx(Jn,{path:"/register",element:p.jsx(strictUI.Frame,{section:"register",children:p.jsx(StudentWelcome,{})})}),p.jsx(Jn,{path:"/profile",')
-change('p.jsx(Jn,{path:"/register",','p.jsx(Jn,{path:"/dev",element:p.jsx(strictUI.Dev,{courses:c})}),p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",')
+change('p.jsx(Jn,{path:"/register",','p.jsx(Jn,{path:"/account",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.SignIn,{})})}),p.jsx(Jn,{path:"/privacy",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Privacy,{})})}),p.jsx(Jn,{path:"/consent",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Consent,{})})}),p.jsx(Jn,{path:"/dev",element:p.jsx(strictUI.Dev,{courses:c})}),p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",')
 // The local export simulates an administrator to unlock all lessons.
 // Keep the demo accounts and test payments in an explicit author preview.
 change(',p.jsx(ca,{to:"/plans",children:"Тарифы"}),c&&p.jsx(ca,{to:"/admin",children:"Управление"})','')
@@ -255,7 +266,9 @@ change('className:"between heading",children:[p.jsx("h1",{children:f.title})',
   'className:"between heading",children:[p.jsx(boutiqueStory.Heading,{id:l,title:f.title})')
 change('["Первый курс",o.some','["Первая глава",o.some')
 const favicon=readFileSync(join(dir,'assets/mark.svg')).toString('base64')
-change('<title>Cyborg Obarg Linux</title>', '<title>Cyborg Obarg — школа инженеров</title><link rel="icon" href="data:image/svg+xml;base64,'+favicon+'"><meta name="theme-color" content="#050b0b">')
+change('<title>Cyborg Obarg Linux</title>', '<title>CyberObarg — школа инженеров</title><link rel="icon" href="data:image/svg+xml;base64,'+favicon+'"><meta name="theme-color" content="#050b0b">')
+// The original export still carries the former name in its unused screens.
+html=html.replaceAll('Cyborg Obarg','CyberObarg')
 change('location.hash||(location.hash="/lesson/1");','')
 change('  </head>\n  <body>', `<style>
   body[data-school] {margin:0;background:#050b0b}

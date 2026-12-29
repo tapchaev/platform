@@ -76,3 +76,12 @@ test('на двух устройствах остаётся последнее �
   // Негодная запись не вытесняет хорошую, даже если называет себя самой новой.
   for(const bad of [{seen:now+day,due:'x',stage:1},{seen:now+day,due:now,stage:9},[],'x'])assert.deepEqual(meet(card,old,bad),old)
 })
+test('урок, начатый заново, не возвращается к старому месту с другого устройства',()=>{
+  const far={steps:{3:9},choices:{3:'nnnnn'},history:[{id:3,time:5}],last:3},fresh={steps:{3:0},choices:{3:''},again:{3:900},history:[{id:3,time:5}],last:3}
+  const meet=(mine,theirs)=>{const a=memory({[path]:mine}),A=createBackup(a,order);A.add(A.open(file({[path]:theirs})));return a.read(path)}
+  for(const [mine,theirs] of [[far,fresh],[fresh,far]]){
+    const got=meet(mine,theirs);assert.deepEqual([got.steps[3],got.choices[3],got.again,got.history.length],[0,'',{3:900},1])
+  }
+  // Дальше снова побеждает тот, кто ушёл дальше после нового начала.
+  assert.equal(meet(fresh,{...fresh,choices:{3:'nn'}}).choices[3],'nn')
+})

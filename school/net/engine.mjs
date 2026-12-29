@@ -182,7 +182,9 @@ export function createNetBook(lessons,store){
   }
   function next(b=read()){
     const from=b.last?ids.slice(ids.indexOf(b.last)):ids
-    return from.find(id=>!b.done[id])??ids.find(id=>!b.done[id])??0
+    // The last lesson gathers all the others, so it waits until they are done.
+    const near=from.find(id=>!b.done[id]&&id!==ids.at(-1))
+    return near??ids.find(id=>!b.done[id])??0
   }
   return {key,read,save,finish,next,count:()=>Object.keys(read().done).length,total:ids.length}
 }

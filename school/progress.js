@@ -46,6 +46,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     }
     if(!editing&&order.includes(saved.last))profile.last=saved.last
     if(order.includes(saved.place))progress.place=saved.place
+    if(saved.again&&typeof saved.again==='object')progress.again={...saved.again}
     if(ways.includes(saved.route))progress.route=saved.route
     if(Array.isArray(saved.checked))progress.checked=order.slice(2).filter(id=>saved.checked.includes(id))
   }
@@ -89,6 +90,8 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     profile.steps[id]=0
     profile.choices[id]=''
     profile.last=id
+    // Tells other devices that the shorter place is the newer one.
+    progress.again={...progress.again,[id]:Date.now()}
     Object.assign(progress,{steps:profile.steps,choices:profile.choices,last:id,history:profile.history})
     persist()
   }

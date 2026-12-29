@@ -13,8 +13,8 @@ const links=mobile=>sections.map(([id,href,text,glyph])=>'<a href="'+href+'">'+
   (mobile?'<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyph+'"/></svg>':'')+
   '<span>'+text+'</span>'+(id==='review'?due:'')+'</a>').join('')
 export function headerMarkup(total){
-  return '<header class="tr-head tr-over"><a class="tr-logo" href="#map" title="Дерево направлений" aria-label="Cyborg Obarg, дерево направлений">'+
-    '<svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="'+brandMark+'"/></svg><span>Cyborg Obarg</span></a>'+
+  return '<header class="tr-head tr-over"><a class="tr-logo" href="#map" title="Дерево направлений" aria-label="CyberObarg, дерево направлений">'+
+    '<svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="'+brandMark+'"/></svg><span>CyberObarg</span></a>'+
     '<nav class="tr-nav" aria-label="Разделы курса">'+links(false)+'</nav>'+
     '<a class="tr-me" href="#/profile" aria-label="Личный кабинет"><span class="tr-ava" aria-hidden="true">Я</span>'+
     '<span class="tr-who"><b>Кабинет</b><small>0 из '+total+'</small></span></a></header>'+

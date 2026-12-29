@@ -125,12 +125,12 @@ export function buildWeb(html,dir){
     return 'assets/'+name
   }
 
-  const treeOriginal=readFileSync(join(dir,'assets/engineering-tree.png'))
+  const treeOriginal=readFileSync(join(dir,'assets/engineering-tree.webp'))
   const treeId=digest(treeOriginal)
   // WebP derivatives are optional and tied to the exact original bytes.
   // Replacing an artwork cannot inadvertently reuse its previous derivative.
   const variant=name=>join(dir,'assets/web',name+'.webp')
-  const reduced=variant(treeId+'-small')
+  const reduced=join(dir,'assets/engineering-tree-small.webp')
   let tree
   const images=new Map(),previews={}
   html=html.replace(/data:(image\/(?:png|webp)|font\/woff2);base64,([A-Za-z0-9+/=]+)/g,(_,type,body)=>{

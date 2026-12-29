@@ -234,10 +234,10 @@ function netDone(){
 function program(c) {
   if(c.lab){
     const passed=netDone()
-    const lessons=NET_LESSONS.map((title,i)=>'<li><a class="link" href="#/net/'+(i+1)+'">'+title+'<small>'+(passed.includes(i+1)?'✓ Пройден':'Открыть')+'</small>'+icon('arrow')+'</a></li>')
+    const lessons=NET_LESSONS.map(([id,title])=>'<li><a class="link" href="#/net/'+id+'">'+title+'<small>'+(passed.includes(id)?'✓ Пройден':'Открыть')+'</small>'+icon('arrow')+'</a></li>')
     const rows=network.links().map(({title,done,started},i)=>'<li><a class="link" href="#networks/'+(i+1)+'">'+title+'<small>'+(done?'✓ Решена':started?'В работе':'Открыть')+'</small>'+icon('arrow')+'</a></li>')
     return '<div class="program-title"><h3>Курс «Сети руками»</h3><span>'+lessons.length+' уроков</span></div><ol class="program">'+lessons.join('')+'</ol>'+
-      '<div class="program-title"><h3>Заявки в тренажёре</h3><span>6 заявок</span></div><ol class="program">'+rows.join('')+'</ol>'
+      '<div class="program-title"><h3>Поломки сети</h3><span>6 поломок</span></div><ol class="program">'+rows.join('')+'</ol>'
   }
   const details = c.modules
     ? c.modules.reduce((total,m)=>total+m.lessons,0)+' уроков'
@@ -439,11 +439,21 @@ function route() {
     updateStart()
   }
   document.body.toggleAttribute('data-school',school)
-  document.title = !school&&window.linuxPath?.screenTitle?window.linuxPath.screenTitle(...location.hash.slice(1).split('?'))+' — Linux':location.hash.startsWith('#/shop')?'DAYMAYR Boutique · Учебный магазин':linux?'Заявки Амины — Linux':lab?'Сети · DAYMAYR Boutique — Cyborg Obarg':school?'Cyborg Obarg — школа инженеров':'Cyborg Obarg Linux'
+  document.title = !school&&window.linuxPath?.screenTitle?window.linuxPath.screenTitle(...location.hash.slice(1).split('?'))+' — Linux':location.hash.startsWith('#/shop')?'DAYMAYR Boutique · Учебный магазин':linux?'Заявки Амины — Linux':lab?'Сети · DAYMAYR Boutique — CyberObarg':school?'CyberObarg — школа инженеров':'CyberObarg Linux'
   if (dialog.open) dialog.close()
   scrollToSection(location.hash)
 }
 route()
+// After erasing or signing out the student sees that it worked.
+try {
+  const note = {erased:'Готово. Имя и прогресс стёрты из этого браузера.',left:'Готово. Прогресс сохранён в аккаунте, в этом браузере его больше нет.'}[sessionStorage.getItem('cyborg.note')]
+  if (note) {
+    sessionStorage.removeItem('cyborg.note')
+    $('#start-note').textContent = note
+    $('#start-note').hidden = false
+    window.addEventListener('load',()=>{window.scrollTo({top:0,behavior:'instant'});history.scrollRestoration='auto'},{once:true})
+  }
+} catch {}
 // On a slow line the field is on screen before this script. Its answer waits here.
 if ($('#exercise').dataset.early) {
   delete $('#exercise').dataset.early

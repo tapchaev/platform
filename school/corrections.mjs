@@ -43,7 +43,30 @@ export const corrections={
     [67,'задаёт очередь проверки после корня.','задаёт очередь проверки после корня.\n\nСам массив тоже надо записать. Без этого после перезагрузки он может получить имя `/dev/md127`.\n\nPLAINTEXT\nsudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf\nsudo update-initramfs -u\n📋']
   ]
 }
+// The recorded answers came from several machines. In one lesson it is one file and one link.
+const link='1 user user 28 Jun 15 12:30 run -> /usr/local/bin/log_processor'
+const config=(name,links)=>'-rw-r--r-- '+links+' user user 59 Jun 15 12:00 '+name
+const answers={35:{
+  28:'Вывод:\ntotal 4\n'+config('config.json',1)+'\nlrwxrwxrwx '+link,
+  36:'Вывод: lrwxrwxrwx '+link,
+  48:'Выполнил. Вывод:\ntotal 4\n'+config('config.json',1)+'\nlrwxrwxrwx '+link,
+  56:'Вывод:\ntotal 8\n'+config('config.backup.json',2)+'\n'+config('config.json',2)+'\nlrwxrwxrwx '+link,
+  62:'Вывод:\ntotal 4\n'+config('config.backup.json',1)+'\nlrwxrwxrwx '+link,
+  71:'Вывод:\ntotal 8\n654321 '+config('config.backup.json',2)+'\n654321 '+config('config.json',2)+'\n123456 lrwxrwxrwx '+link,
+  73:'Вывод: DAYMAYR Processor v1.2. Started successfully.'
+}}
+// ls never ends a name with a full stop, and the size of a link is the length of its path.
+const listed=/^((?:Вывод: )?(?:\d+ +)?[-dl][-rwxsStT]{9}[.+]? .*)$/gm
+export const honest=text=>text.replace(listed,line=>{
+  if(!/ \.\.?$/.test(line))line=line.replace(/\.$/,'')
+  return line.replace(/^(.*?l[-rwxsStT]{9}[.+]? +\d+ +\S+ +\S+ +)\d+( .* -> (\S+))$/,(_,a,b,to)=>a+to.length+b)
+})
 export function correct(id,lesson){
+  for(const [i,text] of Object.entries(answers[id]||{})){
+    if(lesson.dialogue[i]?.role!=='student'||!lesson.dialogue[i].text.includes('ывод'))throw Error('Re-read the answer '+id+'/'+i)
+    lesson.dialogue[i].text=text
+  }
+  for(const turn of lesson.dialogue)if(turn.role==='student')turn.text=honest(turn.text)
   for(const [i,from,to] of corrections[id]||[]){
     const turn=lesson.dialogue[i]
     if(turn?.text.split(from).length!==2)throw Error('Re-read the correction '+id+'/'+i+': '+from)

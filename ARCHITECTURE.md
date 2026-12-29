@@ -1,4 +1,4 @@
-# Как устроена Cyborg Obarg
+# Как устроена CyberObarg
 
 [Правила](AGENTS.md) · [Обоснование решений](MEMORY.md) · [Карта документов](docs/README.md)
 
@@ -33,7 +33,8 @@ flowchart TD
 | Терминал разбора | [talk-desk.js](school/talk-desk.js) собирает команды и ответы сервера из самого диалога, отдельных данных нет. Работает от 851 пикселя, на телефоне и в уроке без команд (`id` 9) остаётся `ReaderGate`. Подпись кнопки урока даёт `lessonCall` в [catalog.js](school/strict/catalog.js). |
 | Маршрут | Поле `route` в прогрессе (`all` или `dev`). [progress.js](school/progress.js): `setRoute`, `mine`, `place`. Страница `#/dev` в [catalog.js](school/strict/catalog.js), общая шапка трёх курсов — `Top` в [ui.js](school/strict/ui.js). |
 | Внешний вид | [Цвета, шрифты и экраны курса](school/trail/theme.css), [главная](school/trail/landing.css), [заявки](school/trail/ticket.css), [картины во весь экран, терминал, практика и лаборатория](school/trail/scene.css). Эти файлы подключаются последними. В веб-версии правила курса лежат в его скрипте, на первой странице остаются только общие переменные и шрифты. |
-| Курс «Сети руками» | [Уроки](school/net/lessons.mjs), [разбор команд и прогресс](school/net/engine.mjs), [экраны](school/net/ui.js). [пояснения слов](school/net/words.mjs), [карточки](school/net/cards.mjs). Маршруты `#/net` и `#/net/1`–`#/net/11`. |
+| Курс «Сети руками» | [Уроки](school/net/lessons.mjs) и [уроки со сценами](school/net/protocols.mjs), [сцены](school/net/scenes.js), [разбор команд и прогресс](school/net/engine.mjs), [экраны](school/net/ui.js). [пояснения слов](school/net/words.mjs), [карточки](school/net/cards.mjs). Маршруты `#/net` и `#/net/1`–`#/net/15`. `id` урока постоянный, место в курсе даёт `place(id)`: уроки 12–15 стоят не в конце. |
+| Аккаунты | [Программа на сервере](server/accounts.mjs) и [её запуск](server/main.mjs), [сохранение в браузере](school/account.mjs), [вход, политика и согласие](school/account-ui.js), [кто отвечает за данные](school/owner.mjs). Сервер складывает прогресс правилами [backup.mjs](school/backup.mjs). Не развёрнуто. |
 | Перенос прогресса | [Файл прогресса](school/backup.mjs) со списком разрешённых ключей и слиянием без отката. Кнопки в [Кабинете](school/student.js). Новый ключ хранилища нужно добавить в этот список. |
 | Переход между сайтом и Lab | [Обмен между вкладками](school/carry.mjs) и [окно согласия](school/carry-ui.js). Метка `carry=1` в адресе просит новую вкладку обратиться к той, что её открыла. Данные идут через `postMessage` только между `https://cyberobarg.ru` и `http://127.0.0.1:58618` и проходят проверки файла прогресса. Заголовок `Cross-Origin-Opener-Policy` на сайте или в Lab сломает обмен. |
 | Объяснение урока | [Диалоги](school/talk/), [разборы, написанные по теме урока](school/topics/) — они заменяют диалог из экспорта, а прежний уходит в «Ещё один разбор», [сценарий](school/conversation.mjs), [тренажёр входа](school/first-login.js) и [задания](school/homework/). Условия реальной проверки сверяй отдельно в лаборатории. |

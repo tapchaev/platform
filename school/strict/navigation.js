@@ -13,7 +13,7 @@ function createCourseNavigation(React,path,titles){
     if(route==='/review')return new URLSearchParams(search).get('mode')==='lpic1'?'LPIC-1':'Карточки'
     const net=route.match(/^\/net\/(\d+)$/)
     if(net)return 'Сети руками. Урок '+net[1]
-    return pages[route]||'Cyborg Obarg'
+    return pages[route]||'CyberObarg'
   }
   path.screenTitle=screenTitle
   function observeRoute(notify){
@@ -123,7 +123,7 @@ function createCourseNavigation(React,path,titles){
       frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(land)})
       return ()=>cancelAnimationFrame(frame)
     },[pathname,search])
-    return h(carryUI.Door)
+    return h(React.Fragment,null,h(carryUI.Door),accountUI.on&&h(accountUI.Door))
   }
   function Back(){
     const id=Number($x().id),href=origins.get(id)||'#/'

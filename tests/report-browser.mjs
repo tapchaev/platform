@@ -18,7 +18,7 @@ await ctx.route(u=>u.protocol.startsWith('http')&&u.hostname!=='127.0.0.1',r=>r.
 const q=s=>p.locator(s)
 const go=async key=>{
   await p.goto(url+'#'+key)
-  await p.waitForFunction(t=>document.title.includes(t)&&document.querySelector('#main h1'), 'Аудит Cyborg Obarg')
+  await p.waitForFunction(t=>document.title.includes(t)&&document.querySelector('#main h1'), 'Аудит CyberObarg')
   await p.waitForTimeout(38)
 }
 const expectNumber=async(s,number)=>assert.equal(await q(s).count(),number,s)

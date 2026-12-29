@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {lessons,shopSetup,shopRoads} from '../school/net/lessons.mjs'
+import {lessons,place,shopSetup,shopRoads} from '../school/net/lessons.mjs'
 import {normalize,split,run,begin,advance,seat,createNetBook} from '../school/net/engine.mjs'
 import {explain,layers} from '../school/net/words.mjs'
 
+const byId=id=>lessons.find(l=>l.id===id)
 const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}}
 
 test('каждый урок проходится командами, которые в нём показаны',()=>{
-  assert.equal(lessons.length,11)
+  assert.deepEqual(lessons.map(l=>l.id),[1,2,3,4,5,6,12,13,7,8,9,14,10,11,15])
   lessons.forEach((lesson,i)=>{
-    assert.equal(lesson.id,i+1)
+    assert.equal(place(lesson.id),i+1)
     if(lesson.steps.some(s=>s.do))assert(lesson.steps.some(s=>s.recall),'Нет шага по памяти: '+lesson.id)
     assert(lesson.can.length&&lesson.free&&lesson.book.length&&lesson.home.task)
     let s=begin()
@@ -17,7 +18,8 @@ test('каждый урок проходится командами, котор�
       assert.equal(s.step,n)
       assert(step.title&&step.say&&step.after)
       assert.equal((step.say+step.after).split('`').length%2,1,'Непарные кавычки: '+lesson.id+'.'+(n+1))
-      if(step.pick)assert(step.pick[step.right]&&step.no)
+      if(step.play)assert(!step.pick&&!step.do)
+      else if(step.pick)assert(step.pick[step.right]&&step.no)
       else for(const [k,b] of step.do.entries()){
         assert(!s.won)
         s=run(lesson,s,b.cmd)
@@ -27,6 +29,23 @@ test('каждый урок проходится командами, котор�
       s=advance(s)
     }
   })
+})
+test('у каждой сцены верные данные, а маршруты конвертов идут по схеме урока',async()=>{
+  const source=await (await import('node:fs/promises')).readFile(new URL('../school/net/scenes.js',import.meta.url),'utf8')
+  for(const l of lessons)for(const step of l.steps){
+    if(step.play)assert.match(source,new RegExp('function '+(step.play==='faults'?'faultsPlay':step.play)+'\\('))
+    if(step.play==='sort'){const ids=step.with.bins.map(b=>b[0]);for(const [name,bin,why] of step.with.items)assert(name&&why&&ids.includes(bin))}
+    if(step.play==='order'){const {lines,show,no}=step.with;assert.deepEqual([...show].sort(),lines.map((_,i)=>i));assert.equal(no.length,lines.length)}
+    for(const line of [...step.talk?.was||[],...step.talk?.now||[]])assert(['>','<','<>','='].includes(line[0])&&line[1])
+    const nodes=l.scheme?.nodes.map(n=>n.id)
+    for(const route of [step.trip,...(step.do||[]).map(b=>b.trip)].filter(Boolean))for(const stop of route.split(' '))assert(stop==='!'||nodes.includes(stop),l.id+': '+stop)
+  }
+})
+test('часы пути до сайта идут без разрывов, а каждый шаг прибавляет своё звено',()=>{
+  const {way,steps}=byId(15)
+  way.forEach(([name,from,to],i)=>assert(name&&to>from&&from===(i?way[i-1][2]:0)))
+  assert.equal(steps.findIndex(s=>s.play),way.length)
+  assert.match(steps[way.length-1].after,new RegExp(way.at(-1)[2]+' миллисекунд'))
 })
 test('принимаются обычные варианты записи, но не другая команда',()=>{
   const same=(a,b)=>assert.equal(normalize(a),normalize(b))
@@ -44,22 +63,22 @@ test('принимаются обычные варианты записи, но 
   assert.deepEqual(split('a; b && echo "c; d"'),['a','b','echo "c; d"'])
 })
 test('ошибка объясняет, где искать, и не двигает урок',()=>{
-  let s=run(lessons[3],begin(),'ip netns add Kassa')
+  let s=run(byId(4),begin(),'ip netns add Kassa')
   assert(s.log[0].slip);assert.match(s.log[0].out,/большие и маленькие/)
-  s=run(lessons[3],s,'ip netns add')
+  s=run(byId(4),s,'ip netns add')
   assert.match(s.log.at(-1).out,/не закончена/)
-  s=run(lessons[3],s,'rm -rf /')
+  s=run(byId(4),s,'rm -rf /')
   assert.match(s.log.at(-1).out,/не поможет/)
-  s=run(lessons[3],s,'ip netns list')
+  s=run(byId(4),s,'ip netns list')
   assert.match(s.log.at(-1).out,/рано/)
   assert.deepEqual(s.done,[]);assert(!s.won)
-  s=run(lessons[3],s,'ip netns add kassa; ip netns add sklad && ip netns list')
+  s=run(byId(4),s,'ip netns add kassa; ip netns add sklad && ip netns list')
   assert(s.won)
-  s=run(lessons[3],advance(s),'ip netns add kassa')
+  s=run(byId(4),advance(s),'ip netns add kassa')
   assert.match(s.log.at(-1).out,/уже сделано/)
 })
 test('после изменения сети тренажёр не показывает старый ответ',()=>{
-  const l=lessons[7]
+  const l=byId(8)
   let s=begin(1)
   for(const b of l.steps[1].do)s=run(l,s,b.cmd)
   s=run(l,begin(4),'ip netns exec site iptables -S INPUT')
@@ -75,6 +94,9 @@ test('прогресс курса живёт отдельно и не откат
   book.save(5,1);assert.equal(book.next(),5)
   for(const l of lessons)book.finish(l.id,1)
   assert.equal(book.next(),0);assert.equal(book.count(),book.total)
+  // Кто прошёл прежние одиннадцать уроков, сначала получает пропущенные, а потом финал.
+  store.setItem(book.key,JSON.stringify({done:Object.fromEntries(Array.from({length:11},(_,i)=>[i+1,1])),last:11}))
+  assert.equal(book.next(),12)
   store.setItem(book.key,'[1]');assert.equal(book.next(),1)
   store.setItem(book.key,'{"steps":{"1":99,"2":-1},"done":{"3":"x"},"last":77}')
   assert.deepEqual(book.read(),{steps:{},done:{},last:0})
@@ -97,10 +119,10 @@ test('каждое слово каждой команды объяснено, а
     }
   }
   assert.deepEqual(lessons.slice(0,3).map(l=>!!l.plain),[true,true,true])
-  assert.equal(lessons[1].osi.length,lessons[1].steps.length)
+  assert.equal(byId(2).osi.length,byId(2).steps.length)
 })
 test('терминал сидит за нужным узлом и принимает обе формы команды',()=>{
-  const l=lessons[3]
+  const l=byId(4)
   let s=begin(2)
   assert.equal(seat(l,s),'kassa')
   s=run(l,s,'ip addr add 10.0.0.1/24 dev veth-kassa')
@@ -109,13 +131,13 @@ test('терминал сидит за нужным узлом и принима
   assert.equal(s.log.at(-1).at,'kassa')
   s=run(l,begin(2),'ip netns exec sklad ip link set veth-kassa up')
   assert(s.log[0].slip)
-  assert.equal(seat(lessons[4],begin(6)),'')
+  assert.equal(seat(byId(5),begin(6)),'')
 })
 
 test('networking cards join the review queue only after their lesson',async()=>{
   const {netCards}=await import('../school/net/cards.mjs'),{cards}=await import('../school/review/cards.mjs'),{createReviewBook}=await import('../school/review/book.mjs')
   assert.equal(netCards.length,lessons.length*2)
-  for(const l of lessons)assert.equal(netCards.filter(c=>c.lesson==='net-'+l.id&&c.net===l.id).length,2)
+  for(const l of lessons)assert.equal(netCards.filter(c=>c.lesson==='net-'+l.id&&c.net===place(l.id)).length,2)
   for(const field of ['id','question'])assert.equal(new Set([...cards,...netCards].map(c=>c[field])).size,cards.length+netCards.length)
   for(const c of netCards){assert.ok(c.question&&c.answer&&c.why);assert.ok(cards.some(x=>x.id===c.art))}
   const store=new Map(),book=createReviewBook([...cards,...netCards],{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)})

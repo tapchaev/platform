@@ -33,4 +33,5 @@ dialog>.row{background:var(--snow)}
 /* Before the first look there is one thing to do. */
 main[data-untouched] :is(.console,#inspect,#signal,#hint,#restart){display:none}
 main[data-untouched] .device{pointer-events:none}
+@media(max-width:900px){main[data-untouched] .workspace{grid-template-areas:'task' 'map' 'term'}main[data-untouched] #task{order:1}main[data-untouched] .preview{order:2}}
 @media(max-width:560px){#tour{display:none}}

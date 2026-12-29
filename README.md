@@ -1,4 +1,4 @@
-# Cyborg Obarg · Linux
+# CyberObarg · Linux
 
 [Правила для чатов и разработчиков](AGENTS.md) · [Память проекта](MEMORY.md) · [Карта документации](docs/README.md) · [Установка инструментов](docs/tools.md) · [Практики команды](docs/workflow.md)
 

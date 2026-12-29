@@ -1,0 +1,114 @@
+// Sign-in, the state of saving and the way out. Without accounts the Cabinet keeps its file.
+function createAccountUI(React,account,owner,amount){
+  const h=React.createElement,on=owner.accounts&&!!account
+  const div=(className,...children)=>h('div',{className},...children)
+  const returned=on&&location.hash.match(/[?&]account=(in|expired|cancelled|failed|busy)$/)
+  // The answer of the sign-in is shown once. A reload must not repeat it.
+  if(returned)history.replaceState(history.state,'',location.hash.slice(0,returned.index))
+  const said={in:'Ты в аккаунте. Прогресс сохраняется сам.',expired:'Вход занял больше десяти минут. Начни его ещё раз.',cancelled:'Вход отменён. Прогресс в этом браузере на месте.',
+    failed:'Яндекс не ответил. Попробуй ещё раз через минуту, прогресс на месте.',busy:'Слишком много попыток входа. Подожди десять минут.'}
+  function use(wanted){
+    React.useEffect(()=>{if(on)account.open(wanted)},[])
+    return React.useSyncExternalStore(on?account.listen:()=>()=>{},on?account.get:()=>none)
+  }
+  const none={now:'off'}
+  const when=time=>new Date(time).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})
+  // On every page: the first exchange, a short note after signing in, and the question about two people.
+  function Door(){
+    const state=use(!!returned),dialog=React.useRef(null)
+    const [note,tell]=React.useState(returned?returned[1]:'')
+    const asked=state.now==='ask'
+    React.useEffect(()=>{if(asked&&!dialog.current.open)dialog.current.showModal()},[asked])
+    React.useEffect(()=>{
+      if(!note||note!=='in')return
+      const timer=setTimeout(()=>tell(''),7000)
+      return ()=>clearTimeout(timer)
+    },[note])
+    const shown=note&&!asked&&(note!=='in'||['in','late'].includes(state.now))
+    return h(React.Fragment,null,
+      asked&&h('dialog',{ref:dialog,className:'carry','aria-labelledby':'account-ask',onCancel:e=>e.preventDefault()},
+        h('h2',{id:'account-ask'},'Чей прогресс в этом браузере?'),
+        h('dl',null,h('dt',null,'В аккаунте'+(state.names.account?', '+state.names.account:'')),h('dd',null,amount(state.account)),
+          h('dt',null,'Здесь'+(state.names.here?', '+state.names.here:'')),h('dd',null,amount(state.here))),
+        h('p',null,'Если здесь занимался кто-то другой, оставь только аккаунт. Чужой прогресс сотрётся из этого браузера.'),
+        div('tr-move-act',h('button',{type:'button',className:'tr-go',onClick:()=>account.settle(true)},'Мой, добавить'),
+          h('button',{type:'button',className:'tr-calm',onClick:()=>account.settle(false)},'Не мой, стереть'))),
+      shown&&h('p',{className:'carry-note',role:'status'},said[note],note!=='in'&&h('button',{type:'button',className:'tr-quiet',onClick:()=>tell('')},'Понятно')))
+  }
+  // One quiet line under the result of a lesson.
+  function Saved(){
+    const state=use(true),here=schoolPath.saved()
+    if(state.now==='in')return 'Результат сохранён в аккаунте.'
+    if(state.now==='late')return 'Нет связи. Результат в этом браузере, он уйдёт в аккаунт сам.'
+    if(!here)return 'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.'
+    if(state.now==='out')return h(React.Fragment,null,'Результат сохранён в этом браузере. ',h('a',{href:'#/account?next='+location.hash.slice(1).split('?')[0]},'Войти, чтобы продолжить на любом устройстве'))
+    return 'Результат сохранён в этом браузере.'
+  }
+  function Panel({children}){
+    const state=use(true),[step,go]=React.useState(''),[failed,fail]=React.useState('')
+    if(state.now==='off'||state.now==='ask')return children
+    if(state.now==='out')return h(React.Fragment,null,h('h3',null,'Аккаунт'),
+      h('p',null,state.lost?'Вход закончился. Войди снова, прогресс в этом браузере на месте.':'Сейчас прогресс лежит только в этом браузере. Войди, и он будет с тобой на любом устройстве.'),
+      div('tr-move-act',h('a',{className:'tr-calm',href:'#/account'},'Войти с Яндекс ID')),
+      h('details',{className:'co-notes'},h('summary',null,'Без аккаунта: файл или стирание'),children))
+    async function leave(anyway){
+      go('leaving');fail('')
+      if(!await account.leave(anyway)){go('stuck')}
+    }
+    async function remove(){
+      go('removing')
+      if(await account.forget())go('');else{go('remove');fail('Нет связи с сервером. Аккаунт на месте, попробуй ещё раз.')}
+    }
+    return h(React.Fragment,null,h('h3',null,'Аккаунт'),
+      h('p',{className:'ac-state','data-now':state.now,role:'status'},state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):'')+'.':'Нет связи. Прогресс в этом браузере и уйдёт в аккаунт сам, когда связь вернётся.'),
+      step==='stuck'?h('div',{className:'tr-found',role:'alert'},h('p',null,h('b',null,'Последние шаги ещё не в аккаунте.')),h('p',null,'Если выйти сейчас, они пропадут.'),
+          div('tr-move-act',h('button',{type:'button',className:'tr-calm',onClick:()=>go('')},'Остаться'),h('button',{type:'button',className:'tr-calm tr-erase',onClick:()=>leave(true)},'Выйти и потерять'))):
+      ['remove','removing'].includes(step)?h('div',{className:'tr-found',role:'group','aria-label':'Удалить аккаунт'},h('p',null,h('b',null,'Удалить аккаунт и всё, что в нём сохранено?')),
+          h('p',null,'Вернуть его будет нельзя. Прогресс останется только в этом браузере.'),
+          div('tr-move-act',h('button',{type:'button',className:'tr-calm',disabled:step==='removing',onClick:()=>go('')},'Отмена'),h('button',{type:'button',className:'tr-calm tr-erase',disabled:step==='removing',onClick:remove},'Удалить')),
+          failed&&h('p',{role:'alert'},failed)):
+      div('tr-move-act',h('button',{type:'button',className:'tr-calm',disabled:step==='leaving',onClick:()=>leave()},step==='leaving'?'Сохраняю…':'Выйти'),
+        h('button',{type:'button',className:'tr-quiet',onClick:()=>go('remove')},'Удалить аккаунт')),
+      h('p',{className:'ac-small'},'При выходе имя и прогресс сотрутся из этого браузера и останутся в аккаунте.'))
+  }
+  // A page of its own: one decision, and the consent is a separate act.
+  function SignIn(){
+    const state=use(true),[agreed,agree]=React.useState(false),[miss,say]=React.useState(false),box=React.useRef(null)
+    const next=new URLSearchParams(location.hash.split('?')[1]).get('next')||'/profile'
+    const inside=['in','late'].includes(state.now)
+    if(!on||state.now==='off'||inside)return h('section',{className:'ac-page'},h('h1',null,inside?'Ты уже в аккаунте':'Вход сейчас недоступен'),
+      h('p',{className:'tr-lead'},inside?'Прогресс сохраняется сам.':'Прогресс в этом браузере на месте, учиться можно без входа.'),h('a',{className:'tr-go',href:'#/'},'Учиться'))
+    return h('section',{className:'ac-page'},
+      h('h1',null,'Продолжай с любого устройства'),
+      h('p',{className:'tr-lead'},'Войди один раз здесь и один раз на другом устройстве. Пройденные уроки, карточки и место в курсе сложатся сами.'),
+      h('ul',{className:'tr-works'},h('li',null,'Сохраняем прогресс и имя, которым ты назовёшься в курсе'),h('li',null,'Не получаем от Яндекса почту, телефон и пароль'),h('li',null,'Аккаунт можно удалить в Кабинете в любой момент')),
+      h('label',{className:'ac-agree'},h('input',{type:'checkbox',ref:box,checked:agreed,'aria-invalid':miss||undefined,'aria-describedby':miss?'ac-miss':undefined,onChange:e=>{agree(e.target.checked);say(false)}}),
+        h('span',null,'Мне есть 14 лет, и я даю ',h('a',{href:'#/consent'},'согласие на обработку данных'))),
+      miss&&h('p',{id:'ac-miss',role:'alert',className:'nt-miss'},'Сначала поставь галочку: без согласия аккаунт завести нельзя.'),
+      h('a',{className:'ac-yandex',href:account.href(next),onClick:e=>{if(!agreed){e.preventDefault();say(true);box.current.focus()}}},h('i',{'aria-hidden':true},'Я'),'Войти с Яндекс ID'),
+      h('p',{className:'ac-small'},h('a',{href:'#/privacy'},'Политика обработки данных'),' · ',h('a',{href:'#/profile'},'Продолжить без входа')))
+  }
+  const text=(...rows)=>rows.map((row,i)=>Array.isArray(row)?h('ul',{key:i},row.map(x=>h('li',{key:x},x))):row.startsWith('# ')?h('h2',{key:i},row.slice(2)):h('p',{key:i},row))
+  const kept=['номер ученика: необратимый отпечаток идентификатора, который Яндекс выдаёт только для этого сайта','имя, которое ты вводишь в курсе, если вводишь','прогресс: пройденные уроки, ответы на карточки, результаты проверок и время этих событий','технические отметки входа: отпечаток сессии и срок её действия']
+  const back=h('a',{className:'co-back',href:'#/account'},'← Вход')
+  const who=owner.name+', физическое лицо, адрес для обращений: '+owner.email
+  function Privacy(){
+    return h('section',{className:'ac-page ac-text'},back,h('h1',null,'Политика обработки данных'),...text(
+      'Действует с '+owner.since+'. Оператор: '+who+'. Сайт: cyberobarg.ru.',
+      '# Коротко','Без аккаунта сайт ничего о тебе не получает: имя и прогресс лежат в твоём браузере. С аккаунтом прогресс хранится ещё и на сервере, чтобы ты мог продолжить с другого устройства.',
+      '# Что хранится в аккаунте',kept,
+      '# Чего мы не храним','Почту, логин, телефон, фотографию и пароль Яндекса. Ключ, который Яндекс выдаёт при входе, используется один раз и не записывается. Адрес в сети (IP) нужен, чтобы остановить поток ложных входов: в аккаунт и в базу он не записывается.',
+      '# Зачем и на каком основании','Чтобы хранить твой прогресс и открывать его там, где ты вошёл. Основание: твоё согласие. Других целей нет: рекламы, рассылок и передачи данных другим людям тоже.',
+      '# Где и сколько','На сервере в России, у хостинга Timeweb. Аккаунт хранится, пока ты его не удалишь. Если в него не входить три года, он удаляется. В резервных копиях удалённые данные исчезают в течение 30 дней.',
+      '# Файлы cookie','Одна запись нужна, чтобы ты оставался в аккаунте 90 дней, вторая живёт десять минут во время входа. Счётчиков посещений и рекламы нет.',
+      '# Твои права','Узнать, что о тебе хранится, исправить это, отозвать согласие и удалить данные. Быстрее всего в Кабинете: «Удалить аккаунт». Или напиши на '+owner.email+', ответ придёт в течение десяти рабочих дней. Жалобу можно подать в Роскомнадзор.'))
+  }
+  function Consent(){
+    return h('section',{className:'ac-page ac-text'},back,h('h1',null,'Согласие на обработку данных'),...text(
+      'Я свободно, своей волей и в своём интересе даю согласие оператору ('+who+') на обработку моих персональных данных на сайте cyberobarg.ru.',
+      '# Какие данные',kept,'# Для чего','Завести аккаунт, хранить мой прогресс в обучении и показывать его на устройствах, где я вошёл.',
+      '# Что с ними делают','Записывают, хранят, обновляют, читают, копируют в резерв и удаляют. С помощью программ, без передачи третьим лицам. Сервер предоставляет хостинг Timeweb в России.',
+      '# Срок','Пока существует аккаунт. Согласие можно отозвать в любой момент: удалить аккаунт в Кабинете или написать на '+owner.email+'. После отзыва данные удаляются, в резервных копиях в течение 30 дней.'))
+  }
+  return {on,Door,Saved,Panel,SignIn,Privacy,Consent,use}
+}

@@ -1,4 +1,4 @@
-# Cyborg Obarg
+# CyberObarg
 
 Правила для всех чатов и разработчиков в этом репозитории. Отвечай владельцу по-русски. Единственный источник актуального кода — [tapchaev/platform, ветка main](https://github.com/tapchaev/platform/tree/main). Сайт — [cyberobarg.ru](https://cyberobarg.ru).
 

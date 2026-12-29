@@ -31,7 +31,7 @@ function StudentWelcome(){
   }
   return h('section',{className:'student-welcome','aria-labelledby':'student-greeting'},
     h('form',{className:'panel',onSubmit:submit},
-      h('div',{className:'student-tag'},'Знакомство · Cyborg Obarg'),
+      h('div',{className:'student-tag'},'Знакомство · CyberObarg'),
       h('h1',{id:'student-greeting'},'Как к тебе обращаться?'),
       h('p',null,'Я Аслан, твой наставник. Будем разбирать учебные заявки магазина мужской одежды DAYMAYR Boutique.'),
       h('label',{className:'field'},'Имя',h('input',{...studentNameField,autoFocus:true,value,onChange:e=>setValue(e.target.value)})),
@@ -39,31 +39,45 @@ function StudentWelcome(){
       status.isError&&h('p',{role:'alert'},'Не получилось сохранить имя. Попробуй ещё раз.'),
       h('button',{className:'primary full',disabled:status.isLoading},'Продолжить →'),
       !viewSettings.values().name&&h('button',{className:'switch',type:'button',onClick:()=>{viewSettings.skip();proceed()}},'Пока без имени'),
-      h('small',null,'Имя и прогресс хранятся в этом браузере. На другом устройстве ты начнёшь с чистого листа.')))
+      h('small',null,'Имя и прогресс хранятся в этом браузере. '+(accountUI.on?'Чтобы продолжить на другом устройстве, войди в Кабинете.':'На другое устройство их можно перенести файлом из Кабинета.'))))
 }
 
 function LocalProfile(){
   const h=P.createElement
   return h(P.Fragment,null,h('section',{className:'panel pad tr-look'},h('h3',null,'Вид и темп'),h(strictUI.ThemeButton),h(strictUI.Tempo)),
    h('section',{className:'panel pad local-profile'},
+    h(accountUI.Panel,null,h(ThisBrowser)),
+    h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.')))
+}
+function ThisBrowser(){
+  const h=P.createElement
+  return h(P.Fragment,null,
     h('h3',null,'Этот браузер'),
     h('p',null,viewSettings.stored()&&schoolPath.saved()?
-      'Регистрации нет: имя и прогресс лежат только здесь. Чтобы продолжить на другом устройстве, перенеси их файлом.':
+      'Имя и прогресс лежат только здесь. Чтобы продолжить на другом устройстве, перенеси их файлом.':
       'Браузер не даёт сохранить данные. Если перезагрузить страницу, часть прогресса может пропасть.'),
     h(MoveProgress),
-    h(Forget),
-    h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.')))
+    h(Forget))
 }
 // For a shared computer. Other open tabs reload too, or they would write everything back.
 const forgotten='cyborg.forgotten'
 window.addEventListener('storage',e=>{if(e.key===forgotten&&e.newValue)location.reload()})
-function forgetEverything(){
+function eraseRecords(){
   for(const store of [localStorage,sessionStorage])
     for(const key of Object.keys(store))if(/^(?:cyborg|daymayr)[.:]/.test(key))store.removeItem(key)
   localStorage.setItem(forgotten,String(Date.now()))
-  location.hash='#start'
+}
+// The front page opens from its top and says what has just happened.
+function startAgain(note){
+  if(note){
+    try{sessionStorage.setItem('cyborg.note',note)}catch{}
+    location.hash='#start'
+  }
+  history.scrollRestoration='manual'
+  window.scrollTo({top:0,behavior:'instant'})
   location.reload()
 }
+function forgetEverything(){eraseRecords();startAgain('erased')}
 function Forget(){
   const h=P.createElement,[asking,ask]=P.useState(false),[saved,keep]=P.useState(false),[note,tell]=P.useState('')
   const erase=()=>{try{forgetEverything()}catch{tell('Браузер не дал стереть данные. Их можно удалить в настройках браузера.')}}
@@ -81,7 +95,7 @@ function downloadProgress(){
   const url=URL.createObjectURL(new Blob([progressFile.save()],{type:'application/json'}))
   const link=document.createElement('a')
   link.href=url
-  link.download='cyborg-obarg-'+new Date().toLocaleDateString('sv')+'.json'
+  link.download='cyberobarg-'+new Date().toLocaleDateString('sv')+'.json'
   link.click()
   setTimeout(()=>URL.revokeObjectURL(url),10000)
 }

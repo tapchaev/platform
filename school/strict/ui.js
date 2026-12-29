@@ -39,7 +39,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text),id==='review'&&due.length>0&&h('span',{className:'tr-due'},due.length,h('span',{className:'ed-sr'},' на сегодня'))))
     return h(React.Fragment,null,
       h('header',{className:'tr-head'+(over?' tr-over':'')},
-        h('a',{href:'#map',className:'tr-logo','aria-label':'Cyborg Obarg, дерево направлений',title:'Дерево направлений'},brand,h('span',null,'Cyborg Obarg')),
+        h('a',{href:'#map',className:'tr-logo','aria-label':'CyberObarg, дерево направлений',title:'Дерево направлений'},brand,h('span',null,'CyberObarg')),
         h('nav',{className:'tr-nav','aria-label':'Разделы курса'},...links(false)),
         h('a',{href:'#/profile',className:'tr-me','aria-label':'Личный кабинет, пройдено '+count,'aria-current':here==='profile'?'page':undefined},
           h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
@@ -117,7 +117,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
             left>0&&h('p',null,'Ответишь ей через '+left+' '+plural(left,'урок','урока','уроков')+'.'),
             n>0&&viewSettings.needsName()&&a('#/register?next=%2F','tr-quiet','Подскажи, как к тебе обращаться'))),
         h('section',{className:'tr-more'},
-          a('#/net','',h('b',null,'Второй курс: сети руками'),h('span',null,'11 уроков с нуля. Собираешь сеть из проводов, свитча и роутера, потом чинишь её.')),
+          a('#/net','',h('b',null,'Второй курс: сети руками'),h('span',null,netUI.total+' уроков с нуля. Видишь, как летят пакеты, собираешь сеть и чинишь её.')),
           a('#linux-lab','',h('b',null,'Заявки Амины'),h('span',null,'Шесть сбоев магазина. Причину находишь и чинишь прямо в браузере.')),
           dev?a('#/courses','',h('b',null,'Полный курс Linux'),h('span',null,'49 уроков по порядку, если захочешь глубже: диски, почта, мониторинг.')):
             a('#/dev','',h('b',null,'Linux для разработчика'),h('span',null,'Уже пишешь код? Короткий маршрут из '+path.dev.length+' уроков: от прав на файлы до запуска сайта.'))),

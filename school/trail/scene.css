@@ -461,7 +461,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .talk-desk .pilot-type .pilot-wanted{display:none!important}
 /* Уроки 3 и 4 в том же виде: разговор слева, терминал справа. */
 #root main.wrap:has(.ed-links) .fl.pilot.in-chat .fl-instruction{display:none}
-#root main.wrap:has(.ed-links) .pilot .pilot-divider{background:none}
+#root main.wrap:has(.ed-links) .pilot .pilot-divider{background:none!important}
 #root main.wrap:has(.ed-links) .pilot-read .chat-jump:not(.unread) span{display:none}
 #root .pilot-chat-tools .reader-menu .pilot-mode{border-top:1px solid var(--rule-2)!important;border-radius:0!important}
 #root main.wrap:has(.ed-links) .pilot-wide .fl-grid{grid-template-columns:minmax(0,46%) minmax(0,1fr);gap:0;overflow:hidden;align-items:stretch}
@@ -507,8 +507,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root main.wrap:has(.ed-links) .reader-gate .editorHead{position:sticky;top:0;z-index:2}
 #root main.wrap:has(.ed-links) .reader-gate .editorHead .td-skip{flex:none;min-height:44px;padding:0;border:0;background:none;color:#b9cfd2;font:500 16px/1.4 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #root .reader-gate ol{margin:0;padding:26px 24px}
-#root .tr-erase{border-color:var(--wait)!important;color:var(--wait)!important}
-@media(max-width:1000px){#root .nt-side{display:contents}#root .nt-scheme{order:-1}}
+#root .ed-home .tr-calm.tr-erase{background:none;box-shadow:inset 0 0 0 2px var(--wait);color:var(--wait)}#root .ed-home .tr-calm.tr-erase:hover{background:var(--hover)}
 @media(max-width:850px){
   /* One quiet way to the other half of the lesson instead of a big switch. */
   #root main.wrap:has(.ed-links) .vm-modes{background:none;padding:0;border:0;width:auto;margin:0}
@@ -524,3 +523,21 @@ body:has(.dm-story-heading){overflow-x:clip}
 @media(min-width:761px) and (max-width:1100px){
   #root .tr-top i:after,#root .tr-thought:after{background:linear-gradient(90deg,#071419f5 0,#071419e0 62%,#071419a6 100%)}
 }
+
+/* On a phone the words of a chapter stand on the night, the painting only glows behind them. */
+@media(max-width:760px){#root .tr-ch>button:before,#root .tr-ch:not(.here)>button:before{background:linear-gradient(90deg,#0b1a20f5 0,#0b1a20e0 60%,#0b1a20b8 100%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 26%,#0b1a2000 74%,#0b1a20 100%)}}
+
+/* Account */
+#root .ac-page{max-width:760px;padding:18px 0 72px}#root .ac-page h1{font-size:clamp(28px,4vw,56px);margin:0 0 14px}
+#root .ac-page .tr-works{margin:0 0 26px}
+#root .ac-agree{display:flex;gap:14px;align-items:flex-start;padding:10px 0;font-size:18px;line-height:1.45;cursor:pointer}#root .ac-agree input{appearance:auto;flex:none;width:24px;height:24px;margin:1px 0 0;accent-color:var(--trail)}
+#root .ac-page a:not(.tr-go,.ac-yandex,.co-back){color:var(--trail);text-decoration:underline;text-underline-offset:4px}
+#root .ac-yandex{display:inline-flex;align-items:center;gap:14px;min-height:56px;margin:14px 0 18px;padding:8px 28px 8px 14px;box-sizing:border-box;border-radius:var(--key);background:#000;color:#fff;font:650 18px/1.2 var(--ed-font);text-decoration:none}#root .ac-yandex:hover{background:#26282b}
+:root[data-theme=dark] #root .ac-yandex{background:#fff;color:#000}:root[data-theme=dark] #root .ac-yandex:hover{background:#dfe5e6}
+#root .ac-yandex i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fc3f1d;color:#fff;font:700 21px/1 var(--ed-font)}
+#root .ac-small{font-size:16px;color:var(--soft)}
+#root .ac-text p,#root .ac-text li{font-size:18px;line-height:1.6}#root .ac-text h2{font-size:28px;margin:32px 0 8px}#root .ac-text ul{margin:8px 0;padding-left:22px}#root .ac-page .co-back{margin-bottom:18px}
+#root .ac-state{display:flex;gap:12px;align-items:baseline}#root .ac-state:before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--trail)}#root .ac-state[data-now=late]:before{background:var(--wait)}
+#root .tf-saved a{color:inherit;text-decoration:underline;text-underline-offset:4px}
+#root .carry-note .tr-quiet{margin-left:14px;color:inherit}
+@media(max-width:760px){#root .ac-yandex{width:100%;justify-content:center}}

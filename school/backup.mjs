@@ -35,6 +35,7 @@ export function createBackup(store,order){
       return {steps:pick(v.steps,n=>Number.isInteger(n)&&n>=0&&n<1000),choices:pick(v.choices,s=>typeof s==='string'&&/^n{0,500}$/.test(s)),
         history:(Array.isArray(v.history)?v.history:[]).filter(e=>order.includes(e?.id)&&time(e.time)).map(({id,time})=>({id,time})),
         checked:order.filter(id=>Array.isArray(v.checked)&&v.checked.includes(id)),
+        ...(Object.keys(pick(v.again,time)).length?{again:pick(v.again,time)}:{}),
         ...(order.includes(v.last)?{last:v.last}:{}),...(order.includes(v.place)?{place:v.place}:{}),...(['all','dev'].includes(v.route)?{route:v.route}:{})}
     }
     if(key===net){
@@ -63,7 +64,7 @@ export function createBackup(store,order){
   }
   function open(text){
     const file=typeof text==='string'&&text.length<=limit?parse(text):undefined
-    if(file?.app!==app||!file.data||typeof file.data!=='object')return {error:'Это не файл прогресса Cyborg Obarg. Нужен файл, который ты сохраняешь кнопкой «Сохранить в файл».'}
+    if(file?.app!==app||!file.data||typeof file.data!=='object')return {error:'Это не файл прогресса CyberObarg. Нужен файл, который ты сохраняешь кнопкой «Сохранить в файл».'}
     if(file.version!==version)return {error:'Этот файл из более новой версии курса. Обнови страницу и попробуй ещё раз.'}
     const data=new Map()
     for(const [key,value] of Object.entries(file.data))if(known(key)&&value!=null)data.set(key,clean(key,value))
@@ -80,10 +81,19 @@ export function createBackup(store,order){
         history:Array.from(history,([id,time])=>({id,time})).sort((a,b)=>a.time-b.time),
         checked:order.filter(id=>mine.checked.includes(id)||theirs.checked.includes(id)),
         ...(further?{last:theirs.last??mine.last,place:theirs.place,route:theirs.route??mine.route}:{last:mine.last,place:mine.place,route:mine.route??theirs.route})}
+      const again={...mine.again}
       for(const id of order){
+        // «Начать заново» on one device is not undone by the longer old place on another.
+        const a=mine.again?.[id]||0,b=theirs.again?.[id]||0
+        if(b>a){
+          again[id]=b
+          for(const kind of ['steps','choices'])if(theirs[kind][id]===undefined)delete out[kind][id];else out[kind][id]=theirs[kind][id]
+        }
+        if(a!==b)continue
         if((theirs.steps[id]??-1)>(out.steps[id]??-1))out.steps[id]=theirs.steps[id]
         if((theirs.choices[id]?.length??-1)>(out.choices[id]?.length??-1))out.choices[id]=theirs.choices[id]
       }
+      if(Object.keys(again).length)out.again=again
       return out
     }
     if(key===net){
