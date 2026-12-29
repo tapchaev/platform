@@ -29,6 +29,33 @@ function createChapter(React,useAction,profile){
     }
     return '/'+parts.join('/')
   }
+  // Tell what is wrong with the letters themselves before talking about the task.
+  const known=['hostname','whoami','pwd','ls','cd','mkdir']
+  const keys=Object.fromEntries(Array.from('йцукенгшщзфывапролдячсмить',(c,i)=>[c,'qwertyuiopasdfghjklzxcvbnm'[i]]))
+  function near(a,b){
+    if(Math.abs(a.length-b.length)>1||a.length<3)return false
+    let i=0,j=0,miss=0
+    while(i<a.length&&j<b.length){
+      if(a[i]===b[j]){i++;j++;continue}
+      if(++miss>1)return a.length===b.length&&[...a].sort().join('')===[...b].sort().join('')
+      if(a.length>=b.length)i++
+      if(b.length>=a.length)j++
+    }
+    return miss+(a.length-i)+(b.length-j)<=1
+  }
+  function slip(command,id){
+    const list=id===1?known.slice(0,3):known,[cmd]=command.split(' '),low=cmd.toLowerCase()
+    if(/^[$#>~]/.test(command))return 'Знак в начале строки терминал ставит сам. Набери только команду.'
+    if(/[а-яё]/i.test(cmd)){
+      const latin=Array.from(low,c=>keys[c]||c).join('')
+      return list.includes(latin)?'Похоже, включена русская раскладка. Переключи её на английскую и набери ещё раз.':'Команды пишутся латинскими буквами. Переключи раскладку на английскую.'
+    }
+    if(cmd!==low&&list.includes(low))return 'Почти! Для Linux большие и маленькие буквы разные. Здесь нужны только маленькие.'
+    if(!known.includes(cmd)&&list.includes(command.replace(/[ _-]/g,'').toLowerCase()))return 'Почти! Эта команда пишется слитно, одним словом.'
+    if(list.some(name=>['cd','mkdir'].includes(name)&&low.startsWith(name)&&low!==name))return 'После команды нужен пробел, а потом путь.'
+    if(list.some(name=>name!==cmd&&near(low,name)))return 'Похоже на опечатку. Сверь команду по буквам, она почти верная.'
+    return ''
+  }
   function attempt(s,raw){
     const command=raw.trim().replace(/\s+/g,' ')
     const [cmd,...args]=command.split(' ')
@@ -36,7 +63,9 @@ function createChapter(React,useAction,profile){
     if(finished(s))return s
     const display=short(cwd)
     const goal=units[id-1].steps[step][4]
+    const wrong=slip(command,id)
     const fail=text=>({...s,error:text})
+    if(wrong)return fail(wrong)
     let out='',result='',nextDir=cwd,nextDirs=dirs
     if(['hostname','uname -n','cat /etc/hostname'].includes(command)){out='photo-server';result='host'}
     else if(['whoami','id -un'].includes(command)){out='student';result='user'}
@@ -53,6 +82,7 @@ function createChapter(React,useAction,profile){
       if(args.length!==1)return fail('После '+cmd+' поставь пробел и напиши один путь.')
       const dest=resolvePath(cwd,args[0])
       if(cmd==='cd'){
+        if(!dirs.includes(dest)&&dirs.some(d=>d.toLowerCase()===dest.toLowerCase()))return fail('Почти! В именах папок большие и маленькие буквы тоже разные. Сверь имя со списком в ls.')
         if(!dirs.includes(dest))return fail('Не вижу такой папки. Сверь имя со списком в ls. Может, мы её ещё не создали?')
         const target=[null,sites,null,project,project+'/images'][step]
         if(dest!==target)return fail('Сейчас ты в '+cwd+'. '+goal+'.')
@@ -63,7 +93,7 @@ function createChapter(React,useAction,profile){
         if(dest!==target)return fail('Посмотри ещё раз на имя и путь. '+goal+'.')
         nextDirs=dirs.concat(dest);result='mkdir'
       }
-    }else return fail('Такую команду тренажёр пока не знает. '+goal+'. Если застрял, загляни в подсказку.')
+    }else return fail('Тренажёр знает только команды этого урока, такой среди них нет. '+goal+'. Если не выходит, открой подсказку.')
     const ok=id===1?result===['host','user','path','host'][step]:
       [result==='list',nextDir===sites,result==='mkdir',result==='path'&&cwd===project,result==='path'&&cwd===project+'/images'][step]
     const partial=!ok&&(result==='cd'||result==='mkdir')
@@ -174,7 +204,8 @@ function createChapter(React,useAction,profile){
       if(next.step!==s.step||next.commands!==s.commands)show(false)
       persist(save(id,next.commands,finished(next)))
       set(next)
-      if(field.current){field.current.value='';field.current.focus()}
+      // A mistake stays in the field, so one letter can be fixed without retyping.
+      if(field.current){if(!next.error)field.current.value='';field.current.focus()}
     }
     function repeat(){
       schoolPath.restart(id)
@@ -199,11 +230,9 @@ function createChapter(React,useAction,profile){
           hint&&!passed&&h('p',{className:'fl-help'},BE(step[3]),' ',code(example)),
           passed&&id===2&&h('div',{className:'first-invite'},
             h('b',null,'Аслан'),
-            h('p',null,'Ну всё, с терминалом познакомились. Давай поднимем твою первую машину с Linux. Там уже будем работать с реальными файлами. Даже если что-нибудь уронишь — разберёмся.'),
-            h('small',null,courseLab.requirements+' Разборы и самопроверки можешь проходить прямо в браузере.')),
-          passed&&h('div',{className:'fl-actions'},id===1?link('#/lesson/2','Дальше · Папка для сайта →','fl-main'):link('#/lesson/3?setup=1','К уроку 3 · подготовить ВМ →','fl-main'),
+            h('p',null,'Ну всё, с терминалом познакомились. Дальше разложим файлы магазина по папкам. Всё так же в браузере. А если захочешь повторить на настоящем сервере, в каждом уроке будет кнопка «На сервере».')),
+          passed&&h('div',{className:'fl-actions'},h(studioUI.Next,{id,className:'fl-main'}),
             h('button',{className:'fl-tip',onClick:repeat},'Пройти ещё раз')),
-          passed&&h(ascentUI.Open,{id,variant:'reward'}),
           passed&&h(shopUI.Result,{id}),passed&&h(reviewUI.LessonLink,{id}),
           h(PilotSteps,{names:unit.steps.map(([name],i)=>i===count-1?'Самопроверка':name),step:s.step}),
           h(StepHistory,{id,commands:s.commands,key:recall?'recall':'practice'})),

@@ -112,7 +112,7 @@ struct Panel: View {
                 HStack {
                     if installing && lab.cancellable { Button("Отменить загрузку") { lab.cancelDownload() } }
                     else if missing || lab.state == "version" { Button("Проверить снова") { lab.check() } }
-                    else if ready { Button("Моя лаборатория") { lab.openDesk() } }
+                    else if ready { Button("Мой сервер") { lab.openDesk() } }
                     Spacer()
                     if ready { Button("Проверить связь") { lab.check() } }
                     else { Button("Открыть курс") { lab.openCourse() } }

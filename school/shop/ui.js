@@ -63,7 +63,7 @@ function createShopUI(React,path,history,model){
   function Result({id}){
     const s=current(),step=s.steps[path.chapterOf(id).id-1]
     const note=model.changes[id-1]||(step.ready?step.effect:step.remaining?'В главе осталось уроков · '+step.remaining:step.task+' откроет следующий этап.')
-    return a(url,'Мой магазин → '+note,'dm-result')
+    return a(url,'В магазине Амины: '+note.charAt(0).toLowerCase()+note.slice(1),'dm-result')
   }
   function Drawer({title,close,children}){
     const ref=React.useRef(null)

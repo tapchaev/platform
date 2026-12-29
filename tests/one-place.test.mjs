@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {readFileSync,readdirSync} from 'node:fs'
+import {chapters,minutes} from '../school/path.mjs'
+const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
+const createPath=new Function(read('school/progress.js')+'\nreturn createLinuxPath')()
+const order=chapters.flatMap(c=>c.ids)
+function path(ids){
+  const m=new Map([['cyborg.linux.path.v1',JSON.stringify({history:ids.map((id,i)=>({id,time:i+1}))})]])
+  return createPath(chapters,minutes,{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)})
+}
+test('«Дальше» ведёт к следующему непройденному уроку',()=>{
+  assert.equal(path([1]).after(1),2)
+  // The lesson being finished is not in the history yet.
+  assert.equal(path([1,2]).after(3),4)
+  // Finished ones are skipped, then the gap behind is offered.
+  assert.equal(path(order.slice(0,16)).after(4),order[16])
+  assert.equal(path(order.slice(1)).after(order.at(-1)),1)
+  assert.equal(path(order).after(order.at(-1)),undefined)
+})
+test('старые адреса ведут на одну страницу курса или сервера',()=>{
+  const source=read('school/strict/navigation.js'),from=source.indexOf('function retired'),to=source.indexOf('function Keeper')
+  const retired=new Function('path',source.slice(from,to)+'\nreturn retired')({chapters})
+  const at=(pathname,query='')=>retired(pathname,new URLSearchParams(query))
+  assert.equal(at('/courses'),'')
+  assert.equal(at('/lab'),'')
+  assert.equal(at('/lab','lesson=4'),'')
+  assert.equal(at('/courses','tab=plan'),'#/courses')
+  assert.equal(at('/courses','tab=debt'),'#/courses?kind=left')
+  assert.equal(at('/lab','kind=exam'),'#/courses?kind=exam')
+  assert.equal(at('/lab','chapter=5'),'#/courses/5')
+  assert.equal(at('/lesson/3','setup=1'),'#/lab?lesson=3')
+  assert.equal(at('/','laboratory=1'),'#/lab')
+})
+test('у сервера ученика одно имя',()=>{
+  const files=dir=>readdirSync(new URL('../'+dir,import.meta.url),{withFileTypes:true}).flatMap(e=>
+    e.isDirectory()?files(dir+e.name+'/'):/\.(js|mjs|html|swift)$/.test(e.name)?[dir+e.name]:[])
+  for(const name of ['school/','lab/pilot/','lab/mac/'].flatMap(files))
+    assert.doesNotMatch(read(name),/Мо(я|ей|ю) лаборатори/,name)
+})
+test('ошибка в команде объясняется по буквам',()=>{
+  const source=read('school/first-login.js'),from=source.indexOf('const known='),to=source.indexOf('function attempt')
+  const slip=new Function(source.slice(from,to)+'\nreturn slip')()
+  assert.match(slip('рщыетфьу',1),/раскладка/)
+  assert.match(slip('Hostname',1),/маленькие/)
+  assert.match(slip('host name',1),/слитно/)
+  assert.match(slip('hostnme',1),/опечатку/)
+  assert.match(slip('cdsites',2),/пробел/)
+  assert.equal(slip('cd sites',2),'')
+  assert.equal(slip('whoami',1),'')
+})

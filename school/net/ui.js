@@ -164,7 +164,7 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads},{run,b
   }
   function Course(){
     const b=book.read(),next=book.next(b),count=Object.keys(b.done).length,started=count||Object.keys(b.steps).length
-    return h(React.Fragment,null,
+    return h(React.Fragment,null,h(strictUI.Courses,{at:'net'}),
       div('tr-chapter',h('i',{style:{backgroundImage:'var(--ridge-bridge)'},'aria-hidden':true}),
         div('',h('h1',null,'Сети руками'),
           h('p',null,'Начинаем с нуля: что такое сеть, адрес и порт, на примере обычной почты. Потом соберёшь свою сеть: провод, свитч, роутер, фаервол. В конце найдёшь и починишь настоящую поломку.'),

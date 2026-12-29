@@ -90,9 +90,30 @@ function createCourseLab(React,path,work,book){
   const plan=createPracticePlan(React,path,work,{credited,last,href,useReceipt,local:supportedOrigin})
   const {Exam,Example}=createIndependentExam(React)
   const score=r=>r.passed+' из '+r.total
-  const summary=r=>(r.example?'Пример':r.verified?'Проверено после перезапуска':'Проверка')+' · '+score(r)+' · '+new Date(r.time).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
   // Frames live at the agent origin. Only navigation and display events cross
   // this boundary. Terminal input and the agent nonce never reach the course.
+  // Lab tells what exactly is missing: VirtualBox, its version, a driver or the agent itself.
+  function Health(){
+    const [text,tell]=useState('Проверяю, что мешает…')
+    useLayoutEffect(()=>{
+      const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),6500)
+      let live=true
+      const say={
+        unsupported:'Эта сборка не подходит для твоего компьютера. '+requirements,
+        package:'В папке нет программы для подготовки серверов. Распакуй архив курса целиком и запусти из него.',
+        version:'Версия VirtualBox отличается от проверенной. Понадобится VirtualBox 7.2.',
+        service:'VirtualBox установлен, но список машин не открылся. Открой VirtualBox и посмотри, какую ошибку он показывает.',
+        driver:'В Linux пока не загрузился драйвер VirtualBox. Заверши установку VirtualBox для своего ядра.',
+        agent:'Программа с серверами закрыта или ещё запускается. '+howToLaunch
+      }
+      fetch('/lab-status',{signal:stop.signal,cache:'no-store'}).then(r=>r.json()).then(s=>{
+        const state=s.diagnosis&&s.diagnosis!=='ready'?s.diagnosis:!(s.supported??s.mac)?'unsupported':!s.virtualbox?'virtualbox':'agent'
+        if(live)tell(state==='virtualbox'?s.setup||'Открой DAYMAYR Lab и заверши установку VirtualBox.':say[state]||say.agent)
+      }).catch(()=>{if(live)tell(say.agent)}).finally(()=>clearTimeout(timer))
+      return ()=>{live=false;stop.abort();clearTimeout(timer)}
+    },[])
+    return h('p',{role:'status'},text)
+  }
   function DeskFrame({taskNumber,mode='cabinet',machine,onAction}){
     const ref=useRef(null),handler=useRef(onAction)
     handler.current=onAction
@@ -113,12 +134,8 @@ function createCourseLab(React,path,work,book){
       window.addEventListener('message',receive)
       return ()=>{clearTimeout(timer);window.removeEventListener('message',receive)}
     },[attempt,taskNumber,mode])
-    if(offline||!supportedOrigin)return h('div',{className:'vm-fallback'},
-      h('strong',null,offline?'Нет связи с DAYMAYR Lab':'Серверами управляет DAYMAYR Lab на твоём компьютере'),
-      h('p',null,offline?howToLaunch:'Сайт показывает задания, но включать серверы внутри твоего компьютера ему нельзя. Это делает DAYMAYR Lab: открывает тот же курс у тебя и рядом даёт кнопки запуска, терминал и проверку.'),
-      !supportedOrigin&&h('p',null,'Прогресс перейдёт вместе с тобой: Lab спросит и добавит его к своему.'),
-      supportedOrigin?h('button',{className:'vm-close',onClick:()=>{fail(false);retry(v=>v+1)}},'Подключиться снова'):
-      h('a',carry.link(machine==='daymayr'?'#/lab?project=daymayr':plan.url(null,path.chapterOf(path.order[taskNumber-1]).id)),'Открыть в DAYMAYR Lab ↗'))
+    if(offline)return h('div',{className:'srv-card'},h('h2',null,'Сервер пока не отвечает'),h(Health),
+      h('div',{className:'srv-act'},h('button',{type:'button',className:'tr-go',onClick:()=>{fail(false);retry(v=>v+1)}},'Подключиться снова')))
     return h('iframe',{ref,key:attempt,className:'vm-'+mode,title:mode==='cabinet'?'Управление виртуальными машинами':'Терминал SSH · Урок '+taskNumber,
       style:mode==='cabinet'?{height}:undefined,src:host+'/'+mode+'/'+taskNumber+(machine?'#'+machine:''),
       referrerPolicy:'no-referrer',onLoad:()=>ref.current?.contentWindow?.postMessage({type:'daymayr.desk.open',n:taskNumber},host)})
@@ -137,56 +154,32 @@ function createCourseLab(React,path,work,book){
     }
     return h(plan.Overview,{params,DeskFrame,navigate})
   }
-  function Directory(){
-    useReceipt()
-    const params=courseNavigation.params()
-    const [q,setQ]=useState(()=>params.get('q')||'')
-    const [pending,setPending]=useState(()=>params.get('pending')==='1')
-    const solved=plan.total(work)
-    const visible=work.filter(t=>{
-      return (!pending||!plan.finished(t.id))&&match(t,q,[lessonAliases.get(t.id),plan.info(t.id).name,plan.info(t.id).title])
-    })
-    return h(Fragment,null,
-        h('a',{href:'#/courses?tab=plan',className:'co-back'},'← Практика по главам'),
-        h('div',{className:'co-heading'},h('h1',null,'Поиск по заданиям'),h('small',null,'Пройдено ',solved,' из ',work.length)),
-        h('p',null,'Тренировки входят в уроки. Зачёты и этапы проекта проверяются на твоей ВМ.'),
-        h('div',{className:'co-tools'},h('input',{type:'search',name:'q',autoComplete:'off',value:q,placeholder:'Урок, тема или имя ВМ…','aria-label':'Поиск по заданиям',
-          onChange:e=>{setQ(e.target.value);courseNavigation.save('q',e.target.value)}}),
-          h('label',null,h('input',{type:'checkbox',checked:pending,onChange:()=>{setPending(!pending);courseNavigation.save('pending',!pending?'1':'')}}),'Только непройденные')),
-        h('p',{role:'status'},visible.length?'Заданий · '+visible.length:pending&&solved===work.length?'Все задания пройдены.':'Совпадений нет. Измени запрос или фильтр.'),
-        h('div',{className:'vm-catalog'},...visible.map(task=>{
-          const key=task.id,r=last(key),credit=plan.finished(key),format=plan.info(key)
-          return h('a',{href:href(task),key:task.n},
-            h('i',null,'Урок ',path.pad(task.n)),h('div',null,h('strong',null,task.title),h('small',null,format.name,' · ',task.ids.join(' + ')),
-              h('small',{className:credit?'vm-passed':''},credit?'✓ '+format.success:format.action),
-              r&&h('small',null,summary(r))),h('b',null,'→'))
-        })))
-  }
   // Before the servers answer, the bench shows how it is wired and what to do next.
-  function Bench({state,ids,kind,href:target,again}){
+  function Bench({state,id,ids,kind,href:target,again}){
     const elsewhere=state==='elsewhere',vm=plan.machine(ids[0]),names=ids.join(' и ')
-    const later=kind==='train'?'Не хочешь ставить сейчас — пройди разбор в браузере. Он засчитает и эту тренировку, а к серверу вернёшься, когда будешь готов.':
-      (kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' только на сервере: проверяется то, что ты на нём настроишь. Если сейчас не время, иди дальше по урокам, он останется в списке.'
-    return h('div',{className:'vm-help',role:'status'},
-      h('div',{className:'bench-bar'},h('b',null,'student@'+ids[0]),h('span',null,state==='loading'?'проверяю связь':'твой сервер, пока не подключён')),
-      h(plan.Route,{ids}),
+    const reason=kind==='train'?'Разбор в браузере уже засчитывает урок. Здесь можно повторить его на настоящем сервере.':
+      (kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' только на сервере: проверяется то, что ты на нём настроишь. Уроки можно проходить и без этого.'
+    const skip=h(studioUI.Next,{id,skip:true,className:'tr-quiet'})
+    const bar=h('div',{className:'bench-bar'},h('b',null,'student@'+ids[0]),h('span',null,state==='loading'?'проверяю связь':'твой сервер, пока не подключён'))
+    if(state==='loading')return h('div',{className:'vm-help',role:'status'},bar,h(plan.Route,{ids}),
+      h('div',{className:'bench-body'},h('h2',null,'Ищу сервер на этом компьютере'),h('p',null,'Обычно это занимает пару секунд.')))
+    if(elsewhere&&!plan.canInstall)return h('div',{className:'vm-help'},bar,
+      h('div',{className:'bench-body'},h('h2',null,'Это задание подождёт'),h(plan.Install),
+        h('div',{className:'bench-act'},h(studioUI.Next,{id,className:'vm-entry'}))))
+    return h('div',{className:'vm-help'},bar,h(plan.Route,{ids}),
       h('div',{className:'bench-body'},
-        h('h2',null,state==='loading'?'Ищу лабораторию на этом компьютере':elsewhere?'Дальше ты работаешь на своём сервере':'DAYMAYR Lab не отвечает'),
-        state==='loading'?h('p',null,'Обычно это занимает пару секунд.'):h(Fragment,null,
-          h('p',null,elsewhere?'Разбор и самопроверка идут в браузере. А здесь настоящий Linux: '+plan.system(vm)+' на '+names+' работает внутри твоего компьютера, и включает его DAYMAYR Lab.':'Пока можно продолжить разбор с Асланом.'),
-          elsewhere&&h('p',{className:'bench-later'},later),
-          !elsewhere&&h('div',{className:'bench-act'},h('button',{type:'button',className:'vm-entry',onClick:again},'Подключиться снова')),
-          h('ol',{className:'bench-steps'},
-            elsewhere?h(Fragment,null,
-              h('li',null,h('b',null,'Поставь DAYMAYR Lab, один раз'),h(plan.Install)),
-              h('li',null,h('b',null,'Открой этот же урок в Lab'),h('span',null,howToLaunch),
-                h('div',{className:'bench-act'},h('a',{className:'vm-entry',...carry.link(target)},'Открыть урок в DAYMAYR Lab'),
-                  carry.partner&&h('p',null,'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.')))):
-              h('li',null,h('b',null,'Открой DAYMAYR Lab'),h('span',null,howToLaunch)),
-            h('li',null,h('b',null,'Запусти '+names),h('span',null,'Кнопка запуска появится на этом месте. Первый запуск скачает диск с Linux, это около 600 МБ.')),
-            h('li',null,h('b',null,'Работай и проверяй'),h('span',null,'Терминал откроется здесь же. Когда закончишь, нажми «Проверить работу».'))))),
+        h('h2',null,elsewhere?'Дальше по желанию: свой сервер':'Сервер пока не отвечает'),
+        elsewhere?h('p',null,reason,' ',skip):h(Fragment,null,h(Health),
+          h('div',{className:'bench-act'},h('button',{type:'button',className:'vm-entry',onClick:again},'Подключиться снова'),skip)),
+        elsewhere&&h('ol',{className:'bench-steps'},
+          h('li',null,h('b',null,'Поставь DAYMAYR Lab, один раз'),h(plan.Install)),
+          h('li',null,h('b',null,'Открой этот же урок в Lab'),h('span',null,howToLaunch),
+            h('div',{className:'bench-act'},h('a',{className:'vm-entry',...carry.link(target)},'Открыть урок в DAYMAYR Lab'),
+              carry.partner&&h('p',null,'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.'))),
+          h('li',null,h('b',null,'Запусти '+names),h('span',null,'Кнопка запуска появится на этом месте. Первый запуск скачает диск с Linux, это около 600 МБ.')),
+          h('li',null,h('b',null,'Работай и проверяй'),h('span',null,'Терминал откроется здесь же. Когда закончишь, нажми «Проверить работу».')))),
       h(plan.Ssh,{ids}),
-      h('details',{className:'ssh-how'},h('summary',null,'Что нужно для практики'),h('p',null,requirements),h('p',null,'Памяти под '+(ids.length>1?'эти серверы':'этот сервер')+': '+ids.reduce((n,id)=>n+plan.machine(id).ram,0)+' ГиБ. Результаты проверок хранятся в курсе, который открывает Lab.')))
+      h('details',{className:'ssh-how'},h('summary',null,'Что нужно для практики'),h('p',null,requirements),h('p',null,'Памяти под '+(ids.length>1?'эти серверы':'этот сервер')+': '+ids.reduce((n,id)=>n+plan.machine(id).ram,0)+' ГиБ. '+plan.system(vm)+' скачается сам. Результаты проверок хранятся в курсе, который открывает Lab.')))
   }
   const practiceMode=params=>['lab','practice','blog'].some(key=>params.get(key)==='1')
   function Launch({id}){
@@ -203,7 +196,7 @@ function createCourseLab(React,path,work,book){
     if(!byID(id))return null
     return h('div',{className:'vm-modes',role:'group','aria-label':'Режим урока'},
       h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'Разбор',h('small',null,'в браузере')),
-      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label,h('small',null,'на твоём сервере')))
+      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label,h('small',null,'на сервере, по желанию')))
   }
   // The reader and the trusted SSH frame stay mounted when the learner switches modes.
   function Workspace({id}){
@@ -232,7 +225,7 @@ function createCourseLab(React,path,work,book){
       return ()=>cancelAnimationFrame(frame)
     },[active,blog,sample])
     if(!byID(id)||(!visited&&!active))return null
-    return h('section',{ref:room,className:'vm-room',hidden:!active,'data-sample':sample,'aria-label':'Практика на ВМ'},
+    return h('section',{ref:room,className:'vm-room',hidden:!active,'data-sample':sample,'aria-label':'Практика на сервере'},
       (visited||!sample)&&h(Session,{key:id,task:byID(id),id}),sample&&h(Example))
   }
   function Session({id,task}){
@@ -242,8 +235,8 @@ function createCourseLab(React,path,work,book){
     const [issued,feedback]=useState(null)
     const issue=receipt?.failed?.[0]||issued
     const [height,resize]=useState(160)
-    const next=path.order[task.n],format=plan.info(id),exam=task.kind==='exam'
-    const passed=credited(id),guided=Wn.history.some(entry=>entry.id===id)
+    const format=plan.info(id),exam=task.kind==='exam'
+    const passed=credited(id)
     const card=labCards.find(card=>card.lesson===id)
     const topic=card?.topics.find(t=>t.keys.includes(issue))
     const frame=useRef(null)
@@ -281,26 +274,25 @@ function createCourseLab(React,path,work,book){
     const success=passed&&independent(id,receipt)
     return h(Fragment,null,
       h('div',{className:'vm-mentor'},
-        h('header',null,h('i',{'aria-hidden':true}),h('strong',null,exam?'Решаешь сам':'Аслан ведёт по шагам'),h('span',null,task.kind==='train'?'Тренировка ':exam?'Зачёт ':'Этап проекта ',plan.ordinal(task))),
+        h('header',null,h('i',{'aria-hidden':true}),h('strong',null,exam?'Без подсказок':'Аслан ведёт по шагам'),h('span',null,task.kind==='train'?'Тренировка ':exam?'Зачёт ':'Этап проекта ',plan.ordinal(task))),
         h('div',{className:'vm-brief',tabIndex:0,role:'region','aria-label':'Условия задания'},
           h('h2',null,id===4?'Запрос Амины':ox[id].homework?.title||task.workTitle||task.title),
           id===4?h('p',{className:'lp-request'},ox[id].homework.request):h('p',null,task.goal),
-          task.projectIds&&h('p',null,h('a',{className:'vm-project-link',href:'#/lab?project=daymayr'},'Открыть четыре сервера DAYMAYR →')),
+          task.projectIds&&h('p',null,h('a',{className:'vm-project-link',href:'#/lab?project=daymayr'},'Открыть серверы магазина')),
           exam?h(Exam,{task,card,receipt,passed,local:supportedOrigin}):h(studioUI.Practice,{id}))),
       h('div',{className:'vm-bench'+(machine?' with-ssh':'')},
         h('div',{className:'vm-controls'},
         supportedOrigin&&h('iframe',{ref:frame,key:attempt,src:host+'/embed/'+task.n+'#lesson',style:{height},title:'VirtualBox · '+task.title,
           referrerPolicy:'no-referrer',className:state==='ready'?'vm-loaded':'vm-wait','aria-hidden':state!=='ready',
           onLoad:()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.open',n:task.n,fromTerminal:!!machine,finished:path.completedLessons().has(id),independent:exam},host)}),
-        state!=='ready'&&h(Bench,{state,ids:task.ids,kind:task.kind,href:href(task),again:()=>{set('loading');retry(v=>v+1)}})),
+        state!=='ready'&&h(Bench,{state,id,ids:task.ids,kind:task.kind,href:href(task),again:()=>{set('loading');retry(v=>v+1)}})),
         h('div',{className:'vm-result',role:'status'},
           check&&!success&&h('div',{className:'vm-correction'},
             h('strong',null,'Аслан · Проверь пункт «'+check+'»'),
             topic&&h('details',null,h('summary',null,'Подсказка'),h('p',null,topic.question),h('p',null,topic.answer))),
           receipt&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ '+format.success:passed?'Результат сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
-          passed&&h('a',{className:'vm-next',href:next?'#/lesson/'+next+(guided?'':'?practice=1'):'#/courses'},next?(guided?'К уроку ':'К практике урока ')+(task.n+1)+' →':'К программе →'),
+          (passed||state==='ready')&&h(studioUI.Next,{id,skip:!passed,className:passed?'vm-next':'vm-skip'}),
           passed&&carry.inLab&&h('a',carry.link('#/lesson/'+id),'Отметить на сайте ↗'),
-          exam&&receipt&&h('a',{href:plan.url(null,path.chapterOf(id).id)},'В лабораторию →'),
           (added||book.labDue(id))&&h('div',{className:'vm-review'},
             h('span',null,book.saved()?'Карточка на сегодня':'Карточка доступна до перезагрузки'),
             h('a',{href:courseNavigation.review('lab-'+id)},'Повторить тему →'))),
@@ -338,7 +330,7 @@ function createCourseLab(React,path,work,book){
     const n=byID(id)?.n
     const guide=byID(id)?.guide
     if(guide)return ['## Практика в VirtualBox',guide.goal,
-      ...guide.steps.map((s,i)=>(i+1)+'. '+s),'Команда для работы в терминале ВМ',
+      ...guide.steps.map((s,i)=>(i+1)+'. '+s),'Команда для терминала сервера',
       'BASH\n'+guide.command+'\n📋'].join('\n\n')
     if(n===5)return source.replace('sudo useradd -m d.ivanov','id d.ivanov || sudo useradd -m -s /bin/bash d.ivanov\nsudo -iu d.ivanov')+'\n\nПосле проверки дерева вернись к student командой exit.'
     if(n===7)return source.replace(/^Предполагается, что на сервере.*$/m,'Для записи от имени testuser используй sudo -u testuser tee и tee -a с полным путём к файлу.')
@@ -378,7 +370,7 @@ function createCourseLab(React,path,work,book){
     if(n===49)return source.replace('7. Создай базу данных и пользователя для приложения:', '7. Создай базу и пользователя приложения. Замени пример пароля в SQL и PHP одним и тем же собственным учебным паролем.').replace('## Часть 6. Добавление записи в /etc/hosts и тестирование','## Часть 6. Проверка сайта\n\nРедактируй /etc/hosts внутри final-01. Открой магазин из панели в браузере на своём компьютере и проверь учебный сертификат.')
     return source
   }
-  return {...plan,LabRoute,Directory,Launch,Workspace,Practice,passedAt,requirements,howToLaunch,instructions,matches:(id,q,extra)=>match(byID(id),q,extra),credited,changed,useReceipt,local:supportedOrigin,goal:id=>byID(id)?.goal,targets:id=>byID(id)?.ids||[],title:id=>byID(id)?.title,href:id=>href(byID(id)),supports:id=>!!byID(id),caption(id){
+  return {...plan,LabRoute,Launch,Workspace,Practice,passedAt,requirements,howToLaunch,instructions,matches:(id,q,extra)=>match(byID(id),q,[...extra,plan.info(id)?.name,plan.info(id)?.title]),credited,changed,useReceipt,local:supportedOrigin,goal:id=>byID(id)?.goal,targets:id=>byID(id)?.ids||[],title:id=>byID(id)?.title,href:id=>href(byID(id)),supports:id=>!!byID(id),caption(id){
     const r=last(id)
     return r?'  ·  VirtualBox '+(r.example?'(пример) ':'')+r.passed+'/'+r.total:byID(id)?'  ·  VirtualBox':''
   }}

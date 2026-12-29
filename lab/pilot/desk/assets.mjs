@@ -12,10 +12,6 @@ for(const file of ['client.webp','host.webp','storage.webp','topology.css'])regi
 for(const name of ['aslan.webp','golos-text-latin.woff2','golos-text-cyrillic.woff2'])register('/'+name,'../../../assets/ascent/'+name)
 register('/daymayr.webp','../../../assets/daymayr/story/lesson-49.webp')
 const order=chapters.flatMap(c=>c.ids)
-const route=order.map((id,i)=>{
- const chapter=chapters.find(c=>c.ids.includes(id))
- return {n:i+1,ch:chapter.id,chapter:chapter.title}
-})
 export function frameName(url){
  const match=/^\/(cabinet|console)\/([1-9]\d?)$/.exec(url)
  if(!match)return null
@@ -27,7 +23,7 @@ export async function serveDesk(url,frame,send,nonce,origins){
   let markup=await fs.readFile(new URL(frame+'.html',import.meta.url),'utf8')
   if(frame==='cabinet'){
     const icons=await fs.readFile(new URL('../../../school/ascent/icons.svg',import.meta.url),'utf8')
-    markup=markup.replace('<!--ICONS-->',()=>icons.replaceAll('id="','id="lc-')).replace('@@ROUTE@@',JSON.stringify(route).replaceAll('<','\\u003c'))
+    markup=markup.replace('<!--ICONS-->',()=>icons.replaceAll('id="','id="lc-'))
   }
   send(200,markup.replace('@@NONCE@@',nonce).replace('@@PARENTS@@',origins.join(' ')),'text/html')
   return true

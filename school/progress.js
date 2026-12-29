@@ -115,6 +115,11 @@ function createLinuxPath(chapters,minutes,store,criteria={}){
   function nextId(){
     return nextFrom(completedLessons(),profile?{...profile,place:progress.place}:read(key))
   }
+  // One rule for every «Дальше» button: the next lesson that is not finished yet.
+  function after(id){
+    const done=completedLessons(),rest=i=>i!==id&&!done.has(i)
+    return order.slice(order.indexOf(id)+1).find(rest)??order.find(rest)
+  }
   function setPlace(id){
     if(!order.includes(id))return
     if(profile)merge(read(key))
@@ -149,6 +154,6 @@ function createLinuxPath(chapters,minutes,store,criteria={}){
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,setPlace,chapters,order,minutes,number,pad,time,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,setPlace,chapters,order,minutes,number,pad,time,format,chapterOf,forTicket,start,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }

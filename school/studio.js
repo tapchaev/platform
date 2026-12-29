@@ -12,11 +12,10 @@ function createStudio(React,path){
   const ticket=id=>'#linux-lab/'+id
   const tasks=['Пропала обложка коллекции','Товар виден только фотографу','Витрина не отвечает','Загрузка коллекции прервалась','Опубликован прошлый сезон','Ночь перед стартом продаж']
   function Lab(){
-    return h('details',cls('sp-vm'),h('summary',null,'Как запустить лабораторию на своём компьютере'),
+    return h('details',cls('sp-vm'),h('summary',null,'Что нужно компьютеру и как запустить'),
       h('p',null,courseLab.requirements),
-      !courseLab.local&&h(courseLab.Install),
-      h('p',null,courseLab.howToLaunch+' При первом создании ВМ нужен интернет.'),
-      h('p',null,'В уроке открой тренировку, зачёт или этап проекта и нажми «Запустить ВМ». Машины появятся в VirtualBox в группе DAYMAYR-Linux. После работы их можно выключить в панели. Файлы останутся на дисках ВМ.'))
+      h('p',null,courseLab.howToLaunch+' При первом создании сервера нужен интернет.'),
+      h('p',null,'Машины появятся в VirtualBox в группе DAYMAYR-Linux. После работы их можно выключить на этой странице. Файлы останутся на дисках машин.'))
   }
   function MailLab(){
     return box('sp sp-topic mail-lab',
@@ -54,7 +53,7 @@ function createStudio(React,path){
         try{localStorage.setItem('cyborg.linux.pace.v1',JSON.stringify(state))}catch{}
       }},...values.map(n=>h('option',{key:n,value:n},key==='daily'?format(n):n))))
     }
-    return h('details',cls('sp-vm sp-pace'),h('summary',null,'Мой темп · '+format(daily)+' × '+days),
+    return h('details',cls('sp-vm sp-pace'),h('summary',null,'Мой темп: '+format(daily)+' в день, '+days+' '+strictUI.plural(days,'день','дня','дней')+' в неделю'),
       box('sp-line',choice('На занятие','daily',[60,90,100,120]),choice('Дней в неделю','days',[5,6,7])),
       h('p',{'aria-live':'polite'},left?'На незавершённые задания по плану отведено '+format(left)+'. При твоём темпе это около '+Math.ceil(left/weekly)+' нед.':'Уроки, работы на серверах и заявки пройдены.'),
       h('p',{className:'sp-pace-pending'},courseLab.groups.map(g=>g.title+' · '+courseLab.total(g.tasks)+' из '+g.tasks.length).join(' / ')+' ',
@@ -74,13 +73,15 @@ function createStudio(React,path){
     const store=shopUI.current()
     const remaining=practices.filter(i=>!courseLab.finished(i))
     const pending=chapters.find(x=>x.ticket&&!path.solved(x.ticket))?.ticket
-    const active=path.chapterOf(next?.id??remaining[0])||chapters.find(x=>pending&&x.ticket===pending)||chapters.at(-1)
+    const active=next?path.chapterOf(next.id):chapters.at(-1)
     const c=mode==='chapter'?chapters[Number(params.id)-1]:active
-    // Completing all simulations does not imply a single server or incident pass.
-    const extra=mode==='home'&&!next&&(remaining.length?
-      {title:courseLab.title(remaining[0]),note:courseLab.info(remaining[0]).note,href:lesson(remaining[0])+'?practice=1',cta:courseLab.info(remaining[0]).action+' →',tag:courseLab.info(remaining[0]).name+'  /  Урок '+pad(number(remaining[0]))}:
-      pending?{title:tasks[pending-1],note:'Амина ждёт. Выясни, что случилось, и проверь, помогло ли исправление.',href:ticket(pending),cta:'Открыть заявку →',tag:'Заявка '+pad(pending)}:
-      {title:'Магазин работает',note:'Ты прошёл все уроки, сдал практику на серверах и закрыл заявки Амины. Загляни на витрину DAYMAYR.',href:'#/shop',cta:'Открыть магазин →',tag:'Все этапы пройдены'})
+    // After the last lesson: what can be done in the browser comes first, the server stays a choice.
+    const extra=mode==='home'&&!next&&{...pending?
+      {title:tasks[pending-1],note:'Все уроки позади, а у Амины осталась заявка. Выясни, что случилось, и проверь, помогло ли исправление.',href:ticket(pending),cta:'Открыть заявку'}:
+      netUI.count()<netUI.total?
+      {title:'Теперь сети',note:'Linux позади. Во втором курсе собираешь сеть из проводов, свитча и роутера и видишь, как компьютеры находят друг друга.',href:'#/net',cta:'Открыть курс по сетям'}:
+      {title:'Магазин работает',note:'Все уроки и заявки Амины позади. Загляни на витрину DAYMAYR.',href:'#/shop',cta:'Открыть магазин'},
+      tag:'Курс Linux пройден: '+n+' из '+order.length,server:remaining.length}
 
     if(!c||!courses[c.id-1])return h(ch,{})
     const lessons=courses[c.id-1].lessons
@@ -203,7 +204,7 @@ function createStudio(React,path){
       h(courseLab.Practice,{id},box('hw-home',h('span',null,BE(work.where)))),
       box('hw-columns',
         stepIndex!==work.steps.length&&h('section',cls('sp-brief hw-work'),
-          title(3,work.heading||'Что сделать на ВМ'),
+          title(3,work.heading||'Что сделать на сервере'),
           work.tools&&h('p',cls('hw-tools'),BE(work.tools)),work.steps.map((item,i)=>stepIndex===null||stepIndex===i?step(item,i):null),
           id===16&&link('#/lesson/4?blog=1','Вспомнить, как собрать архив · урок 4 ↗','hw-return')),
         (stepIndex===null||stepIndex===work.steps.length)&&h('aside',cls('hw-result'),title(3,'Как себя проверить'),
@@ -243,7 +244,7 @@ function createStudio(React,path){
       extra&&h(Archive,{work}),
       h('p',cls('hw-credit'),id===11?
         'Результат проверки появится здесь.':
-        'Разбор с Асланом и практика на ВМ учитываются отдельно.'))
+        'Разбор с Асланом и работа на сервере учитываются отдельно.'))
   }
   function Archive({work}){
     const {extra,archive}=work
@@ -275,19 +276,35 @@ function createStudio(React,path){
       id===21&&box('sp-extra',chip('Самопроверка  /  10–15 мин'),h('p',null,'Восстанови фото одного товара из копии в отдельную папку, открой её и проверь, что оригиналы не изменились.')))
   }
   function LessonHeader({id}){
-    return box('sp sp-rail',h(courseNavigation.Back),small('Глава '+path.chapterOf(id).id+' · Урок '+number(id)+' из 49  ·  '+format(minutes[id])),h(ascentUI.Open,{id}),h(courseLab.Launch,{id}))
+    return box('sp sp-rail',h(courseNavigation.Back),small('Глава '+path.chapterOf(id).id+' · Урок '+number(id)+' из 49  ·  '+format(minutes[id])),h(courseLab.Launch,{id}))
+  }
+  // Every lesson ends the same way: one button leads on, the server is a quiet offer below.
+  function Next({id,skip,className='tr-go'}){
+    const next=path.after(id)
+    return link(next?lesson(next):'#/project',!next?'К магазину Амины':(skip?'Пропустить, к уроку ':number(next)<number(id)?'К пропущенному уроку ':'Дальше · Урок ')+number(next),className)
+  }
+  function OnServer({id}){
+    courseLab.useReceipt(id)
+    const info=courseLab.info(id)
+    if(!info)return null
+    if(courseLab.credited(id))return h('p',cls('sp-server'),link(lesson(id)+'?practice=1','✓ '+info.success,'tr-quiet'))
+    return h('p',cls('sp-server'),link(lesson(id)+'?practice=1',info.offer,'tr-quiet'),h('span',null,info.why))
+  }
+  // An already finished lesson opened again must still show the way on.
+  function Done({id}){
+    return box('sp-done',h('span',null,'✓ Урок пройден'),h(Next,{id}))
   }
   function Reward({id,next}){
     const c=path.chapterOf(id)
-    courseLab.useReceipt(id)
-    const credit=courseLab.credited(id)
     return box('sp sp-reward',h('p',null,path.saved()?'Результат сохранён в этом браузере.':'Результат доступен до перезагрузки.'),
-      !credit&&h('p',null,courseLab.info(id).note),
-      link(lesson(id)+'?practice=1',credit?'✓ '+courseLab.info(id).success:courseLab.info(id).action+' →',credit?'sp-text':'sp-cta'),
+      h(Next,{id}),h(OnServer,{id}),
       related(id),h(shopUI.Result,{id}),h(reviewUI.LessonLink,{id}),
-      !next&&h(ascentUI.Open,{id,variant:'reward'}),
-      !next&&box('sp-extra',chip('Цель практики главы'),h('p',null,c.result),
-        c.ticket&&link(ticket(c.ticket),tasks[c.ticket-1]+' →','sp-cta')))
+      !next&&h(ChapterEnd,{c}))
+  }
+  function ChapterEnd({c}){
+    return box('sp-extra',h('b',null,'Глава «'+c.title+'» пройдена'),
+      link(route(c.id),'Итоги главы','tr-quiet'),
+      c.ticket&&!path.solved(c.ticket)&&link(ticket(c.ticket),'Заявка Амины: '+tasks[c.ticket-1].toLowerCase(),'tr-quiet'))
   }
   function CatalogPreview(){
     const {files,dirs}=shopModel
@@ -310,5 +327,5 @@ function createStudio(React,path){
       ready&&link('#/shop','Открыть собранную витрину →','sp-text'),
       ready&&box('sp-photo',small('DAYMAYR   /   BOUTIQUE'),title(2,'Новая коллекция'),h('span',null,'✓ Амина видит обложку')))
   }
-  return {Board,Pace,Lab,Practice,Archive,LessonHeader,Reward,Brief,Talk,Reply,showPractice}
+  return {Next,OnServer,Done,ChapterEnd,Board,Pace,Lab,Practice,Archive,LessonHeader,Reward,Brief,Talk,Reply,showPractice}
 }

@@ -1,4 +1,4 @@
-// The course shell: one trail, four sections, one main action per screen.
+// The course shell: one trail, five sections, one main action per screen.
 // It uses the same route IDs, receipts and study schedule as the course.
 function createStrictUI(React,path,freedom,thoughts){
   const h=React.createElement,{chapters,order,number,pad,minutes,format,chapterOf}=path
@@ -24,11 +24,10 @@ function createStrictUI(React,path,freedom,thoughts){
   const title=(id,fallback)=>courseTitles[id]||fallback
   const plural=(n,one,few,many)=>({one,few})[new Intl.PluralRules('ru').select(n)]||many
   const scene=id=>'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
-  const place=c=>ascentUI.places[c.id-1]
-  const catalog=createCatalog(React,path,icon,{plural,scene,place,freedom,Thought,title})
-  const sections=[['home','#/','Учиться','book'],['courses','#/courses','Путь','ridge'],['review','#/review','Карточки','cards'],['project','#/project','Магазин','folder']]
-  // Practice, the student's servers and the profile share one place: the cabinet.
-  const parent={lab:'profile',register:'profile',net:'home'}
+  const catalog=createCatalog(React,path,icon,{plural,scene,freedom,Thought})
+  const sections=[['home','#/','Учиться','book'],['courses','#/courses','Курс','ridge'],['lab','#/lab','Мой сервер','server'],['review','#/review','Карточки','cards'],['project','#/project','Магазин','folder']]
+  // Networks are the second course. The name form belongs to the cabinet.
+  const parent={register:'profile',net:'courses'}
 
   function ThemeButton(){
     const [dark,set]=React.useState(()=>viewSettings.theme()==='dark')
@@ -42,8 +41,7 @@ function createStrictUI(React,path,freedom,thoughts){
       mobile&&icon(glyph,21),h('span',null,text),id==='review'&&due.length>0&&h('span',{className:'tr-due'},due.length,h('span',{className:'ed-sr'},' на сегодня'))))
     return h(React.Fragment,null,
       h('header',{className:'tr-head'},
-        h('a',{href:'#/',className:'tr-logo','aria-label':'Cyborg Obarg, к текущему уроку'},brand,h('span',null,'Cyborg Obarg')),
-        h('a',{href:'#map',className:'tr-tree','aria-label':'Дерево направлений'},icon('tree',21),h('span',null,'Дерево')),
+        h('a',{href:'#map',className:'tr-logo','aria-label':'Cyborg Obarg, дерево направлений',title:'Дерево направлений'},brand,h('span',null,'Cyborg Obarg')),
         h('nav',{className:'tr-nav','aria-label':'Разделы курса'},...links(false)),
         h('a',{href:'#/profile',className:'tr-me','aria-label':'Личный кабинет, пройдено '+done+' из '+order.length,'aria-current':here==='profile'?'page':undefined},
           h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'У')[0].toUpperCase()),
@@ -56,7 +54,7 @@ function createStrictUI(React,path,freedom,thoughts){
   function Frame({section,wide,children}){
     return h('section',{className:'sp ed-home co-frame co-'+section+(wide?' tr-wide':'')},
       h(Skip),h(Header,{section}),
-      h('div',{className:'ed-body',tabIndex:-1},div('ed-content',section==='lab'&&a('#/profile','co-back','← Кабинет'),children)))
+      h('div',{className:'ed-body',tabIndex:-1},div('ed-content',children)))
   }
 
   /* Учиться. One place, one next step. */
@@ -74,7 +72,7 @@ function createStrictUI(React,path,freedom,thoughts){
         const here=id===heroId&&!extra
         return h('li',{key:id,className:here?'here':done(id)?'done':''},here&&h(Walker),
           a('#/lesson/'+id,'',title(id)),
-          h('small',null,here?'Ты здесь':done(id)?(courseLab.supports(id)&&!courseLab.finished(id)?'Разбор пройден, практика впереди':'Пройден'):format(minutes[id])))
+          h('small',null,here?'Ты здесь':done(id)?('Пройден'):format(minutes[id])))
       }),
       c.ticket&&h('li',{key:'ticket',className:path.solved(c.ticket)?'done':''},
         a('#linux-lab/'+c.ticket,'','Заявка Амины'),h('small',null,path.solved(c.ticket)?'Решена':'Сбой чинишь в браузере'))))
@@ -99,24 +97,32 @@ function createStrictUI(React,path,freedom,thoughts){
     return h('section',{className:'sp ed-home tr-learn'},
       h(Skip),h(Header,{}),
       h('div',{className:'ed-body',tabIndex:-1},
-        h('section',{className:'tr-hero',style:{'--scene':scene(extra&&!extra.tag?.includes('Урок')?15:c.id)}},
+        h('section',{className:'tr-hero',style:{'--scene':scene(c.id)}},
           h(Today),
-          h('p',{className:'tr-where'},extra?extra.tag:'Глава '+c.id+'. '+place(c).place),
+          h('p',{className:'tr-where'},extra?extra.tag:'Глава '+c.id+'. '+c.title),
           h('h1',null,extra?extra.title:title(id)),
           h('p',{className:'tr-goal'},goal),
-          div('tr-act',a(extra?extra.href:'#/lesson/'+id,'tr-go',extra?extra.cta.replace(' →',''):(started?'Продолжить урок ':'Начать урок ')+number(id)),
-            !extra&&h('span',null,format(minutes[id])+(id<3?', прямо в браузере':', разбор в браузере, практика на своём сервере'+(minutes[id]>=60?'. Можно с привалами, место сохранится':''))))),
+          div('tr-act',a(extra?extra.href:'#/lesson/'+id,'tr-go',extra?extra.cta:(started?'Продолжить урок ':'Начать урок ')+number(id)),
+            !extra&&h('span',null,format(minutes[id])+', прямо в браузере'+(minutes[id]>=60?'. Можно с привалами, место сохранится':''))),
+          !!extra?.server&&a('#/courses?kind=left','tr-quiet tr-level','Повторить на своём сервере: '+extra.server+' '+plural(extra.server,'задание','задания','заданий')),
+          n===0&&!extra&&!started&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень')),
         h(Stops,{lessons,c,heroId:id,done,extra}),
         h(Freed,{c,done}),
-        h('section',{className:'tr-why'},h('i',{className:'co-cover','aria-hidden':true}),
+        !extra&&h('section',{className:'tr-why'},h('i',{className:'co-cover','aria-hidden':true}),
           div('',h('p',null,'Глава «'+c.title+'». Амина просит:'),h('q',null,c.request),
             left>0&&h('p',null,'Ответишь ей через '+left+' '+plural(left,'урок','урока','уроков')+'.'),
             n>0&&viewSettings.needsName()&&a('#/register?next=%2F','tr-quiet','Подскажи, как к тебе обращаться'))),
         h('section',{className:'tr-more'},
           a('#/net','',h('b',null,'Второй курс: сети руками'),h('span',null,'11 уроков с нуля. Собираешь сеть из проводов, свитча и роутера, потом чинишь её.')),
           a('#linux-lab','',h('b',null,'Заявки Амины'),h('span',null,'Шесть сбоев магазина. Причину находишь и чинишь прямо в браузере.')),
-          a('#/courses?tab=plan','',h('b',null,'Практика на сервере'),h('span',null,'Тренировки, зачёты и этапы проекта по всем главам.'))),
+          a('#map','',h('b',null,'Дерево направлений'),h('span',null,'Куда ведёт школа: Linux и сети уже открыты, DevOps и безопасность впереди.'))),
         h(reviewUI.GraduateEntry)))
+  }
+
+  function Courses({at}){
+    return h('nav',{className:'tr-switch','aria-label':'Какой курс'},
+      ...[['linux','#/courses','Linux',path.completedLessons().size+' из '+order.length],['net','#/net','Сети',netUI.count()+' из '+netUI.total]].map(([id,href,name,count])=>
+        h('a',{key:id,href,'aria-current':at===id?'page':undefined},h('b',null,name),h('span',null,count))))
   }
 
   /* Откуда начать, если опыт уже есть. */
@@ -146,7 +152,7 @@ function createStrictUI(React,path,freedom,thoughts){
       h('ol',null,...chapters.map(x=>{
         const ok=passed.includes(x)
         return h('li',{key:x.id,'data-open':ok},h('button',{type:'button',disabled:!ok,'aria-pressed':c===x,onClick:()=>look(x),
-          'aria-label':place(x).place+(ok?'. Глава пройдена':'. Глава '+x.id+' впереди'),style:{backgroundImage:scene(x.id)}}))
+          'aria-label':x.title+(ok?'. Глава пройдена':'. Глава '+x.id+' впереди'),style:{backgroundImage:scene(x.id)}}))
       })),
       h('div',{className:'tr-now','aria-live':'polite'},c?h(Thought,{c,gain:true}):h('p',null,'Первая картина откроется, когда пройдёшь четыре урока главы «'+chapters[0].title+'». Вместе с ней откроется первая мысль.')))
   }
@@ -158,15 +164,14 @@ function createStrictUI(React,path,freedom,thoughts){
     return h(React.Fragment,null,
       div('tr-person',h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'У')[0].toUpperCase()),
         div('',h('h1',null,name||'Личный кабинет'),h('p',null,'Пройдено '+done.size+' '+plural(done.size,'урок','урока','уроков')+' из '+order.length)),
-        a(next?'#/lesson/'+next:'#/','tr-go',next?(done.size?'Продолжить урок ':'Начать урок ')+number(next):'К магазину')),
+        a(next?'#/lesson/'+next:'#/','tr-go',next?(done.size?'Продолжить урок ':'Начать урок ')+number(next):'Что дальше')),
       h(Road),
       div('tr-cab',
         div('',h('h2',null,'Результаты'),h('ul',{className:'tr-results'},
-          ...courseLab.groups.map(g=>h(Meter,{key:g.kind,name:g.kind==='project'?'Этапы проекта':g.title,value:courseLab.total(g.tasks),max:g.tasks.length,href:courseLab.url(g.kind),action:'К заданиям'})),
+          ...courseLab.groups.map(g=>h(Meter,{key:g.kind,name:g.kind==='project'?'Этапы проекта':g.title,value:courseLab.total(g.tasks),max:g.tasks.length,href:courseLab.url(g.kind),action:'К урокам'})),
           h(Meter,{name:'Заявки Амины',value:chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,max:6,href:'#linux-lab',action:'К заявкам'}),
           h(Meter,{name:'Сети руками',value:netUI.count(),max:netUI.total,href:'#/net',action:'К курсу'}))),
-        div('',div('tr-card',h('h2',null,'Мой сервер'),h('p',null,'Учебные серверы запускаются на твоём компьютере в программе DAYMAYR Lab. Они нужны для практики с третьего урока.'),
-            a('#/lab','tr-calm','Управлять серверами')),
+        div('',a('#map','tr-calm','Дерево направлений'),
           h(studioUI.Pace,{done:id=>done.has(id)}),h(ThemeButton))),
       children)
   }
@@ -176,5 +181,5 @@ function createStrictUI(React,path,freedom,thoughts){
     return h('nav',{className:'ed-links','aria-label':'Материалы урока'},
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы'),a(courseNavigation.review(),'ed-review',icon('cards'),'Карточки'))
   }
-  return {Home,Level,Cabinet,LessonLinks,title,Frame,icon,plural,scene,place,Thought,...catalog}
+  return {Home,Level,Cabinet,Courses,LessonLinks,title,Frame,icon,plural,scene,Thought,...catalog}
 }

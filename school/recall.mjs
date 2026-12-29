@@ -294,7 +294,7 @@ export function terminalReply(id,line,ex){
   if(/[а-яё]/i.test(cmd.split(' ')[0]))return 'Терминал понимает только команды, обычные слова он не разберёт. Не помнишь команду — нажми «Намекни».'
   const name=cmd.split(' ')[0]
   const known='apt apt-cache apt-get asterisk awk bash blkid cat cd chgrp chmod chown clear cp crontab curl cut date df diff dig dmesg dpkg du echo env export fdisk find findmnt free fsck fwconsole getent grep groupadd groups gunzip gzip head history host hostname hostnamectl htop id ip iptables journalctl kill last ldconfig ldd less ln lsblk ls lsof lvcreate lvextend lvs man mdadm mkdir mkfs more mount mv mysql nano netstat nft nginx nice nslookup passwd php ping ps pvcreate pvs pwd python3 renice rm rmdir route rsync scp sed service sort ss ssh stat su systemctl tail tar tee timedatectl top touch tree type ufw umask umount uname uniq unzip uptime useradd userdel usermod vgcreate vgs vi vim w wc wget whereis which who whoami xargs yum zip'.split(' ')
-  if(known.includes(name))return 'Есть такая команда — '+name+'. Но это тренажёр: он выполняет только то, что нужно для задания. Остальное можно пробовать на своём сервере, в тренировке на ВМ.'
+  if(known.includes(name))return 'Есть такая команда — '+name+'. Но это тренажёр: он выполняет только то, что нужно для задания. Остальное можно пробовать на своём сервере.'
   if(known.includes(name.toLowerCase()))return 'Linux различает большие и маленькие буквы. Попробуй набрать '+name.toLowerCase()+' маленькими.'
   if(/^[\w-]+$/.test(name))return 'Тренажёр не знает команды '+name+'. Проверь, нет ли опечатки, или открой подсказку.'
   return 'Этот вариант тренажёр не распознал. Попробуй ещё раз или открой подсказку.'

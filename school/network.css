@@ -12,6 +12,7 @@ header{border-bottom:1px solid var(--line);background:#070f0e}
 .row,.bar,.kicker,h2,.address,form,#inspect{display:flex;align-items:center;gap:10px}
 .row,.bar{justify-content:space-between}
 .bar{height:70px}
+header .brand{display:none}
 .brand{font-size:21px;font-weight:700;letter-spacing:-.8px;gap:5px}
 .brand span,.brand svg,h2 svg,.kicker b,form label,#help,.steps{color:var(--mint)}
 .brand svg{height:31px;width:31px;border:2px solid;border-radius:9px;padding:4px;stroke-width:2.4;margin-right:5px}

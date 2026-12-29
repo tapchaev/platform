@@ -50,7 +50,7 @@
 
 ## UI-01
 
-**Браузерные сценарии под новый интерфейс · требуется обновление.** Файлы `ascent`, `course-navigation`, `course-tree`, `practice-plan`, `strict`, `student-name` и `web` с окончанием `-browser.mjs` в [tests](tests/) ищут прежние названия разделов и удалённые экраны `#ridge` и `#tracks`. Обновить их и пройти.
+**Браузерные сценарии под новый интерфейс · требуется обновление.** Файлы `course-navigation`, `course-tree`, `practice-plan`, `strict`, `student-name` и `web` с окончанием `-browser.mjs` в [tests](tests/) ищут прежние названия разделов и удалённые экраны `#ridge` и `#tracks`. Обновить их и пройти.
 
 ## NET-01
 

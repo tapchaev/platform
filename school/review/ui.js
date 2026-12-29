@@ -246,7 +246,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
           draft.trim()&&div('rv-draft',small('Твой ответ'),h('pre',null,draft)),
           h('div',{ref:answer,tabIndex:-1,className:'rv-answer'},
             small('Пример ответа'),h(card.kind==='Команда'||card.typed||card.lab?'pre':'strong',null,card.answer),
-            h('p',null,card.lab?'Проверка на ВМ · '+card.why:card.why)),
+            h('p',null,card.lab?'Проверка на сервере · '+card.why:card.why)),
           div('rv-grades',...grades.map(({grade,label,after})=>h('button',{type:'button',key:grade,'data-rating':grade,onClick:()=>mark(grade)},
             label,scheduled&&small(after))))))
   }

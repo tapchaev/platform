@@ -33,7 +33,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
         add("DAYMAYR Lab…", #selector(show))
         menu.addItem(.separator())
         add("Открыть курс", #selector(openCourse))
-        add("Моя лаборатория", #selector(openDesk))
+        add("Мой сервер", #selector(openDesk))
         menu.addItem(.separator())
         add("Завершить DAYMAYR Lab", #selector(quit), "q")
         item.menu = menu
@@ -199,7 +199,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
                     dialog.messageText = "Состояние ВМ неизвестно"
                     dialog.informativeText = "Машины могут продолжить работу после выхода. Проверь их состояние в VirtualBox."
                 }
-                dialog.addButton(withTitle: "Моя лаборатория")
+                dialog.addButton(withTitle: "Мой сервер")
                 dialog.addButton(withTitle: "Отмена")
                 dialog.addButton(withTitle: "Всё равно выйти")
                 NSApp.activate(ignoringOtherApps: true)

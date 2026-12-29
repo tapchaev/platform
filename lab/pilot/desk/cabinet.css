@@ -244,4 +244,14 @@ html,body{background:#061410;color-scheme:dark;margin:0}button,select{cursor:poi
 #co-laboratory .state-inner button{overflow-wrap:anywhere}
 #co-laboratory .state-panel .snaplist{max-height:230px;overflow:auto}
 @media(min-width:711px) and (max-width:860px){#co-laboratory .secondary{flex-wrap:wrap}#co-laboratory .specs b{font-size:13px}}
-
+/* One server on the page: the picture, its state and one button. */
+#co-laboratory .work .desk.solo{grid-template-columns:minmax(0,1fr)}
+#co-laboratory .heading .plain{padding:4px 14px;font-size:15px}
+#co-laboratory .solo .inspector:not(.start,.state-panel){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+#co-laboratory .solo .inspector .topo{border-bottom:0;align-self:stretch;display:grid;align-content:center}
+#co-laboratory .story{margin:16px 0 0;font-size:17px;line-height:1.5;color:var(--ink)}
+#co-laboratory .about{margin-top:14px;display:flex;flex-direction:column}#co-laboratory .operations{margin-top:22px}
+#co-laboratory .about summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted);font-size:15px;text-decoration:underline;text-underline-offset:4px;list-style:none}
+#co-laboratory .about .specs{margin:8px 0 14px}#co-laboratory .about .ip{padding-bottom:4px}
+#co-laboratory .solo .body{display:flex;flex-direction:column}#co-laboratory .solo .about{order:3}
+@container(max-width:760px){#co-laboratory .solo .inspector:not(.start,.state-panel){grid-template-columns:minmax(0,1fr)}}

@@ -18,7 +18,7 @@ const courses = [
   {name:'DevOps', id:'devops', level:'soon', at:[13,48],
     about:'Научись проводить изменение от коммита до работающего сервиса и безопасно откатывать неудачный релиз.',
     topics:['Git и проверка изменений','Сборка образов в Docker','Автоматизация тестов и релизов в CI/CD','Мониторинг и откат релиза']},
-  {name:'Кибербезопасность', id:'secure', level:'open', at:[50,54],
+  {name:'Кибербезопасность', id:'secure', level:'soon', at:[50,54],
     about:'Научись защищать учётные записи, ограничивать права и замечать подозрительные события в журналах сервера.',
     topics:['Пароли и многофакторная аутентификация','Права пользователей и доступ к файлам','Безопасная настройка сервера','Журналы событий и разбор инцидента'],
     quiz:['Что снижает риск входа в аккаунт, если пароль уже утёк?', ['Скрытый логин','Второй фактор входа','Очистка истории браузера'],1,'Для входа потребуется отдельное подтверждение. Скомпрометированный пароль тоже нужно заменить.', 'Нужно дополнительное подтверждение личности при входе.']}
@@ -345,8 +345,9 @@ $('#exercise').onsubmit = e => {
       'Такой команды в этом шаге нет. Набери hostname, одним словом.'
   }
   history.replaceChildren(line,out)
-  field.value = ''
+  // A mistake stays in the field: fixing one letter teaches more than retyping.
   if (!right) return field.focus()
+  field.value = ''
   const key = 'cyborg.linux.first.v1'
   try {
     let book
@@ -390,7 +391,7 @@ function updateStart() {
   $('.start-lead').textContent = start.finished ? 'Все 49 уроков пройдены. Магазин Амины работает на сервере, который ты понимаешь.' :
     'Глава «'+c.title+'». '+(done.size?'Пройдено '+done.size+' из 49 уроков.':'Первый урок уже начат.')
   $('#start-linux').href = start.href
-  $('#start-linux').textContent = start.finished ? 'Открыть весь путь' : 'Продолжить урок '+window.linuxPath.number(Number(start.href.split('/').at(-1)))
+  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : 'Продолжить урок '+window.linuxPath.number(Number(start.href.split('/').at(-1)))
 }
 function scrollToSection(hash) {
   const target = {'#map':'#map','#method':'#method'}[hash]

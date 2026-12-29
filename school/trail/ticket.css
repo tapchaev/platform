@@ -11,3 +11,7 @@ h1{font-weight:800;font-size:clamp(32px,3.6vw,54px);line-height:1.04}
 .primary{background:#ff7430;color:#1f0d02;border-radius:6px;font-family:var(--sign);font-weight:750;font-size:21px;border:0}
 .primary:hover{background:#ff8a4f;color:#1f0d02}
 .kicker i{color:var(--muted)}
+/* The common menu stands above. Here only the way back is left. */
+header{background:none!important;border:0!important;min-height:0}.bar{height:52px!important;min-height:0}
+.back{color:#c9dadb!important}.back:hover{color:#fff!important}
+.linux-tools,.linux-tools button{background-color:#10242b}.node-info{background:none;padding:14px 20px 16px;border-color:var(--line)}

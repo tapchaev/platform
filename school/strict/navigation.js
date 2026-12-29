@@ -1,7 +1,7 @@
 // State belongs to this tab. The URL holds the filter, not a second copy of progress.
 function createCourseNavigation(React,path,titles){
   const h=React.createElement
-  const pages={'/':'Учиться','/courses':'Путь','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Карточки','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками'}
+  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Карточки','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками'}
   const positions=new Map(),origins=new Map()
   const section=hash=>hash.slice(1).split('?')[0]
   const lesson=hash=>Number(section(hash).match(/^\/lesson\/(\d+)$/)?.[1])
@@ -49,6 +49,20 @@ function createCourseNavigation(React,path,titles){
     positions.set(from,{dest,y:window.scrollY,thread:thread?.scrollTop})
     if(positions.size>50)positions.delete(positions.keys().next().value)
   }
+  // Old addresses of the practice lists and the setup screen lead to what replaced them.
+  function retired(pathname,p){
+    if(p.get('laboratory')==='1'&&['/','/courses','/lab'].includes(pathname))return '#/lab'
+    if(pathname==='/lesson/3'&&p.get('setup')==='1')return '#/lab?lesson=3'
+    if(!['/lab','/courses'].includes(pathname))return ''
+    const kind=p.get('pending')==='1'||p.get('tab')==='debt'?'left':p.get('kind')
+    if(pathname==='/courses'&&!p.has('tab')&&!p.has('pending'))return ''
+    if(pathname==='/lab'&&!['tab','pending','q','kind','chapter'].some(key=>p.has(key)))return ''
+    if(p.has('chapter')&&!kind&&path.chapters[p.get('chapter')-1])return '#/courses/'+Number(p.get('chapter'))
+    const q=new URLSearchParams()
+    if(kind)q.set('kind',kind)
+    if(p.get('q'))q.set('q',p.get('q'))
+    return '#/courses'+(q.size?'?'+q:'')
+  }
   function Keeper(){
     const {pathname,search}=yn()
     const previous=React.useRef('')
@@ -58,19 +72,14 @@ function createCourseNavigation(React,path,titles){
     },[])
     React.useLayoutEffect(()=>{
       if(!location.hash.startsWith('#/'))return
-      if(params().get('laboratory')==='1'&&['/','/courses','/lab'].includes(pathname)){
-        location.replace('#/lab')
+      const moved=retired(pathname,params())
+      if(moved){
+        location.replace(moved)
         return
       }
       document.title=screenTitle(pathname,search)+' — Linux'
       const before=previous.current
       previous.current=pathname
-      if(pathname==='/lab'&&(params().has('pending')||params().has('q')||params().get('tab')==='work')){
-        const p=params()
-        p.set('tab','work')
-        location.replace('#/courses?'+p)
-        return
-      }
       if(before===pathname&&pathname!=='/review')return
       const hash=location.hash, pos=positions.get(hash)
       const restore=pos&&(section(pos.dest)===before||before==='/review'&&lesson(hash))

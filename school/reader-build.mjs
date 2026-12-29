@@ -30,11 +30,10 @@ export function addReader(change,file){
   change('onClick:()=>w(!j),children:j?', 'onClick:()=>{w(!j);if(!j)reader.focusInput()},children:j?')
   change('U?p.jsx(j0,{}):p.jsx(yv,{})," Запустить"','U?p.jsx(j0,{}):p.jsx(yv,{})," Проверить"')
   change('children:"Завершить урок ✓"','children:"Завершить разбор ✓"')
-  change('children:w?"Урок пройден!":"Урок повторён!"','children:w?"Разбор пройден!":"Разбор повторён!"')
-  change('className:"primary",to:W&&v.lessons.includes(W)?','className:courseLab.credited(l)?"primary":"sp-text",to:W&&v.lessons.includes(W)?')
-  change('children:u(l)?"Повторение":"+100 XP"','children:u(l)?"Разбор пройден":null')
+  change('children:w?"Урок пройден!":"Урок повторён!"','children:w?"Урок пройден":"Урок повторён"')
+  // The result has one way on, and it stands first in the reward itself.
+  change(',p.jsxs(st,{className:"primary",to:W&&v.lessons.includes(W)?"/lesson/"+W.id:"/courses/"+v.id,children:[W&&v.lessons.includes(W)?"Следующий урок":"К итогам главы"," ",p.jsx(Kl,{})]})','')
+  change('p.jsx("span",{className:"badge",children:u(l)?"Повторение":"+100 XP"})','u(l)?p.jsx(studioUI.Done,{id:l}):null')
   change('W=v.lessons.find(X=>X.id!==l&&!u(X.id))??(d?.id!==l?d:c.find(X=>X.id!==l&&!u(X.id)))',
     'W=v.lessons.slice(v.lessons.indexOf(f)+1).find(X=>!u(X.id))??v.lessons.find(X=>X.id!==l&&!u(X.id))')
-  change('W&&v.lessons.includes(W)?"Следующий урок":"К итогам главы"',
-    'W?(schoolPath.number(W.id)<schoolPath.number(l)?"К пропущенному уроку ":"Следующий урок · ")+schoolPath.number(W.id):"К итогам главы"')
 }

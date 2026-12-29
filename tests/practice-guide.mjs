@@ -11,7 +11,7 @@ export async function openPracticeGuide(page,id){
   if(task.kind!=='exam')return
   assert.equal(await sheet.locator('.lp-criteria li').count(),task.count)
   assert.equal(await sheet.locator('.hw-work,.hw-guide,.hw-question').count(),0)
-  const review=page.getByRole('button',{name:/^(Посмотреть учебный разбор без зачёта|Разобрать с Асланом)$/})
+  const review=page.getByRole('button',{name:/^(Сначала вместе с Асланом|Разобрать с Асланом)$/})
   if(!await review.count()){
     await page.evaluate(({id,count})=>{
       const key='cyborg.linux.vbox.last.v1.'+id

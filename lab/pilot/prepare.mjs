@@ -20,7 +20,7 @@ sudo -n env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 -y 
 command -v tree >/dev/null && echo ready`,250000)
   if(result==='ready')return
  }catch{}
- throw Error('Не удалось подготовить tree на linux-01. Проверь интернет, затем перезапусти linux-01 в «Моей лаборатории». Твои файлы останутся на месте.')
+ throw Error('Не удалось подготовить tree на linux-01. Проверь интернет, затем перезапусти linux-01 в разделе «Мой сервер». Твои файлы останутся на месте.')
 }
 
 // A legacy cloud-init image renders /etc/hosts from this template at each
