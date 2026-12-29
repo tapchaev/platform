@@ -153,15 +153,18 @@
 #root .sp-more-talk .turn .talk>div{padding:0;border:0;background:none;color:var(--ink)}#root .sp-more-talk .turn.learner .talk>div{font-weight:650}
 #root .sp-more-talk .snippet{font-weight:400;max-width:100%}
 /* The learner's own command line inside the talk. */
-#root main.wrap:has(.ed-links) .fl.pilot form.pilot-type{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;width:100%;margin:0;padding:0;border:0;background:none;box-shadow:none!important}
-#root main.wrap:has(.ed-links) .fl.pilot .pilot-type label{letter-spacing:0;font:500 15px/1.3 var(--ed-font);color:var(--soft)}
+#root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) form.pilot-type{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;width:100%;margin:0;padding:0;border:0;background:none;box-shadow:none!important}
+#root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type label{letter-spacing:0;font:500 15px/1.3 var(--ed-font);color:var(--soft)}
 #root .pilot-type>div{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 6px 0 16px;border-radius:6px;background:var(--night);color:var(--mint);font:600 17px/1 var(--code)}
 #root main.wrap:has(.ed-links) .pilot-type>div:focus-within{box-shadow:0 0 0 3px var(--jacket)}
-#root main.wrap:has(.ed-links) .fl.pilot .pilot-type input{flex:1;width:0;min-width:0;height:54px;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;outline:0!important;background:none;color:#fff;font:500 17px/1.3 var(--code)}
+#root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type input{flex:1;width:0;min-width:0;height:54px;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;outline:0!important;background:none;color:#fff;font:500 17px/1.3 var(--code)}
 #root .pilot-type input::placeholder{color:var(--mist);opacity:1;font-size:15px}
 #root .pilot-type>div button{flex:none;min-height:42px;padding:0 16px;border:0;border-radius:5px;background:var(--jacket);color:var(--on-jacket);font:650 15px/1 var(--ed-font);cursor:pointer}
 #root .pilot-type p{margin:0;min-height:22px;font:550 15px/1.45 var(--ed-font);color:var(--ink)}
 #root .pilot-type .pilot-skip{justify-self:start;min-height:40px;padding:0;border:0;background:none;color:var(--soft);font:500 15px/1.3 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#root main.wrap:has(.ed-links) .studyDesk .responses .pilot-type .pilot-skip,#root main.wrap:has(.ed-links) .studyDesk .responses .pilot-type .pilot-skip:hover{display:inline-block;justify-self:start;min-height:40px;padding:0;background:none;color:var(--soft);font:500 15px/1.3 var(--ed-font);text-decoration:underline;text-underline-offset:4px}
+#root .pilot-type input::placeholder{text-overflow:ellipsis}
+#root .fl-instruction h2[tabindex]:focus{outline:0}
 #root main.wrap:has(.ed-links) .pilot .pilot-command:before{bottom:auto;top:52px}
 /* A pasted output waits in the reply as terminal text, not as a bubble. */
 /* The sheet under it is dark in both themes: the words on it are light. */

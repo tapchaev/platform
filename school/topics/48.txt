@@ -146,8 +146,11 @@ $ enabled = true
 $ port = 2222
 $ EOF
 С Три неудачи за 600 секунд, и адрес закрыт на час?
-А Всё верно прочитано. `jail` значит «клетка»: у каждой службы своя. Перезапусти Fail2ban и посмотри на клетку для SSH.
-$ sudo systemctl restart fail2ban
+А Всё верно прочитано. `jail` значит «клетка»: у каждой службы своя. А теперь стоп. Один шаг я пропустил нарочно. Файл на месте, но Fail2ban всё ещё работает по старым правилам. Чего не хватает?
+? sudo systemctl restart fail2ban | sudo systemctl reload fail2ban | sudo fail2ban-client reload | sudo systemctl restart fail2ban.service
+?? Служба читает настройки при запуске. Мы уже делали это с Nginx и SSH.
+С Перезапуск! Без него новый файл просто лежит.
+А Точно. Написать настройку мало, служба должна её прочитать. Теперь посмотри на клетку для SSH.
 $ sudo fail2ban-client status sshd
 > Status for the jail: sshd
 > |- Filter

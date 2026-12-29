@@ -107,7 +107,11 @@ function createLinuxStand(){
     if(s.cwd===root)return raw
     return ({images:'ls .',manifest:'cat ../gallery.txt',version:'cat ../release.txt',rights:'ls -l .',size:'du -sh . ../cache',exportLog:'tail ../export.log'})[id]||raw
   }
-  function resolve(s,cmd){
+  function resolve(s,typed){
+    // The lessons teach these commands with sudo and curl -I. They fit here too.
+    const cmd=typed.replace(/^sudo (?=systemctl |journalctl |ls |cat |tail |du |df )/,'').replace(/^curl -(?:I|i|s|v) /,'curl ')
+    if(/^(?:sudo )?(?:systemctl (?:status|is-active|start|restart|reload) nginx|nginx -t|journalctl -u nginx)(?:\.service)?(?: .*)?$/.test(typed))
+      return {error:'Ход мысли верный. Только на этом сервере витрину показывает не nginx, а служба gallery. Повтори команду с её именем, например systemctl status gallery.'}
     const folder=s.cwd===root
     if(cmd==='cd ..'||cmd==='cd '+root||cmd==='cd ~/sites/catalog'||cmd==='cd images'||cmd==='cd '+root+'/images'||cmd==='cd .'){
       if((!folder&&cmd==='cd images')||(folder&&cmd==='cd ..'))return {error:'За пределами папок стенда. Доступны catalog и её каталог images.'}
@@ -118,7 +122,7 @@ function createLinuxStand(){
     const match=Object.keys(tools).find(id=>command(s,id)===cmd)
     if(match)return {id:match}
     const aliases={'uname -n':'hostname','id -un':'who','pwd -P':'pwd','pwd -L':'pwd','ls -a':'list','ls ./':'list',
-      'curl https://daymayr.test':'client','curl daymayr.test':'client','systemctl status gallery.service':'status',
+      'curl https://daymayr.test':'client','curl daymayr.test':'client','systemctl status gallery.service':'status','systemctl is-active gallery':'status',
       'journalctl -u gallery':'log','df -h':'usage',['ls -l '+root+'/images']:'rights',['ls '+root+'/images']:'images'}
     if(folder)Object.assign(aliases,{'ls images/':'images','ls ./images':'images','ls -l images':'rights','ls -la images':'rights','ls -l images/cover.jpg':'rights'})
     else Object.assign(aliases,{'ls -l':'rights','ls -la':'rights'})

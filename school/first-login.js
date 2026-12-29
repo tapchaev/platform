@@ -186,13 +186,15 @@ function createChapter(React,useAction,profile){
     const [xp,award]=React.useState(0)
     const [saved,persist]=React.useState(true)
     const [busy,wait]=React.useState(false)
-    const field=React.useRef(null),log=React.useRef(null)
+    const field=React.useRef(null),log=React.useRef(null),result=React.useRef(null),justPassed=React.useRef(false)
     const passed=finished(s)
     const recall=s.step===unit.steps.length-1
     const step=unit.steps[s.step]
     const count=unit.steps.length
     React.useEffect(()=>{action({url:'open',id,step:s.step,choices:''})},[id,s.step,action])
     React.useLayoutEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[s])
+    // The field disappears with the last command: without this the keyboard starts from the top of the page.
+    React.useEffect(()=>{if(passed&&justPassed.current){justPassed.current=false;result.current?.focus()}},[passed])
     async function submit(raw){
       if(busy||!raw.trim())return
       const next=attempt(s,raw)
@@ -204,6 +206,7 @@ function createChapter(React,useAction,profile){
       }
       if(next.step!==s.step||next.commands!==s.commands)show(false)
       persist(save(id,next.commands,finished(next)))
+      justPassed.current=finished(next)
       set(next)
       // A mistake stays in the field, so one letter can be fixed without retyping.
       if(field.current){if(!next.error)field.current.value='';field.current.focus()}
@@ -222,7 +225,7 @@ function createChapter(React,useAction,profile){
       h('div',{className:'fl-grid'},
         h('div',{className:'fl-instruction'},
           h('div',{className:'fl-label'},passed?'✓ Результат':(recall?'Самостоятельно':'Аслан')+' · шаг '+(s.step+1)+' из '+count),
-          h('h2',{'aria-live':'polite'},heading),
+          h('h2',{'aria-live':'polite',ref:result,tabIndex:-1},heading),
           h('p',null,passed?(id===1?'Можно отвечать Амине «Да, я на photo-server». А если откроешь второй терминал, ты уже знаешь, как проверить, куда попал.':'Есть куда складывать фотографии! Этот путь можно передать Амине, чтобы она сразу нашла нужную папку.'):BE(viewSettings.address(step[1]))),
           passed?(id===2?box(code(s.cwd)):h('div',{className:'fl-results'},
             box('Сервер',code('photo-server')),box('Пользователь',code('student')),box('Папка',code(home)))):

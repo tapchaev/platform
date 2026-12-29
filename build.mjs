@@ -8,10 +8,12 @@ import {courseTitles} from './school/lesson-titles.mjs'
 import {chapters,minutes} from './school/path.mjs'
 import {buildWeb} from './school/web-build.mjs'
 import {installer} from './lab/installer.mjs'
-import {editCourse} from './school/course-copy.mjs'
+import {editCourse,readLessons} from './school/course-copy.mjs'
+import {talkMinutes} from './school/talk-time.mjs'
 import {ids as topicIds} from './school/topics/index.mjs'
 import {changes,createChecker,matchesPractice,practiceResponse,terminalReply} from './school/recall.mjs'
 import {familiar} from './school/recall-more.mjs'
+import {first} from './school/recall-first.mjs'
 import {addReader} from './school/reader-build.mjs'
 import {createShopModel} from './school/shop/model.mjs'
 import {storyAssets} from './school/story/art.mjs'
@@ -81,10 +83,12 @@ ${file('school/recall-ui.js')}
 const recallTasks=${JSON.stringify({...changes,...familiar}).replaceAll('<','\\u003c')}
 ${terminalReply.toString()}
 // Lessons from the export keep their own pass rule, matchesPractice.
-const checkRecall=(${createChecker.toString()})(Object.fromEntries(Object.entries(recallTasks).filter(([id])=>!${JSON.stringify(Object.keys(familiar))}.includes(id))))
+const recallChecker=${createChecker.toString()}
+const checkRecall=recallChecker(Object.fromEntries(Object.entries(recallTasks).filter(([id])=>!${JSON.stringify(Object.keys(familiar))}.includes(id))))
 ${practiceResponse.toString()}
 ${matchesPractice.toString()}
-const recallUI=createRecallUI(P,recallTasks)
+${file('school/recall-steps.js').replace('RECALL_FIRST',()=>JSON.stringify(first).replaceAll('<','\\u003c'))}
+const recallUI=createRecallUI(P,recallTasks,recallFirst)
 const draftKey=id=>'cyborg.recall.v1.'+id
 // A browser may forbid site data. Then the very name localStorage throws, so
 // nothing touches it while the course starts. Reads are empty, writes still fail.
@@ -161,7 +165,7 @@ function UE({courses:o}){`)
 change('p.jsx(UE,{courses:c},d)', 'p.jsxs(P.Fragment,{children:[p.jsx(LinuxRoute,{courses:c},d),p.jsx(strictUI.LessonLinks,{})]})')
 // Run and complete share one validator. A solution or a hint cannot award XP.
 change('if(c.command.trim().replace(/\\s+/g," ")!==d.command)return{error:{status:422,data:{error:"Проверь команду и аргументы."}}};u.output=ox[i].output',
-  'if(l==="complete"&&(i===3||i===4)&&!pilotReady(i))return{error:{status:422,data:{error:"Закончи разбор с Асланом."}}};const result=checkRecall(i,c.command);if(i===1||i===2 ? !introChapter.passed(i,c.attempts) : result?!result.ok:!matchesPractice(i,c.command,d.command))return{error:{status:422,data:{error:result?.error||(i===26&&/^apt-cache\\s+show\\s+nginx$/.test(c.command.trim())?"Через apt-cache тоже можно посмотреть описание. Здесь тренируем именно apt. Попробуй запросить тот же пакет через неё.":(recallTasks[i]?terminalReply(i,c.command,recallTasks[i]):"Проверь команду и аргументы."))}}};u.output=i===1||i===2?ox[i].output:result?.output??practiceResponse(i,c.command,d.command,ox[i].output)')
+  'if(l==="complete"&&(i===3||i===4)&&!pilotReady(i))return{error:{status:422,data:{error:"Закончи разбор с Асланом."}}};if(l==="run"&&recallFirst.open(i)){const step=recallFirst.run(i,c.command);return step.ok?{data:{output:step.output,first:true}}:{error:{status:422,data:{error:step.error}}}}const result=checkRecall(i,c.command);if(i===1||i===2 ? !introChapter.passed(i,c.attempts) : result?!result.ok:!matchesPractice(i,c.command,d.command))return{error:{status:422,data:{error:result?.error||(i===26&&/^apt-cache\\s+show\\s+nginx$/.test(c.command.trim())?"Через apt-cache тоже можно посмотреть описание. Здесь тренируем именно apt. Попробуй запросить тот же пакет через неё.":(recallTasks[i]?terminalReply(i,c.command,recallTasks[i]):"Проверь команду и аргументы."))}}};u.output=i===1||i===2?ox[i].output:result?.output??practiceResponse(i,c.command,d.command,ox[i].output)')
 change('B.download="lesson-"+o.id+".sh"','B.download="lesson-"+schoolPath.number(o.id)+".sh"')
 change('"borz-code-"+o.id','draftKey(o.id)')
 change('localStorage.getItem("borz-code-"+l)||""','readPracticeDraft(l)')
@@ -283,7 +287,7 @@ change('<body><div style="background:#173932;', `<body data-school>
     ${file('school/progress.js')}
     window.linuxPath=createLinuxPath(${JSON.stringify(chapters)},${JSON.stringify(minutes)},{
       getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
-    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)})
+    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)},${JSON.stringify(talkMinutes(readLessons(html)))})
   </script>
   <div id="school"><template shadowrootmode="open"><style>${styles}</style>${landing}</template></div>
   <div id="lesson-banner" role="navigation" aria-label="Школа инженеров" style="background:#173932;`)

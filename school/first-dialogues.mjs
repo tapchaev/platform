@@ -211,7 +211,7 @@ const collection=[
   // 75 · Повторная сверка
   teacher('Теперь представь, что разработчик пишет «Иконку вижу, а где сам логотип?» Какие два списка ему покажешь?'),
   student('Сначала покажу корень проекта.'),
-  run('Давай, так он увидит, где лежит `favicon.svg`.'),
+  {...run('Давай, так он увидит, где лежит `favicon.svg`. Эту команду я нарочно не пишу: ты уже знаешь её. Мы в `~/project_alpha`, нужен простой список.'),gap:{hint:'Две буквы, от слова list. Имя папки не нужно, мы уже внутри.',also:['ls .','ls ./']}},
   output,
   run('Значок на месте. Теперь покажем ему папку дизайнера.'),
   output,
@@ -350,7 +350,8 @@ export function writeFirstDialogue(id,turns){
       if(start<0)throw Error('Re-read developer tree')
       suffix=turn.text.slice(start)
     }
-    turn.text=line.text+suffix
+    turn.text=line.text+(line.gap?'':suffix)
+    if(line.gap)turn.gap=line.gap
     if(line.type)turn.type=line.type
   }
   // Ubuntu 24.04, tree 2.1.1. The count includes the starting directory.

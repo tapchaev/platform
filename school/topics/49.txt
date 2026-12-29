@@ -39,8 +39,9 @@ $ ls /run/php/
 С И путь к окошку пишут в настройках Nginx.
 А Да, в строке `fastcgi_pass`. Ошибёшься в имени, и посетитель увидит `502 Bad Gateway`. Это не «сайт сломан», это Nginx говорит: «я на месте, а сосед не ответил».
 С То есть код ошибки показывает на звено?
-А Почти всегда. 404 — Nginx не нашёл файл. 502 — не ответил PHP. 500 — PHP ответил, но программа споткнулась. А подробности лежат в журнале.
-$ sudo tail -n 1 /var/log/nginx/daymayr_error.log
+А Почти всегда. 404 — Nginx не нашёл файл. 502 — не ответил PHP. 500 — PHP ответил, но программа споткнулась. Проверим на деле: сейчас сайт отвечает 502, и я нарочно не говорю почему. Подробности лежат в `/var/log/nginx/daymayr_error.log`. Как посмотреть его последнюю строку?
+? sudo tail -n 1 /var/log/nginx/daymayr_error.log | sudo tail -1 /var/log/nginx/daymayr_error.log | sudo tail -n1 /var/log/nginx/daymayr_error.log | sudo tail /var/log/nginx/daymayr_error.log
+?? Конец файла показывает `tail`. Журнал закрыт от обычных пользователей.
 > 2024/01/15 13:02:11 [crit] 3120#3120: *7 connect() to unix:/run/php/php8.1-fpm.sock failed (2: No such file or directory) while connecting to upstream, client: 192.168.56.20, server: daymayr.test
 С Ищет `php8.1`, а у нас `8.3`. Даже гадать не пришлось!
 А Причина найдена, теперь правим. Одно слово в настройках, проверка, и Nginx перечитает файл.

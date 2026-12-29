@@ -14,13 +14,32 @@ test('lessons 3 and 4 ask for every command, one line at a time',()=>{
     const asked=data[id].dialogue.filter(t=>t.type)
     assert.equal(asked.length,count)
     for(const turn of asked)for(const line of turn.type){
-      assert.ok(turn.text.includes(line),id+': '+line)
+      // A skipped step names the task and keeps the command to itself.
+      assert.equal(turn.text.split('\n').includes(line),!turn.gap,id+': '+line)
       assert.ok(sameCommand(line,line))
       assert.ok(line.length<60,'too long to type: '+line)
     }
   }
-  for(const [id,lesson] of Object.entries(data))if(id>4)assert.ok(!lesson.dialogue.some(t=>t.type))
   assert.doesNotMatch(JSON.stringify(data[3].dialogue),/username/)
+})
+test('every later lesson with a terminal has commands to type',()=>{
+  const typing=Object.keys(data).filter(id=>data[id].dialogue.some(t=>t.type)).map(Number)
+  assert.deepEqual(Object.keys(data).map(Number).filter(id=>id>2&&!typing.includes(id)),[9])
+  for(const id of typing)data[id].dialogue.forEach((turn,i)=>{
+    if(!turn.type)return
+    assert.equal(turn.role,'teacher',id+'/'+i)
+    assert.equal(data[id].dialogue[i+1]?.role,'student',id+'/'+i+': nobody shows the output')
+    for(const line of turn.type)if(!turn.gap)assert.ok(turn.text.includes(line),id+'/'+i+': '+line)
+  })
+})
+test('a skipped step says what to do, has a hint and never shows the answer',()=>{
+  const gaps=Object.entries(data).flatMap(([id,l])=>l.dialogue.filter(t=>t.gap).map(t=>[Number(id),t]))
+  assert.deepEqual(gaps.map(([id])=>id).sort((a,b)=>a-b),[4,48,49])
+  for(const [id,turn] of gaps){
+    assert.equal(turn.type.length,1)
+    assert.ok(turn.gap.hint.length>20,id+': no hint')
+    assert.ok(![turn.gap.hint,turn.text].some(t=>t.includes(turn.type[0]+'\n')||t.includes('`'+turn.type[0]+'`')),id+': the answer is visible')
+  }
 })
 test('harmless differences pass and real mistakes do not',()=>{
   assert.ok(sameCommand('  mkdir  docs src  assets backups ','mkdir src assets docs backups'))

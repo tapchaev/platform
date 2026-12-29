@@ -2,7 +2,7 @@
 function PilotTop({id,title}){
   const h=P.createElement
   return h(P.Fragment,null,
-    h('nav',{className:'fl-nav'},h(courseNavigation.Back),h('span',null,'Глава '+schoolPath.chapterOf(id).id+' · Урок '+schoolPath.number(id)+' из '+schoolPath.order.length+'  ·  '+schoolPath.format(schoolPath.minutes[id])),h(courseLab.Launch,{id})),
+    h('nav',{className:'fl-nav'},h(courseNavigation.Back),h('span',null,'Глава '+schoolPath.chapterOf(id).id+' · Урок '+schoolPath.number(id)+' из '+schoolPath.order.length+'  ·  '+schoolPath.format(schoolPath.talk[id])),h(courseLab.Launch,{id})),
     h('div',{className:'fl-top'},h(boutiqueStory.Heading,{id,title,intro:true})))
 }
 function PilotSteps({names,step,unlocked=step,go,guide}){
@@ -44,34 +44,36 @@ function sameCommand(typed,wanted){
   return words(typed)===words(wanted)
 }
 function commandHint(typed,wanted){
-  const text=typed.trim(),cmd=wanted.split(' ')[0]
+  const text=typed.trim(),bare=wanted.replace(/^sudo /,''),cmd=bare.split(' ')[0]
   if(/^(?:\$|~|[^\s]+@[^\s]+[$#])\s/.test(text))return 'Приглашение терминала вводить не нужно, только саму команду.'
   if(/^[а-яё]/i.test(text))return 'Похоже, включена русская раскладка. Команды пишут латиницей.'
   if(text.toLowerCase()===wanted.toLowerCase())return 'Почти. Linux различает большие и маленькие буквы.'
   if(text.replace(/\s/g,'')===wanted.replace(/\s/g,''))return 'Почти. Проверь пробелы: они отделяют команду от имён.'
-  if(text.split(/\s/)[0]===cmd)return 'Начало верное. Сверь остальное с командой Аслана.'
+  if(bare!==wanted&&sameCommand(text,bare))return 'Команда верная, но прав не хватит. Начни строку с sudo.'
+  if(text.replace(/^sudo\s+/,'').split(/\s/)[0]===cmd)return 'Начало верное. Сверь остальное с командой Аслана.'
   return 'Здесь нужна команда '+cmd+'. Она в последнем сообщении Аслана.'
 }
-function CommandLine({commands,done}){
+function CommandLine({commands,gap,done}){
   const h=P.createElement,field=P.useRef(null)
-  const [at,next]=P.useState(0),[line,edit]=P.useState(''),[hint,say]=P.useState('')
+  const [at,next]=P.useState(0),[line,edit]=P.useState(''),[hint,say]=P.useState(''),[told,tell]=P.useState(!gap)
   // A phone would cover the message with its keyboard, so it waits for a tap.
   P.useEffect(()=>{if(matchMedia('(hover:hover)').matches)field.current?.focus({preventScroll:true})},[at])
   const enter=e=>{
     e.preventDefault()
-    if(!line.trim())return say('Набери команду из сообщения Аслана и нажми Enter.')
-    if(!sameCommand(line,commands[at]))return say(commandHint(line,commands[at]))
+    if(!line.trim())return say(told?'Набери команду из сообщения Аслана и нажми Enter.':gap.hint)
+    if(![commands[at],...gap?.also||[]].some(wanted=>sameCommand(line,wanted)))return say(told||/[а-яё]/i.test(line[0])?commandHint(line,commands[at]):'Пока не то. '+gap.hint)
     if(at+1===commands.length)return done()
     next(at+1);edit('');say('')
   }
   return h('form',{className:'pilot-type',onSubmit:enter},
-    h('label',{htmlFor:'pilot-type'},commands.length>1?'Введи команду '+(at+1)+' из '+commands.length:'Введи эту команду'),
+    h('label',{htmlFor:'pilot-type'},gap?'Пропущенный шаг. Какая команда нужна?':commands.length>1?'Введи команду '+(at+1)+' из '+commands.length:'Введи эту команду'),
     h('div',null,h('span',{'aria-hidden':true},'$'),
       h('input',{id:'pilot-type',ref:field,value:line,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,maxLength:200,
         placeholder:'введи команду и нажми Enter',onChange:e=>{edit(e.target.value);say('')}}),
       h('button',{type:'submit'},'Enter ↵')),
     h('p',{role:'status'},hint),
-    h('button',{type:'button',className:'pilot-skip',onClick:done},'Дальше без ввода'))
+    told?h('button',{type:'button',className:'pilot-skip',onClick:done},'Дальше без ввода'):
+      h('button',{type:'button',className:'pilot-skip',onClick:()=>{tell(true);say(gap.hint+' Вот она: '+commands[at])}},'Показать команду'))
 }
 function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setFast}){
   const h=P.createElement,log=P.useRef(null),panel=P.useRef(null)
@@ -86,7 +88,7 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
   const output=reply.startsWith('Вывод:\n')
   // The question typed for this very message; stepping back never asks again.
   const [typed,setTyped]=P.useState(-1)
-  const asks=!fast&&typed!==count&&dialogue[count-1]?.type
+  const asks=!fast&&typed!==count&&dialogue[count-1]?.type,gap=dialogue[count-1]?.gap
   const mark=P.useRef(seen&&seen<dialogue.length?step:null)
   const previous=P.useRef(step),wasFast=P.useRef(fast)
   P.useLayoutEffect(()=>{
@@ -152,7 +154,7 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
             h('div',null,h(t.role==='teacher'?studioUI.Talk:studioUI.Reply,{text:pilotText(t),lead:t.lead}))))
       })),
     history.typing?h(ChatTyping):reply&&asks?
-      h('div',{className:'pilot-composer pilot-command'},h(CommandLine,{key:count,commands:asks,
+      h('div',{className:'pilot-composer pilot-command'},h(CommandLine,{key:count,commands:asks,gap,
         done:()=>{if(/Вывод:/.test(reply))advance();else setTyped(count)}})):reply?
       h('div',{className:'pilot-composer'+(output?' with-output':'')},
         output&&h('pre',{className:'pilot-output',tabIndex:0,'aria-label':'Твой вывод перед отправкой'},reply),
@@ -230,7 +232,8 @@ function Pilot({id,done}){
       if(complete){
         award(data.xp);edit('');pass(false);write('')
         requestAnimationFrame(()=>window.scrollTo(0,0))
-      }else{write(data.output);pass(true)}
+      }else if(data.first){write(recallFirst.mark+data.output);edit('')}
+      else{write(data.output);pass(true)}
     }catch(e){write(e.data?.error||'Не получилось проверить. Попробуй ещё раз.');pass(false)}
     finally{wait(false)}
   }

@@ -1,5 +1,7 @@
 function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
-  const h=React.createElement,{chapters,order,minutes,format,pad,number,time}=path
+  const h=React.createElement,{chapters,order,talk,format,pad,number,talkTime:time}=path
+  // For people who write code: rights, packages, web, logs, access, backups, launch.
+  const devRoute=[10,13,14,15,16,17,18,20,21,22,23,24,26,27,28,29,33,49].map(n=>order[n-1])
   const div=(className,...children)=>h('div',{className},...children)
   const normalize=s=>s.trim().toLowerCase().replaceAll('ё','е').replace(/\s+/g,' ')
   const lesson=id=>'#/lesson/'+id
@@ -16,7 +18,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
     return h('div',{className:'co-line','data-current':current,'data-done':passed,'data-id':id},
       h('a',{className:hit?'sp-hit':'sp-row',href:lesson(id),'aria-current':current?'step':undefined},
         h('span',{className:'co-number'},passed?'✓':number(id)),
-        div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),h('small',null,(current?'Ты здесь. ':begun?'Начат. ':'')+format(minutes[id])))),
+        div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),h('small',null,(current?'Ты здесь. ':begun?'Начат. ':'')+format(talk[id])))),
       div('co-marks',
         h('a',{href:lesson(id),'data-pass':talk,'aria-label':'Урок '+number(id)+', разбор в браузере'+(talk?', пройдено':', не пройдено')},
           h('i',{'aria-hidden':true}),'Разбор в браузере'),
@@ -53,12 +55,12 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
         full&&h(Thought,{c}),
         full&&next&&h('a',{className:'co-back',href:chapter(next.id)},'Дальше · '+next.title+' →'))
     }
-    const shown=courseLab.groups.find(g=>g.kind===params.get('kind')),left=params.get('kind')==='left'
-    const wanted=id=>shown?courseLab.kind(id)===shown.kind:!left||courseLab.supports(id)&&!courseLab.finished(id)
+    const shown=courseLab.groups.find(g=>g.kind===params.get('kind')),left=params.get('kind')==='left',dev=params.get('kind')==='dev'
+    const wanted=id=>dev?devRoute.includes(id):shown?courseLab.kind(id)===shown.kind:!left||courseLab.supports(id)&&!courseLab.finished(id)
     const search=normalize(query)
     const match=search.match(/^(?:(глава|урок|№)\s*№?\s*)?0*(\d{1,2})$/)
     const all=courses.flatMap(course=>course.lessons).filter(l=>wanted(l.id))
-    const groups=shown||left?[]:chapters.filter(c=>!search||(match?match[1]!=='урок'&&match[1]!=='№'&&c.id===Number(match[2]):normalize(c.title).includes(search)))
+    const groups=shown||left||dev?[]:chapters.filter(c=>!search||(match?match[1]!=='урок'&&match[1]!=='№'&&c.id===Number(match[2]):normalize(c.title).includes(search)))
     const exact=l=>normalize(l.title)===search?2:normalize(lessonAliases.get(l.id)||'')===search?1:0
     const hits=!search?[]:all.filter(l=>match?match[1]!=='глава'&&number(l.id)===Number(match[2]):
       courseLab.matches(l.id,search,[l.title,lessonAliases.get(l.id),l.id===26?'Управление пакетами':'',l.id===40?'Управление общими библиотеками.':'',l.command,ox[l.id].project])).sort((a,b)=>exact(b)-exact(a))
@@ -68,25 +70,26 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
     return div('tr-path',
       div('co-heading',h('h1',null,'Курс')),h(strictUI.Courses,{at:'linux'}),
       h('p',{className:'tr-lead'},chapters.length,' глав, ',order.length,' уроков. Иди по порядку или открой любой: твоё место не потеряется.'),
-      h('p',{className:'co-legend'},h('b',null,'В браузере'),' проходит сам урок, этого хватает, чтобы идти дальше. ',h('b',null,'На сервере'),' повторяешь его на настоящем Linux, если хочешь.'),
+      h('p',{className:'co-legend'},h('b',null,'В браузере'),' проходит сам урок, этого хватает, чтобы идти дальше. Время у уроков указано за эту часть. ',h('b',null,'На сервере'),' повторяешь его на настоящем Linux, если хочешь. Со всеми работами на сервере курс занимает около '+Math.round(path.time(order)/60)+' часов.'),
       div('co-tools',h('input',{type:'search',name:'q',autoComplete:'off',spellCheck:false,ref:field,
         'aria-label':'Найти урок или главу',placeholder:'Найти: chmod, диск, урок 12',value:query,onChange:e=>set(e.target.value)}),
         query&&h('button',{type:'button',onClick:()=>{set('');field.current.focus()}},'Сбросить'),
-        h('label',{className:'co-kind'},h('span',null,'Показать'),h('select',{value:shown?.kind||(left?'left':''),onChange:e=>courseNavigation.save('kind',e.target.value)},
-          h('option',{value:''},'все уроки'),...courseLab.groups.map(g=>h('option',{key:g.kind,value:g.kind},(g.kind==='project'?'этапы проекта':g.title.toLowerCase())+' на сервере, '+g.tasks.length)),
+        h('label',{className:'co-kind'},h('span',null,'Показать'),h('select',{value:shown?.kind||(left?'left':dev?'dev':''),onChange:e=>courseNavigation.save('kind',e.target.value)},
+          h('option',{value:''},'все уроки'),h('option',{value:'dev'},'маршрут для тех, кто пишет код, '+devRoute.length),...courseLab.groups.map(g=>h('option',{key:g.kind,value:g.kind},(g.kind==='project'?'этапы проекта':g.title.toLowerCase())+' на сервере, '+g.tasks.length)),
           h('option',{value:'left'},'что осталось на сервере')))),
       shown&&h('p',{className:'co-about'},shown.what,' ',shown.proof,' ',h('b',null,'Готово '+courseLab.total(shown.tasks)+' из '+shown.tasks.length+'.')),
+      dev&&h('p',{className:'co-about'},'Короткий путь для тех, кто уже пишет код: от прав на файлы до запуска сайта. Остальные уроки никуда не делись, вернись к ним, когда понадобятся. ',h('b',null,'Пройдено '+devRoute.filter(done).length+' из '+devRoute.length+'.')),
       search&&h('p',{role:'status'},count?'Нашлось: '+count:'Ничего не нашлось. Попробуй команду, например chmod, или «урок 17».'),
       search?div('tr-hits',...places.map(([name,,href,text])=>h('a',{key:href,className:'sp-row',href},h('span',{className:'co-number','aria-hidden':true},icon('go',16)),div('co-topic',h('strong',null,name),h('small',null,text)))),
         ...hits.map(l=>row(l,true)),...groups.map(group)):
       show.length?h('ol',{className:'tr-way'},...show.map(x=>h(Chapter,{key:x.id,x,here:active===x,done,choices,heroId,tasks,
-        lessons:courses[x.id-1].lessons.filter(l=>wanted(l.id)),force:!!shown||left}))):h('p',{role:'status'},'На сервере сделано всё.'),
+        lessons:courses[x.id-1].lessons.filter(l=>wanted(l.id)),force:!!shown||left||dev}))):h('p',{role:'status'},'На сервере сделано всё.'),
       courseNavigation.params().has('story')&&h(boutiqueStory.Open,{id:heroId,variant:'index'}))
   }
   // What a student may look for here although it is not a lesson: name, words, address, text.
   const elsewhere=[
     ['Сети руками','сети сеть сетевой роутер свитч фаервол osi провод','#/net','Второй курс, с нуля и прямо в браузере'],
-    ['Карточки LPIC-1','lpic lpic-1 lpi лпик сертификат экзамен вопросы карточки повторение','#/review?mode=lpic1','Вопросы для подготовки к экзамену'],
+    ['Карточки LPIC-1','lpic lpic-1 lpi лпик сертификат экзамен вопросы карточки повторение','#/review?mode=lpic1','Вопросы по темам экзамена'],
     ['Заявки Амины','заявки заявка амина амины сбой сбои поломка инцидент','#linux-lab','Шесть сбоев магазина чинишь в браузере'],
     ['Мой сервер','мой сервер лаборатория виртуальная машина вм virtualbox lab daymayr','#/lab','Настоящий Linux внутри твоего компьютера'],
     ['Магазин','магазин витрина проект boutique','#/project','Что уже работает благодаря тебе']
@@ -131,5 +134,5 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
       h('p',{className:'tr-stages'},'Магазин можно поднять и по-настоящему, на своих серверах. ',h('a',{className:'tr-quiet',href:courseLab.url('project')},'Этапы проекта: сделано ',courseLab.total(stages),' из ',stages.length)),
       h('details',{className:'co-notes'},h('summary',null,'Серверы магазина'),h(courseLab.Infrastructure)))
   }
-  return {Catalog,Project,started}
+  return {Catalog,Project,started,devRoute}
 }

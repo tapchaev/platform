@@ -13,7 +13,7 @@ const courses = [
     about:'Собери сеть своими руками: провод, свитч, роутер, фаервол. Потом закрепи на шести заявках от магазина DAYMAYR Boutique.',
     lab:true},
   {name:'Linux', id:'terminal', level:'open', at:[73,74],
-    about:'Подготовь сервер магазина мужской одежды DAYMAYR Boutique к запуску коллекции. Дальше освой Bash, Nginx и мониторинг. Первые три урока доступны бесплатно.',
+    about:'Подготовь сервер магазина мужской одежды DAYMAYR Boutique к запуску коллекции. Дальше освой Bash, Nginx и мониторинг. Все уроки открыты и бесплатны.',
     modules:window.linuxPath.chapters.map(({id,title,ids})=>({id,title,lessons:ids.length}))},
   {name:'DevOps', id:'devops', level:'soon', at:[13,48],
     about:'Научись проводить изменение от коммита до работающего сервиса и безопасно откатывать неудачный релиз.',
@@ -243,7 +243,7 @@ function program(c) {
     ? c.modules.reduce((total,m)=>total+m.lessons,0)+' уроков'
     : 'Предварительная'
   const rows = c.modules ? c.modules.map(m =>
-    '<li><a class="link" href="#/courses/'+m.id+'">'+m.title+'<small>'+window.linuxPath.format(window.linuxPath.time(window.linuxPath.chapters[m.id-1].ids))+'</small>'+icon('arrow')+'</a></li>'
+    '<li><a class="link" href="#/courses/'+m.id+'">'+m.title+'<small>'+window.linuxPath.format(window.linuxPath.talkTime(window.linuxPath.chapters[m.id-1].ids))+'</small>'+icon('arrow')+'</a></li>'
   ) : c.topics.map(topic=>'<li>'+topic+'</li>')
   return '<div class="program-title"><h3>'+(c.modules?'<a href="#/courses">Все 15 глав →</a>':'Программа обучения')+'</h3><span>'+details+'</span></div>'+
     '<ol class="program">'+rows.join('')+'</ol>'

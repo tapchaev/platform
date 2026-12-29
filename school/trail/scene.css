@@ -350,8 +350,9 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .tr-level{margin-top:18px;color:#e8f3f3}
 @media(max-width:1180px){#root .tr-nav a{padding:0 9px}#root .co-marks{grid-template-columns:11.2em 13.6em;gap:0}#root .tr-ch:not(.here)>button:before{background:linear-gradient(90deg,var(--night) 0,var(--night) 52%,#0b1a2000 86%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 26%,#0b1a2000 74%,#0b1a20 100%)}}
 @media(max-width:760px){
-  #root .tr-tabs{grid-template-columns:repeat(5,1fr)}#root .tr-tabs a{font-size:12px;text-align:center}#root .tr-logo{margin-right:auto}
-  #root .tr-switch{display:grid;grid-template-columns:1fr 1fr}#root .tr-switch a{padding:8px 12px;gap:8px;justify-content:center}
+  /* A phone may enlarge the text twice: then the tabs take a second row and the lines wrap. */
+  #root .tr-tabs{display:flex;flex-wrap:wrap}#root .tr-tabs a{flex:1 1 0;min-width:max-content;font-size:12px;text-align:center}#root .tr-logo{margin-right:auto}
+  #root .tr-switch{display:grid;grid-template-columns:1fr 1fr}#root .tr-switch a{padding:8px 12px;gap:0 8px;justify-content:center;flex-wrap:wrap}#root .tr-title strong{overflow-wrap:anywhere;hyphens:auto}#root .co-marks>*{white-space:normal}
   #root .ed-home .co-line{display:block}#root .co-marks{display:flex;padding:0 0 8px 42px;gap:0 6px;flex-wrap:wrap}#root .co-marks>span{display:none}#root .co-marks [data-pass=false] i{display:none}#root .co-marks>*{min-height:44px;padding:0 8px}
   #root .ed-home .co-tools .co-kind{flex:1 1 100%}#root .ed-home .co-kind select{flex:1;min-width:0}
   #root .ed-home .srv-card{padding:26px 20px}#root .ed-home .srv-act>a{width:100%;box-sizing:border-box;justify-content:center}

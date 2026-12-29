@@ -12,6 +12,8 @@ import {familiar} from './recall-more.mjs'
 import {followUp} from './student-voice.mjs'
 import {editDialogue} from './conversation.mjs'
 import {teachTopic} from './topics/index.mjs'
+import {correct} from './corrections.mjs'
+import {askToType} from './typing.mjs'
 // Editorial overlay for the exported course. Keep the original file and turn indices intact.
 export const accounts = {
   29: { alex:'khalim' },
@@ -116,6 +118,8 @@ export function editCourse(html){
       writeConversation(id,lesson)
     }
     teachTopic(id,lesson)
+    correct(id,lesson)
+    askToType(id,lesson)
     const exercise=changes[id]||familiar[id]
     if(exercise)lesson.output=exercise.output
   }
@@ -132,4 +136,9 @@ export function editCourse(html){
   if(updated.size!==Object.keys(lessonTitles).length)throw Error('Missing lesson title')
   const json=JSON.stringify(data).replaceAll('<','\\u003c')
   return before+'ox='+json+html.slice(end)
+}
+// The lessons as they stand in an edited document.
+export function readLessons(html){
+  const start=html.indexOf('ox={"1":{"brief":')+3
+  return JSON.parse(html.slice(start,html.indexOf(',Wn={login:',start)))
 }

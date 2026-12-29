@@ -91,8 +91,12 @@ function useLessonReader(turns,path,log,change,id){
       input?.scrollIntoView({block:'nearest'})
     })
   }
+  // The main commands are typed by hand; a second look at the same place never asks again.
+  const [typed,setTyped]=P.useState(null)
+  const asks=!whole&&!history.typing&&current.reply&&typed!==path?turns[current.index]:null
+  const entered=()=>/Вывод:/.test(current.reply)?send():setTyped(path)
   const messages=history.typing?current.messages.slice(0,history.cut):next!==undefined?content.messages.slice(0,next):content.messages
-  return {whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
+  return {asks:asks?.type?asks:null,entered,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
 }
 // Inline filenames should look the same before and after sending. Keep raw terminal output literal.
 function readerAnswer(text){

@@ -11,6 +11,8 @@ import {readFileSync} from 'node:fs'
 //   А text            Aslan        С text   the student
 //   $ command         belongs to Aslan's line above
 //   > output          what the student gets back
+//   ? a | b           a step Aslan skips aloud: the learner finds the command, b also fits
+//   ?? text           what he says when the learner is stuck
 export const ids=[45,48,44,38,46,43,42,47,49]
 export const said='\n\nОтвет: '
 
@@ -27,11 +29,18 @@ export function parse(source){
     const fail=why=>{throw Error('Line '+(n+1)+': '+why+': '+line.slice(0,50))}
     const head=line.match(/^(lead|reply|todo|more|moreabout|end) (.+)$/)
     if(head){topic[head[1]]=head[2].replaceAll(' ¶ ','\n\n');continue}
-    if(line.startsWith('$')){
+    if(line.startsWith('?? ')){
+      if(!last()?.gap)fail('a hint without a skipped step')
+      last().gap.hint=line.slice(3)
+    }else if(line.startsWith('? ')){
+      if(output||command||last()?.role!=='teacher')fail('a skipped step needs a line by Aslan')
+      const [wanted,...also]=line.slice(2).split(' | ')
+      Object.assign(last(),{type:[wanted],gap:{also}})
+    }else if(line.startsWith('$')){
       if(output||last()?.role!=='teacher')fail('a command needs a line by Aslan')
       ;(command??=[]).push(line.slice(2))
     }else if(line.startsWith('>')){
-      if(!command)fail('output without a command')
+      if(!command&&!last()?.gap)fail('output without a command')
       ;(output??=[]).push(line.slice(2))
     }else if(!line){
       close()

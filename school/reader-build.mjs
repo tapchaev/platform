@@ -19,7 +19,7 @@ export function addReader(change,file){
   change('!E&&p.jsxs("div",{className:"finalProject",children:[p.jsxs("b",{children:["Самостоятельное задание · ",u]}),p.jsx(studioUI.Brief,{text:OE(d)})]})',
     '!E&&!reader.history.typing&&p.jsx(EndDialogue,{reader,project:u,brief:d,openCode:w,id:o.id,exitFull:J?V:null})')
   change('E&&p.jsx("div",{className:"responses",children:',
-    'reader.guide?p.jsx(ReaderStages,{reader,openCode:w}):null,reader.history.typing?p.jsx(ChatTyping,{}):!reader.whole&&E&&p.jsx("div",{className:"responses"+(E.length>120||E.includes("\\n")?" long-answer":""),children:')
+    'reader.guide?p.jsx(ReaderStages,{reader,openCode:w}):null,reader.history.typing?p.jsx(ChatTyping,{}):reader.asks?p.jsx("div",{className:"responses pilot-command",children:p.jsx(CommandLine,{commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):!reader.whole&&E&&p.jsx("div",{className:"responses"+(E.length>120||E.includes("\\n")?" long-answer":""),children:')
   change('p.jsx("b",{children:viewSettings.label()}),p.jsxs("button",{disabled:h,onClick:()=>{C(!1),i(c+"n")},children:[p.jsx("span",{children:E})',
     'p.jsx("b",{children:reader.step===1?"Нажми, чтобы ответить Аслану":"Твой ответ"}),(E.length>120||E.includes("\\n"))&&p.jsx("div",{className:"response-copy",tabIndex:0,children:readerAnswer(E)},c),p.jsxs("button",{disabled:h,onClick:()=>{C(!1),reader.send()},children:[p.jsx("span",{children:E.length>120||E.includes("\\n")?"Дальше":readerAnswer(E)})')
   change('p.jsx(studioUI.Talk,{text:l.text,lead:l.lead})','p.jsx(c?studioUI.Reply:studioUI.Talk,{text:l.text,lead:l.lead})')
@@ -31,6 +31,9 @@ export function addReader(change,file){
   change('onClick:()=>{i(""),C(!1)}','onClick:()=>{reader.history.stop();schoolPath.restart(o.id);i(""),C(!1);H.current?.focus({preventScroll:true})}')
   change('onClick:()=>C(!1),children:"Отмена"','autoFocus:true,onClick:()=>{C(!1);H.current?.closest(".chat")?.querySelector(".reader-menu summary")?.focus({preventScroll:true})},children:"Отмена"')
   change('j?"К диалогу":"Редактор и консоль"','j?"К разбору":"Самопроверка"')
+  // The first half of a self-check clears the line and opens the second one.
+  change('R("$ "+X+`\n`+V.output),j(X)','V.first?(E(""),R(recallFirst.mark+V.output)):(R("$ "+X+`\n`+V.output),j(X))')
+  change('_(X.xp),window.scrollTo(0,0)','recallFirst.reset(l),_(X.xp),window.scrollTo(0,0)')
   change('children:"Редактор · Bash"','children:["student@daymayr",p.jsx("i",{children:"тренажёр в браузере"},"where")]')
   change('className:"screenToggle","aria-pressed":J','className:"screenToggle","aria-label":J?"Свернуть":"Полный экран","aria-pressed":J')
   change('onClick:()=>w(!j),children:j?', 'onClick:()=>{w(!j);if(!j)reader.focusInput()},children:j?')

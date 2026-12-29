@@ -55,7 +55,7 @@ function createStudio(React,path){
     }
     return h('details',cls('sp-vm sp-pace'),h('summary',null,'Мой темп: '+format(daily)+' в день, '+days+' '+strictUI.plural(days,'день','дня','дней')+' в неделю'),
       box('sp-line',choice('На занятие','daily',[60,90,100,120]),choice('Дней в неделю','days',[5,6,7])),
-      h('p',{'aria-live':'polite'},left?'На незавершённые задания по плану отведено '+format(left)+'. При твоём темпе это около '+Math.ceil(left/weekly)+' нед.':'Уроки, работы на серверах и заявки пройдены.'),
+      h('p',{'aria-live':'polite'},left?'Разборы, работы на сервере и заявки займут ещё '+format(left)+'. При твоём темпе это около '+Math.ceil(left/weekly)+' нед.':'Уроки, работы на серверах и заявки пройдены.'),
       h('p',{className:'sp-pace-pending'},courseLab.groups.map(g=>g.title+' · '+courseLab.total(g.tasks)+' из '+g.tasks.length).join(' / ')+' ',
         partial.length>0&&link(lesson(partial[0])+'?practice=1','Продолжить практику · урок '+number(partial[0])+' →','sp-text')),
       partial.length>0&&small('Уроков, где осталась только работа на сервере, — '+partial.length+'. На каждый пока заложено полное время, включая уже пройденный разбор.'),
@@ -283,7 +283,7 @@ function createStudio(React,path){
       id===21&&box('sp-extra',chip('Самопроверка  /  10–15 мин'),h('p',null,'Восстанови фото одного товара из копии в отдельную папку, открой её и проверь, что оригиналы не изменились.')))
   }
   function LessonHeader({id}){
-    return box('sp sp-rail',h(courseNavigation.Back),small('Глава '+path.chapterOf(id).id+' · Урок '+number(id)+' из 49  ·  '+format(minutes[id])),h(courseLab.Launch,{id}))
+    return box('sp sp-rail',h(courseNavigation.Back),small('Глава '+path.chapterOf(id).id+' · Урок '+number(id)+' из 49  ·  '+format(path.talk[id])),h(courseLab.Launch,{id}))
   }
   // Every lesson ends the same way: one button leads on, the server is a quiet offer below.
   function Next({id,skip,className='tr-go'}){
@@ -311,7 +311,9 @@ function createStudio(React,path){
   }
   function Reward({id,next}){
     const c=path.chapterOf(id)
+    const whole=pilotChoices(id,ox[id].dialogue.length).length
     return box('sp sp-reward',h('p',null,path.saved()?'Результат сохранён в этом браузере.':'Результат доступен до перезагрузки.'),
+      (Wn.choices[id]||'').length<whole&&h('p',{className:'sp-honest'},'Самопроверка сдана, а разбор пройден не до конца. Он останется в уроке, вернуться можно в любой момент.'),
       h(Next,{id}),h(OnServer,{id}),
       related(id),h(shopUI.Result,{id}),h(reviewUI.LessonLink,{id}),
       !next&&h(ChapterEnd,{c}))

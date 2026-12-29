@@ -11,9 +11,9 @@ function createLpicUI(React,path,story,practice,firstLesson){
   function Locked(){
     return h('article',{className:'rv-sheet'},
       h(story.CardArt,{card:{id:'cmd-'+firstLesson}}),
-      div('rv-summary',div('sp-tag','Подготовка к LPIC-1'),
+      div('rv-summary',div('sp-tag','Вопросы по темам LPIC-1'),
         h('h2',null,'Первый вопрос откроется после прохождения урока '+path.number(firstLesson)),
-        h('p',null,'Дальше вопросы будут появляться по мере прохождения курса.'),
+        h('p',null,'Дальше вопросы будут появляться по мере прохождения курса. Это практика по части тем экзаменов 101-500 и 102-500. Чтобы сдать их, нужна отдельная подготовка.'),
         div('rv-actions',resume(true))))
   }
   const exams=['101','102']

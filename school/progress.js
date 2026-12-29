@@ -1,7 +1,9 @@
-function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[]){
+function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes){
   const key='cyborg.linux.path.v1'
   const order=chapters.flatMap(c=>c.ids)
+  // The whole lesson with the work on a server, and its part in the browser.
   const time=ids=>ids.reduce((n,id)=>n+minutes[id],0)
+  const talkTime=ids=>ids.reduce((n,id)=>n+talk[id],0)
   const format=m=>[m>=60?Math.floor(m/60)+' ч':'',m%60?m%60+' мин':''].filter(Boolean).join(' ')
   const chapterOf=id=>chapters.find(c=>c.ids.includes(id))
   const forTicket=ticket=>chapters.find(c=>c.ticket===ticket)
@@ -51,7 +53,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[]){
     if(src.size!==49||order.some(id=>!src.has(id)))throw Error('Linux export differs from plan')
     courses.splice(0,courses.length,...chapters.map(({id,title,ids,ticket})=>({
       id,title,ticket,category:'Linux',difficulty:id<4?0:id<10?1:2,
-      about:format(time(ids)),lessons:ids.map(i=>src.get(i))
+      about:format(talkTime(ids)),lessons:ids.map(i=>src.get(i))
     })))
     profile=user
     progress.checked=[]
@@ -168,6 +170,6 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[]){
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,setPlace,chapters,order,minutes,number,pad,time,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,setPlace,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }

@@ -1,7 +1,8 @@
-function createRecallUI(React,exercises){
+function createRecallUI(React,exercises,first){
   const h=React.createElement
+  const current=id=>first.open(id)?first.tasks[id]:exercises[id]
   function Prompt({id,input,update}){
-    const {task,insert,command}=exercises[id]
+    const {task,insert,command}=current(id),two=!!first.tasks[id]
     const placement=React.useRef(null),here=React.useRef(null)
     // Anywhere on an empty terminal screen the click means «I want to type».
     React.useEffect(()=>{
@@ -31,14 +32,14 @@ function createRecallUI(React,exercises){
       update(value)
     }
     return h('div',{className:'practicePrompt recall-task',ref:here},
-      h('small',null,'Попробуй по памяти'),
+      h('small',null,!two?'Попробуй по памяти':first.open(id)?'Задание 1 из 2 · сделай':'Задание 2 из 2 · проверь'),
       h('div',{id:'recall-task'},viewSettings.address(task)),
       insert&&h('button',{className:'recall-insert',type:'button',onClick:add,
         title:insert},'＋ Вставить '+(insert.startsWith('http')||!insert.includes('/')?'адрес':'путь'),
         !task.includes(insert)&&h('code',null,insert)))
   }
   function Feedback({id,passed,log}){
-    const ex=exercises[id]
+    const ex=current(id),half=!passed&&log?.startsWith(first.mark),open=first.open(id)
     const [stage,set]=React.useState(0)
     const output=React.useRef(null)
     React.useLayoutEffect(()=>{
@@ -47,12 +48,12 @@ function createRecallUI(React,exercises){
       const target=passed?node.nextElementSibling:stage?node.previousElementSibling:node
       target?.scrollIntoView({block:'nearest',inline:'nearest'})
     },[log,passed,stage])
-    React.useEffect(()=>{if(passed)set(0)},[passed])
+    React.useEffect(()=>set(0),[passed,open])
     const panel='recall-help-'+id
     const hint=(level,label)=>h('button',{type:'button','aria-controls':panel,
       'aria-expanded':stage===level,onClick:()=>set(stage===level?0:level)},label)
     const saved=log==='Черновик сохранён в этом браузере.'||log==='Сохранение недоступно. Скачай файл.'
-    const error=log&&!saved&&!passed
+    const error=log&&!saved&&!passed&&!half
     // «output, then Аслан» in one reply. The command itself is already on screen above.
     const [printed,note]=error&&log.includes('Аслан · ')?log.split(/\n?Аслан · /):['',log]
     return h(React.Fragment,null,
@@ -64,7 +65,8 @@ function createRecallUI(React,exercises){
       h('div',{className:'recall-log',ref:output,role:'status','aria-live':'polite'},
         error?h(React.Fragment,null,printed&&h('pre',null,printed),
           h('p',{className:'recall-retry'},h('b',null,'Аслан  '),note)):
-        log&&h('pre',null,log.replace(/^\$ .*\n/,'')),
+        half?log.length>1&&h('pre',null,log.slice(1)):log&&h('pre',null,log.replace(/^\$ .*\n/,'')),
+        half&&h('p',{className:'recall-done'},h('b',null,'✓ Аслан  '),first.tasks[id].success,' Второе задание уже выше.'),
         passed&&h('p',{className:'recall-done'},h('b',null,'✓ Аслан  '),ex.success)))
   }
   return {Prompt,Feedback}

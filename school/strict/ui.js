@@ -1,7 +1,7 @@
 // The course shell: one trail, five sections, one main action per screen.
 // It uses the same route IDs, receipts and study schedule as the course.
 function createStrictUI(React,path,freedom,thoughts){
-  const h=React.createElement,{chapters,order,number,pad,minutes,format,chapterOf}=path
+  const h=React.createElement,{chapters,order,number,pad,format,chapterOf}=path
   const div=(className,...children)=>h('div',{className},...children)
   const a=(href,className,...children)=>h('a',{href,className},...children)
   const paths={
@@ -35,7 +35,7 @@ function createStrictUI(React,path,freedom,thoughts){
   }
   function Header({section='home'}){
     const {name}=viewSettings.values()
-    const {due}=reviewUI.usePlan()
+    const {today:due}=reviewUI.usePlan()
     const here=parent[section]||section,done=path.completedLessons().size
     const links=(mobile)=>sections.map(([id,href,text,glyph])=>h('a',{key:id,href,'aria-current':here===id?'page':undefined},
       mobile&&icon(glyph,21),h('span',null,text),id==='review'&&due.length>0&&h('span',{className:'tr-due'},due.length,h('span',{className:'ed-sr'},' на сегодня'))))
@@ -59,7 +59,7 @@ function createStrictUI(React,path,freedom,thoughts){
 
   /* Учиться. One place, one next step. */
   function Today(){
-    const {due}=reviewUI.usePlan()
+    const {today:due}=reviewUI.usePlan()
     if(!due.length)return null
     return a('#/review','tr-warm',icon('cards',18),'Сначала повтори '+due.length+' '+plural(due.length,'карточку','карточки','карточек'))
   }
@@ -72,7 +72,7 @@ function createStrictUI(React,path,freedom,thoughts){
         const here=id===heroId&&!extra
         return h('li',{key:id,className:here?'here':done(id)?'done':''},here&&h(Walker),
           a('#/lesson/'+id,'',title(id)),
-          h('small',null,here?'Ты здесь':done(id)?('Пройден'):format(minutes[id])))
+          h('small',null,here?'Ты здесь':done(id)?('Пройден'):format(path.talk[id])))
       }),
       c.ticket&&h('li',{key:'ticket',className:path.solved(c.ticket)?'done':''},
         a('#linux-lab/'+c.ticket,'','Заявка Амины'),h('small',null,path.solved(c.ticket)?'Решена':'Сбой чинишь в браузере'))))
@@ -103,7 +103,7 @@ function createStrictUI(React,path,freedom,thoughts){
           h('h1',null,extra?extra.title:title(id)),
           h('p',{className:'tr-goal'},goal),
           div('tr-act',a(extra?extra.href:'#/lesson/'+id,'tr-go',extra?extra.cta:(started?'Продолжить урок ':'Начать урок ')+number(id)),
-            !extra&&h('span',null,format(minutes[id])+', прямо в браузере'+(minutes[id]>=60?'. Можно с привалами, место сохранится':''))),
+            !extra&&h('span',null,format(path.talk[id])+', прямо в браузере'+(path.talk[id]>=60?'. Можно с привалами, место сохранится':''))),
           !!extra?.server&&a('#/courses?kind=left','tr-quiet tr-level','Повторить на своём сервере: '+extra.server+' '+plural(extra.server,'задание','задания','заданий')),
           n===0&&!extra&&!started&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень'),
           n===0&&!extra&&started&&id!==1&&a('#/lesson/1','tr-quiet tr-level','Начать с самого начала, с урока 1')),
@@ -135,6 +135,7 @@ function createStrictUI(React,path,freedom,thoughts){
       div('tr-pick',
         pick(1,'Терминал вижу впервые','Начнём с одной команды, это 18 минут.'),
         pick(order[3],'Знаю cd, ls и mkdir','Соберёшь каталог магазина. Если не получится, рядом урок 3 с объяснениями.'),
+        h('a',{key:'dev',href:'#/courses?kind=dev',onClick:go(order[9])},h('small',null,'Маршрут из '+catalog.devRoute.length+' уроков'),h('b',null,'Пишу код, сервер не настраивал'),h('span',null,'Права, пакеты, Nginx, журналы, SSH, копии. В конце свой сайт на своём сервере. Нужны только cd, ls и mkdir.')),
         pick(order[12],'Есть опыт настройки серверов','Глава «'+chapters[3].title+'»: пакеты, службы и Nginx.')))
   }
 

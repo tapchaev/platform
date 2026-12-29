@@ -19,7 +19,7 @@
 .pilot-read button.pilot-back,.pilot-read a.fl-tip{margin:0;cursor:pointer;flex:none}
 .pilot .pilot-test{display:block;width:auto;height:auto;min-height:0}
 .pilot-test .practicePrompt{font-size:17px;background:var(--ed-panel,#102421);padding:20px;line-height:1.55}
-.pilot-test .practicePrompt small,.pilot-test .consoleTitle{display:none}
+.pilot-test .consoleTitle{display:none}
 .pilot .pilot-test .codeArea{border:1px solid var(--ed-line,#395e54);display:flex;align-items:center;margin:20px;min-height:56px;padding:8px 8px 8px 12px;background:var(--ed-panel,#071210);border-radius:12px;gap:8px;color:var(--a)}
 .pilot-test .codeArea:focus-within{border-color:var(--a)}
 .pilot .pilot-test textarea{position:static;background:none;color:white;height:40px;padding:8px 0;min-width:0;flex:1;border:0;outline:none;resize:none;font:16px/1.5 var(--mono)}
