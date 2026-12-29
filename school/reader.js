@@ -94,9 +94,13 @@ function useLessonReader(turns,path,log,change,id){
   // The main commands are typed by hand; a second look at the same place never asks again.
   const [typed,setTyped]=P.useState(null)
   const asks=!whole&&!history.typing&&current.reply&&typed!==path?turns[current.index]:null
-  const entered=()=>/Вывод:/.test(current.reply)?send():setTyped(path)
+  function entered(){
+    if(/Вывод:/.test(current.reply))return send()
+    setTyped(path)
+    focusReply(()=>log.current?.parentElement)
+  }
   const messages=history.typing?current.messages.slice(0,history.cut):next!==undefined?content.messages.slice(0,next):content.messages
-  return {asks:asks?.type?asks:null,entered,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
+  return {asks:asks?.type?asks:null,entered,done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
 }
 // Inline filenames should look the same before and after sending. Keep raw terminal output literal.
 function readerAnswer(text){
@@ -126,6 +130,16 @@ function ReaderControl({reader,restart}){
         !guide&&h('button',{type:'button',className:'reader-guide',disabled:reader.history.typing,onClick:pick(reader.stages)},'Перейти к этапу'),
         (!whole||guide)&&h('button',{type:'button',className:'reader-toggle',onClick:pick(reader.toggle)},'Прочитать целиком'),
         h('span',{onClick:()=>{menu.current.open=false}},restart))))
+}
+// Until the talk is over, its place is taken by the road of the lesson.
+function ReaderGate({reader,id,start}){
+  const h=P.createElement
+  return h('section',{className:'workbench reader-gate','aria-label':'Дорога урока'},
+    h('h2',null,'Дорога урока'),
+    h('ol',null,...reader.stops.map(([,text],i)=>h('li',{key:i,'data-state':i<reader.place?'done':i===reader.place?'now':'','aria-current':i===reader.place?'step':undefined},text)),
+      h('li',{key:'check','data-state':'check'},h('b',null,'Самопроверка'),
+        h('span',null,(recallFirst.tasks[id]?'Два коротких задания':'Одно короткое задание')+' без подсказок Аслана. Откроется после разбора.'))),
+    h('button',{type:'button',onClick:start},'Знаю тему, начать сейчас'))
 }
 // Every stage is a safe place to stop: the bookmark is already stored.
 function ReaderStop({reader,stage}){

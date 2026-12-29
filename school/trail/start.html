@@ -5,7 +5,7 @@
     <div class="start-term" id="start-term">
       <p>Это терминал: здесь серверу пишут команды. Набери <code>hostname</code> и нажми Enter. Сервер назовёт своё имя.</p>
       <div id="history" role="log"></div>
-      <form id="exercise" autocomplete="off">
+      <form id="exercise" autocomplete="off" onsubmit="event.preventDefault();this.dataset.early=1;this.querySelector('button').textContent='Секунду…'">
         <label for="command">~ $</label>
         <input id="command" aria-label="Команда" placeholder="hostname" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80">
         <button type="submit">Выполнить</button>

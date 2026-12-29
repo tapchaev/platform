@@ -178,7 +178,7 @@ dialog[open][data-side] { animation:enter .38s .35s cubic-bezier(.16,.76,.26,1) 
 dialog:not([data-side]) .panel-top { position:relative; border:none; padding-bottom:0 }
 dialog:not([data-side]) #info { padding-top:0 }
 dialog h2 { font-size:clamp(30px,3.8vw,40px); margin:9px 0 0 }
-dialog:not([data-side]) h2 { font-size:30px; margin:-38px 44px 20px 0; line-height:38px; position:relative; z-index:1 }
+dialog:not([data-side]) h2:first-child { font-size:30px; margin:-38px 44px 20px 0; line-height:38px; position:relative; z-index:1 }
 dialog p { color:#b4c6c4; font-size:16px; margin-top:12px; line-height:1.5 }
 .state { font-size:13px; color:var(--tone) }
 .row { width:100%; border-top:1px solid var(--line); padding: 15px 0; gap:13px; font-size:17px; text-align:left }

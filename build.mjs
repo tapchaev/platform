@@ -52,6 +52,9 @@ function changeBetween(from, to, value) {
 const mailBundle = readFileSync(join(dir,'lab/daymayr-mail.zip')).toString('base64')
 const art = readFileSync(join(dir,'assets/engineering-tree.png')).toString('base64')
 change('name:"Амир",last:1','name:"",last:1')
+// The export meant its own header, but styled every nav on a middle-sized screen.
+change('nav{order:3;width:100%;height:50px;justify-content:center}','.header nav{order:3;width:100%;height:50px;justify-content:center}')
+change('nav{width:100%;order:3;justify-content:center;height:48px}','.header nav{width:100%;order:3;justify-content:center;height:48px}')
 change('c?"Ученик":"Учитель"', 'c?viewSettings.label():"Аслан · учитель"')
 change('children:"Ученик"}),p.jsxs("button"', 'children:viewSettings.label()}),p.jsxs("button"')
 change('if(c===d)return"Давай начнём урок"', 'if(c===d)return o[d].reply||"Начнём!"')
@@ -202,6 +205,7 @@ change('name:"name",required:!0,pattern:".*\\\\S.*",maxLength:32,defaultValue:l'
 change('p.jsx("h2",{className:"sub",children:"История обучения"}),!d&&','p.jsxs("details",{className:"co-notes tr-history",children:[p.jsx("summary",{children:"История обучения"}),!d&&')
 change('p.jsx(ah,{})]},T.id))]})','p.jsx(ah,{})]},T.id))]})]})')
 change('p.jsx(ME,{})','p.jsx(courseNavigation.Keeper,{})')
+change('function ch(){return p.jsxs(p.Fragment,{children:[p.jsx("h1",{children:"Страница не найдена"}),p.jsx(st,{className:"text",to:"/",children:"В кабинет"})]})}','function ch(){return p.jsx(strictUI.Missing,{})}')
 change('path:"/profile",element:p.jsx(YE,{courses:c})','path:"/profile",element:p.jsx(strictUI.Frame,{section:"profile",children:p.jsx(strictUI.Cabinet,{children:p.jsx(YE,{courses:c})})})')
 change('p.jsx(Jn,{path:"/profile",','p.jsx(Jn,{path:"/register",element:p.jsx(strictUI.Frame,{section:"register",children:p.jsx(StudentWelcome,{})})}),p.jsx(Jn,{path:"/profile",')
 change('p.jsx(Jn,{path:"/register",','p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",')

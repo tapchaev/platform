@@ -57,4 +57,6 @@ test('a hint names the actual slip',()=>{
   assert.match(commandHint('lsassets','ls assets'),/пробелы/)
   assert.match(commandHint('ls css','ls assets'),/Начало верное/)
   assert.match(commandHint('pwd','ls assets'),/нужна команда ls/)
+  assert.match(commandHint('nginx -t','sudo nginx -t'),/прав не хватит/)
+  assert.match(commandHint('ls /srv','sudo -u shop ls /srv'),/от другого имени.*sudo -u shop/)
 })

@@ -44,13 +44,13 @@ function sameCommand(typed,wanted){
   return words(typed)===words(wanted)
 }
 function commandHint(typed,wanted){
-  const text=typed.trim(),bare=wanted.replace(/^sudo /,''),cmd=bare.split(' ')[0]
+  const text=typed.trim(),as=wanted.match(/^sudo (?:-u \S+ )?/)?.[0]||'',bare=wanted.slice(as.length),cmd=bare.split(' ')[0]
   if(/^(?:\$|~|[^\s]+@[^\s]+[$#])\s/.test(text))return 'Приглашение терминала вводить не нужно, только саму команду.'
   if(/^[а-яё]/i.test(text))return 'Похоже, включена русская раскладка. Команды пишут латиницей.'
   if(text.toLowerCase()===wanted.toLowerCase())return 'Почти. Linux различает большие и маленькие буквы.'
   if(text.replace(/\s/g,'')===wanted.replace(/\s/g,''))return 'Почти. Проверь пробелы: они отделяют команду от имён.'
-  if(bare!==wanted&&sameCommand(text,bare))return 'Команда верная, но прав не хватит. Начни строку с sudo.'
-  if(text.replace(/^sudo\s+/,'').split(/\s/)[0]===cmd)return 'Начало верное. Сверь остальное с командой Аслана.'
+  if(bare!==wanted&&sameCommand(text,bare))return as==='sudo '?'Команда верная, но прав не хватит. Начни строку с sudo.':'Команда верная, но выполнить её надо от другого имени. Начни строку с '+as.trim()+'.'
+  if(text.replace(/^sudo\s+(?:-u\s+\S+\s+)?/,'').split(/\s/)[0]===cmd)return 'Начало верное. Сверь остальное с командой Аслана.'
   return 'Здесь нужна команда '+cmd+'. Она в последнем сообщении Аслана.'
 }
 function CommandLine({commands,gap,done}){
@@ -67,6 +67,8 @@ function CommandLine({commands,gap,done}){
   }
   return h('form',{className:'pilot-type',onSubmit:enter},
     h('label',{htmlFor:'pilot-type'},gap?'Пропущенный шаг. Какая команда нужна?':commands.length>1?'Введи команду '+(at+1)+' из '+commands.length:'Введи эту команду'),
+    // On a small screen the message itself may be out of sight.
+    told&&h('code',{className:'pilot-wanted'},commands[at]),
     h('div',null,h('span',{'aria-hidden':true},'$'),
       h('input',{id:'pilot-type',ref:field,value:line,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,maxLength:200,
         placeholder:'введи команду и нажми Enter',onChange:e=>{edit(e.target.value);say('')}}),
@@ -155,7 +157,7 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
       })),
     history.typing?h(ChatTyping):reply&&asks?
       h('div',{className:'pilot-composer pilot-command'},h(CommandLine,{key:count,commands:asks,gap,
-        done:()=>{if(/Вывод:/.test(reply))advance();else setTyped(count)}})):reply?
+        done:()=>{if(/Вывод:/.test(reply))advance();else{setTyped(count);focusReply(()=>panel.current)}}})):reply?
       h('div',{className:'pilot-composer'+(output?' with-output':'')},
         output&&h('pre',{className:'pilot-output',tabIndex:0,'aria-label':'Твой вывод перед отправкой'},reply),
         h('button',{className:'pilot-send',type:'button',onClick:advance},

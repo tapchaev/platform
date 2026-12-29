@@ -390,3 +390,39 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .ed-home .tr-inside>.co-line+.sp-case{border-top:1px solid var(--rule-2)}
 #root .ed-home .tr-inside>.co-back{text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--rule-2)}#root .ed-home .tr-inside>.co-back:hover{text-decoration-color:currentColor}
 #root main.wrap:has(.ed-links) .fl-nav:has(.vm-modes){height:auto;max-height:none}
+
+/* Until the talk is over, the right side shows the road of this lesson. */
+#root main.wrap:has(.ed-links) .studyDesk .reader-gate{align-items:flex-start;justify-content:center;gap:0;padding:34px clamp(24px,4vw,64px);box-sizing:border-box;overflow:auto;font-family:var(--ed-font);color:#e8f3f3}
+#root main.wrap:has(.ed-links) .reader-gate h2{margin:0 0 20px;font:700 26px/1.15 var(--sign);color:#fff}
+#root .reader-gate ol{list-style:none;margin:0;padding:0;max-width:34em}
+#root .reader-gate li{position:relative;padding:0 0 20px 34px;font:500 17px/1.45 var(--ed-font);color:#9db7bc}
+#root .reader-gate li:before{content:"";position:absolute;left:3px;top:6px;width:12px;height:12px;box-sizing:border-box;border:2px solid #4d6c73;border-radius:50%;background:var(--term);z-index:1}
+#root .reader-gate li:not(:last-child):after{content:"";position:absolute;left:8px;top:14px;bottom:-8px;width:2px;background:#24424a}
+#root .reader-gate li[data-state=done]{color:#c9dadb}#root .reader-gate li[data-state=done]:before{background:var(--mint);border-color:var(--mint)}#root .reader-gate li[data-state=done]:after{background:var(--mint)}
+#root .reader-gate li[data-state=now]{color:#fff;font-weight:650}#root .reader-gate li[data-state=now]:before{background:var(--jacket);border-color:var(--jacket)}
+#root .reader-gate li[data-state=check]{padding-bottom:0}#root .reader-gate li[data-state=check]:before{border-radius:3px}
+#root .reader-gate li b{display:block;color:#e8f3f3;font-weight:650}#root .reader-gate li span{display:block;margin-top:3px;font-size:16px}
+#root main.wrap:has(.ed-links) .studyDesk .reader-gate>button{margin:18px 0 0 34px;padding:0;min-height:44px;border:0;background:none;color:var(--mint);font:600 16px/1.4 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#root .tr-switch{width:fit-content}
+#root .tr-switch+.tr-chapter{margin-top:0;padding-top:clamp(110px,16vw,190px)}
+#root .pilot-type .pilot-wanted{display:none}
+/* A phone: the command stands over the line, and the line gets the whole width. */
+@media(max-width:760px),(max-height:620px){
+  #root .pilot-type .pilot-wanted{display:block;font:600 16px/1.4 var(--code);color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+}
+@media(max-width:760px){
+  #root .tr-switch{width:100%;box-sizing:border-box}
+  #root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) form.pilot-type{grid-template:"label label" "wanted wanted" "field field" "hint hint" "skip go" / 1fr auto;align-items:center}
+  #root .pilot-type label{grid-area:label}#root .pilot-type .pilot-wanted{grid-area:wanted}#root .pilot-type p{grid-area:hint}#root .pilot-type .pilot-skip{grid-area:skip}
+  #root main.wrap:has(.ed-links) .pilot-type>div{display:contents}
+  #root .pilot-type>div>span{grid-area:field;z-index:1;padding-left:12px;pointer-events:none}
+  #root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type input{grid-area:field;width:100%;height:48px;padding:0 10px 0 32px;border-radius:6px;background:var(--night);font-size:16px}
+  #root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type input:focus{box-shadow:0 0 0 3px var(--jacket)}
+  #root .pilot-type>div button{grid-area:go}
+}
+@media(max-width:850px){
+  #root .studyDesk:has(.reader-gate) .mobileCode{display:none}
+  /* The form is never cut: a short talk above it scrolls instead. */
+  #root main.wrap:has(.ed-links) .studyDesk .chat:has(.pilot-command) .responses{flex:none;max-height:none;overflow:visible}
+  #root main.wrap:has(.ed-links) .studyDesk:not(.expanded):not(:fullscreen) .chat:has(.pilot-command){height:max(360px,calc(100svh - var(--reading-top,255px) - 60px))}
+}

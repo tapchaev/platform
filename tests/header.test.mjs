@@ -36,3 +36,12 @@ test('финал рисуется для каждого из 49 уроков, и
     assert.equal(lines.at(-1),graded[id].command)
   }
 })
+test('на экране урока одно дело: самопроверка ждёт конца разбора или явного выбора',()=>{
+  const page=read('index.html')
+  assert.match(page,/locked=!early&&!T&&!reader\.done&&!schoolPath\.completedLessons\(\)\.has\(o\.id\)/)
+  assert.match(page,/locked\?p\.jsx\(ReaderGate/)
+  // Прежнее правило для любого nav двигало переключатели на средних экранах.
+  assert.doesNotMatch(page,/\}nav\{(?:order:3|width:100%;order:3)/)
+  // На медленной связи форма не перезагружает страницу.
+  assert.match(read('school/trail/start.html'),/id="exercise"[^>]*onsubmit="event\.preventDefault\(\)/)
+})

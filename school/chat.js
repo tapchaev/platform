@@ -1,3 +1,10 @@
+// The field with the typed command is gone. The next Enter must press the reply.
+function focusReply(panel){
+  requestAnimationFrame(()=>{
+    if(document.activeElement===document.body)
+      panel()?.querySelector('.responses button,.pilot-send,.pilot-next,.reader-try')?.focus({preventScroll:true})
+  })
+}
 // Keep the conversation in the DOM. Only an incoming answer waits for delivery.
 // The course owns the actual dialogue, chapter progress and bookmarks.
 function useChatHistory(log, revision, whole=false) {
@@ -10,7 +17,7 @@ function useChatHistory(log, revision, whole=false) {
   P.useEffect(()=>()=>clearTimeout(timer.current),[])
   function send(cut){
     if(ticket.current)return false
-    keyboard.current=document.activeElement?.matches('button:focus-visible')
+    keyboard.current=document.activeElement?.matches('button:focus-visible,#pilot-type')
     const token={cut,typing:true}
     ticket.current=token
     setDelivery(token)

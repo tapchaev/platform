@@ -443,6 +443,12 @@ function route() {
   scrollToSection(location.hash)
 }
 route()
+// On a slow line the field is on screen before this script. Its answer waits here.
+if ($('#exercise').dataset.early) {
+  delete $('#exercise').dataset.early
+  $('#exercise button').textContent = 'Выполнить'
+  if (!$('#start-term').hidden) $('#exercise').requestSubmit()
+}
 window.addEventListener('hashchange',route)
 // The path merges another tab's progress first; the page must not lose focus.
 window.addEventListener('storage',e=>{

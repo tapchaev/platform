@@ -32,7 +32,7 @@ export function parse(source){
     if(head){topic[head[1]]=head[2].replaceAll(' ¶ ','\n\n');continue}
     if(line.startsWith('?? ')){
       if(!last()?.gap)fail('a hint without a skipped step')
-      last().gap.hint=line.slice(3)
+      last().gap.hint=line.slice(3).replaceAll('`','')
     }else if(line.startsWith('? ')){
       if(output||command||last()?.role!=='teacher')fail('a skipped step needs a line by Aslan')
       const [wanted,...also]=line.slice(2).split(' | ')

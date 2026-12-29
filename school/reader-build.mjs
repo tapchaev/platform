@@ -12,14 +12,17 @@ export function addReader(change,file,changeBetween){
   change('function zE({lesson:o','const readerStages='+JSON.stringify(stages)+';\n'+file('school/chat.js')+'\n'+file('school/reader.js')+'\nfunction zE({lesson:o')
   change('const{messages:k,reply:E}=Cv(l,c),H=P.useRef(null),','const H=P.useRef(null),')
   change('P.useLayoutEffect(()=>{const B=H.current,re=B.querySelector(".turn.learner:last-of-type")??B.lastElementChild;B.scrollTop=c?Math.min(B.scrollHeight-B.clientHeight,Math.max(0,re.offsetTop-90)):0},[c,j]);',
-    'const reader=useLessonReader(l,c,H,i,o.id),{messages:k,reply:E}=reader;')
+    'const reader=useLessonReader(l,c,H,i,o.id),{messages:k,reply:E}=reader;'+
+    // The self-check waits for the end of the talk: two command lines at once left a newcomer guessing where to type.
+    'const[early,knows]=P.useState(!1),locked=!early&&!T&&!reader.done&&!schoolPath.completedLessons().has(o.id),openCheck=B=>{w(B),knows(!0)};')
+  change('p.jsxs("section",{className:"workbench recall",','locked?p.jsx(ReaderGate,{reader,id:o.id,start:()=>{openCheck(!0),reader.focusInput()}}):p.jsxs("section",{className:"workbench recall",')
   change('p.jsx("b",{children:"Диалог с учителем"})','p.jsx(ReaderControl,{reader})')
   change('disabled:h||!c,onClick:()=>C(!R)','title:"Начать разбор заново",className:"reader-first","aria-expanded":!!R,"aria-label":"Сначала, начать разбор заново",disabled:reader.whole||reader.history.typing||h||!c,onClick:()=>C(!R)')
   change('R&&p.jsxs("div",{className:"restart"','R&&!reader.whole&&p.jsxs("div",{className:"restart"')
   change('!E&&p.jsxs("div",{className:"finalProject",children:[p.jsxs("b",{children:["Самостоятельное задание · ",u]}),p.jsx(studioUI.Brief,{text:OE(d)})]})',
-    '!E&&!reader.history.typing&&p.jsx(EndDialogue,{reader,project:u,brief:d,openCode:w,id:o.id,exitFull:J?V:null})')
+    '!E&&!reader.history.typing&&p.jsx(EndDialogue,{reader,project:u,brief:d,openCode:openCheck,id:o.id,exitFull:J?V:null})')
   change('E&&p.jsx("div",{className:"responses",children:',
-    'reader.guide?p.jsx(ReaderStages,{reader,openCode:w}):null,reader.history.typing?p.jsx(ChatTyping,{}):reader.asks?p.jsx("div",{className:"responses pilot-command",children:p.jsx(CommandLine,{commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):!reader.whole&&E&&p.jsx("div",{className:"responses"+(E.length>120||E.includes("\\n")?" long-answer":""),children:')
+    'reader.guide?p.jsx(ReaderStages,{reader,openCode:openCheck}):null,reader.history.typing?p.jsx(ChatTyping,{}):reader.asks?p.jsx("div",{className:"responses pilot-command",children:p.jsx(CommandLine,{commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):!reader.whole&&E&&p.jsx("div",{className:"responses"+(E.length>120||E.includes("\\n")?" long-answer":""),children:')
   change('p.jsx("b",{children:viewSettings.label()}),p.jsxs("button",{disabled:h,onClick:()=>{C(!1),i(c+"n")},children:[p.jsx("span",{children:E})',
     'p.jsx("b",{children:reader.step===1?"Нажми, чтобы ответить Аслану":"Твой ответ"}),(E.length>120||E.includes("\\n"))&&p.jsx("div",{className:"response-copy",tabIndex:0,children:readerAnswer(E)},c),p.jsxs("button",{disabled:h,onClick:()=>{C(!1),reader.send()},children:[p.jsx("span",{children:E.length>120||E.includes("\\n")?"Дальше":readerAnswer(E)})')
   change('p.jsx(studioUI.Talk,{text:l.text,lead:l.lead})','p.jsx(c?studioUI.Reply:studioUI.Talk,{text:l.text,lead:l.lead})')
@@ -36,9 +39,9 @@ export function addReader(change,file,changeBetween){
   change('_(X.xp),window.scrollTo(0,0)','recallFirst.reset(l),_(X.xp),window.scrollTo(0,0)')
   change('children:"Редактор · Bash"','children:["student@daymayr",p.jsx("i",{children:"тренажёр в браузере"},"where")]')
   change('className:"screenToggle","aria-pressed":J','className:"screenToggle","aria-label":J?"Свернуть":"Полный экран","aria-pressed":J')
-  change('onClick:()=>w(!j),children:j?', 'onClick:()=>{w(!j);if(!j)reader.focusInput()},children:j?')
+  change('onClick:()=>w(!j),children:j?', 'onClick:()=>{openCheck(!j);if(!j)reader.focusInput()},children:j?')
   change('U?p.jsx(j0,{}):p.jsx(yv,{})," Запустить"','U?p.jsx(j0,{}):p.jsx(yv,{})," Проверить"')
-  change('children:"Завершить урок ✓"','children:"Завершить разбор ✓"')
+  change('children:"Завершить урок ✓"','children:"Закончить урок ✓"')
   // The exported reward (gift, points and the wolf) gives way to the common ending.
   changeBetween('return w!==void 0?p.jsxs(p.Fragment,{children:[J,','p.jsx(mi,{courses:o})]})]})',
     'return w!==void 0?p.jsxs(p.Fragment,{children:[J,p.jsx(strictUI.Finish,{id:l,repeated:!w,again:()=>{schoolPath.restart(l),D(""),j(""),R(""),_(void 0),window.scrollTo(0,0)}})]})')

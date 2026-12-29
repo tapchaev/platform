@@ -124,6 +124,12 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark}){
         h('a',{key:id,href,'aria-current':at===id?'page':undefined},h('b',null,name),h('span',null,count))))
   }
 
+  /* An old link or a typo in the address. */
+  function Missing(){
+    return h(Frame,{section:'missing'},div('co-heading',h('h1',null,'Такой страницы нет')),
+      h('p',{className:'tr-lead'},'Ссылка устарела, или в адресе опечатка. С твоим прогрессом всё в порядке.'),
+      div('tr-act',a('#/','tr-go','Учиться дальше'),a('#/courses','tr-calm','Весь курс')))
+  }
   /* Откуда начать, если опыт уже есть. */
   function Level(){
     const go=id=>e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;path.setPlace(id)}
@@ -181,5 +187,5 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark}){
     return h(React.Fragment,null,id===c.ids[0]&&h(netUI.Before,{chapter:c.id}),h(studioUI.More,{key:id,id}),h('nav',{className:'ed-links','aria-label':'Материалы урока'},
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы'),a(courseNavigation.review(),'ed-review',icon('cards'),'Карточки')))
   }
-  return {Home,Level,Cabinet,Courses,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
+  return {Home,Level,Missing,Cabinet,Courses,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
 }
