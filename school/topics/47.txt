@@ -52,11 +52,11 @@ $ ~/monitor/check.sh
 С Диск проверяем. А что ещё смотрят по утрам?
 
 == Службы по списку
-А Теперь службы. Нам важны `ssh` и `cron`. Можно написать проверку дважды, а можно один раз и пройтись по списку.
+А Теперь службы. Нам важны `cron`, он запускает всё по расписанию, и `ssh.socket`, он открывает дверь для SSH. Можно написать проверку дважды, а можно один раз и пройтись по списку.
 С Циклом?
 А Да. `for` берёт из списка по одному имени и повторяет для каждого то, что между `do` и `done`.
 $ cat >> ~/monitor/check.sh <<'EOF'
-$ for name in ssh cron; do
+$ for name in ssh.socket cron; do
 $   if systemctl is-active --quiet "$name"; then
 $     echo "[OK] Служба $name работает"
 $   else
@@ -66,7 +66,7 @@ $ done
 $ EOF
 $ ~/monitor/check.sh
 > [OK] Диск занят на 70%
-> [OK] Служба ssh работает
+> [OK] Служба ssh.socket работает
 > [OK] Служба cron работает
 С А где здесь сравнение? После `if` просто команда.
 А `if` умеет смотреть, чем закончилась команда. Каждая программа, уходя, оставляет число: 0 — всё хорошо, любое другое — нет. Это называется код возврата.
@@ -88,14 +88,14 @@ $   warnings=$((warnings + 1))
 $ }
 $ used=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
 $ if [ "$used" -ge "$LIMIT" ]; then warn "Диск занят на $used%"; else echo "[OK] Диск $used%"; fi
-$ for name in ssh cron; do
+$ for name in ssh.socket cron; do
 $   if systemctl is-active --quiet "$name"; then echo "[OK] $name"; else warn "$name не работает"; fi
 $ done
 $ [ "$warnings" -eq 0 ]
 $ EOF
 $ ~/monitor/check.sh 1; echo "Код: $?"
 > [ВНИМАНИЕ] Диск занят на 70%
-> [OK] ssh
+> [OK] ssh.socket
 > [OK] cron
 > Код: 1
 С `warn` — своя команда?

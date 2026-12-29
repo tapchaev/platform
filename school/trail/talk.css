@@ -164,6 +164,8 @@
 #root .pilot-type .pilot-skip{justify-self:start;min-height:40px;padding:0;border:0;background:none;color:var(--soft);font:500 15px/1.3 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #root main.wrap:has(.ed-links) .pilot .pilot-command:before{bottom:auto;top:52px}
 /* A pasted output waits in the reply as terminal text, not as a bubble. */
+/* The sheet under it is dark in both themes: the words on it are light. */
+#root main.wrap:has(.ed-links) .studyDesk .responses .response-copy{background:var(--night);color:var(--moon)}
 #root main.wrap:has(.ed-links) .studyDesk .responses .response-copy :is(.rich,.reply-out){background:none;margin:0;padding:0;border:0;border-radius:0;color:var(--moon);box-shadow:none}
 #root main.wrap:has(.ed-links) .studyDesk .responses .response-copy .rich>div{margin-top:8px;color:#fff;font:600 16px/1.5 var(--ed-font)}
 #root .sp-more-talk .turn .talk,#root .sp-more-talk .turn .talk>b{width:auto;text-align:left}
@@ -183,3 +185,9 @@
 #root .nt-before p{margin:0 0 6px;max-width:74ch;font:500 16px/1.5 var(--ed-font);color:var(--ink)}
 #root .nt-before a{display:inline-flex;align-items:center;min-height:40px;font:650 16px/1.35 var(--ed-font);color:var(--trail);text-decoration:underline;text-underline-offset:4px}
 #root .ssh-route b small{display:block;margin:2px 0 6px;font:500 14px/1.35 var(--ed-font);color:var(--mist)}
+/* The bars of the first lessons are dark in both themes, so are their colours. */
+#root main.wrap:has(.ed-links) .fl.pilot .pilot-read>:is(.fl-bar,.fl-foot){--ed-ink:#e8f3f3;--ed-muted:#9db7bc;--ed-accent:#86ecc4;--ed-focus:#1c343d;--quiet:#9db7bc;--a:#86ecc4;--ed-line:#2c444c;background:var(--night-2);color:#e8f3f3}
+#root main.wrap:has(.ed-links) .fl.pilot .pilot-read .pilot-chat-tools button:not(.unread){color:#d5e4e5;border-color:#2c444c;background:none}
+#root main.wrap:has(.ed-links) .fl.pilot .pilot-read .pilot-chat-tools button:not(.unread):hover{color:#fff;background:#1c343d}
+#root main.wrap:has(.ed-links) .fl.pilot .pilot-read .fl-foot :is(.pilot-back,a.fl-tip){color:#86ecc4}
+#root main.wrap:has(.ed-links) .pilot-thread .reply-out{min-height:0;height:auto}

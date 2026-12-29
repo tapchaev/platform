@@ -37,6 +37,20 @@ function createCourseNavigation(React,path,titles){
     // replaceState does not issue hashchange. Keep the profile return URL up to date.
     window.dispatchEvent(new Event('linux-query'))
   }
+  // The second half of a double click lands on whatever has just appeared in the
+  // same place: a new question, a link away from the result. Nobody meant that.
+  let last={}
+  function settle(event){
+    if(!event.detail)return
+    const el=event.target.closest?.('a,button'),before=last
+    last={el,text:el?.textContent,x:event.clientX,y:event.clientY,time:event.timeStamp}
+    if(!el||!before.el||event.timeStamp-before.time>450||Math.hypot(event.clientX-before.x,event.clientY-before.y)>12)return
+    if(before.el===el&&before.text===el.textContent)return
+    // A third press in the same burst is still measured from the first one.
+    last=before
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
   function capture(event){
     if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return
     const a=event.target.closest?.('a[href^="#"]')
@@ -67,8 +81,12 @@ function createCourseNavigation(React,path,titles){
     const {pathname,search}=yn()
     const previous=React.useRef('')
     React.useEffect(()=>{
+      document.addEventListener('click',settle,true)
       document.addEventListener('click',capture,true)
-      return ()=>document.removeEventListener('click',capture,true)
+      return ()=>{
+        document.removeEventListener('click',settle,true)
+        document.removeEventListener('click',capture,true)
+      }
     },[])
     React.useLayoutEffect(()=>{
       if(!location.hash.startsWith('#/'))return

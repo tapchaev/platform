@@ -15,9 +15,9 @@ umask 022
 
 FROM='https://cyberobarg.ru/lab/0.3.0'
 MAC_FILE='DAYMAYR-Lab-mac-arm64.zip'
-MAC_SHA='5bc4ba174f50242275c338cfe352468ebd55357aec9d9ebf2a627e1f4e63dae8'
+MAC_SHA='e6fc1d013d391d099fe69c0a626efca51af065724bd27ae00ea7ab19c5afdf4c'
 LINUX_FILE='DAYMAYR-Lab-linux-x64.tar.gz'
-LINUX_SHA='ad58e973fb7f0a6eeea9a5eb06f69e5b2549d0eab9b045afc8e038a424eb0108'
+LINUX_SHA='cc578313c7636635beadb18e4bf01f70abb2b2bd811218b978c84c458a292fb1'
 APP_NAME='DAYMAYR Lab.app'
 APP_ID='app.daymayr.lab'
 

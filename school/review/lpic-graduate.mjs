@@ -164,7 +164,7 @@ export const graduateQuestions=[
   {id:'102.4',topic:"Оболочки и скрипты",art:43,graduateOnly:true,
    question:"Какой пользовательский файл по умолчанию читает интерактивный Bash, запущенный без входа в систему?",
    options:["/etc/profile","~/.bash_profile","~/.bashrc","~/.bash_logout"],answer:"~/.bashrc",
-   why:"Для интерактивной оболочки без входа Bash читает "},
+   why:"Для интерактивной оболочки без входа Bash читает ~/.bashrc."},
   {id:'102.5',topic:"Оболочки и скрипты",art:5,graduateOnly:true,
    question:"Как добавить владельцу право запускать deploy.sh, не меняя права группы и остальных?",
    options:["chmod u+x deploy.sh","chmod g+x deploy.sh","chmod a+x deploy.sh","chmod u-x deploy.sh"],answer:"chmod u+x deploy.sh",

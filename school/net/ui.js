@@ -154,7 +154,7 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads},{run,b
           step.ask&&h('p',{className:'nt-ask'},rich(step.ask)),
           step.pick&&h('div',{className:'nt-pick',role:'group','aria-label':'Варианты ответа'},step.pick.map((text,i)=>h('button',{key:i,type:'button',disabled:s.won,
             'data-right':s.won&&i===step.right,'data-wrong':wrong===i,onClick:()=>{if(i===step.right){miss(null);set({...s,won:true})}else miss(i)}},text))),
-          wrong!=null&&!s.won&&h('p',{className:'nt-miss',role:'status'},step.no),
+          wrong!=null&&!s.won&&h('p',{className:'nt-miss',role:'status'},rich(step.no)),
           s.won&&h('div',{className:'nt-after',role:'status'},h('p',null,rich(step.after))),
           s.won&&h('button',{type:'button',className:'tr-go',ref:go,onClick:forward},s.step+1===total?'Завершить урок':'Дальше'),
           !kept&&h('p',{className:'nt-miss',role:'alert'},'Браузер не сохранил шаг. После перезагрузки урок начнётся раньше.')),

@@ -77,9 +77,9 @@ function createStudio(React,path){
     const c=mode==='chapter'?chapters[Number(params.id)-1]:active
     // After the last lesson: what can be done in the browser comes first, the server stays a choice.
     const extra=mode==='home'&&!next&&{...pending?
-      {title:tasks[pending-1],note:'Все уроки позади, а у Амины осталась заявка. Выясни, что случилось, и проверь, помогло ли исправление.',href:ticket(pending),cta:'Открыть заявку'}:
+      {title:'Ты на вершине',note:'Все 49 уроков позади, теперь путь выбираешь ты. А у Амины осталась заявка: «'+tasks[pending-1]+'». Разберёшься?',href:ticket(pending),cta:'Открыть заявку'}:
       netUI.count()<netUI.total?
-      {title:'Теперь сети',note:'Linux позади. Во втором курсе собираешь сеть из проводов, свитча и роутера и видишь, как компьютеры находят друг друга.',href:'#/net',cta:'Открыть курс по сетям'}:
+      {title:'Ты на вершине',note:'Курс Linux позади, теперь путь выбираешь ты. Рядом второй курс: собираешь сеть из проводов, свитча и роутера и видишь, как компьютеры находят друг друга.',href:'#/net',cta:'Открыть курс по сетям'}:
       {title:'Магазин работает',note:'Все уроки и заявки Амины позади. Загляни на витрину DAYMAYR.',href:'#/shop',cta:'Открыть магазин'},
       tag:'Курс Linux пройден: '+n+' из '+order.length,server:remaining.length}
 

@@ -63,3 +63,13 @@ test('закладка в середине прежнего разбора сб�
   const saved=JSON.parse(store.get(key));saved.choices[48]='nnn';store.set(key,JSON.stringify(saved))
   assert.equal(start().choices[48],'nnn')
 })
+test('в разборах нет результата без шага, который его даёт',()=>{
+  const text=id=>topics[id].dialogue.map(t=>t.text).join('\n'),before=(id,a,b)=>assert.ok(text(id).search(a)>=0&&text(id).search(a)<text(id).search(b),id+' '+a)
+  before(48,/apt install -y fail2ban/,/fail2ban-client status/)
+  before(48,/ssh -i ~\/\.ssh\/daymayr_lab -p 2222/,/PasswordAuthentication no/)
+  before(44,/crontab -e/,/crontab -l/)
+  before(46,/tee -a \/etc\/fstab/,/findmnt --verify/)
+  before(49,/php8\.1-fpm\.sock failed/,/sed -i 's\/php8\.1-fpm/)
+  assert.doesNotMatch(text(38),/ -y /)
+  assert.equal(text(38).match(/grep '<title>'/g).length,2)
+})

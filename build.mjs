@@ -86,10 +86,19 @@ ${practiceResponse.toString()}
 ${matchesPractice.toString()}
 const recallUI=createRecallUI(P,recallTasks)
 const draftKey=id=>'cyborg.recall.v1.'+id
+// A browser may forbid site data. Then the very name localStorage throws, so
+// nothing touches it while the course starts. Reads are empty, writes still fail.
+const siteStore={
+  read(key){try{return localStorage.getItem(key)}catch{return null}},
+  getItem:key=>siteStore.read(key),
+  setItem:(key,value)=>localStorage.setItem(key,value),
+  key:i=>localStorage.key(i),
+  get length(){try{return localStorage.length}catch{return 0}}
+}
 // Migrate old arguments in the editor, leaving storage untouched until Save.
 function readPracticeDraft(id){
   // 18 lessons kept drafts under an older name.
-  const value=localStorage.getItem(draftKey(id))??(${JSON.stringify(Object.keys(familiar))}.includes(String(id))?localStorage.getItem('borz-code-'+id):null)??''
+  const value=siteStore.read(draftKey(id))??(${JSON.stringify(Object.keys(familiar))}.includes(String(id))?siteStore.read('borz-code-'+id):null)??''
   if(+id===30)return value.replace(/^(\\s*(?:nslookup|host|dig\\s+\\+short)\\s+)mail\\.focus-event\\.pro(\\s*)$/i,'$1mail.daymayr.test$2')
   if(+id===43)return value.replaceAll('/srv/satiysar','/srv/daymayr')
   if(+id===49)return value.replaceAll('satiysar.local','daymayr.test')
@@ -120,7 +129,7 @@ const labInventory=${JSON.stringify({
 const labCards=${JSON.stringify(createLabCards(vmLessons)).replaceAll('<','\\u003c')}
 const reviewBook=(${createReviewBook.toString()})(reviewCards,reviewStore,labCards)
 const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(vmLessons.map(practiceTask)).replaceAll('<','\\u003c')},reviewBook)
-const progressFile=(${createBackup.toString()})(localStorage,schoolPath.order)
+const progressFile=(${createBackup.toString()})(siteStore,schoolPath.order)
 const carry=(${createCarry.toString()})(window,progressFile,viewSettings.normalize)
 ${file('school/carry-ui.js')}
 const carryUI=createCarryUI(P,carry,(...forms)=>strictUI.plural(...forms))
@@ -136,7 +145,7 @@ ${file('school/strict/navigation.js')}
 ${file('school/strict/catalog.js')}
 ${file('school/strict/ui.js')}
 ${netModule(file)}
-const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,localStorage))
+const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,siteStore))
 const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)

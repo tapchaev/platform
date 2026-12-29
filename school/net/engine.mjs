@@ -110,7 +110,7 @@ function advice(beats,line,raw){
   }
   if(beats.some(b=>same(b,normalize(raw.toLowerCase()))))return 'Почти. Linux различает большие и маленькие буквы, проверь их.'
   if(!best)return 'Эта команда здесь не поможет. Прочитай задание ещё раз.'
-  if(missing)return 'Начало верное, но команда не закончена.'
+  if(missing||!word)return 'Начало верное, но команда не закончена.'
   return 'Начало верное. Проверь место, где стоит «'+word+'».'
 }
 export function run(lesson,state,raw){

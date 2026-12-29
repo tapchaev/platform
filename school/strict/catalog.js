@@ -39,8 +39,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
     React.useEffect(()=>filter(courseNavigation.params().get('q')||''),[locationQuery,mode])
     const field=React.useRef(null)
     function set(value){filter(value);courseNavigation.save('q',value)}
-    const suggested=mode==='chapter'?c.ids.find(id=>!done(id)):heroId
-    const row=(item,hit=false)=>h(Row,{key:'lesson-'+item.id,item,choices,done,current:item.id===suggested&&!done(item.id),hit})
+    const row=(item,hit=false)=>h(Row,{key:'lesson-'+item.id,item,choices,done,current:item.id===heroId&&!done(item.id),hit})
     const group=item=>h(Group,{key:'chapter-'+item.id,item,done,active})
     if(mode==='chapter'){
       const next=chapters[c.id],full=c.ids.every(done)

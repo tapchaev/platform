@@ -70,11 +70,11 @@ function createChapter(React,useAction,profile){
     if(['hostname','uname -n','cat /etc/hostname'].includes(command)){out='photo-server';result='host'}
     else if(['whoami','id -un'].includes(command)){out='student';result='user'}
     else if(['pwd','pwd -L','pwd -P'].includes(command)){out=cwd;result='path'}
-    else if(id===2 && ['ls','ls .','ls -l','ls -a','ls ~/','ls ~'].includes(command)){
+    else if(id===2 && ['ls','ls .','ls -l','ls -a','ls -la','ls -al','ls ~/','ls ~'].includes(command)){
       const here=command.includes('~')?home:cwd
       const names=dirs.filter(d=>d.slice(0,d.lastIndexOf('/'))===here).map(d=>d.split('/').pop()).sort()
-      if(command==='ls -a') names.unshift('.','..')
-      out=command==='ls -l'?names.map(n=>'drwxr-xr-x  student  '+n).join('\n'):names.join('   ')
+      if(/^ls -(?:a|la|al)$/.test(command)) names.unshift('.','..')
+      out=/^ls -.*l/.test(command)?names.map(n=>'drwxr-xr-x  student  '+n).join('\n'):names.join('   ')
       result='list'
     }
     else if(id===2 && ['cd','mkdir'].includes(cmd)){
@@ -83,6 +83,7 @@ function createChapter(React,useAction,profile){
       const dest=resolvePath(cwd,args[0])
       if(cmd==='cd'){
         if(!dirs.includes(dest)&&dirs.some(d=>d.toLowerCase()===dest.toLowerCase()))return fail('Почти! В именах папок большие и маленькие буквы тоже разные. Сверь имя со списком в ls.')
+        if((home+'/').startsWith(dest==='/'?dest:dest+'/')&&dest!==home)return fail('Такая папка есть, но она выше, а нам в другую сторону. '+goal+'.')
         if(!dirs.includes(dest))return fail('Не вижу такой папки. Сверь имя со списком в ls. Может, мы её ещё не создали?')
         const target=[null,sites,null,project,project+'/images'][step]
         if(dest!==target)return fail('Сейчас ты в '+cwd+'. '+goal+'.')

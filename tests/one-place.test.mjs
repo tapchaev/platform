@@ -49,3 +49,32 @@ test('ошибка в команде объясняется по буквам',(
   assert.equal(slip('cd sites',2),'')
   assert.equal(slip('whoami',1),'')
 })
+test('вторая половина двойного щелчка не нажимает то, что появилось на том же месте',()=>{
+  const source=read('school/strict/navigation.js'),from=source.indexOf('let last={}'),to=source.indexOf('function capture')
+  const settle=new Function(source.slice(from,to)+'\nreturn settle')()
+  const button=text=>({textContent:text,closest(){return this}})
+  const click=(target,timeStamp,more)=>{
+    let stopped=false
+    settle({detail:1,clientX:50,clientY:50,target,timeStamp,preventDefault(){stopped=true},stopImmediatePropagation(){},...more})
+    return stopped
+  }
+  const done=button('Завершить разбор'),next=button('Дальше')
+  assert.equal(click(done,1000),false)
+  assert.equal(click(next,1120),true)
+  assert.equal(click(next,1180),true)
+  assert.equal(click(next,2000),false)
+  assert.equal(click(done,2100,{clientX:300}),false)
+  // The same button may be pressed as fast as one likes, the keyboard is never held back.
+  assert.equal(click(done,2200,{clientX:300}),false)
+  assert.equal(click(next,2250,{detail:0}),false)
+})
+test('запрещённое хранилище не мешает открыть курс',()=>{
+  const source=read('build.mjs'),from=source.indexOf('const siteStore={'),to=source.indexOf('\n}\n',from)+2
+  const store=new Function('window','with(window){'+source.slice(from,to).replace('const siteStore','var siteStore')+';return siteStore}')
+  const denied=store(Object.defineProperty({},'localStorage',{get(){throw Error('denied')}}))
+  assert.equal(denied.getItem('a'),null)
+  assert.equal(denied.length,0)
+  assert.throws(()=>denied.setItem('a','1'))
+  // Everything that reads while the course starts goes through the guarded store.
+  assert.doesNotMatch(source,/\)\(localStorage|,localStorage\)|=localStorage\.getItem\(draftKey/)
+})
