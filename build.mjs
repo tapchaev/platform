@@ -20,6 +20,7 @@ import {storyAssets} from './school/story/art.mjs'
 import {createLabCards} from './school/review/lab-cards.mjs'
 import {cards} from './school/review/cards.mjs'
 import {createReviewBook} from './school/review/book.mjs'
+import {topics,createTopicMap} from './school/cabinet/topics.mjs'
 import {fullLpicBank,createLpicPractice} from './school/review/lpic.mjs'
 import {lessons as vmLessons} from './lab/pilot/lessons.mjs'
 import {freedom} from './school/trail/freedom.mjs'
@@ -135,6 +136,7 @@ ${file('school/virtualbox/ui.js')}
 ${file('school/story/ui.js')}
 const boutiqueStory=createBoutiqueStory(P,schoolPath,${JSON.stringify(storyArt).replaceAll('<','\\u003c')})
 ${file('school/review/quiz.js')}
+${file('school/review/interview.js')}
 ${file('school/review/lpic-ui.js')}
 ${file('school/review/ui.js')}
 const reviewCards=${JSON.stringify([...cards,...netCards,...appCards]).replaceAll('<','\\u003c')}
@@ -163,7 +165,8 @@ const accountUI=createAccountUI(P,account,${JSON.stringify(owner)},carryUI.amoun
 schoolPath.usePractice(courseLab.passedAt)
 const lpicBank=${JSON.stringify(fullLpicBank).replaceAll('<','\\u003c')}
 const lpicPractice=(${createLpicPractice.toString()})(lpicBank,reviewStore)
-const reviewUI=createReviewUI(P,schoolPath,schoolPath.results,reviewCards,reviewBook,lpicPractice,lpicBank[0].lesson)
+const topicMap=(${createTopicMap.toString()})(${JSON.stringify(topics)},schoolPath.chapters)
+const reviewUI=createReviewUI(P,schoolPath,schoolPath.results,topicMap,reviewBook,lpicPractice,lpicBank[0].lesson)
 ${file('school/shop/ui.js')}
 const shopModel=(${createShopModel.toString()})(schoolPath.chapters)
 const shopUI=createShopUI(P,schoolPath,schoolPath.results,shopModel)
@@ -171,6 +174,7 @@ ${ascent.code}
 ${file('school/strict/navigation.js')}
 ${file('school/strict/catalog.js')}
 ${file('school/strict/finish.js')}
+${file('school/cabinet/ui.js')}
 ${file('school/strict/ui.js')}
 ${netModule(file)}
 const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads,place},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,siteStore),
@@ -243,8 +247,11 @@ const levels=html.match(/p\.jsxs\("section",\{className:"panel pad evolution",.*
 if(!levels)throw Error('Missing profile levels')
 change(levels,'')
 change('children:[p.jsx("h2",{children:"Настройки"}),v.isError','children:[p.jsx("h3",{children:"Имя и подсказки"}),v.isError')
-change('p.jsx(NE,{})','p.jsx(LocalProfile,{}),p.jsx(reviewUI.GraduateEntry,{})')
-change('p.jsx("h1",{children:"Профиль"}),p.jsx(jE,{})','p.jsx("h2",{children:"Настройки"})')
+change('p.jsx(NE,{})','p.jsx(LocalProfile,{})')
+// Settings and the log of lessons are two closed rows at the end of the Cabinet.
+change('p.jsxs("div",{className:"between",children:[p.jsx("h1",{children:"Профиль"}),p.jsx(jE,{})]}),p.jsxs("div",{className:"co-settings",','p.jsxs(strictUI.Fold,{name:"Настройки",open:movedHere||accountUI.returned,children:[p.jsxs("div",{className:"co-settings",')
+change(',p.jsxs("details",{className:"co-notes tr-history",children:[p.jsx("summary",{children:"История обучения"}),','] }),null]})]}),p.jsxs(strictUI.Fold,{name:"История обучения",children:[')
+change('p.jsx(ah,{})]},T.id))]})]}),null]})]})}function FE()','p.jsx(ah,{})]},T.id))]})]})}function FE()')
 change('children:"Сбросить демо"','title:"Локальный прогресс сохранится",children:"Перезагрузить демо"')
 change('defaultChecked:c}),"Подсказки в терминале"', 'defaultChecked:c}),"Сразу показывать кнопки подсказок в уроках 3–49"')
 change('children:b?"Сохранено ✓":"Сохранить"', 'children:b?(viewSettings.stored()?"Сохранено в этом браузере ✓":"До перезагрузки · хранилище недоступно"):"Сохранить"')
@@ -294,6 +301,7 @@ change('  </head>\n  <body>', `<style>
   ${file('school/student.css')}
   ${file('school/virtualbox/style.css')}
   ${file('school/review/review.css')}
+  ${file('school/review/interview.css')}
   ${file('school/review/lpic.css')}
   ${file('school/story/story.css')}
   ${file('school/shop/shop.css').replace(/SHOP_(FACADE|ITEMS)/g,(_,name)=>
@@ -307,7 +315,7 @@ change('  </head>\n  <body>', `<style>
   ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
   #root{${file('school/strict/header.css')}}
-  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
+  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/cabinet/cabinet.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/geologica-'+name.toLowerCase()+'.woff2')).toString('base64'))
     .replace('TRAIL_WALKER','data:image/svg+xml;base64,'+readFileSync(join(dir,'assets/ascent/walker.svg')).toString('base64'))}
 </style></head>\n  <body>`)

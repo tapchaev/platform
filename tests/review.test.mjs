@@ -38,12 +38,12 @@ test('у каждого урока Linux есть вопрос на команд
   for(const id of order)assert.equal(cards.filter(c=>c.id==='cmd-'+id&&c.lesson===id).length,1)
   for(const chapter of chapters)assert.equal(cards.filter(c=>chapter.ids.includes(c.lesson)&&c.id.startsWith('case-')).length,1)
 })
-test('отдельного раздела нет: вопросы в конце урока, подготовка в Кабинете',()=>{
+test('отдельного раздела нет: вопросы в конце урока, собеседование из Кабинета',()=>{
   const read=name=>readFileSync(new URL('../school/'+name,import.meta.url),'utf8')
   assert.deepEqual(sections.map(s=>s[2]),['Учиться','Курс','Мой сервер','Магазин'])
   assert.match(read('strict/finish.js'),/reviewUI\.AtFinish/)
   assert.match(read('net/ui.js'),/reviewUI\.AtFinish/)
-  assert.match(read('strict/ui.js'),/reviewUI\.Entry/)
+  assert.match(read('cabinet/ui.js'),/Собеседование с Асланом/)
   assert.match(read('strict/ui.js'),/review:'profile'/)
 })
 test('открываются только вопросы пройденных уроков, просмотр ничего не пишет',()=>{
@@ -88,15 +88,15 @@ test('верные ответы раздвигают срок по календ�
   assert.deepEqual(find(book,'cmd-1').record,{seen:t,due:t,stage:0})
   assert.deepEqual(ids(book.plan(history,t).missed),['cmd-1'])
 })
-test('подготовка: сначала ошибки, не больше десяти, следующий заход о другом',()=>{
+test('собеседование: сначала ошибки, пять вопросов, следующее о другом',()=>{
   const learned=chapters.flatMap(c=>c.ids).slice(0,20).map(id=>({id}))
   const book=createReviewBook(cards,dataStore())
   for(const id of ['cmd-4','cmd-11'])book.rate(find(book,id,now,learned),false,now)
   const first=ids(book.practice(learned,[],now))
   assert.deepEqual(first.slice(0,2),['cmd-4','cmd-11'])
-  assert.equal(new Set(first).size,10)
+  assert.equal(new Set(first).size,5)
   const second=ids(book.practice(learned,first,now))
-  assert.equal(new Set([...first,...second]).size,20)
+  assert.equal(new Set([...first,...second]).size,10)
   assert.deepEqual(ids(book.practice([{id:2}],['cmd-2'],now)),['cmd-2'])
 })
 test('две вкладки не затирают ответы друг друга',()=>{

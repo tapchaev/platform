@@ -93,7 +93,7 @@ try{
   await snap('student')
   for(const path of ['','courses','profile','admin','plans','lesson/11']){
     await go(path)
-    await q(path==='admin'||path==='plans'?'main h1':path==='profile'?'.local-profile':path==='lesson/11'?'.reader-guide':path==='courses'?'.sp-catalog':'.ed-progress').waitFor()
+    await q(path==='admin'||path==='plans'?'main h1':path==='profile'?'.cb-room':path==='lesson/11'?'.reader-guide':path==='courses'?'.sp-catalog':'.ed-progress').waitFor()
     assert.doesNotMatch(await p.locator('body').innerText(),/Администратор|Тарифы|Управление(\n|$)|тестовые платежи|Перезагрузить демо|Логин · demo/i)
     assert.equal(await p.locator('a[href*="/author"],a[href="#/admin"],a[href="#/plans"]').count(),0)
     await noOverflow(path)

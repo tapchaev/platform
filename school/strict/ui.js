@@ -23,6 +23,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   const plural=(n,one,few,many)=>({one,few})[new Intl.PluralRules('ru').select(n)]||many
   const scene=id=>'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
   const catalog=createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
+  const {Cabinet,Fold}=createCabinet(React,path,topicMap,{plural,Thought})
   const Finish=createFinish(React,path,{plural,scene,freedom,thoughts,title})
   // Networks are the second course. The name form and the interview practice belong to the cabinet.
   const parent={register:'profile',review:'profile',net:'courses'}
@@ -148,41 +149,6 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
         pick(order[12],'Есть опыт настройки серверов','Глава «'+chapters[3].title+'»: пакеты, службы и Nginx.')))
   }
 
-  /* Кабинет: where you are, the road, results. Settings follow below. */
-  function Meter({name,value,max,href}){
-    return h('li',null,a(href,'',name),h('b',null,value+' из '+max),h('progress',{value,max,'aria-label':name}))
-  }
-  // Only the passed places are shown. The next one waits in the dark with its price.
-  function Road(){
-    const done=path.completedLessons(),passed=chapters.filter(c=>c.ids.every(id=>done.has(id)))
-    const [at,look]=React.useState(null)
-    const c=at||passed.at(-1),ahead=chapters.find(x=>!passed.includes(x)),left=ahead?ahead.ids.filter(id=>!done.has(id)).length:0
-    return h('section',{className:'tr-road','aria-label':'Дорога'},
-      h('h2',null,ahead?'Дорога из города':'Вершина. Дальше путь выбираешь ты'),
-      h('ol',null,...passed.map(x=>h('li',{key:x.id},h('button',{type:'button','aria-pressed':c===x,onClick:()=>look(x),'aria-label':'Глава '+x.id+'. '+x.title,style:{backgroundImage:scene(x.id)}}))),
-        ahead&&h('li',{key:'ahead',className:'tr-ahead'},h('i',{style:{backgroundImage:scene(ahead.id)},'aria-hidden':true}),
-          h('span',null,(passed.length?'Следующая картина':'Первая картина')+' откроется через '+left+' '+plural(left,'урок','урока','уроков')+': глава «'+ahead.title+'»'))),
-      c&&h('div',{className:'tr-now','aria-live':'polite'},h(Thought,{c,gain:true})))
-  }
-  function Cabinet({children}){
-    shopUI.useRefresh()
-    courseLab.useReceipt()
-    const {name}=viewSettings.values(),done=path.completedLessons(),{choices}=Ea(e0)
-    const next=path.nextId(),own=path.mine()
-    return h(React.Fragment,null,
-      div('tr-person',h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
-        div('',h('h1',null,name||'Личный кабинет'),h('p',null,[own.dev?'Маршрут разработчика: '+own.text+'. Всего уроков Linux '+done.size+' из '+order.length:'Linux: '+own.text,netUI.count()&&'Сети: '+netUI.count()+' из '+netUI.total].filter(Boolean).join('. '))),
-        a(next?'#/lesson/'+next:'#/','tr-go',next?lessonCall(next,choices):'Что дальше')),
-      h(Road),
-      h(reviewUI.Entry),
-      h('section',{className:'tr-done'},h('h2',null,'Результаты'),h('ul',{className:'tr-results'},
-        h(Meter,{name:'Уроки Linux',value:done.size,max:order.length,href:'#/courses'}),
-        h(Meter,{name:'Сети руками',value:netUI.count(),max:netUI.total,href:'#/net'})),
-        h('details',{className:'co-notes'},h('summary',null,'Работа на сервере и заявки'),h('ul',{className:'tr-results'},
-          h(Meter,{name:'Заявки Амины',value:chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,max:6,href:'#linux-lab'}),
-          ...courseLab.groups.map(g=>h(Meter,{key:g.kind,name:(g.kind==='project'?'Этапы проекта':g.title)+' на сервере',value:g.tasks.filter(t=>courseLab.credited(t.id)).length,max:g.tasks.length,href:courseLab.url(g.kind)}))))),
-      children)
-  }
   const Tempo=()=>h(studioUI.Pace,{done:id=>path.completedLessons().has(id)})
   function LessonLinks(){
     const id=Number($x().id),c=chapterOf(id)
@@ -191,5 +157,5 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       courseLab.info(id)&&a(courseLab.href(id),'ed-train',icon('go'),courseLab.info(id).label+' на сервере'),
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы')))
   }
-  return {Home,Level,Missing,Cabinet,Tempo,ThemeButton,Courses,Top,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
+  return {Home,Level,Missing,Cabinet,Fold,Tempo,ThemeButton,Courses,Top,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
 }

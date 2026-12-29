@@ -63,7 +63,6 @@
 #root .tr-thought h2{font:800 clamp(40px,4vw,56px)/1.03 var(--sign);color:#fff;margin:8px 0 16px;text-wrap:balance}
 #root .tr-thought p{font-size:clamp(18px,1.5vw,21px);line-height:1.6;color:#e8f3f3;margin:0;text-wrap:pretty}
 #root .tr-thought .tr-gain{margin-top:18px;padding-top:16px;border-top:1px solid #ffffff38;font-size:18px;color:#c8dadc}
-#root .tr-road .tr-thought{border-radius:6px;padding:clamp(24px,3vw,44px)}#root .tr-road .tr-thought>div{max-width:33em}#root .tr-road .tr-thought small{color:var(--mint)}
 #root .co-chapter .tr-thought{margin:32px 0 20px;border-radius:12px}#root .tr-chapter .ridge-link{margin-top:14px}
 #root .tr-why{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;padding:38px var(--edge) 34px;max-width:1040px}
 #root .tr-why .co-cover{width:200px;height:auto;aspect-ratio:4/3;border-radius:12px}
@@ -133,15 +132,6 @@
 #root .ed-home .co-project>.tr-inside{margin-bottom:44px}
 
 /* Cabinet */
-#root .tr-person{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-bottom:40px}
-#root .tr-person>.tr-ava{width:84px;height:84px;font-size:40px}#root .tr-person>div{flex:1 1 260px}#root .tr-person p{margin:4px 0 0;color:var(--soft);font-size:18px}
-#root .tr-road{background:var(--night);color:var(--moon);border-radius:12px;padding:28px 30px 26px;margin-bottom:44px}
-#root .tr-road h2{color:#fff;margin:0 0 6px}#root .tr-road p{color:#c8dadc;max-width:44em;margin:0}
-#root .tr-road ol{list-style:none;padding:0;margin:22px 0 18px;display:grid;grid-template-columns:repeat(15,1fr);gap:6px}
-#root .tr-road button{width:100%;height:96px;border:0;border-bottom:5px solid #35505a;border-radius:4px;background-size:cover;background-position:78% 50%;filter:grayscale(1) brightness(.34);cursor:default;padding:0;transition:filter .4s}
-#root .tr-road [data-open=true] button{filter:none;border-color:var(--mint);cursor:pointer}
-#root .tr-road [data-open=true] button[aria-pressed=true]{border-color:var(--jacket)}
-#root .tr-road .tr-now{font-size:18px;color:#e8f3f3}
 #root .tr-cab{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px 48px;margin-bottom:44px}
 #root .tr-cab h2{margin:0 0 10px;font-size:28px}
 #root .tr-results{list-style:none;padding:0;margin:0}
@@ -156,7 +146,7 @@
 #root .ed-home .sp-pace :is(summary,p,small){color:var(--ink);font-size:16px}#root .ed-home .sp-pace select{color:var(--ink);background:var(--snow);min-height:44px;border-radius:6px}
 
 @media(max-width:1000px){
-  #root .tr-shop,#root .tr-cab{grid-template-columns:1fr}#root .tr-road ol{grid-template-columns:repeat(8,1fr)}
+  #root .tr-shop,#root .tr-cab{grid-template-columns:1fr}
 }
 @media(max-width:760px){
   #root .ed-home{padding-bottom:calc(8px + env(safe-area-inset-bottom));font-size:16px}
@@ -172,7 +162,7 @@
   #root .tr-stops li:before{left:8px;top:5px}#root .tr-stops li:not(:last-child):after{left:16px;right:auto;top:24px;bottom:-6px;border-top:0!important;border-left:4px dotted var(--rule-2)}
   #root .tr-stops .done:not(:last-child):after{border-left:4px solid var(--trail)}
   #root .tr-stops .tr-man{left:-2px;top:-14px;bottom:auto;width:36px;height:62px}#root .tr-stops .here{min-height:72px}#root .tr-stops .here:before{opacity:0}
-  #root .tr-thought:before{background-position:72% 0}#root .tr-thought:after{background:linear-gradient(0deg,#071419fa 0 55%,#071419b0 100%)}#root .tr-thought{padding-top:120px}#root .tr-road .tr-thought{padding-top:90px}
+  #root .tr-thought:before{background-position:72% 0}#root .tr-thought:after{background:linear-gradient(0deg,#071419fa 0 55%,#071419b0 100%)}#root .tr-thought{padding-top:120px}
   #root .tr-why{grid-template-columns:1fr;padding-top:26px}#root .tr-why .co-cover{width:100%;aspect-ratio:16/8}
   #root .tr-more,#root .tr-pick{grid-template-columns:1fr}#root .tr-more{gap:14px;padding-bottom:34px}
   #root .tr-ch{padding-left:46px}#root .tr-ch>i{width:34px;height:34px;font-size:18px;left:0}#root .tr-ch:not(:last-child):after{left:15px}
@@ -181,10 +171,8 @@
   #root .ed-home :is(.tr-inside,.tr-hits,.sp-list) :is(.sp-row,.sp-hit,.sp-case){padding:12px;gap:12px}
   #root .ed-home .co-status{margin:0 0 8px 58px;padding:0;min-height:36px}
   #root .tr-chapter{grid-template-columns:1fr;gap:16px}
-  #root .tr-road{padding:22px 18px}#root .tr-road ol{grid-template-columns:repeat(5,1fr)}#root .tr-road button{height:64px}
-  #root .tr-person .tr-go{width:100%}#root .tr-person>.tr-ava{width:60px;height:60px;font-size:40px}
 }
-@media(prefers-reduced-motion:reduce){#root .tr-road button,#root .tr-go{transition:none}}
+@media(prefers-reduced-motion:reduce){#root .tr-go{transition:none}}
 
 /* The profile, cards and practice were drawn for the dark theme. */
 #root .ed-home :is(.panel,.lp-overview,.lp-plan,.student-welcome) :is(h1,h2,h3,strong,b){color:var(--ink)}
@@ -212,7 +200,6 @@
 #root main.wrap:has(.ed-links) .fl .fl-instruction>.fl-box code{font-size:21px;font-weight:650;color:var(--ink)}
 #root main.wrap:has(.ed-links) .fl :is(h2,h3){font-family:var(--sign);font-size:clamp(28px,2.8vw,40px)}
 #root .fl .fl-steps li[aria-current] span{background:var(--jacket)!important;color:var(--on-jacket)!important}
-#root .tr-history{margin-top:20px}
 
 #root main.wrap:has(.ed-links) h1[tabindex="-1"]{text-decoration:none}
 /* Only the next step is orange. Checking a command is the terminal's own key. */

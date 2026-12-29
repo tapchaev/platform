@@ -1,7 +1,7 @@
 // State belongs to this tab. The URL holds the filter, not a second copy of progress.
 function createCourseNavigation(React,path,titles){
   const h=React.createElement
-  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Подготовка к собеседованию','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками','/dev':'Linux для разработчика'}
+  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Собеседование с Асланом','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками','/dev':'Linux для разработчика'}
   const positions=new Map(),origins=new Map()
   const section=hash=>hash.slice(1).split('?')[0]
   const lesson=hash=>Number(section(hash).match(/^\/lesson\/(\d+)$/)?.[1])
@@ -101,7 +101,8 @@ function createCourseNavigation(React,path,titles){
       previous.current=pathname
       if(before===pathname&&pathname!=='/review')return
       const hash=location.hash, pos=positions.get(hash)
-      const restore=pos&&(section(pos.dest)===before||before==='/review'&&lesson(hash))
+      // Every interview starts anew, so there is no place to come back to.
+      const restore=pathname!=='/review'&&pos&&(section(pos.dest)===before||before==='/review'&&lesson(hash))
       let frame,tries=0
       function land(){
         if(location.hash!==hash)return

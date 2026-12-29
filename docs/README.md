@@ -17,6 +17,7 @@
 | Проверить связь курса с магазином | [Мой проект](../school/shop/README.md) · [рисунки витрины](../assets/daymayr/prompts.md) |
 | Обновить урок или его изображение | [Сюжет и иллюстрации](../school/story/README.md) · [запросы для уроков и карточек](../assets/daymayr/story/prompts.md) |
 | Изменить вопросы с собеседования или LPIC-1 | [Как они устроены](../school/review/README.md) |
+| Изменить Кабинет или карту тем | [Как они устроены](../school/cabinet/README.md) |
 | Изменить терминал, ВМ или проверку | [VirtualBox и локальная лаборатория](../lab/pilot/README.md) · [сборка DAYMAYR Lab на Mac](../lab/mac/README.md) |
 | Выпустить проверенную версию | [Деплой и проверка SHA](../AGENTS.md#4-релиз-с-mac-владельца) · [домен и TLS](../deploy/domain/README.md) |
 | Подобрать референсы или сравнить подходы | [Open UI](../tools/skills/open-ui/SKILL.md) · [Be Ambitious](../tools/skills/be-ambitious/SKILL.md) |

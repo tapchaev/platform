@@ -6,7 +6,7 @@ export function ascentBundle(file) {
   const part = name => file('school/ascent/' + name)
   const embed = (name, type='image/webp') => 'data:'+type+';base64,'+
     readFileSync(new URL('../../assets/ascent/'+name,import.meta.url)).toString('base64')
-  const textures = ['trailhead','foot','bridge','aslan',...Array.from({length:13},(_,i)=>'chapter-'+(i+3))].map(name=>
+  const textures = ['map','trailhead','foot','bridge','aslan',...Array.from({length:13},(_,i)=>'chapter-'+(i+3))].map(name=>
     '--ridge-'+name+':url('+embed(name+'.webp')+');').join('')
   const fonts=part('fonts.css').replace(/url\(assets\/ascent\/([^)]+)\)/g,
     (_,name)=>'url('+embed(name,'font/woff2')+')')

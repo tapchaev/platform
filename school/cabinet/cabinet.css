@@ -1,0 +1,86 @@
+/* The Cabinet: first steps on the left, the painted map of skills on the right. */
+#root .co-profile .ed-content{display:block}
+#root .cb-room{display:grid;grid-template-columns:minmax(0,1fr) 520px;grid-template-areas:"who map" "steps map" "topic map";grid-template-rows:auto auto 1fr;column-gap:72px;margin-bottom:56px}
+#root .cb-who{grid-area:who;margin-bottom:36px}
+#root .cb-who h1{margin:0;overflow-wrap:anywhere}
+#root .cb-who p{margin:8px 0 0;color:var(--soft);font-size:18px}
+#root .cb-steps{grid-area:steps;display:block;margin:0 0 52px}
+#root .cb-steps>p{margin:18px 0 0;color:var(--soft);font-size:18px}
+#root .cb-step{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:76px;box-sizing:border-box;padding:14px 0;border-bottom:1px solid var(--rule-2);color:var(--ink);text-decoration:none}
+#root .cb-step:after{content:"";flex:none;width:8px;height:8px;margin-right:6px;border:solid currentColor;border-width:3px 3px 0 0;transform:rotate(45deg)}
+#root .cb-step strong{display:block;font:750 21px/1.2 var(--sign);color:inherit}
+#root .cb-step small{display:block;margin-top:4px;color:var(--soft);font-size:16px}
+#root .cb-step:not(.first):hover strong{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+#root .cb-step.first{padding:22px 24px;margin-bottom:6px;border:0;border-radius:8px;background:var(--jacket);color:var(--on-jacket)}
+#root .cb-step.first:hover{background:var(--jacket-hi)}
+#root .cb-step.first strong{font-size:28px}
+#root .cb-step.first small{color:inherit;font-size:18px}
+#root .cb-map{grid-area:map}
+#root .cb-paint{position:relative;aspect-ratio:941/1672;border-radius:10px;overflow:hidden;background:#10252a var(--ridge-map) center/100% 100%;container-type:inline-size}
+#root .cb-paint:after{content:"";position:absolute;inset:auto 0 0;height:15%;background:linear-gradient(#0b1a2000,#0b1a20e6);pointer-events:none}
+#root .cb-paint h2{position:absolute;z-index:2;left:22px;bottom:16px;margin:0;color:#fff;font:500 16px/1.4 var(--ed-font);letter-spacing:0}
+/* The points are close on a phone: the height follows the painting, so that taps never overlap. */
+#root .cb-point{position:absolute;z-index:1;display:flex;align-items:center;gap:7px;height:clamp(27px,8.4cqw,44px);min-height:0;margin:0 0 0 -13px;padding:0;border:0;background:none;color:#dfeaea;font:600 16px/1 var(--ed-font);letter-spacing:0;white-space:nowrap;cursor:pointer;transform:translateY(-50%)}
+#root .cb-point.left{flex-direction:row-reverse;margin-left:13px;transform:translate(-100%,-50%)}
+#root .cb-point i{flex:none;display:grid;place-items:center;box-sizing:border-box;width:26px;height:26px;border-radius:50%;border:3px solid var(--moon);background:var(--night)}
+#root .cb-point span{padding:6px 9px;border-radius:5px;background:#0b1a20d9}
+#root .cb-point[data-is=know] i{background:var(--mint);border-color:var(--mint)}
+#root .cb-point[data-is=know] i:after{content:"";width:5px;height:10px;border:solid #06281c;border-width:0 3px 3px 0;transform:translateY(-1px) rotate(45deg)}
+#root .cb-point[data-is=passed] i{border-color:var(--mint)}
+#root .cb-point[data-is=weak] i{background:var(--jacket);border-color:var(--jacket)}
+#root .cb-point[data-is=weak] i:after{content:"!";color:var(--on-jacket);font:800 16px/1 var(--sign);font-style:normal}
+#root .cb-point[data-is=here] i{background:#fff;border-color:var(--jacket);box-shadow:0 0 0 5px #ff743066}
+#root .cb-point[data-is=ahead]{font-weight:500}
+#root .cb-point[data-is=ahead] i{width:18px;height:18px;margin:0 4px;border-width:2px}
+#root .cb-point:hover span,#root .cb-point[aria-pressed=true] span{background:#fff;color:#0f2a30}
+#root .cb-point:focus-visible{outline-color:#fff!important;outline-offset:0!important;border-radius:6px}
+#root .cb-key{display:flex;flex-wrap:wrap;gap:4px 22px;list-style:none;margin:14px 0 0;padding:0;color:var(--soft);font-size:16px}
+#root .cb-key li{display:flex;align-items:center;gap:8px;margin:0;padding:0}
+#root .cb-key li:before{content:"";box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:2px solid var(--soft)}
+#root .cb-key [data-is=know]:before{background:#2fae80;border-color:#2fae80}
+#root .cb-key [data-is=passed]:before{border:3px solid #2fae80}
+#root .cb-key [data-is=weak]:before{background:var(--jacket);border-color:var(--jacket)}
+#root .cb-key [data-is=here]:before{background:#fff;border:3px solid var(--jacket)}
+#root .cb-topic{grid-area:topic;scroll-margin:84px 0 24px;font-size:18px}
+#root .cb-topic h2{margin:0;font-size:28px}
+#root .cb-topic p{margin:12px 0 0;max-width:34em;color:var(--ink);font-size:18px}
+#root .cb-topic .cb-is{margin-top:8px;color:var(--soft);font-weight:600}
+#root .cb-is:is([data-is=know],[data-is=passed]){color:var(--trail)}
+#root .cb-is[data-is=weak]{color:var(--wait)}
+#root .cb-missed{display:grid;gap:14px;max-width:36em;list-style:none;margin:14px 0 6px;padding:0}
+#root .cb-missed li{margin:0;padding:0 0 0 16px;border-left:3px solid var(--jacket)}
+#root .cb-missed code{font:600 .94em/1.4 var(--mono,ui-monospace,monospace);background:none;border:0;padding:0;color:inherit;overflow-wrap:anywhere;font-variant-ligatures:none}
+#root .cb-missed a{display:flex;align-items:center;min-height:32px;color:var(--soft);font-size:16px;text-decoration:underline;text-underline-offset:4px}
+#root .cb-lessons{display:grid;gap:2px;margin:12px 0 0;padding:0 0 0 34px}
+#root .cb-lessons li{margin:0;padding:0}#root .cb-lessons li::marker{color:var(--soft);font-size:16px}
+#root .cb-lessons a{display:inline-block;padding:4px 0;color:var(--ink);text-decoration:none}
+#root .cb-lessons a:hover,#root .cb-missed a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+#root .cb-lessons small{margin-left:10px;color:var(--trail);font-size:16px}
+#root .cb-topic .tr-quiet{margin-top:10px;font-weight:600}
+#root .cb-rest .tr-thought{border-radius:10px;padding:clamp(24px,3vw,44px)}
+#root .cb-rest .tr-thought small{color:var(--mint)}
+#root .cb-rest .tr-thought h2{font-size:40px}
+#root .cb-more{margin-top:20px}
+#root .cb-more .cb-fold{margin:0;border-bottom:1px solid var(--rule-2)}
+#root .cb-more .cb-fold>summary{display:flex;align-items:center;justify-content:space-between;min-height:60px;color:var(--ink);font-size:18px;font-weight:600}
+#root .cb-more .cb-fold>summary::-webkit-details-marker{display:none}
+#root .cb-more .cb-fold>summary:after{content:"";flex:none;width:8px;height:8px;margin-right:8px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#root .cb-more .cb-fold[open]>summary:after{content:"";transform:rotate(225deg)}
+#root .cb-more .cb-fold[open]{padding-bottom:28px}
+@media(min-width:1001px){#root .co-profile .cb-more .cb-fold .co-settings>div{display:grid}#root .co-profile .cb-more .cb-fold .co-settings .panel{margin:0}}
+@media(max-width:1240px){#root .cb-room{grid-template-columns:minmax(0,1fr) 440px;column-gap:44px}}
+@media(max-width:960px){
+  #root .cb-room{display:flex;flex-direction:column}
+  #root .cb-who{margin-bottom:22px}#root .cb-steps{margin-bottom:36px}
+  #root .cb-map{align-self:center;width:100%;max-width:520px}#root .cb-topic{margin-top:32px}
+}
+@media(max-width:700px){
+  #root .cb-map{align-self:auto;width:auto;max-width:none;margin:0 calc(-1*var(--edge))}
+  #root .cb-paint{border-radius:0}#root .cb-key{padding:0 var(--edge)}
+  #root .cb-point span{padding:5px 7px}
+  #root .cb-step.first{padding:18px 20px}
+  #root .cb-rest{margin:0 calc(-1*var(--edge))}#root .cb-rest .tr-thought{border-radius:0;padding:200px var(--edge) 34px}
+  #root .cb-rest .tr-thought:before,#root .cb-rest .tr-thought:after{inset:0 0 auto;height:230px}#root .cb-rest .tr-thought:before{background-position:60% 45%}#root .cb-rest .tr-thought:after{background:linear-gradient(#0b1a2000 45%,var(--night))}
+}
+@media(max-width:380px){#root .cb-point{gap:4px;font-size:14px}#root .cb-point span{padding:5px}}
+@media(forced-colors:active){#root .cb-point[aria-pressed=true]{outline:2px solid}#root .cb-point i{forced-color-adjust:none}}

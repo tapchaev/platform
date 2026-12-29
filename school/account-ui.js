@@ -116,5 +116,5 @@ function createAccountUI(React,account,owner,amount){
       '# Что с ними делают','Записывают, хранят, обновляют, читают, копируют в резерв и удаляют. С помощью программ, без передачи третьим лицам. Сервер предоставляет хостинг Timeweb в России.',
       '# Срок','Пока существует аккаунт. Согласие можно отозвать в любой момент: удалить аккаунт в Кабинете или написать на '+owner.email+'. После отзыва данные удаляются, в резервных копиях в течение 30 дней.'))
   }
-  return {on,Door,Saved,Panel,SignIn,Privacy,Consent,use}
+  return {on,returned:!!returned,Door,Saved,Panel,SignIn,Privacy,Consent,use}
 }

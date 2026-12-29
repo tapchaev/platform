@@ -1,4 +1,4 @@
-// Questions at the end of a lesson, the practice page and LPIC-1 in isolated Chrome profiles.
+// Questions at the end of a lesson, the interview with Aslan, the Cabinet map and LPIC-1 in isolated Chrome profiles.
 // node tests/review-browser.mjs http://127.0.0.1:58618/ [screenshot directory]
 import {createRequire} from 'node:module'
 import {join} from 'node:path'
@@ -54,6 +54,26 @@ async function answer(p,right){
   await fit(p,id)
   return id
 }
+// Answers in the conversation: true, false or null for «Не знаю».
+async function reply(p,right){
+  const sheet=p.locator('.iv-sheet'),id=await sheet.getAttribute('data-question'),q=questions.get(id),good=plain(q.options[0])
+  const buttons=p.locator('.iv-options button'),texts=await buttons.allInnerTexts()
+  assert.deepEqual(texts.slice(0,4).sort(),q.options.map(plain).sort(),id)
+  assert.equal(texts[4],'Не знаю')
+  const said=await p.locator('.iv-me').count()
+  await press(buttons.nth(right===null?4:texts.findIndex((t,i)=>i<4&&(t===good)===right)))
+  await p.waitForFunction(n=>document.querySelectorAll('.iv-me').length===n,said+1)
+  assert.equal(await p.locator('.iv-me p').last().getAttribute('data-is'),right===null?null:right?'yes':'no')
+  const words=await p.locator('.iv-msg:last-child .iv-text>p').innerText()
+  assert.ok(words.includes(plain(q.why)),id)
+  assert.equal(words.includes('Правильный ответ: '),!right,id)
+  assert.equal(await p.evaluate(()=>document.activeElement===[...document.querySelectorAll('.iv-text h2')].at(-1)),true,id+': фокус')
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.iv-options button,.iv-msg h2,.iv-msg p')].every(e=>e.scrollWidth<=e.clientWidth+1)),id+' не помещается')
+  return id
+}
+// The page moves the focus to its heading once it has opened.
+const enter=async(p,link)=>{await press(link);await p.locator('.iv-sheet').waitFor();await p.waitForFunction(()=>document.activeElement.tagName==='H1'&&scrollY===0)}
+const point=(p,id)=>p.locator('[data-topic="'+id+'"]').getAttribute('data-is')
 const next=p=>press(p.locator('.qz-act button').first())
 const same=(p,text)=>p.waitForFunction(text=>document.activeElement.innerText===text,text)
 
@@ -82,15 +102,64 @@ async function finish(){
   assert.deepEqual(await stored(p,'cyborg.linux.review.v1.'),before)
   await press(p.locator('.qz .tr-go'))
   await p.waitForURL(/lesson\/2$/)
-  // The missed question waits at the end of the next lesson: the queue says so.
+  // The missed question marks its topic on the map and opens the interview.
   await go(p,'profile')
-  assert.match(await p.innerText('.qz-entry'),/2 вопроса\. Начнём с тех, где была ошибка: 1/)
+  assert.match(await p.innerText('.cb-steps'),/Урок 2\.[\s\S]*Собеседование с Асланом\s+2 вопроса[\s\S]*Повторить: файлы и папки\s+1 вопрос/)
+  assert.equal(await point(p,'files'),'here')
+  assert.match(await p.innerText('.cb-topic'),/Здесь уже была ошибка/)
   assert.equal(await p.locator('#root .tr-nav a').count(),4)
-  await press(p.locator('.qz-entry a'))
-  await p.locator('.qz-card').waitFor()
-  assert.equal(await p.locator('.qz-card').getAttribute('data-question'),missed)
+  await enter(p,p.locator('.cb-step[href="#/review"]'))
+  assert.equal(await p.locator('.iv-sheet').getAttribute('data-question'),missed)
   assert.equal(await p.locator('#root .tr-me').getAttribute('aria-current'),'page')
   return 'Конец урока: ошибка, верный ответ, разбор без записи, Кабинет'
+}
+async function cabinet(width,theme){
+  const p=await open({width,theme,ids:order.slice(0,16)})
+  await go(p,'profile')
+  assert.equal(await p.locator('.cb-point').count(),12)
+  // Lessons without a single answer are passed, not known.
+  assert.deepEqual(await Promise.all(['files','rights','logs','shop'].map(id=>point(p,id))),['passed','passed','here','ahead'])
+  await press(p.locator('[data-topic=rights]'))
+  assert.match(await p.innerText('.cb-topic'),/Права доступа\s+Пройдено\s+Уроки 8–12 пройдены\. Вопросов без ответа: 6 из 6/)
+  await enter(p,p.locator('.cb-topic .tr-quiet'))
+  await p.waitForURL(/topic=rights$/)
+  const first=[]
+  for(let i=0;i<5;i++)first.push(await reply(p,i===1?false:i===3?null:true))
+  await same(p,'Верно 3 из 5')
+  assert.match(await p.innerText('.iv-sum'),/Подтянуть\s+Права доступа/)
+  await snap(p,'interview-'+width+'-'+theme)
+  await press(p.getByText('Ещё вопросы'))
+  assert.ok(!first.includes(await p.locator('.iv-sheet').getAttribute('data-question')))
+  await reply(p,true)
+  await press(p.locator('.iv-back'))
+  await p.locator('.cb-room').waitFor()
+  assert.equal(await point(p,'rights'),'weak')
+  assert.equal(await p.locator('.cb-missed li').count(),2)
+  await snap(p,'cabinet-'+width+'-'+theme)
+  // Right answers to the missed ones alone turn the point green.
+  await enter(p,p.locator('.cb-step[href$="topic=rights"]'))
+  await reply(p,true)
+  await reply(p,true)
+  await same(p,'Все ответы верные')
+  await press(p.locator('.iv-act .tr-go'))
+  await p.locator('.cb-room').waitFor()
+  // A new conversation opens from its top, wherever the previous one ended.
+  await enter(p,p.locator('.cb-step[href="#/review"]'))
+  await press(p.locator('.iv-back'))
+  await p.locator('.cb-room').waitFor()
+  assert.equal(await point(p,'rights'),'know')
+  assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.cb-point')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})&&document.documentElement.scrollWidth<=innerWidth),'карта не помещается')
+  const tall=await p.evaluate(()=>{const all=[...document.querySelectorAll('.cb-point')].map(e=>e.getBoundingClientRect());return all.flatMap((a,i)=>all.slice(i+1).filter(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom-1&&b.top<a.bottom-1)).length})
+  assert.equal(tall,0,'точки перекрываются')
+  // The settings and the log are closed rows, their contents are in place.
+  assert.deepEqual(await p.locator('.cb-more .cb-fold>summary').allInnerTexts(),['Результаты','Настройки','История обучения'])
+  assert.equal(await p.locator('.local-profile').isVisible(),false)
+  await p.getByText('Настройки',{exact:true}).click()
+  assert.equal(await p.locator('.local-profile').isVisible(),true)
+  await p.getByText('История обучения',{exact:true}).click()
+  assert.equal(await p.locator('.cb-fold .courseRow').count(),16)
+  await snap(p,'folds-'+width+'-'+theme)
+  return 'Карта и собеседование, '+width+' px, '+theme
 }
 async function empty(){
   const p=await open({width:390})
@@ -99,11 +168,11 @@ async function empty(){
   await go(p,'review?mode=lpic1')
   assert.match(await p.innerText('.qz-end'),/Первый вопрос откроет урок 7/)
   await go(p,'profile')
-  assert.match(await p.innerText('.qz-entry'),/после урока 1/)
+  assert.match(await p.innerText('.cb-steps'),/Урок 1\.[\s\S]*После первого урока/)
+  assert.equal(await point(p,'files'),'here')
   const q=await open({ids:[1,2,3],blocked:true})
   await go(q,'review')
-  await answer(q,true)
-  await next(q)
+  await reply(q,true)
   await q.locator('.qz-page [role=alert]').waitFor()
   return 'До первого урока и без хранилища'
 }
@@ -112,12 +181,15 @@ async function every(width,theme){
   const p=await open({width,theme,ids:order,net:{steps:{},done,last:15}})
   await go(p,'review')
   const asked=new Set()
-  for(let i=0;i<30&&asked.size<94;i++){
-    for(let n=0;n<10;n++){asked.add(await answer(p,(n+i)%3>0));if(n===4&&!i)await snap(p,'practice-'+width+'-'+theme);await next(p)}
+  for(let i=0;i<60&&asked.size<94;i++){
+    for(let n=0;n<5;n++)asked.add(await reply(p,(n+i)%4?true:n%2?null:false))
     await press(p.getByText('Ещё вопросы'))
   }
   assert.equal(asked.size,94,'не все вопросы дошли до ученика')
-  return 'Подготовка, '+width+' px, '+theme+': все 94 вопроса'
+  await go(p,'profile')
+  await snap(p,'graduate-'+width+'-'+theme)
+  assert.match(await p.innerText('.cb-steps'),/^Собеседование с Асланом[\s\S]*Повторить: [\s\S]*Вопросы LPIC-1\s+125 вопросов/)
+  return 'Собеседование, '+width+' px, '+theme+': все 94 вопроса'
 }
 async function lpic(width){
   const p=await open({width,ids:order})
@@ -139,6 +211,6 @@ async function lpic(width){
   return 'LPIC-1, '+width+' px: 125 вопросов, повтор ошибок'
 }
 try{
-  for(const line of await Promise.all([finish(),empty(),every(1440,'dark'),every(320,'light'),lpic(1280),lpic(360)]))console.log(line)
+  for(const line of await Promise.all([finish(),empty(),cabinet(1440,'light'),cabinet(390,'dark'),cabinet(320,'light'),every(1440,'dark'),every(320,'light'),lpic(1280),lpic(360)]))console.log(line)
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

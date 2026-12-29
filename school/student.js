@@ -100,6 +100,7 @@ function downloadProgress(){
   setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
 // One file carries the progress to another browser. Loading only adds.
+const movedHere=(()=>{try{return !!sessionStorage.getItem('cyborg.moved')}catch{return false}})()
 function MoveProgress(){
   const h=P.createElement
   const [found,set]=P.useState(null),[note,tell]=P.useState(()=>{

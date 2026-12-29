@@ -1,9 +1,10 @@
 // One question, four answers, one of them right. A tap is the answer.
-// The end of a lesson, the interview practice and LPIC-1 share this block.
+// The end of a lesson and LPIC-1 share this block. The interview has its own.
 function createQuiz(React){
   const h=React.createElement
   const div=(className,...children)=>h('div',{className},...children)
-  const rich=text=>text.split('`').map((part,i)=>i%2?h('code',{key:i},part):part)
+  // A short word like -rw-r----- must not break at its dashes.
+  const rich=text=>text.split('`').map((part,i)=>i%2?h('code',{key:i,style:/^\S{1,16}$/.test(part)?{whiteSpace:'nowrap'}:undefined},part):part)
   function mix(list){
     const all=list.slice()
     for(let i=all.length-1;i>0;i--){

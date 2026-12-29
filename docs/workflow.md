@@ -28,7 +28,7 @@
 | --- | --- |
 | Дерево, возвращение на курс | `node tests/course-tree-browser.mjs` |
 | Структура практики и разбор с Асланом | `node tests/practice-plan-browser.mjs` и `node tests/guided-practice-browser.mjs` |
-| Вопросы в уроках, подготовка и LPIC-1 | `node tests/review-browser.mjs` |
+| Кабинет, вопросы в уроках, собеседование и LPIC-1 | `node tests/review-browser.mjs` |
 | Ошибка в практике и зачёт | `node tests/lab-review-browser.mjs` и `node tests/independent-credit-browser.mjs` |
 | LPIC-1 и очередь повторения | `node --test tests/lpic.test.mjs tests/review.test.mjs tests/lab-review.test.mjs` |
 | Витрина и иллюстрации | `node --test tests/shop.test.mjs tests/story.test.mjs` |

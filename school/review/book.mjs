@@ -42,12 +42,12 @@ export function createReviewBook(cards,store,random=Math.random){
     const past=waiting.concat(fresh).filter(c=>c.lesson!==lesson)
     return own.concat(past.slice(0,Math.max(0,3-own.length)))
   }
-  // A longer round. The questions of the previous one give way to the others.
+  // One conversation. The questions of the previous one give way to the others.
   function practice(history,asked=[],now=Date.now()){
     const {unlocked,waiting,fresh}=plan(history,now)
     const shuffled=list=>list.map(c=>[random(),c]).sort((a,b)=>a[0]-b[0]).map(([,c])=>c)
     const all=[...new Set([...waiting,...shuffled(fresh),...shuffled(unlocked)].map(c=>c.id))].map(id=>unlocked.find(c=>c.id===id))
-    return all.filter(c=>!asked.includes(c.id)).concat(all.filter(c=>asked.includes(c.id))).slice(0,10)
+    return all.filter(c=>!asked.includes(c.id)).concat(all.filter(c=>asked.includes(c.id))).slice(0,5)
   }
   function rate({id,record},ok,now=Date.now()){
     // The same question may already have been answered in another tab.
