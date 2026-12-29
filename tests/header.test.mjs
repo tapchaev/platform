@@ -20,3 +20,19 @@ test('старое правило выгрузки для nav не двигае�
 test('у всех уроков один финал',()=>{
   for(const name of ['school/first-login.js','school/pilot.js','school/reader-build.mjs'])assert.match(read(name),/strictUI\.Finish/,name)
 })
+test('финал рисуется для каждого из 49 уроков, и для урока 45 с одним заданием',async()=>{
+  const {chapters}=await import('../school/path.mjs'),recall=await import('../school/recall.mjs')
+  const {familiar}=await import('../school/recall-more.mjs'),{first}=await import('../school/recall-first.mjs')
+  const graded={...recall.changes,...familiar},order=chapters.flatMap(c=>c.ids)
+  const React={createElement:(type,props,...kids)=>({type,props,kids}),useRef:()=>({}),useLayoutEffect:()=>{}}
+  const path={number:id=>order.indexOf(id)+1,chapterOf:id=>chapters.find(c=>c.ids.includes(id)),format:n=>n+' мин',completedLessons:()=>new Set(),after:()=>0,talk:{},saved:()=>true}
+  const steps=new Function('RECALL_FIRST','recallChecker','checkRecall','recallTasks',read('school/recall-steps.js')+';return recallFirst')(first,recall.createChecker,recall.createChecker(graded),graded)
+  const ui=new Proxy({},{get:()=>()=>null}),args={React,path,parts:{plural:(n,a)=>a,scene:()=>'',freedom:Array(15).fill(''),thoughts:Array(15).fill(['','']),title:id=>'Урок '+id},recallFirst:steps,recallTasks:graded,studioUI:ui,netUI:ui,reviewUI:ui,shopUI:ui,pilotChoices:()=>[],ox:Array(50).fill({dialogue:[]}),Wn:{choices:{}},window:{scrollTo(){}}}
+  const Finish=new Function(...Object.keys(args),read('school/strict/finish.js')+';return createFinish(React,path,parts)')(...Object.values(args))
+  const codes=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(codes):[...(node.type==='code'?node.kids:[]),...codes(node.kids)]
+  for(const id of order.slice(2)){
+    const lines=codes(Finish({id}))
+    assert.equal(lines.length,first[id]?2:1,'урок '+(order.indexOf(id)+1))
+    assert.equal(lines.at(-1),graded[id].command)
+  }
+})

@@ -108,3 +108,15 @@ test('a slower tab cannot shorten the same lesson, an explicit restart can',()=>
   assert.equal(fresh(storage).user.choices[11],'')
   assert.equal(fresh(storage).user.steps[11],0)
 })
+test('кто учился по старому порядку, не проскакивает переставленные уроки',()=>{
+  const old=[1,2,3,4,11,35,36,28,41,29,31,43,26,27,12,20,17,24,42,23,6,45,37,48,7,5,10,21,47,18,19,40,44]
+  const next=(done,last)=>{const {path,user}=fresh();user.history=done.map(id=>({id,time:id}));user.last=last;user.choices[last]='n';path.sync();return [path.nextId(),path.after(last)]}
+  const upto=id=>old.slice(0,old.indexOf(id)+1)
+  assert.deepEqual(next(upto(6),6),[45,45])
+  for(const id of [18,19,40])assert.deepEqual(next(upto(id),id),[44,44])
+  assert.deepEqual(next([...upto(6),45],45),[37,37])
+  assert.deepEqual(next([...upto(18),44],44),[19,19])
+  // Начатый урок не отбирается, а новый порядок идёт подряд.
+  const {path,user}=fresh();user.history=upto(23).map(id=>({id,time:id}));user.last=6;user.choices[6]='n';path.sync();assert.equal(path.nextId(),6)
+  const done=[];for(const id of numbers){done.push(id);assert.equal(next(done,id)[1],numbers[done.length])}
+})

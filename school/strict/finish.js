@@ -3,7 +3,7 @@
 function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
   const h=React.createElement,{number,chapterOf,format}=path
   const div=(className,...children)=>h('div',{className},...children)
-  return function Finish({id,repeated,proof=[recallFirst.command(id),recallTasks[id].command],note,again}){
+  return function Finish({id,repeated,proof=recallFirst.proof(id),note,again}){
     const c=chapterOf(id),done=path.completedLessons(),passed=c.ids.filter(x=>done.has(x)).length
     const whole=passed===c.ids.length,next=path.after(id),heading=React.useRef(null)
     const talk=id>2?pilotChoices(id,ox[id].dialogue.length).length:0

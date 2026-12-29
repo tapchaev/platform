@@ -910,7 +910,8 @@ const recallFirst=(()=>{
   // The checker has remarks for the graded questions, so these get other numbers.
   const shift=1000,check=recallChecker(Object.fromEntries(Object.entries(tasks).map(([id,task])=>[Number(id)+shift,task])))
   const open=id=>!!tasks[id]&&!done.has(id)
-  return {tasks,open,command:id=>tasks[id].command,mark:'\u0001',
+  return {tasks,open,// Lesson 45 is done in a browser panel, so it has only the graded half.
+    proof:id=>[tasks[id],recallTasks[id]].filter(Boolean).map(task=>task.command),mark:'\u0001',
     run(id,line){
       const result=check(id+shift,line)
       if(result.ok)done.add(id)
@@ -3538,7 +3539,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
 function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
   const h=React.createElement,{number,chapterOf,format}=path
   const div=(className,...children)=>h('div',{className},...children)
-  return function Finish({id,repeated,proof=[recallFirst.command(id),recallTasks[id].command],note,again}){
+  return function Finish({id,repeated,proof=recallFirst.proof(id),note,again}){
     const c=chapterOf(id),done=path.completedLessons(),passed=c.ids.filter(x=>done.has(x)).length
     const whole=passed===c.ids.length,next=path.after(id),heading=React.useRef(null)
     const talk=id>2?pilotChoices(id,ox[id].dialogue.length).length:0

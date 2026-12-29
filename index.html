@@ -915,7 +915,8 @@ const recallFirst=(()=>{
   // The checker has remarks for the graded questions, so these get other numbers.
   const shift=1000,check=recallChecker(Object.fromEntries(Object.entries(tasks).map(([id,task])=>[Number(id)+shift,task])))
   const open=id=>!!tasks[id]&&!done.has(id)
-  return {tasks,open,command:id=>tasks[id].command,mark:'\u0001',
+  return {tasks,open,// Lesson 45 is done in a browser panel, so it has only the graded half.
+    proof:id=>[tasks[id],recallTasks[id]].filter(Boolean).map(task=>task.command),mark:'\u0001',
     run(id,line){
       const result=check(id+shift,line)
       if(result.ok)done.add(id)
@@ -3543,7 +3544,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
 function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
   const h=React.createElement,{number,chapterOf,format}=path
   const div=(className,...children)=>h('div',{className},...children)
-  return function Finish({id,repeated,proof=[recallFirst.command(id),recallTasks[id].command],note,again}){
+  return function Finish({id,repeated,proof=recallFirst.proof(id),note,again}){
     const c=chapterOf(id),done=path.completedLessons(),passed=c.ids.filter(x=>done.has(x)).length
     const whole=passed===c.ids.length,next=path.after(id),heading=React.useRef(null)
     const talk=id>2?pilotChoices(id,ox[id].dialogue.length).length:0
@@ -8557,12 +8558,16 @@ function createDisplayPreferences(profile,storage){
   // Looking at a lesson is not a bookmark. Only an answer, a command or an
   // explicit choice of the starting lesson moves the student's place.
   const answered=(id,saved)=>!!(saved.choices?.[id]||id<=2&&saved.steps?.[id])
+  // These two lessons moved to an earlier place in their chapters. Whoever has
+  // already passed that place is offered them before going further.
+  const moved=[45,44]
+  const missed=(id,done)=>moved.find(i=>i!==id&&!done.has(i)&&chapterOf(i)===chapterOf(id)&&order.indexOf(i)<order.indexOf(id))
   function nextFrom(done,saved){
     const {last}=saved
     const chosen=order.includes(saved.place)?saved.place:0
     const from=order.includes(last)&&(answered(last,saved)||done.has(last))?last:chosen
     if(!from)return order.find(i=>!done.has(i))
-    return order.slice(order.indexOf(from)).find(i=>!done.has(i))??order.find(i=>!done.has(i))
+    return (done.has(from)?missed(from,done):0)||(order.slice(order.indexOf(from)).find(i=>!done.has(i))??order.find(i=>!done.has(i)))
   }
   function nextId(){
     return nextFrom(completedLessons(),profile?{...profile,place:progress.place}:read(key))
@@ -8570,7 +8575,7 @@ function createDisplayPreferences(profile,storage){
   // One rule for every «Дальше» button: the next lesson that is not finished yet.
   function after(id){
     const done=completedLessons(),rest=i=>i!==id&&!done.has(i)
-    return order.slice(order.indexOf(id)+1).find(rest)??order.find(rest)
+    return missed(id,done)??order.slice(order.indexOf(id)+1).find(rest)??order.find(rest)
   }
   function setPlace(id){
     if(!order.includes(id))return

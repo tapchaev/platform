@@ -124,12 +124,16 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   // Looking at a lesson is not a bookmark. Only an answer, a command or an
   // explicit choice of the starting lesson moves the student's place.
   const answered=(id,saved)=>!!(saved.choices?.[id]||id<=2&&saved.steps?.[id])
+  // These two lessons moved to an earlier place in their chapters. Whoever has
+  // already passed that place is offered them before going further.
+  const moved=[45,44]
+  const missed=(id,done)=>moved.find(i=>i!==id&&!done.has(i)&&chapterOf(i)===chapterOf(id)&&order.indexOf(i)<order.indexOf(id))
   function nextFrom(done,saved){
     const {last}=saved
     const chosen=order.includes(saved.place)?saved.place:0
     const from=order.includes(last)&&(answered(last,saved)||done.has(last))?last:chosen
     if(!from)return order.find(i=>!done.has(i))
-    return order.slice(order.indexOf(from)).find(i=>!done.has(i))??order.find(i=>!done.has(i))
+    return (done.has(from)?missed(from,done):0)||(order.slice(order.indexOf(from)).find(i=>!done.has(i))??order.find(i=>!done.has(i)))
   }
   function nextId(){
     return nextFrom(completedLessons(),profile?{...profile,place:progress.place}:read(key))
@@ -137,7 +141,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   // One rule for every «Дальше» button: the next lesson that is not finished yet.
   function after(id){
     const done=completedLessons(),rest=i=>i!==id&&!done.has(i)
-    return order.slice(order.indexOf(id)+1).find(rest)??order.find(rest)
+    return missed(id,done)??order.slice(order.indexOf(id)+1).find(rest)??order.find(rest)
   }
   function setPlace(id){
     if(!order.includes(id))return
