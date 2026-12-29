@@ -23,7 +23,6 @@
 .studyDesk .workbench .full{min-height:46px;flex-shrink:0}
 .studyDesk .workbench>.tips button{font-size:13px}
 .studyDesk .workbench .codeArea textarea{font-size:16px}
-.studyDesk .workbench:not(.recall)>pre{min-height:85px;overflow-wrap:anywhere}
 .reader-saved{color:var(--ed-muted,#aec8c1);background:var(--ed-panel,#19262a);font-size:14px;padding:12px 16px}
 .reader-saved button{color:var(--ed-accent,#8cf0cd);margin-left:6px;text-decoration:underline}
 .reader-saved button:hover{color:white}

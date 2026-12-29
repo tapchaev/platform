@@ -242,3 +242,11 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .bench-way{border-top:1px solid var(--term-line)}
 #root .co-net .tr-act span{color:#cfe0e1}
 #root .tr-steps .tr-man{filter:brightness(1.55)}
+
+/* Under the command: its output first, then Aslan in his own voice, then the way on */
+#root main.wrap:has(.ed-links) .recall .recall-log :is(.recall-retry,.recall-done){background:none;color:#e8f3f3;padding:10px 0 0;max-width:44em;font:500 17px/1.5 var(--ed-font)}
+#root main.wrap:has(.ed-links) .recall .recall-retry b{color:var(--glow);font-weight:650;padding-right:6px}
+#root main.wrap:has(.ed-links) .recall .full{order:5;flex:0 0 auto;align-self:flex-start;width:auto;min-height:48px;margin:0 22px 20px;padding:0 24px;border-radius:var(--key);font:650 17px/1.3 var(--ed-font)}
+@media(max-width:700px){#root main.wrap:has(.ed-links) .recall .full{align-self:stretch;margin:0 16px 16px}}
+#root main.wrap:has(.ed-links) .pilot-test{display:flex;flex-direction:column}
+#root main.wrap:has(.ed-links) .pilot-test .codeArea .execute{font:650 16px/1.3 var(--ed-font)}

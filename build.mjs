@@ -8,7 +8,8 @@ import {courseTitles} from './school/lesson-titles.mjs'
 import {chapters,minutes} from './school/path.mjs'
 import {buildWeb} from './school/web-build.mjs'
 import {editCourse} from './school/course-copy.mjs'
-import {changes,createChecker,matchesPractice,practiceResponse} from './school/recall.mjs'
+import {changes,createChecker,matchesPractice,practiceResponse,terminalReply} from './school/recall.mjs'
+import {familiar} from './school/recall-more.mjs'
 import {addReader} from './school/reader-build.mjs'
 import {createShopModel} from './school/shop/model.mjs'
 import {storyAssets} from './school/story/art.mjs'
@@ -74,15 +75,18 @@ const viewSettings=window.studentDisplay
 Object.assign(Wn,viewSettings.values())
 ${file('school/student.js')}
 ${file('school/recall-ui.js')}
-const recallTasks=${JSON.stringify(changes).replaceAll('<','\\u003c')}
-const checkRecall=(${createChecker.toString()})(recallTasks)
+const recallTasks=${JSON.stringify({...changes,...familiar}).replaceAll('<','\\u003c')}
+${terminalReply.toString()}
+// Lessons from the export keep their own pass rule, matchesPractice.
+const checkRecall=(${createChecker.toString()})(Object.fromEntries(Object.entries(recallTasks).filter(([id])=>!${JSON.stringify(Object.keys(familiar))}.includes(id))))
 ${practiceResponse.toString()}
 ${matchesPractice.toString()}
 const recallUI=createRecallUI(P,recallTasks)
-const draftKey=id=>(recallTasks[id]?'cyborg.recall.v1.':'borz-code-')+id
+const draftKey=id=>'cyborg.recall.v1.'+id
 // Migrate old arguments in the editor, leaving storage untouched until Save.
 function readPracticeDraft(id){
-  const value=localStorage.getItem(draftKey(id))||''
+  // 18 lessons kept drafts under an older name.
+  const value=localStorage.getItem(draftKey(id))??(${JSON.stringify(Object.keys(familiar))}.includes(String(id))?localStorage.getItem('borz-code-'+id):null)??''
   if(+id===30)return value.replace(/^(\\s*(?:nslookup|host|dig\\s+\\+short)\\s+)mail\\.focus-event\\.pro(\\s*)$/i,'$1mail.daymayr.test$2')
   if(+id===43)return value.replaceAll('/srv/satiysar','/srv/daymayr')
   if(+id===49)return value.replaceAll('satiysar.local','daymayr.test')
@@ -142,26 +146,27 @@ function UE({courses:o}){`)
 change('p.jsx(UE,{courses:c},d)', 'p.jsxs(P.Fragment,{children:[p.jsx(LinuxRoute,{courses:c},d),p.jsx(strictUI.LessonLinks,{})]})')
 // Run and complete share one validator. A solution or a hint cannot award XP.
 change('if(c.command.trim().replace(/\\s+/g," ")!==d.command)return{error:{status:422,data:{error:"Проверь команду и аргументы."}}};u.output=ox[i].output',
-  'if(l==="complete"&&(i===3||i===4)&&!pilotReady(i))return{error:{status:422,data:{error:"Закончи разбор с Асланом."}}};const result=checkRecall(i,c.command);if(i===1||i===2 ? !introChapter.passed(i,c.attempts) : result?!result.ok:!matchesPractice(i,c.command,d.command))return{error:{status:422,data:{error:result?.error||(i===26&&/^apt-cache\\s+show\\s+nginx$/.test(c.command.trim())?"Через apt-cache тоже можно посмотреть описание. Здесь тренируем именно apt. Попробуй запросить тот же пакет через неё.":"Проверь команду и аргументы.")}}};u.output=i===1||i===2?ox[i].output:result?.output??practiceResponse(i,c.command,d.command,ox[i].output)')
-change('f.trim().replace(/\\s+/g," ")===o.command','matchesPractice(o.id,f,o.command)')
+  'if(l==="complete"&&(i===3||i===4)&&!pilotReady(i))return{error:{status:422,data:{error:"Закончи разбор с Асланом."}}};const result=checkRecall(i,c.command);if(i===1||i===2 ? !introChapter.passed(i,c.attempts) : result?!result.ok:!matchesPractice(i,c.command,d.command))return{error:{status:422,data:{error:result?.error||(i===26&&/^apt-cache\\s+show\\s+nginx$/.test(c.command.trim())?"Через apt-cache тоже можно посмотреть описание. Здесь тренируем именно apt. Попробуй запросить тот же пакет через неё.":(recallTasks[i]?terminalReply(i,c.command,recallTasks[i]):"Проверь команду и аргументы."))}}};u.output=i===1||i===2?ox[i].output:result?.output??practiceResponse(i,c.command,d.command,ox[i].output)')
 change('B.download="lesson-"+o.id+".sh"','B.download="lesson-"+schoolPath.number(o.id)+".sh"')
 change('"borz-code-"+o.id','draftKey(o.id)')
 change('localStorage.getItem("borz-code-"+l)||""','readPracticeDraft(l)')
-change('className:"workbench",children:[','className:recallTasks[o.id]?"workbench recall":"workbench",children:[')
-change('p.jsxs("div",{className:"practicePrompt",children:[',
-  'recallTasks[o.id]?p.jsx(recallUI.Prompt,{id:o.id,input:f,update:v}):p.jsxs("div",{className:"practicePrompt",children:[')
+change('className:"workbench",children:[','className:"workbench recall",children:[')
+// One terminal for every self-check. The export's numbered editor and separate console are gone.
+function replaceBetween(from,to,limit,value){
+  const a=html.indexOf(from),b=html.indexOf(to,a)
+  if(a<0||b<a||b-a>limit)throw Error('Missing '+from)
+  change(html.slice(a,b),value)
+}
+replaceBetween('p.jsxs("div",{className:"practicePrompt",children:[',',p.jsxs("div",{className:"codeArea"',900,
+  'p.jsx(recallUI.Prompt,{id:o.id,input:f,update:v})')
 change('placeholder:"Введи команду",maxLength:8192',
-  'placeholder:"введи команду и нажми Enter","aria-describedby":recallTasks[o.id]?"recall-task":void 0,readOnly:U,maxLength:8192')
+  'placeholder:"введи команду и нажми Enter","aria-describedby":"recall-task",readOnly:U,maxLength:8192')
 change('onKeyDown:B=>{(B.ctrlKey||B.metaKey)&&B.key==="Enter"&&!U&&S()}',
   'onKeyDown:B=>{if(B.key==="Enter"&&!B.nativeEvent.isComposing&&(!B.shiftKey||B.ctrlKey||B.metaKey)){B.preventDefault();if(!U&&!B.repeat)S()}}')
-const tipsFrom=html.indexOf('p.jsxs("div",{className:"tips",children:[')
-const tipsTo=html.indexOf(',T&&p.jsx("button",{className:"primary full"',tipsFrom)
-if(tipsFrom<0||tipsTo<tipsFrom||tipsTo-tipsFrom>1800)throw Error('Missing console controls')
-const originalTips=html.slice(tipsFrom,tipsTo)
-const tipsEnd=originalTips.indexOf(',p.jsx("div",{className:"consoleTitle"')
-if(tipsEnd<0)throw Error('Missing console heading')
-const help='p.jsx(LessonHelp,{children:'+originalTips.slice(0,tipsEnd)+'})'+originalTips.slice(tipsEnd)
-change(originalTips,'recallTasks[o.id]?p.jsx(recallUI.Feedback,{id:o.id,passed:T,log:b}):p.jsxs(p.Fragment,{children:['+help+']})')
+replaceBetween('p.jsxs("div",{className:"tips",children:[',',T&&p.jsx("button",{className:"primary full"',1800,
+  'p.jsx(recallUI.Feedback,{id:o.id,passed:T,log:b})')
+// Old output must not stay under a command that is being edited.
+change('setInput:X=>{E(X),j("")}','setInput:X=>{E(X),j(""),R("")}')
 change('case"settings":Object.assign(Wn,c);break;', 'case"settings":case"register":viewSettings.save(c);Object.assign(Wn,viewSettings.values());break;')
 change('login:String(S.get("login")),password:', '...(d?{name:viewSettings.normalize(S.get("name"))}:{}),login:String(S.get("login")),password:')
 change('children:d?"Регистрация":"Вход в кабинет"}),','children:d?"Регистрация":"Вход в кабинет"}),d&&p.jsxs("label",{className:"field",children:["Имя",p.jsx("input",studentNameField)]}),')

@@ -169,9 +169,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 #root main:has(.studyDesk) .sp-practice summary{line-height:1.35}
 #root main:has(.studyDesk) .sp-topic{margin:0 0 8px;line-height:1.4}
 #root .studyDesk:not(.expanded):not(:fullscreen){height:max(415px,calc(100dvh - var(--reading-top,292px)))}
-#root .studyDesk .workbench:not(.recall) :is(.editorHead,.practicePrompt,.tips,.consoleTitle){flex-shrink:0}
-#root .studyDesk .workbench:not(.recall) .tips{flex-wrap:wrap;gap:6px;padding:10px}
-#root .studyDesk .workbench:not(.recall) .tips button{padding:8px}
 @media(min-width:901px) and (max-height:805px){
   #root main.wrap:has(.studyDesk){padding-top:10px}
   #root main:has(.studyDesk) .sp-rail{margin-bottom:6px}
@@ -198,8 +195,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
   #root .studyDesk .workbench .editorHead{padding:6px 8px;min-height:48px;display:flex;flex-wrap:wrap;gap:4px}
   #root .studyDesk .workbench .editorHead b{font-size:13px}
   #root .studyDesk .workbench .practicePrompt{padding:10px 12px}
-  #root .studyDesk .workbench:not(.recall) .tips button{font-size:12px;padding:7px 5px}
-  #root .studyDesk .workbench:not(.recall) .tips{padding:8px 6px}
 }
 @media(max-width:640px){
   #root:has(.sp)>header nav{flex-wrap:wrap;gap:0;justify-content:space-between;height:auto}

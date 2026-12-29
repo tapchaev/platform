@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {chapters} from '../school/path.mjs'
-import {changes,createChecker,practiceResponse,matchesPractice} from '../school/recall.mjs'
+import {changes,createChecker,practiceResponse,matchesPractice,terminalReply} from '../school/recall.mjs'
+import {familiar} from '../school/recall-more.mjs'
 const check=createChecker(changes)
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
@@ -85,4 +86,35 @@ test('alternate inputs preserve the requested command and show the corresponding
   assert.equal(check(34,'findmnt /dev/sdb2').ok,false)
   assert.equal(check(17,'wc -l < access.log').ok,false)
   assert.equal(check(23,'dig +short git.office.local').ok,false)
+})
+
+test('у каждой самопроверки один вид терминала, свои подсказки и вывод',()=>{
+  const ids=chapters.flatMap(c=>c.ids).filter(id=>id>2)
+  assert.deepEqual(ids.filter(id=>!changes[id]&&!familiar[id]),[])
+  assert.deepEqual(ids.filter(id=>changes[id]&&familiar[id]),[])
+  for(const [id,ex] of Object.entries(familiar)){
+    assert.deepEqual(published.get(+id),[ex.task,ex.command])
+    assert.equal(data[id].output,ex.output)
+    assert.equal(matchesPractice(+id,ex.command,ex.command),true)
+    assert.ok(ex.hint&&ex.more&&ex.success)
+    assert.equal(ex.hint.includes(ex.command)&&ex.command.includes(' '),false,id)
+    assert.equal(/borz/.test(ex.output),false)
+  }
+  assert.equal(/consoleTitle",children|Сравнить с ответом/.test(html),false)
+})
+test('на обычную команду тренажёр отвечает, а готовую команду сам не выдаёт',()=>{
+  const say=(id,line)=>terminalReply(id,line,familiar[id]||changes[id])
+  assert.match(say(28,'whoami'),/^student\nАслан · /)
+  assert.match(say(28,'id'),/100\(users\)/)
+  assert.match(say(28,'top'),/Есть такая команда — top/)
+  assert.match(say(28,'Whoami'),/маленькими/)
+  assert.match(say(28,'группы'),/только команды/)
+  assert.match(say(28,'gruops'),/опечатки/)
+  assert.match(say(32,''),/Попробуй набрать/)
+  // Another server, account or folder: do not contradict the task.
+  assert.doesNotMatch(say(16,'hostname'),/^daymayr/)
+  assert.doesNotMatch(say(11,'pwd'),/^\/home\/student/)
+  for(const [id,ex] of Object.entries({...changes,...familiar}))if(ex.command.includes(' '))
+    for(const line of ['whoami','pwd','top','qwe','привет',ex.command.split(' ')[0]])
+      assert.equal(say(+id,line).includes(ex.command),false,id+' '+line)
 })

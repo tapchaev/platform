@@ -53,6 +53,8 @@ function createRecallUI(React,exercises){
       'aria-expanded':stage===level,onClick:()=>set(stage===level?0:level)},label)
     const saved=log==='Черновик сохранён в этом браузере.'||log==='Сохранение недоступно. Скачай файл.'
     const error=log&&!saved&&!passed
+    // «output, then Аслан» in one reply. The command itself is already on screen above.
+    const [printed,note]=error&&log.includes('Аслан · ')?log.split(/\n?Аслан · /):['',log]
     return h(React.Fragment,null,
       !passed&&h(LessonHelp,null,h('div',{className:'tips recall-tips'},
         hint(1,'Намекни'),hint(2,'Ещё подсказка'),hint(3,'Покажи решение'))),
@@ -60,8 +62,9 @@ function createRecallUI(React,exercises){
         stage===3?h('code',null,ex.command):stage===2?ex.more:stage===1?ex.hint:null,
         stage!==0&&!passed&&h('button',{onClick:()=>set(0),'aria-label':'Скрыть подсказку'},'×')),
       h('div',{className:'recall-log',ref:output,role:'status','aria-live':'polite'},
-        error?h('p',{className:'recall-retry'},log):
-        log&&h('pre',null,log),
+        error?h(React.Fragment,null,printed&&h('pre',null,printed),
+          h('p',{className:'recall-retry'},h('b',null,'Аслан  '),note)):
+        log&&h('pre',null,log.replace(/^\$ .*\n/,'')),
         passed&&h('p',{className:'recall-done'},h('b',null,'✓ Аслан  '),ex.success)))
   }
   return {Prompt,Feedback}

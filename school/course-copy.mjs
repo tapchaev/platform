@@ -8,6 +8,7 @@ import {wordpress} from './wordpress.mjs'
 import {asterisk} from './asterisk.mjs'
 import {applyMentor} from './mentor.mjs'
 import {changes} from './recall.mjs'
+import {familiar} from './recall-more.mjs'
 import {followUp} from './student-voice.mjs'
 import {editDialogue} from './conversation.mjs'
 // Editorial overlay for the exported course. Keep the original file and turn indices intact.
@@ -113,7 +114,8 @@ export function editCourse(html){
       lesson.homework=homework[id]
       writeConversation(id,lesson)
     }
-    if(changes[id])lesson.output=changes[id].output
+    const exercise=changes[id]||familiar[id]
+    if(exercise)lesson.output=exercise.output
   }
   const updated=new Set()
   const outline=data[2].dialogue[0]

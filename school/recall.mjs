@@ -274,6 +274,31 @@ export function practiceResponse(id,line,expected,output=''){
   const pair=equivalents[id]
   return pair&&pair[0]===expected&&pair.includes(command)?output:null
 }
+// A real but unrelated command is not a mistake. Say what it does and return to the task.
+// The simulator never runs a shell, so it also says plainly what it cannot do.
+export function terminalReply(id,line,ex){
+  const text=line.trim(),cmd=text.replace(/^sudo\s+/,'').replace(/\s+/g,' ')
+  if(!cmd)return 'Попробуй набрать команду. Если застрянешь, нажми «Намекни».'
+  if(/^(?:\$ |~ \$ |[^\s]+@[^\s]+[$#] )/.test(cmd))return 'В начале затесалось приглашение терминала. Введи только саму команду.'
+  if(/[\r\n]/.test(text))return 'Похоже, тут несколько строк. Оставь только одну команду для этой проверки.'
+  const answer=(output,about)=>output+'\nАслан · Команда сработала и ответила, '+about+'. А в задании вопрос другой. Прочитай его ещё раз.'
+  if(id===28&&cmd==='id')return 'uid=1000(student) gid=1000(student) groups=1000(student),100(users)\nАслан · Группы здесь уже видны, в конце строки. А есть команда, которая покажет только их имена. Вспомнишь?'
+  if(ex.command.includes('|')&&!cmd.includes('|')&&cmd.split(' ')[0]===ex.command.split(' ')[0])return 'Здесь можно связать две команды. Как передать вывод первой на вход второй?'
+  if(cmd.split(' ')[0]===ex.command.replace(/^sudo /,'').split(' ')[0])return 'Начало знакомое. Сверь параметры с заданием и попробуй ещё раз.'
+  // Some tasks move the learner to another server, account or folder.
+  if(!/[Тт]ы (?:уже )?(?:в|на|под) /.test(ex.task)){
+    if(['whoami','id -un'].includes(cmd))return answer('student','под каким логином ты работаешь')
+    if(['hostname','uname -n'].includes(cmd))return answer('daymayr','как называется сервер')
+    if(cmd==='pwd')return answer('/home/student','в какой ты папке')
+  }
+  if(/[а-яё]/i.test(cmd.split(' ')[0]))return 'Терминал понимает только команды, обычные слова он не разберёт. Не помнишь команду — нажми «Намекни».'
+  const name=cmd.split(' ')[0]
+  const known='apt apt-cache apt-get asterisk awk bash blkid cat cd chgrp chmod chown clear cp crontab curl cut date df diff dig dmesg dpkg du echo env export fdisk find findmnt free fsck fwconsole getent grep groupadd groups gunzip gzip head history host hostname hostnamectl htop id ip iptables journalctl kill last ldconfig ldd less ln lsblk ls lsof lvcreate lvextend lvs man mdadm mkdir mkfs more mount mv mysql nano netstat nft nginx nice nslookup passwd php ping ps pvcreate pvs pwd python3 renice rm rmdir route rsync scp sed service sort ss ssh stat su systemctl tail tar tee timedatectl top touch tree type ufw umask umount uname uniq unzip uptime useradd userdel usermod vgcreate vgs vi vim w wc wget whereis which who whoami xargs yum zip'.split(' ')
+  if(known.includes(name))return 'Есть такая команда — '+name+'. Но это тренажёр: он выполняет только то, что нужно для задания. Остальное можно пробовать на своём сервере, в тренировке на ВМ.'
+  if(known.includes(name.toLowerCase()))return 'Linux различает большие и маленькие буквы. Попробуй набрать '+name.toLowerCase()+' маленькими.'
+  if(/^[\w-]+$/.test(name))return 'Тренажёр не знает команды '+name+'. Проверь, нет ли опечатки, или открой подсказку.'
+  return 'Этот вариант тренажёр не распознал. Попробуй ещё раз или открой подсказку.'
+}
 export function createChecker(exercises){
   function tokens(line,exercise){
     const text=line.trim()
@@ -330,13 +355,11 @@ export function createChecker(exercises){
   }
   function retry(id,input,ex){
     const cmd=input.trim().replace(/^sudo\s+/,'')
-    if(!cmd)return 'Попробуй набрать команду. Если застрянешь, нажми «Намекни».'
-    if(/^(?:\$ |~ \$ |[^\s]+@[^\s]+[$#] )/.test(cmd))return 'В начале затесалось приглашение терминала. Введи только саму команду.'
-    if(/[\r\n]/.test(cmd))return 'Похоже, тут несколько строк. Оставь только одну команду для этой проверки.'
+    if(!cmd||/[\r\n]/.test(cmd))return terminalReply(id,input,ex)
     if(ex.protectedLog){
       const args=tokens(input,ex)||[]
       const file=args.find(a=>a==='access.log'||a==='/var/log/nginx/access.log')
-      if(file&&args.includes('\x00in'))return 'bash: '+file+': Permission denied\nПапка та самая. Но при перенаправлении < файл открывает твоя оболочка ещё до запуска команды. Передай имя файла самой утилите с нужными правами.'
+      if(file&&args.includes('\x00in'))return 'bash: '+file+': Permission denied\nАслан · Папка та самая. Но при перенаправлении < файл открывает твоя оболочка ещё до запуска команды. Передай имя файла самой утилите с нужными правами.'
       if(file&&args[0]==='cat'&&args.includes('\x00pipe')&&args.includes('wc'))
         return 'cat: '+file+': Permission denied\n0\nАслан · Видишь ноль? Не спеши говорить Амине, что журнал пустой. Глянь на строку выше. У cat нет доступа, вот и считать дальше нечего. Права нужны команде, которая читает файл.'
       if(file&&args[0]==='wc')return 'wc: '+file+': Permission denied\nАслан · С файлом ты угадал. А как дать команде права на чтение журнала?'
@@ -359,9 +382,7 @@ export function createChecker(exercises){
     if(id===21&&cmd.startsWith('tar '))return 'Сверь флаги списка и имя архива. Путь можно вставить целиком.'
     if(id===24&&cmd.startsWith('grep '))return 'Проверь обе последние цифры и кавычки вокруг шаблона. Нужны строки и с 403, и с 404.'
     if(id===42&&cmd.startsWith('grep '))return 'Нужно получить одно число. Проверь, включён ли подсчёт совпавших строк.'
-    if(ex.command.includes('|')&&!cmd.includes('|'))return 'Здесь можно связать две команды. Как передать вывод первой на вход второй?'
-    if(cmd.split(/\s/)[0]===ex.command.replace(/^sudo /,'').split(' ')[0])return 'Начало знакомое. Сверь параметры с заданием и попробуй ещё раз.'
-    return 'Этот вариант симулятор не распознал. Попробуй ещё раз или открой подсказку.'
+    return terminalReply(id,input,ex)
   }
   return function check(id,line){
     const ex=exercises[id]
