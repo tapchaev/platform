@@ -4,7 +4,7 @@
 .fl-progress{flex-shrink:0}
 .fl-steps button{text-align:left;cursor:pointer}
 .pilot .fl-grid{grid-template-columns:minmax(285px,.68fr) minmax(0,1.32fr)}
-.pilot h1{font-size:clamp(28px,3.2vw,42px)}
+.pilot h1{font-size:clamp(28px,2.8vw,40px)}
 .pilot .fl-instruction{position:sticky;top:14px}
 .pilot .fl-instruction p{font-size:16px}
 .pilot-thread{padding:4px 26px;background:var(--ed-panel,#0a1716)}
@@ -15,18 +15,18 @@
 .pilot-turn.teacher p{color:var(--ed-ink,#e2eeeb)}
 .pilot-turn .snippet{background:var(--ed-panel,#04100e);margin:12px 0 0;max-width:100%;overflow:auto}
 .pilot-turn code{white-space:pre-wrap;overflow-wrap:anywhere}
-.pilot-read .fl-foot{border-top:1px solid var(--rule);background:var(--ed-panel,#102421);font-size:15px}
+.pilot-read .fl-foot{border-top:1px solid var(--rule);background:var(--ed-panel,#102421);font-size:16px}
 .pilot-read button.pilot-back,.pilot-read a.fl-tip{margin:0;cursor:pointer;flex:none}
 .pilot .pilot-test{display:block;width:auto;height:auto;min-height:0}
-.pilot-test .practicePrompt{font-size:17px;background:var(--ed-panel,#102421);padding:20px;line-height:1.55}
+.pilot-test .practicePrompt{font-size:18px;background:var(--ed-panel,#102421);padding:20px;line-height:1.55}
 .pilot-test .consoleTitle{display:none}
 .pilot .pilot-test .codeArea{border:1px solid var(--ed-line,#395e54);display:flex;align-items:center;margin:20px;min-height:56px;padding:8px 8px 8px 12px;background:var(--ed-panel,#071210);border-radius:12px;gap:8px;color:var(--a)}
 .pilot-test .codeArea:focus-within{border-color:var(--a)}
 .pilot .pilot-test textarea{position:static;background:none;color:white;height:40px;padding:8px 0;min-width:0;flex:1;border:0;outline:none;resize:none;font:16px/1.5 var(--mono)}
 .pilot-test .recall-tips{background:var(--ed-panel,#102421);border-color:var(--rule)}
-.pilot-test .recall-tips button{font-size:14px;color:var(--ed-ink,#c5e1d8);padding:8px 10px;border:1px solid var(--ed-line,#38534d);border-radius:8px;cursor:pointer}
+.pilot-test .recall-tips button{font-size:14px;color:var(--ed-ink,#c5e1d8);padding:8px 10px;border:1px solid var(--ed-line,#38534d);border-radius:12px;cursor:pointer}
 .pilot-test .recall-tips button[aria-expanded=true]{color:var(--a);border-color:var(--a)}
-.pilot-test .recall-panel button{cursor:pointer;min-width:24px;font-size:20px}
+.pilot-test .recall-panel button{cursor:pointer;min-width:24px;font-size:21px}
 .pilot .recall-log{background:var(--ed-panel,#071210);padding:8px;min-height:60px}
 .pilot .recall-log pre{white-space:pre-wrap;background:none;color:var(--ed-ink,#c4e3d9)}
 .pilot .recall-retry{color:var(--ed-accent,#ffd69d)}
@@ -43,12 +43,12 @@
 @media(max-width:580px){
   .pilot-thread{padding:0 16px}
   .pilot-turn{display:block;padding:12px 0}
-  .pilot-turn p{font-size:15px}
+  .pilot-turn p{font-size:16px}
   .pilot-read .fl-foot{flex-wrap:nowrap}
   .pilot-read .pilot-next{font-size:14px}
   .pilot .pilot-test .codeArea{flex-wrap:wrap;margin:12px}
   .pilot-test .execute{width:100%}
-  .pilot-test .recall-tips button{font-size:12px;padding:10px 6px;flex:auto}
+  .pilot-test .recall-tips button{font-size:14px;padding:10px 6px;flex:auto}
   .pilot .pilot-test .practicePrompt{font-size:16px;padding:15px}
 }
 .fl .fl-tree ul{margin:0;list-style:none;padding:0}
@@ -70,14 +70,14 @@
 }
 
 /* The first server is a separate milestone from the lesson's XP. */
-.fl .first-setup [role=status]{color:var(--a);font-size:15px}
+.fl .first-setup [role=status]{color:var(--a);font-size:16px}
 .fl .first-setup p{font-size:16px;line-height:1.55;margin:6px 0 10px}
 .fl.pilot.in-chat:has(.first-route) .pilot-read:not(.chat-expanded,:fullscreen){height:clamp(345px,calc(100dvh - var(--first-offset,380px)),850px)}
 .pilot .fl-progress b{white-space:nowrap}
-.first-route{margin:0 0 18px;font-size:15px;background:var(--ed-panel,#081713eb);padding:15px 18px 11px;border:1px solid var(--ed-line,#26413c);border-radius:15px}
+.first-route{margin:0 0 18px;font-size:16px;background:var(--ed-panel,#081713eb);padding:15px 18px 11px;border:1px solid var(--ed-line,#26413c);border-radius:18px}
 .fl .first-route ol{padding:0;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));list-style:none;gap:6px}
-.first-route li{display:flex;align-items:center;gap:9px;min-width:0;border-bottom:2px solid var(--ed-line,#2a433b);padding:0 2px 11px;color:var(--ed-muted,#b1c9c0);font-size:15px;line-height:1.35}
-.first-route li span{font:13px var(--mono);border:1px solid var(--ed-line,#456259);border-radius:50%;display:grid;place-items:center;flex:none;width:25px;height:25px}
+.first-route li{display:flex;align-items:center;gap:9px;min-width:0;border-bottom:2px solid var(--ed-line,#2a433b);padding:0 2px 11px;color:var(--ed-muted,#b1c9c0);font-size:16px;line-height:1.35}
+.first-route li span{font:14px var(--mono);border:1px solid var(--ed-line,#456259);border-radius:50%;display:grid;place-items:center;flex:none;width:25px;height:25px}
 .first-route li[aria-current],.first-route li[data-done=true]{color:var(--a);border-color:#54987e}
 .first-route li[aria-current]{font-weight:600;border-color:var(--a)}
 .first-route li[aria-current] span{background:var(--a);color:#08241b;border-color:transparent}
@@ -91,7 +91,7 @@
 @media(max-width:840px){
   .fl .first-route ol{display:flex;gap:6px 14px;flex-wrap:wrap}
   .first-route li{font-size:14px;padding:0 0 4px;gap:6px}
-  .first-route li span{width:20px;height:20px;font-size:12px}
+  .first-route li span{width:20px;height:20px;font-size:14px}
   .first-route{padding:12px}
 }
 @media(max-width:550px){

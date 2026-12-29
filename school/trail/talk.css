@@ -5,10 +5,10 @@
 #root main.wrap:has(.ed-links) :is(code,pre,textarea,.codeArea){font-family:var(--code)}
 
 /* The place on the route, above the desk */
-#root main.wrap:has(.ed-links) :is(.between.heading,.fl-top):has(.dm-story-heading){position:relative;isolation:isolate;overflow:hidden;min-height:92px;margin:14px 0 12px;padding:16px 22px;border-radius:8px;background:var(--night);align-items:center}
+#root main.wrap:has(.ed-links) :is(.between.heading,.fl-top):has(.dm-story-heading){position:relative;isolation:isolate;overflow:hidden;min-height:92px;margin:14px 0 12px;padding:16px 22px;border-radius:12px;background:var(--night);align-items:center}
 #root main.wrap:has(.ed-links) .dm-story-heading:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(270deg,#0b1a2000 0,#0b1a2000 300px,#0b1a20 587px),var(--scene) right 0 top 58%/auto 330px no-repeat var(--night)}
 #root main.wrap:has(.ed-links) .dm-story-heading{flex:1;justify-content:flex-start;text-align:left}#root main.wrap:has(.ed-links) .dm-story-heading>div{margin:0;text-align:left}
-#root main.wrap:has(.ed-links) .dm-story-heading h1{text-align:left;color:#fff;font-size:clamp(28px,3vw,42px);font-weight:800;letter-spacing:-.01em}
+#root main.wrap:has(.ed-links) .dm-story-heading h1{text-align:left;color:#fff;font-size:clamp(28px,2.8vw,40px);font-weight:800;letter-spacing:-.01em}
 #root main.wrap:has(.ed-links) .dm-story-lesson{width:52px;height:52px;border-radius:6px}
 #root main.wrap:has(.ed-links) .between.heading .dm-story-heading{flex:0 1 auto}#root main.wrap:has(.ed-links) .heading .badge{margin:4px auto 0 8px;color:var(--mint);font-size:16px;white-space:nowrap}#root .heading .badge:empty{display:none}
 
@@ -17,12 +17,12 @@
 #root .studyDesk .chatTop .reader-control{display:flex;flex:1;flex-wrap:nowrap;align-items:center;gap:10px;min-width:0}
 #root .reader-place{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 14px;align-items:baseline}
 #root main.wrap:has(.ed-links) .studyDesk .reader-place b{font:750 21px/1.1 var(--sign);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#root .reader-place small{font:500 15px/1.2 var(--ed-font);color:var(--soft);white-space:nowrap}
+#root .reader-place small{font:500 16px/1.2 var(--ed-font);color:var(--soft);white-space:nowrap}
 #root .reader-control:has(.reader-return) .reader-place{grid-template-columns:minmax(0,1fr)}#root .reader-control:has(.reader-return) .reader-place small{display:none}
 #root .reader-road{grid-column:1/-1;display:flex;gap:4px}
-#root .reader-road i{height:5px;flex:1;border-radius:3px;background:var(--rule-2)}
+#root .reader-road i{height:5px;flex:1;border-radius:4px;background:var(--rule-2)}
 #root .reader-road i[data-state=done]{background:var(--trail)}#root .reader-road i[data-state=now]{background:var(--jacket)}
-#root main.wrap:has(.ed-links) .studyDesk .chatTop :is(button,summary){min-height:40px;min-width:40px;border:0;border-radius:6px;color:var(--soft);background:none;font:550 15px/1.2 var(--ed-font)}
+#root main.wrap:has(.ed-links) .studyDesk .chatTop :is(button,summary){min-height:40px;min-width:40px;border:0;border-radius:6px;color:var(--soft);background:none;font:550 16px/1.2 var(--ed-font)}
 #root main.wrap:has(.ed-links) .studyDesk .chatTop :is(button,summary):hover{background:var(--hover);color:var(--ink)}
 #root main.wrap:has(.ed-links) .studyDesk .chatTop>.screenToggle{font-size:0;padding:9px;flex:none}
 #root main.wrap:has(.ed-links) .studyDesk .chatTop>.screenToggle svg{width:21px;height:21px}
@@ -32,7 +32,7 @@
 #root .reader-menu{position:relative;flex:none}
 #root .reader-menu summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer}#root .reader-menu summary::-webkit-details-marker{display:none}
 #root .reader-menu summary i{width:5px;height:5px;border-radius:50%;background:currentColor}
-#root .reader-menu>div{position:absolute;right:0;top:46px;z-index:20;display:grid;min-width:236px;padding:6px;border-radius:8px;background:var(--snow);border:1px solid var(--rule-2);box-shadow:0 14px 34px #0a1c2338}
+#root .reader-menu>div{position:absolute;right:0;top:46px;z-index:20;display:grid;min-width:236px;padding:6px;border-radius:12px;background:var(--snow);border:1px solid var(--rule-2);box-shadow:0 14px 34px #0a1c2338}
 #root main.wrap:has(.ed-links) .studyDesk .reader-menu>div button{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 14px;text-align:left;font-size:16px;color:var(--ink)}
 #root main.wrap:has(.ed-links) .studyDesk .reader-menu>div button:disabled{opacity:.5}
 #root .reader-menu>div button svg{display:none}
@@ -42,12 +42,12 @@
 /* The trail itself */
 #root main.wrap:has(.ed-links) :is(.studyDesk .thread,.pilot .pilot-thread){padding:26px clamp(16px,2vw,30px) 10px 20px;scrollbar-color:var(--rule-2) transparent;background:var(--snow)}
 #root main.wrap:has(.ed-links) :is(.studyDesk .thread,.pilot .pilot-thread):focus-visible{outline:0!important;box-shadow:inset 4px 0 0 var(--trail)}
-#root main.wrap:has(.ed-links) :is(.studyDesk .thread .turn,.pilot .pilot-turn){position:relative;display:block;width:auto;max-width:none;margin:0;padding:0 0 26px var(--gut);border:0;border-radius:0;background:none;text-align:left;font-size:17px}
+#root main.wrap:has(.ed-links) :is(.studyDesk .thread .turn,.pilot .pilot-turn){position:relative;display:block;width:auto;max-width:none;margin:0;padding:0 0 26px var(--gut);border:0;border-radius:0;background:none;text-align:left;font-size:18px}
 #root main.wrap:has(.ed-links) :is(.studyDesk .thread .turn,.pilot .pilot-turn):before{content:"";position:absolute;left:calc(var(--way) - 1.5px);top:8px;bottom:-8px;width:3px;background:var(--trail);opacity:.32}
 #root main.wrap:has(.ed-links) :is(.studyDesk .thread .turn,.pilot .pilot-turn):not(:has(~ :is(.turn,.pilot-turn))):before{opacity:1;background:repeating-linear-gradient(var(--jacket) 0 7px,#0000 7px 14px);bottom:-14px}
 #root main.wrap:has(.ed-links) .thread:has(>.finalProject) .turn:before{background:var(--trail)!important;opacity:.32!important}
-#root main.wrap:has(.ed-links) .studyDesk .turn .talk{max-width:66ch;font-size:17px;line-height:1.6;color:var(--ink)}
-#root main.wrap:has(.ed-links) .pilot .pilot-turn>div{max-width:66ch;font-size:17px;line-height:1.6}#root main.wrap:has(.ed-links) .pilot .pilot-turn p{color:var(--ink);font-size:17px;line-height:1.6}
+#root main.wrap:has(.ed-links) .studyDesk .turn .talk{max-width:66ch;font-size:18px;line-height:1.6;color:var(--ink)}
+#root main.wrap:has(.ed-links) .pilot .pilot-turn>div{max-width:66ch;font-size:18px;line-height:1.6}#root main.wrap:has(.ed-links) .pilot .pilot-turn p{color:var(--ink);font-size:18px;line-height:1.6}
 /* Names stay for screen readers. Sighted students see who speaks from the trail. */
 #root main.wrap:has(.ed-links) :is(.studyDesk .thread .turn .talk>b,.pilot .pilot-turn>b:first-child){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #root main.wrap:has(.ed-links) :is(.studyDesk .thread .turn.mentor,.pilot-turn.teacher):not(:has(~ :is(.mentor,.teacher)))>:is(.talk>b,b){color:inherit}
@@ -65,7 +65,7 @@
 /* Words of the terminal inside the talk */
 #root main.wrap:has(.ed-links) :is(.thread,.pilot-thread) :is(p,.rich,.rich div)>code:not(.snippet code){font:600 .9em/1.4 var(--code);color:var(--ink);background:var(--hover);border-radius:4px;padding:2px 6px;margin:0 1px;overflow-wrap:anywhere}
 #root main.wrap:has(.ed-links) :is(.thread,.pilot-thread) .snippet{border:0;border-radius:6px;background:var(--night);margin:14px 0 4px;box-shadow:none}
-#root main.wrap:has(.ed-links) :is(.thread,.pilot-thread) .snippet code{background:none;color:var(--mint);font:500 15px/1.6 var(--code);padding:0;border:0}
+#root main.wrap:has(.ed-links) :is(.thread,.pilot-thread) .snippet code{background:none;color:var(--mint);font:500 16px/1.6 var(--code);padding:0;border:0}
 #root main.wrap:has(.ed-links) :is(.thread,.pilot-thread) .snippet button{background:none;border:0;color:var(--mist)}#root main.wrap:has(.ed-links) :is(.thread,.pilot-thread) .snippet button:hover{color:#fff}
 #root main.wrap:has(.ed-links) .mentor-brief{border:0;margin-top:12px}
 
@@ -77,12 +77,12 @@
 
 /* A stage is a rest stop: a sign on the trail and a safe place to leave */
 #root .studyDesk .reader-stop{position:relative;display:block;margin:0;padding:2px 0 24px var(--gut);color:var(--ink)}
-#root .studyDesk .reader-stop b{display:block;font:800 26px/1.1 var(--sign);color:var(--ink)}
+#root .studyDesk .reader-stop b{display:block;font:800 28px/1.1 var(--sign);color:var(--ink)}
 #root .studyDesk .reader-stop small{display:block;margin-top:8px;font:500 16px/1.45 var(--ed-font);color:var(--soft);max-width:56ch}
 #root .studyDesk .reader-stop:after{content:"";position:absolute;left:calc(var(--way) - 1.5px);right:auto;top:0;bottom:0;width:3px;height:auto;background:var(--trail);opacity:.32}
 #root .studyDesk .reader-stop:first-child:after{display:none}
 #root .studyDesk .reader-stop:before{content:"";position:absolute;z-index:1;left:calc(var(--way) - 11px);top:3px;width:0;height:0;border:11px solid #0000;border-top:0;border-bottom:19px solid var(--trail)}
-#root main.wrap:has(.ed-links) .pilot .pilot-divider{position:relative;display:block;margin:0;padding:2px 0 22px var(--gut);text-align:left;font:800 24px/1.1 var(--sign);letter-spacing:0;color:var(--ink);max-width:none}
+#root main.wrap:has(.ed-links) .pilot .pilot-divider{position:relative;display:block;margin:0;padding:2px 0 22px var(--gut);text-align:left;font:800 28px/1.1 var(--sign);letter-spacing:0;color:var(--ink);max-width:none}
 #root main.wrap:has(.ed-links) .pilot .pilot-divider:before{content:"";position:absolute;z-index:1;left:calc(var(--way) - 11px);top:3px;width:0;height:0;flex:none;background:none;border:11px solid #0000;border-top:0;border-bottom:19px solid var(--trail)}
 #root main.wrap:has(.ed-links) .pilot .pilot-divider:after{content:"";position:absolute;left:calc(var(--way) - 1.5px);top:0;bottom:0;width:3px;height:auto;background:var(--trail);opacity:.32}
 
@@ -92,8 +92,8 @@
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn{display:block;margin:0;padding:0}
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn .face{display:none}
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn .talk{display:block;max-width:none}
-#root main.wrap:has(.ed-links) .studyDesk .responses .turn.learner .talk>b{display:block;margin:0 0 7px;font:500 15px/1.3 var(--ed-font);color:var(--soft)}
-#root main.wrap:has(.ed-links) :is(.studyDesk .responses button,.pilot .pilot-send){display:inline-flex;align-items:center;justify-content:space-between;gap:18px;min-height:52px;max-width:100%;padding:12px 18px;text-align:left;font:650 17px/1.35 var(--ed-font)}
+#root main.wrap:has(.ed-links) .studyDesk .responses .turn.learner .talk>b{display:block;margin:0 0 7px;font:500 16px/1.3 var(--ed-font);color:var(--soft)}
+#root main.wrap:has(.ed-links) :is(.studyDesk .responses button,.pilot .pilot-send){display:inline-flex;align-items:center;justify-content:space-between;gap:18px;min-height:52px;max-width:100%;padding:12px 18px;text-align:left;font:650 18px/1.35 var(--ed-font)}
 #root main.wrap:has(.ed-links) :is(.responses button,.pilot-send) code{background:#1f0d0218;color:inherit;font:650 .92em var(--code);border-radius:4px;padding:1px 5px}
 #root main.wrap:has(.ed-links) .studyDesk .responses.long-answer{display:flex;flex-direction:column}
 #root main.wrap:has(.ed-links) .studyDesk .responses.long-answer .turn,#root main.wrap:has(.ed-links) .studyDesk .responses.long-answer .talk{display:flex;flex-direction:column;align-items:flex-start;min-height:0;width:100%}
@@ -102,7 +102,7 @@
 #root main.wrap:has(.ed-links) .chat-typing{position:relative;min-height:84px;padding:14px 20px 14px calc(20px + var(--gut));background:var(--snow);border-top:1px solid var(--rule-2);color:var(--soft);font-size:16px}
 #root main.wrap:has(.ed-links) .chat-dots i{background:var(--trail)}
 #root main.wrap:has(.ed-links) .finalProject{margin-left:var(--gut);width:auto}
-#root main.wrap:has(.ed-links) .finalProject>b{font:800 26px/1.1 var(--sign);color:var(--ink)}
+#root main.wrap:has(.ed-links) .finalProject>b{font:800 28px/1.1 var(--sign);color:var(--ink)}
 #root main.wrap:has(.ed-links) .studyDesk :is(.reader-saved,.reader-stages){background:var(--hover);border-top:1px solid var(--rule-2);color:var(--ink);font-size:16px}
 #root main.wrap:has(.ed-links) .studyDesk .reader-stages :is(select,button){min-height:46px;font-size:16px}#root main.wrap:has(.ed-links) .studyDesk .reader-stages button{font-size:18px;padding:8px 18px;white-space:nowrap}
 #root main.wrap:has(.ed-links) .fl form :is(.fl-main,button[type=submit]){font-size:18px}
@@ -113,9 +113,9 @@
   #root .reader-control:has(.reader-return) .chat-jump{display:none!important}
   #root main.wrap:has(.ed-links){--gut:36px;--way:11px}
   #root main.wrap:has(.ed-links) :is(.between.heading,.fl-top):has(.dm-story-heading){min-height:64px;margin:8px 0;padding:10px 12px;display:flex}
-  #root main.wrap:has(.ed-links) .dm-story-heading h1{font-size:23px}#root main.wrap:has(.ed-links) .dm-story-lesson{width:40px;height:40px;flex:none}
+  #root main.wrap:has(.ed-links) .dm-story-heading h1{font-size:21px}#root main.wrap:has(.ed-links) .dm-story-lesson{width:40px;height:40px;flex:none}
   #root main.wrap:has(.ed-links) .dm-story-heading .fl-label,#root main.wrap:has(.ed-links) .heading .badge{display:none}
-  #root main.wrap:has(.ed-links) .studyDesk .chatTop{padding:6px 6px 6px 14px;min-height:56px}#root .studyDesk .reader-place b{font-size:19px}
+  #root main.wrap:has(.ed-links) .studyDesk .chatTop{padding:6px 6px 6px 14px;min-height:56px}#root .studyDesk .reader-place b{font-size:18px}
   #root main.wrap:has(.ed-links) .studyDesk .chatTop>.screenToggle{display:none}
   #root main.wrap:has(.ed-links) :is(.studyDesk .thread,.pilot .pilot-thread){padding:18px 14px 8px 12px}
   #root main.wrap:has(.ed-links) :is(.studyDesk .thread .turn,.pilot .pilot-turn){padding-bottom:20px}
@@ -130,21 +130,21 @@
   @keyframes stepTaken{0%{background:var(--jacket);border-color:var(--jacket);transform:scale(1.25)}100%{background:var(--trail);border-color:var(--trail-bg);transform:none}}
 }
 /* The talk ends with a hand-off to the terminal: an open sign, not a dark card. */
-#root main.wrap:has(.ed-links) .studyDesk .finalProject{position:relative;margin:0;padding:2px 0 26px var(--gut);background:none;border:0;box-shadow:none;color:var(--ink);font-size:17px;line-height:1.6;text-align:left}
+#root main.wrap:has(.ed-links) .studyDesk .finalProject{position:relative;margin:0;padding:2px 0 26px var(--gut);background:none;border:0;box-shadow:none;color:var(--ink);font-size:18px;line-height:1.6;text-align:left}
 #root main.wrap:has(.ed-links) .studyDesk .finalProject p{color:var(--ink);margin:8px 0 16px}
 #root main.wrap:has(.ed-links) .studyDesk .finalProject:before{content:"";position:absolute;left:calc(var(--way) - 10px);top:5px;width:20px;height:20px;box-sizing:border-box;border-radius:50%;background:var(--snow);border:5px solid var(--jacket)}
-#root main.wrap:has(.ed-links) .studyDesk .finalProject .reader-try{min-height:52px;font-size:20px;padding:10px 22px}
+#root main.wrap:has(.ed-links) .studyDesk .finalProject .reader-try{min-height:52px;font-size:21px;padding:10px 22px}
 #root main.wrap:has(.ed-links) .studyDesk .finalProject .reader-homework{display:inline-block;border:0;padding:0;margin:0 0 0 18px;color:var(--trail);font:550 16px/1.4 var(--ed-font);min-height:44px}
 #root main.wrap:has(.ed-links) :is(.thread,.pilot-thread) pre.talk-tree{background:var(--night)!important;color:var(--moon)!important;border:0;border-radius:6px;padding:14px 16px;font-weight:500}
 #root main.wrap:has(.ed-links) .studyDesk .thread .turn.learner .talk>div .snippet code{color:var(--mint)}
 
 /* The earlier conversation of a rewritten lesson: a quiet sheet under the desk. */
-#root .sp-more{margin:26px 0 4px;border:1px solid var(--rule-2);border-radius:8px;background:var(--snow);color:var(--ink)}
+#root .sp-more{margin:26px 0 4px;border:1px solid var(--rule-2);border-radius:12px;background:var(--snow);color:var(--ink)}
 #root .sp-more>summary{display:grid;gap:3px;min-height:52px;padding:13px 48px 13px 20px;cursor:pointer;list-style:none;position:relative}
 #root .sp-more>summary::-webkit-details-marker{display:none}
 #root .sp-more>summary:after{content:"";position:absolute;right:22px;top:22px;width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
 #root .sp-more[open]>summary:after{transform:rotate(225deg);top:27px}
-#root .sp-more>summary b{font:650 17px/1.35 var(--ed-font);color:var(--ink)}#root .sp-more>summary span{font:500 15px/1.45 var(--ed-font);color:var(--soft)}
+#root .sp-more>summary b{font:650 18px/1.35 var(--ed-font);color:var(--ink)}#root .sp-more>summary span{font:500 16px/1.45 var(--ed-font);color:var(--soft)}
 #root .sp-more-talk{display:block;background:none;padding:8px 20px 14px;border-top:1px solid var(--rule-2);overflow:visible;max-height:none;height:auto}
 #root .sp-more-talk .turn{display:block;margin:0;padding:12px 0 8px;border:0;background:none}
 #root .sp-more-talk .turn .face{display:none}
@@ -154,15 +154,15 @@
 #root .sp-more-talk .snippet{font-weight:400;max-width:100%}
 /* The learner's own command line inside the talk. */
 #root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) form.pilot-type{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;width:100%;margin:0;padding:0;border:0;background:none;box-shadow:none!important}
-#root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type label{letter-spacing:0;font:500 15px/1.3 var(--ed-font);color:var(--soft)}
-#root .pilot-type>div{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 6px 0 16px;border-radius:6px;background:var(--night);color:var(--mint);font:600 17px/1 var(--code)}
+#root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type label{letter-spacing:0;font:500 16px/1.3 var(--ed-font);color:var(--soft)}
+#root .pilot-type>div{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 6px 0 16px;border-radius:6px;background:var(--night);color:var(--mint);font:600 18px/1 var(--code)}
 #root main.wrap:has(.ed-links) .pilot-type>div:focus-within{box-shadow:0 0 0 3px var(--jacket)}
-#root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type input{flex:1;width:0;min-width:0;height:54px;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;outline:0!important;background:none;color:#fff;font:500 17px/1.3 var(--code)}
-#root .pilot-type input::placeholder{color:var(--mist);opacity:1;font-size:15px}
-#root .pilot-type>div button{flex:none;min-height:42px;padding:0 16px;border:0;border-radius:5px;background:var(--jacket);color:var(--on-jacket);font:650 15px/1 var(--ed-font);cursor:pointer}
-#root .pilot-type p{margin:0;min-height:22px;font:550 15px/1.45 var(--ed-font);color:var(--ink)}
-#root .pilot-type .pilot-skip{justify-self:start;min-height:40px;padding:0;border:0;background:none;color:var(--soft);font:500 15px/1.3 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-#root main.wrap:has(.ed-links) .studyDesk .responses .pilot-type .pilot-skip,#root main.wrap:has(.ed-links) .studyDesk .responses .pilot-type .pilot-skip:hover{display:inline-block;justify-self:start;min-height:40px;padding:0;background:none;color:var(--soft);font:500 15px/1.3 var(--ed-font);text-decoration:underline;text-underline-offset:4px}
+#root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type input{flex:1;width:0;min-width:0;height:54px;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;outline:0!important;background:none;color:#fff;font:500 18px/1.3 var(--code)}
+#root .pilot-type input::placeholder{color:var(--mist);opacity:1;font-size:16px}
+#root .pilot-type>div button{flex:none;min-height:42px;padding:0 16px;border:0;border-radius:6px;background:var(--jacket);color:var(--on-jacket);font:650 16px/1 var(--ed-font);cursor:pointer}
+#root .pilot-type p{margin:0;min-height:22px;font:550 16px/1.45 var(--ed-font);color:var(--ink)}
+#root .pilot-type .pilot-skip{justify-self:start;min-height:40px;padding:0;border:0;background:none;color:var(--soft);font:500 16px/1.3 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#root main.wrap:has(.ed-links) .studyDesk .responses .pilot-type .pilot-skip,#root main.wrap:has(.ed-links) .studyDesk .responses .pilot-type .pilot-skip:hover{display:inline-block;justify-self:start;min-height:40px;padding:0;background:none;color:var(--soft);font:500 16px/1.3 var(--ed-font);text-decoration:underline;text-underline-offset:4px}
 #root .pilot-type input::placeholder{text-overflow:ellipsis}
 #root .fl-instruction h2[tabindex]:focus{outline:0}
 #root main.wrap:has(.ed-links) .pilot .pilot-command:before{bottom:auto;top:52px}
@@ -183,7 +183,7 @@
 }
 
 #root .talk-kit{margin-top:12px}#root .talk-kit[open]{max-width:100%}
-#root .nt-before{margin:0 0 14px;padding:14px 18px;border-radius:8px;background:var(--trail-bg);color:var(--ink)}
+#root .nt-before{margin:0 0 14px;padding:14px 18px;border-radius:12px;background:var(--trail-bg);color:var(--ink)}
 #root .ed-links~.nt-before,#root main.wrap>.nt-before,#root main.wrap .nt-before{margin-top:22px}#root .tr-inside .nt-before{margin-top:4px}
 #root .nt-before p{margin:0 0 6px;max-width:74ch;font:500 16px/1.5 var(--ed-font);color:var(--ink)}
 #root .nt-before a{display:inline-flex;align-items:center;min-height:40px;font:650 16px/1.35 var(--ed-font);color:var(--trail);text-decoration:underline;text-underline-offset:4px}

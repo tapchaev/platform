@@ -200,7 +200,7 @@ function createInvestigationLab(host,linux=false) {
       action('back','Вернуться к проверкам'),'hint')
   }
   function list(){
-    open(linux?'Заявки Амины':'Заявки магазина',tickets.map(([title],i)=>
+    open(linux?'Заявки Амины':'Поломки сети',tickets.map(([title],i)=>
       '<button class="case" data-case="'+i+'" aria-current="'+(i===index)+'"><b>'+num(i)+'</b><span>'+title+'</span><small>'+
       (cases[i].done?'Решена':cases[i].tests?'В работе':medals[i]?'Повтор':'Открыть')+'</small></button>').join('')+
       '<p>Заявки независимы. Можно переключаться в любой момент. В последней заявке при повторе меняется сочетание сбоев.</p>','cases')

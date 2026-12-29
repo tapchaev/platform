@@ -44,13 +44,14 @@ function StudentWelcome(){
 
 function LocalProfile(){
   const h=P.createElement
-  return h('section',{className:'panel pad local-profile'},
-    h('h2',null,'Где хранится прогресс'),
+  return h(P.Fragment,null,h('section',{className:'panel pad tr-look'},h('h3',null,'Вид и темп'),h(strictUI.ThemeButton),h(strictUI.Tempo)),
+   h('section',{className:'panel pad local-profile'},
+    h('h3',null,'Этот браузер'),
     h('p',null,viewSettings.stored()&&schoolPath.saved()?
-      'Имя, уроки и результаты проверок хранятся в этом браузере. Открывай курс по тому же адресу. В другом браузере или после очистки данных сайта ты начнёшь заново.':
+      'Регистрации нет: имя и прогресс лежат только здесь. Чтобы продолжить на другом устройстве, перенеси их файлом.':
       'Браузер не даёт сохранить данные. Если перезагрузить страницу, часть прогресса может пропасть.'),
     h(MoveProgress),
-    h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.'))
+    h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.')))
 }
 // One file carries the progress to another browser. Loading only adds.
 function MoveProgress(){
@@ -85,8 +86,7 @@ function MoveProgress(){
       h('h3',null,'Сайт и DAYMAYR Lab'),
       h('p',null,carry.inLab?'Открой сайт отсюда, и он добавит результаты из Lab, в том числе работы на сервере.':'Открой Lab отсюда или из урока, и она добавит прогресс с сайта. Программа должна быть запущена.'),
       h('div',{className:'tr-move-act'},h('a',{className:'tr-calm',...carry.link('#/profile')},carry.inLab?'Отправить результаты на сайт':'Перенести прогресс в Lab'))),
-    h('h3',null,'Перенести на другое устройство'),
-    h('p',null,'Сохрани файл здесь и загрузи его там. В файле твоё имя и результаты, он никуда не отправляется.'),
+    h('p',null,'Сохрани файл здесь и загрузи его там. Он никуда не отправляется.'),
     h('div',{className:'tr-move-act'},
       h('button',{type:'button',className:'tr-calm',onClick:save},'Сохранить в файл'),
       h('label',{className:'tr-calm'},'Загрузить из файла',h('input',{type:'file',accept:'.json,application/json',onChange:read}))),

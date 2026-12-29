@@ -6,18 +6,18 @@
 #root .sp-boutique:before{display:none}
 #root .sp-hero .dm-story-hero{position:absolute;inset:0 0 0 auto;width:42%;height:100%;border-radius:0}
 #root .dm-story-hero:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0f2c26,transparent 23%);pointer-events:none}
-#root .dm-story-hero span{z-index:1;right:15px;bottom:14px;padding:9px 12px;border:1px solid #fff3;border-radius:9px;font:550 13px/1.1 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+#root .dm-story-hero span{z-index:1;right:15px;bottom:14px;padding:9px 12px;border:1px solid #fff3;border-radius:9px;font:550 14px/1.1 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
 #root .sp-boutique>:not(.dm-story-art):not(dialog){width:58%}
 #root .dm-story-index{background:none;cursor:pointer}
-#root .dm-story-index span{position:static;background:none;color:#81edc9;font:550 15px/1.3 -apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:9px 0}
+#root .dm-story-index span{position:static;background:none;color:#81edc9;font:550 16px/1.3 -apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:9px 0}
 #root .dm-story-index:hover span{color:white}
 #root .sp-illustrated{width:66px;flex-shrink:0;position:relative}
-#root .sp-illustrated .sp-num{position:absolute;left:-4px;bottom:-3px;min-width:26px;height:24px;padding:0 4px;border-radius:7px;box-shadow:0 1px 5px #03120da6;font-size:12px}
+#root .sp-illustrated .sp-num{position:absolute;left:-4px;bottom:-3px;min-width:26px;height:24px;padding:0 4px;border-radius:7px;box-shadow:0 1px 5px #03120da6;font-size:14px}
 #root .dm-story-thumb{display:block;width:100%;height:60px;border-radius:10px;object-fit:cover}
 #root .dm-story-heading{min-width:0;display:flex;align-items:center;gap:15px;flex:1}
 #root .dm-story-heading>div{min-width:0}
 #root .dm-story-heading h1{margin:0;line-height:1.13}
-#root .dm-story-caption{font:500 12px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1.2px;color:#7ce6c3;margin-bottom:4px}
+#root .dm-story-caption{font:500 14px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1.2px;color:#7ce6c3;margin-bottom:4px}
 #root .dm-story-caption span{letter-spacing:0;color:#b4ccc5}
 #root .dm-story-lesson{width:74px;height:64px;border-radius:11px}
 #root .fl .dm-story-lesson{width:100px;height:90px;border-radius:14px}
@@ -32,14 +32,14 @@ html:has(.dm-album[open]){overflow:hidden}
 #root .dm-album-box{position:relative;display:grid;grid-template-columns:1fr 1fr}
 #root .dm-album .dm-plate{display:block;position:static;align-self:stretch;width:100%;height:100%;min-height:0;aspect-ratio:1;object-fit:contain;background:#081713}
 #root .dm-album-page{display:flex;flex-direction:column;gap:16px;padding:32px;min-width:0}
-#root .dm-album button,#root .dm-album a{border:1px solid #405e54;color:#edfaf5;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;min-height:40px;min-width:40px;letter-spacing:normal;padding:0 10px;background:#18332c;border-radius:10px;font:500 19px/1.2 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
-#root .dm-album .dm-album-close{position:absolute;z-index:1;top:15px;right:15px;background:#0b211de8;border-radius:50%;font-size:25px;font-weight:400}
-#root .dm-album .dm-masthead{font:500 17px/1.2 Georgia,serif;letter-spacing:.04em;margin-right:28px;color:#f6e2be}
+#root .dm-album button,#root .dm-album a{border:1px solid #405e54;color:#edfaf5;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;min-height:40px;min-width:40px;letter-spacing:normal;padding:0 10px;background:#18332c;border-radius:10px;font:500 18px/1.2 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+#root .dm-album .dm-album-close{position:absolute;z-index:1;top:15px;right:15px;background:#0b211de8;border-radius:50%;font-size:28px;font-weight:400}
+#root .dm-album .dm-masthead{font:500 18px/1.2 Georgia,serif;letter-spacing:.04em;margin-right:28px;color:#f6e2be}
 #root .dm-album .dm-masthead i{letter-spacing:0}
 #root .dm-album select{background:#122c25;border:1px solid #324e46;color:#d9ece5;font:14px/1.2 -apple-system,BlinkMacSystemFont,Arial,sans-serif;width:100%;min-width:0;min-height:38px;border-radius:8px;padding:6px;text-overflow:ellipsis}
 #root .dm-album .dm-subject{margin:auto 0}
-#root .dm-album .dm-edition{font:12px/1.4 ui-monospace,Menlo,monospace;letter-spacing:1.2px;text-transform:uppercase;color:#7debc6}
-#root .dm-album h2{color:#fff3dc;font:400 clamp(31px,3vw,39px)/1.07 Georgia,serif;letter-spacing:-.03em;margin:8px 0 14px;text-wrap:pretty}
+#root .dm-album .dm-edition{font:14px/1.4 ui-monospace,Menlo,monospace;letter-spacing:1.2px;text-transform:uppercase;color:#7debc6}
+#root .dm-album h2{color:#fff3dc;font:400 clamp(28px,3vw,40px)/1.07 Georgia,serif;letter-spacing:-.03em;margin:8px 0 14px;text-wrap:pretty}
 #root .dm-album p{margin:0;color:#d6e8df;font-size:16px;line-height:1.45}
 #root .dm-album-nav{display:flex;align-items:center;gap:8px}
 #root .dm-album .dm-album-nav>:last-child{font-size:14px;margin-left:auto;background:#88ebc9;color:#071d17;border-color:transparent;font-weight:600}
@@ -49,7 +49,7 @@ html:has(.dm-album[open]){overflow:hidden}
 #root .dm-card-closeup .dm-album-box{display:block}
 #root .dm-card-closeup img{position:static;width:100%;height:auto;display:block}
 #root .dm-phase-art{display:block;position:relative;flex:0 0 62px}
-#root .dm-phase-art .dm-num{position:absolute;left:-4px;bottom:-4px;font-size:12px;min-width:24px;height:24px;background:#fff9eb}
+#root .dm-phase-art .dm-num{position:absolute;left:-4px;bottom:-4px;font-size:14px;min-width:24px;height:24px;background:#fff9eb}
 #root .dm-phase-art .dm-num svg{width:15px;height:15px}
 #root .dm-phase.ready .dm-num{background:#173c31}
 @media(min-width:901px) and (max-height:805px){
@@ -78,14 +78,14 @@ html:has(.dm-album[open]){overflow:hidden}
   #root .dm-album-page{gap:12px;padding:17px}
   #root .dm-album .dm-masthead{display:none}
   #root .dm-album h2{font-size:28px;margin:6px 0 9px}
-  #root .dm-album p{font-size:15px}
+  #root .dm-album p{font-size:16px}
   #root .dm-album .dm-album-close{top:9px;right:9px}
   #root .sp-illustrated{width:51px}
   #root .dm-story-thumb{height:54px}
-  #root .sp-illustrated .sp-num{font-size:11px;height:22px;min-width:23px}
+  #root .sp-illustrated .sp-num{font-size:14px;height:22px;min-width:23px}
   #root .vm-board-actions:has(.dm-story-index){flex-wrap:wrap}
   #root .dm-story-lesson{width:46px;height:46px}
-  #root .heading:has(.dm-story-heading) .badge{font-size:12px;line-height:1.2;text-align:center;white-space:normal}
+  #root .heading:has(.dm-story-heading) .badge{font-size:14px;line-height:1.2;text-align:center;white-space:normal}
 }
 @media(max-width:560px){
   #root main.wrap:has(.studyDesk) .between.heading:has(.dm-story-heading){display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:4px 10px}
@@ -94,7 +94,7 @@ html:has(.dm-album[open]){overflow:hidden}
   #root main.wrap:has(.studyDesk) .heading:has(.dm-story-heading) .badge{grid-column:2;justify-self:start;padding:1px 5px}
   #root main.wrap:has(.studyDesk) .sp-rail:has(.vm-entry){display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 6px}
   #root main.wrap:has(.studyDesk) .sp-rail .vm-entry{grid-column:2;grid-row:1/3}
-  #root main.wrap:has(.studyDesk) .sp-rail:has(.vm-entry) small{font-size:11px}
+  #root main.wrap:has(.studyDesk) .sp-rail:has(.vm-entry) small{font-size:14px}
   #root main.wrap:has(.studyDesk) .sp-rail:not(:has(.vm-entry)){flex-wrap:wrap;gap:3px 8px}
   #root main.wrap:has(.studyDesk) .sp-rail:not(:has(.vm-entry)) a{min-width:0;overflow-wrap:anywhere}
 }

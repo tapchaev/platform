@@ -1,17 +1,21 @@
+// One name for one action: every button that opens a lesson says the same words.
+function lessonStarted(id,choices){
+  if(choices[id]||Wn.steps[id])return true
+  try{return id<=2&&!!JSON.parse(localStorage.getItem('cyborg.linux.first.v1'))?.[id]?.commands?.length}catch{return false}
+}
+function lessonCall(id,choices){
+  return (!schoolPath.completedLessons().has(id)&&lessonStarted(id,choices)?'Продолжить урок ':'Начать урок ')+schoolPath.number(id)
+}
 function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer}){
   const h=React.createElement,{chapters,order,talk,format,pad,number,talkTime:time}=path
   const div=(className,...children)=>h('div',{className},...children)
   const normalize=s=>s.trim().toLowerCase().replaceAll('ё','е').replace(/\s+/g,' ')
   const lesson=id=>'#/lesson/'+id
   const chapter=id=>'#/courses/'+id
-  function started(id,choices){
-    if(choices[id]||Wn.steps[id])return true
-    try{return id<=2&&!!JSON.parse(localStorage.getItem('cyborg.linux.first.v1'))?.[id]?.commands?.length}catch{return false}
-  }
   // The time in the browser, and a quiet way to repeat the lesson on the student's server.
   function Row({item,done,choices,current,hit=false}){
     const {id,title:name}=item,passed=done(id),info=courseLab.info(id),credit=!!info&&courseLab.credited(id)
-    const begun=!passed&&started(id,choices)
+    const begun=!passed&&lessonStarted(id,choices)
     return h('div',{className:'co-line','data-current':current,'data-done':passed,'data-id':id},
       h('a',{className:hit?'sp-hit':'sp-row',href:lesson(id),'aria-current':current?'step':undefined},
         h('span',{className:'co-number'},passed?'✓':number(id)),
@@ -65,7 +69,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
     if(path.mine().dev&&!finished){heroId=order.find(id=>!done(id));active=path.chapterOf(heroId)}
     return div('tr-path',
       h(strictUI.Top,{at:'linux',scene:scene(active.id),name:'Linux с нуля',text:finished?'Все '+order.length+' уроков позади. Любой можно открыть снова.':passed?'Сейчас глава '+active.id+', «'+active.title+'».':'От первой команды до магазина, который работает на твоём сервере.',
-        href:finished?'#/project':lesson(heroId),onClick:()=>path.setRoute('all'),go:finished?'К магазину Амины':(started(heroId,choices)?'Продолжить урок ':'Начать урок ')+number(heroId),
+        href:finished?'#/project':lesson(heroId),onClick:()=>path.setRoute('all'),go:finished?'К магазину Амины':lessonCall(heroId,choices),
         note:finished?'':passed?'Пройдено '+passed+' из '+order.length:order.length+' уроков, '+chapters.length+' глав'}),
       div('co-tools',h('input',{type:'search',name:'q',autoComplete:'off',spellCheck:false,ref:field,
         'aria-label':'Найти урок или главу',placeholder:'Найти: chmod, диск, урок 12',value:query,onChange:e=>set(e.target.value)}),
@@ -92,7 +96,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
     const items=new Map(courses.flatMap(c=>c.lessons).map(l=>[l.id,l])),{choices}=Ea(courses)
     return h(strictUI.Frame,{section:'courses'},div('tr-path tr-dev',
       h(strictUI.Top,{at:'dev',scene:scene(4),name:'Linux для разработчика',text:'Ты пишешь код, а сервер настраивает кто-то другой. Здесь '+path.dev.length+' уроков, чтобы справляться без чужой помощи.',
-        href:all?'#/courses':lesson(here),onClick:()=>path.setRoute(all?'all':'dev'),go:all?'Открыть полный курс':(started(here,choices)?'Продолжить урок ':'Начать с урока ')+number(here),
+        href:all?'#/courses':lesson(here),onClick:()=>path.setRoute(all?'all':'dev'),go:all?'Открыть полный курс':lessonCall(here,choices),
         note:n?'Пройдено '+n+' из '+path.dev.length:path.dev.length+' уроков, '+format(time(path.dev))+' в браузере'}),
         h('ul',{className:'dv-facts'},
           h('li',null,h('b',null,'Нужны только '),h('code',null,'cd'),', ',h('code',null,'ls'),', ',h('code',null,'mkdir'),'. Не знаешь их? ',h('a',{href:lesson(3)},'Они в уроке 3')),
@@ -141,7 +145,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
             h('b',null,store.started?'Открыть витрину':'Витрина ещё закрыта. Заглянуть'),h('small',null,'Открыто ',store.count,' из ',store.steps.length,' частей')),
           h('a',{className:'tr-launch',href:courseLab.href(final.id)},h('b',null,'Запуск магазина'),h('span',null,'Последний урок: ',final.count,' ',plural(final.count,'проверка','проверки','проверок'),' сайта, HTTPS, базы и счётчика посещений. Можно посмотреть заранее.')),
           h(boutiqueStory.Open,{id:heroId,variant:'index'})),
-        div('',h('section',{className:'tr-ask'},h('h2',null,'Амина просит'),h('q',null,current.request),h('a',{className:'tr-go',href:lesson(heroId)},'К уроку ',number(heroId))),
+        div('',h('section',{className:'tr-ask'},h('h2',null,'Амина просит'),h('q',null,current.request),h('a',{className:'tr-go',href:lesson(heroId)},lessonCall(heroId,Ea(e0).choices))),
           h('h2',null,'Уже работает'),
           h('ul',{className:'tr-works'},...(ready.length?ready.map(s=>h('li',{key:s.id},s.effect)):early?[h('li',{key:0},early)]:[h('li',{key:0,className:'soon'},'Пока ничего. Первое появится после урока 1.')])))),
       div('co-heading',h('h2',null,'Заявки Амины'),h('small',null,'Решено ',solved,' из ',tasks.length)),
@@ -151,5 +155,5 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
       h('p',{className:'tr-stages'},'Магазин можно поднять и по-настоящему, на своих серверах. ',h('a',{className:'tr-quiet',href:courseLab.url('project')},'Этапы проекта: сделано ',courseLab.total(stages),' из ',stages.length)),
       h('details',{className:'co-notes'},h('summary',null,'Серверы магазина'),h(courseLab.Infrastructure)))
   }
-  return {Catalog,Project,Dev,started}
+  return {Catalog,Project,Dev}
 }

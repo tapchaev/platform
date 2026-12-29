@@ -1,28 +1,28 @@
 .heading{flex-wrap:wrap}
-#tour{margin-left:auto;color:var(--mint);border:1px solid #396557;border-radius:10px;padding:7px 13px;font-size:14px;background:#102b23}
+#tour{margin-left:auto;color:var(--mint);border:1px solid #396557;border-radius:12px;padding:7px 13px;font-size:14px;background:#102b23}
 #tour:hover{background:#1b3d34}
 .linux-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:22px 20px 14px;background:radial-gradient(#46675f66 .8px,transparent 1px) 0 0/18px 18px,#091312}
-.linux-tools button{--c:#73eec6;position:relative;display:flex;flex-direction:column;gap:12px;padding:20px 0 14px;font-size:15px;font-weight:550;letter-spacing:-.25px;border:1px solid #2a403d;border-radius:13px;background:linear-gradient(160deg,#192e2a,#101c1b)}
+.linux-tools button{--c:#73eec6;position:relative;display:flex;flex-direction:column;gap:12px;padding:20px 0 14px;font-size:16px;font-weight:550;letter-spacing:-.25px;border:1px solid #2a403d;border-radius:12px;background:linear-gradient(160deg,#192e2a,#101c1b)}
 .linux-tools button:nth-child(2){--c:#ffd088}
 .linux-tools button:nth-child(3){--c:#c1b0ff}
 .linux-tools button:nth-child(4){--c:#7bcaff}
 .linux-tools button:nth-child(5){--c:#f7ae97}
 .linux-tools svg{width:44px;stroke:var(--c);fill:color-mix(in srgb,var(--c) 7%,transparent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 3px 9px color-mix(in srgb,var(--c) 20%,transparent))}
 .linux-tools button:hover,.linux-tools [aria-pressed=true]{border-color:var(--c);color:var(--c);background:linear-gradient(150deg,color-mix(in srgb,var(--c) 14%,#081412),#102122)}
-.linux-tools [data-seen=true]:after{content:'✓';position:absolute;top:3px;right:9px;color:var(--c);font-size:13px}
+.linux-tools [data-seen=true]:after{content:'✓';position:absolute;top:3px;right:9px;color:var(--c);font-size:14px}
 .node-info{padding:0 20px 16px;font-size:14px;color:#c1d5d0;background:#091312}
 #signal{white-space:pre-wrap;min-height:44px}
 #output{height:8em;min-height:7em;max-height:14em}
 #shell{font-size:14px}
-form label{font-size:13px}
+form label{font-size:14px}
 #interpret{font-size:14px;color:var(--mint);text-align:left}
 #task .tools{flex-wrap:wrap}
 #summary p{line-height:1.55}
 #concept{font-size:14px;color:var(--mint);margin-top:9px}
 #content .lesson-link{color:var(--mint);display:block;text-align:center;padding:12px 0 0;font-size:14px}
-#content pre{border:1px solid var(--line);border-radius:11px;padding:15px;white-space:pre-wrap;overflow-wrap:anywhere;background:#071211;color:var(--mint);font:14px/1.6 var(--mono)}
+#content pre{border:1px solid var(--line);border-radius:12px;padding:15px;white-space:pre-wrap;overflow-wrap:anywhere;background:#071211;color:var(--mint);font:14px/1.6 var(--mono)}
 #content .mini{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:15px 0}
-#content .mini button{border:1px solid #395c53;border-radius:9px;padding:10px 12px;color:var(--mint);font:14px var(--mono)}
+#content .mini button{border:1px solid #395c53;border-radius:12px;padding:10px 12px;color:var(--mint);font:14px var(--mono)}
 #content .mini button:hover{background:#15352e}
 #content .result{color:var(--amber);font-size:14px}
 #content .revision{border-top:1px solid var(--line);padding-block:15px}
@@ -39,22 +39,22 @@ form label{font-size:13px}
 }
 @media(max-width:640px){
   .linux-tools{padding:14px 10px 10px;gap:5px}
-  .linux-tools button{font-size:clamp(10px,2.95vw,14px);border-radius:9px;padding:16px 0 9px}
+  .linux-tools button{font-size:clamp(14px,2.95vw,14px);border-radius:12px;padding:16px 0 9px}
   .linux-tools svg{width:28px}
-  .linux-tools [data-seen=true]:after{top:0;right:3px;font-size:11px}
-  .node-info{padding:0 12px 12px;font-size:13px}
+  .linux-tools [data-seen=true]:after{top:0;right:3px;font-size:14px}
+  .node-info{padding:0 12px 12px;font-size:14px}
   #output{min-height:4.8em;height:5.5em}
-  #tour{font-size:13px;padding:7px 8px}
-  form label{font-size:11px}
+  #tour{font-size:14px;padding:7px 8px}
+  form label{font-size:14px}
   #shell{font-size:16px}
   #tickets{margin-left:3px}
-  .kicker{font-size:13px}
+  .kicker{font-size:14px}
   .cap h2{font-size:14px}
   #signal{min-height:auto}
 }
 @media(max-width:410px){
   .kicker{font-size:0;gap:0}
-  .kicker b{font-size:15px}
+  .kicker b{font-size:16px}
   .cap h2 .ico{display:none}
 }
 /* One guided workspace for the first incident. Subsequent tickets keep the tool map. */
@@ -69,17 +69,17 @@ main:not(.first-case) #case-guide,.first-case :is(.linux-tools,.node-info,#inspe
 .first-case .failed{align-items:center;justify-content:center;text-align:center}
 .first-case .failed:after{position:static;order:-1;content:"";width:48px;height:36px;border:2px dashed #607970;border-radius:6px;margin-bottom:16px;background:linear-gradient(145deg,transparent 46%,#607970 47% 50%,transparent 51%)}
 .first-case .failed small{color:var(--amber);font:14px var(--mono)}
-.first-case #summary h3{margin:12px 0 0;font-size:23px}
+.first-case #summary h3{margin:12px 0 0;font-size:21px}
 .first-case #task p,#case-guide p{font-size:16px;color:#c4d8d1;line-height:1.55}
 .first-case #task .case-success{color:var(--mint)}
-.first-case .case-refresh{width:100%;border:1px solid #427266;color:var(--mint);border-radius:11px;padding:11px}
+.first-case .case-refresh{width:100%;border:1px solid #427266;color:var(--mint);border-radius:12px;padding:11px}
 #case-guide{padding:18px 22px 22px}
 #case-guide ol{margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:12px 20px;list-style:none}
 #case-guide li{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
-#case-guide li span{display:grid;place-items:center;width:22px;height:22px;font:12px var(--mono);border:1px solid #395c53;border-radius:50%}
+#case-guide li span{display:grid;place-items:center;width:22px;height:22px;font:14px var(--mono);border:1px solid #395c53;border-radius:50%}
 #case-guide li[aria-current]{color:var(--mint)}
 #case-guide li[aria-current] span{color:#08241b;background:var(--mint)}
-#case-guide h3{margin:0 0 3px;color:var(--mint);font-size:15px}
+#case-guide h3{margin:0 0 3px;color:var(--mint);font-size:16px}
 #case-guide .primary{width:auto;padding-inline:22px}
 #case-guide #begin{margin-top:22px}
 .case-links{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;margin-top:16px;color:var(--mint);font-size:14px}
@@ -88,22 +88,22 @@ main:not(.first-case) #case-guide,.first-case :is(.linux-tools,.node-info,#inspe
   .first-case[data-stage=start] .workspace{grid-template-areas:'map' 'task'}
   .first-case[data-stage="2"] .workspace,.first-case[data-stage="3"] .workspace{grid-template-areas:'map' 'task' 'term'}
   .first-case aside,#case-guide{padding:16px;gap:12px}
-  .first-case #output{font-size:13px;min-height:6.5em}
+  .first-case #output{font-size:14px;min-height:6.5em}
   #case-guide ol{gap:8px;justify-content:space-between}
-  #case-guide li{flex:1;align-items:flex-start;font-size:12px;line-height:1.3}
+  #case-guide li{flex:1;align-items:flex-start;font-size:14px;line-height:1.3}
   #case-guide li span{flex:none}
-  #case-guide p,.first-case #task p{font-size:15px}
+  #case-guide p,.first-case #task p{font-size:16px}
   #case-guide #begin{width:100%}
   .first-case .photo{min-height:155px}
 }
 .first-case .failed:after{position:relative;inset:auto;z-index:0;border:2px solid #69837c;background:radial-gradient(circle at 75% 29%,#69837c 3px,transparent 4px),linear-gradient(45deg,#364c45 38%,transparent 39%),linear-gradient(-40deg,#33463e 34%,transparent 35%)}
-.first-case form{margin-top:14px;border:1px solid #395e54;border-radius:10px;padding:7px 10px;gap:8px}
+.first-case form{margin-top:14px;border:1px solid #395e54;border-radius:12px;padding:7px 10px;gap:8px}
 .first-case form:focus-within{border-color:var(--mint)}
 .first-case form input:focus{outline:none}
-.first-case form button{background:#15372e;border-radius:7px;min-height:32px}
+.first-case form button{background:#15372e;border-radius:12px;min-height:32px}
 .first-case[data-stage="3"] .steps small{background:#16372c;color:var(--mint)}
 /* Inside the Linux project, keep the same contrast and interaction colours as the course. */
 :host{--mint:#bcb8fd;--line:#353641;--muted:#b2b4bf;background:#141518;color:#f1f2f5}
-.panel,dialog,.linux-tools,.linux-tools button,#tour{background:#1b1c21;border-color:var(--line);border-radius:8px}
+.panel,dialog,.linux-tools,.linux-tools button,#tour{background:#1b1c21;border-color:var(--line);border-radius:12px}
 .linux-tools button:hover,#tour:hover{background:#292838}
 .linux-tools svg{filter:none}

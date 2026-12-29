@@ -5,6 +5,7 @@ function prepareLinuxFrame(source,target){
   const parts=template.content
   copy.querySelector('.board').replaceWith(parts)
   copy.querySelector('.kicker b').textContent='Заявки Амины'
+  copy.querySelector('#tickets span').textContent='Все заявки'
   copy.querySelector('#tickets').insertAdjacentHTML('beforebegin','<button id="tour" aria-haspopup="dialog">Я с нуля</button>')
   copy.querySelector('.cap h2').innerHTML='<svg class="ico"><use href="#angle"/></svg>photo-server'
   copy.querySelector('#inspect').setAttribute('aria-label','Проверки на сервере')

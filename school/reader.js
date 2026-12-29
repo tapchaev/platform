@@ -100,7 +100,11 @@ function useLessonReader(turns,path,log,change,id){
     focusReply(()=>log.current?.parentElement)
   }
   const messages=history.typing?current.messages.slice(0,history.cut):next!==undefined?content.messages.slice(0,next):content.messages
-  return {asks:asks?.type?asks:null,entered,done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
+  const commands=P.useMemo(()=>talkLines(turns,turns.length).length>0,[turns])
+  // While Aslan is typing, his next message must not be given away by the terminal.
+  const seen=history.typing?turns.findIndex((_,i)=>turns.slice(0,i+1).filter(t=>t.role==='student').length===path.length)+1||current.index:current.reply?current.index+1:turns.length
+  const lines=P.useMemo(()=>talkLines(turns,seen,!!asks?.type),[turns,seen,!!asks?.type])
+  return {commands,lines,asks:asks?.type?asks:null,entered,done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
 }
 // Inline filenames should look the same before and after sending. Keep raw terminal output literal.
 function readerAnswer(text){

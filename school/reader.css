@@ -2,7 +2,7 @@
 .studyDesk .chatTop{flex-wrap:wrap;gap:6px;min-height:max-content}
 .studyDesk .chatTop .reader-control{display:flex;align-items:center;gap:10px;flex:1 1 auto;flex-wrap:wrap}
 .reader-control b{white-space:nowrap;font-size:14px}
-.studyDesk .reader-control .reader-toggle{color:var(--ed-accent,#8ceccf);border:1px solid var(--ed-line,#33564c);background:transparent;padding:6px 9px;border-radius:8px;font-size:13px;font-weight:500;min-height:32px}
+.studyDesk .reader-control .reader-toggle{color:var(--ed-accent,#8ceccf);border:1px solid var(--ed-line,#33564c);background:transparent;padding:6px 9px;border-radius:12px;font-size:14px;font-weight:500;min-height:32px}
 .studyDesk .reader-control .reader-toggle:hover,.studyDesk .reader-control .reader-toggle[aria-pressed=true]{background:var(--ed-panel,#183f35)}
 .studyDesk .chatTop>div:last-child{gap:4px}
 .studyDesk .chatTop>div:last-child>button{padding-inline:9px}
@@ -12,31 +12,31 @@
 .studyDesk .responses.long-answer{max-height:42%;overflow:hidden}
 .studyDesk .responses.long-answer .turn,.studyDesk .responses.long-answer .talk{height:100%;min-height:0}
 .studyDesk .responses.long-answer .talk{flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
-.studyDesk .responses .response-copy{white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;text-align:left;background:var(--ed-panel,#19332f);border-radius:10px;padding:12px;font:14px/1.5 ui-monospace,Menlo,monospace;width:100%;overscroll-behavior:contain}
+.studyDesk .responses .response-copy{white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;text-align:left;background:var(--ed-panel,#19332f);border-radius:12px;padding:12px;font:14px/1.5 ui-monospace,Menlo,monospace;width:100%;overscroll-behavior:contain}
 .studyDesk .responses button{flex:none}
-.studyDesk .finalProject{font-size:15px;line-height:1.55}
+.studyDesk .finalProject{font-size:16px;line-height:1.55}
 .studyDesk .finalProject p{margin:0 0 12px}
-.studyDesk .finalProject .reader-try{padding:9px 14px;background:#74edc4;color:#082117;border-radius:10px;font-weight:650}
+.studyDesk .finalProject .reader-try{padding:9px 14px;background:#74edc4;color:#082117;border-radius:12px;font-weight:650}
 .studyDesk .finalProject summary{cursor:pointer;color:var(--ed-ink,#a6dacb);padding-top:12px}
 .studyDesk .workbench{overflow-y:auto}
 .studyDesk .workbench .execute{white-space:nowrap}
 .studyDesk .workbench .full{min-height:46px;flex-shrink:0}
-.studyDesk .workbench>.tips button{font-size:13px}
+.studyDesk .workbench>.tips button{font-size:14px}
 .studyDesk .workbench .codeArea textarea{font-size:16px}
 .reader-saved{color:var(--ed-muted,#aec8c1);background:var(--ed-panel,#19262a);font-size:14px;padding:12px 16px}
 .reader-saved button{color:var(--ed-accent,#8cf0cd);margin-left:6px;text-decoration:underline}
 .reader-saved button:hover{color:white}
 @media(min-width:851px) and (max-width:1100px){
   .studyDesk .chatTop{padding:8px}
-  .studyDesk .chatTop>div:last-child>button{padding-inline:6px;font-size:13px}
+  .studyDesk .chatTop>div:last-child>button{padding-inline:6px;font-size:14px}
 }
 @media(max-width:850px){
   .studyDesk .chatTop .reader-control{gap:6px}
-  .studyDesk .chatTop .reader-control b{font-size:13px}
-  .studyDesk .chatTop .reader-control button{font-size:12px;padding:6px}
-  .studyDesk .chatTop>div:last-child>button{padding-inline:5px;font-size:12px}
+  .studyDesk .chatTop .reader-control b{font-size:14px}
+  .studyDesk .chatTop .reader-control button{font-size:14px;padding:6px}
+  .studyDesk .chatTop>div:last-child>button{padding-inline:5px;font-size:14px}
   .studyDesk .responses.long-answer{max-height:46%}
-  .studyDesk .workbench>.tips button{font-size:12px}
+  .studyDesk .workbench>.tips button{font-size:14px}
 }
 @media(max-width:390px){
   .studyDesk .chatTop>div:last-child>button:nth-child(2){font-size:0;gap:0}
@@ -56,14 +56,14 @@
 }
 @media(max-width:580px){
   :is(.thread,.pilot-thread) .sp-source>.snippet{min-height:48px;padding:12px 43px 12px 10px}
-  :is(.thread,.pilot-thread) .sp-source>.snippet code{font-size:13px}
+  :is(.thread,.pilot-thread) .sp-source>.snippet code{font-size:14px}
 }
-.studyDesk .chat-typing,.pilot-read .chat-typing{flex-shrink:0;display:flex;align-items:center;gap:12px;min-height:76px;padding:14px 22px;background:var(--ed-panel,#102421);border-top:1px solid var(--ed-line,#28483f);color:var(--ed-ink,#c5e1d9);font-size:15px}
+.studyDesk .chat-typing,.pilot-read .chat-typing{flex-shrink:0;display:flex;align-items:center;gap:12px;min-height:76px;padding:14px 22px;background:var(--ed-panel,#102421);border-top:1px solid var(--ed-line,#28483f);color:var(--ed-ink,#c5e1d9);font-size:16px}
 .studyDesk .chat-typing{background:var(--ed-panel,#161f25);border-color:var(--ed-line,#2d3b41)}
 .chat-dots{display:inline-flex;gap:5px;align-items:center}
 .chat-dots i{width:6px;height:6px;border-radius:100%;background:#76eac5}
-.studyDesk .reader-control button.chat-jump,.pilot-chat-tools button{display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;min-height:34px;min-width:34px;padding:6px 8px;color:var(--ed-ink,#bce6da);font-size:13px;font-weight:500;line-height:1.3;border:1px solid var(--ed-line,#426258);border-radius:8px;background:transparent;white-space:nowrap}
-.studyDesk .reader-control button.chat-jump{font-size:13px;font-weight:500;min-height:32px}
+.studyDesk .reader-control button.chat-jump,.pilot-chat-tools button{display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;min-height:34px;min-width:34px;padding:6px 8px;color:var(--ed-ink,#bce6da);font-size:14px;font-weight:500;line-height:1.3;border:1px solid var(--ed-line,#426258);border-radius:12px;background:transparent;white-space:nowrap}
+.studyDesk .reader-control button.chat-jump{font-size:14px;font-weight:500;min-height:32px}
 .pilot-chat-tools button:hover,.studyDesk .reader-control button.chat-jump:hover,.pilot-chat-tools button[aria-pressed=true]{color:white;background:var(--ed-panel,#193d34)}
 .pilot-chat-tools button:disabled{opacity:.6;cursor:default}
 .studyDesk .reader-control button.chat-jump.unread,.pilot-chat-tools button.unread{background:#83f4d0;color:#06241a}
@@ -76,11 +76,11 @@ body:has(.pilot-read.chat-expanded){overflow:hidden}
 .pilot-chat-tools{display:flex;align-items:center;gap:8px}
 .pilot .pilot-chat-tools span{color:inherit}
 .pilot .pilot-thread{flex:1;padding:16px 22px 24px}
-.pilot .pilot-divider{font:500 12px/1.5 var(--mono);letter-spacing:.025em;display:flex;align-items:center;gap:12px;color:var(--ed-muted,#adcbc1);margin:8px auto 16px;text-align:center;max-width:900px}
+.pilot .pilot-divider{font:500 14px/1.5 var(--mono);letter-spacing:.025em;display:flex;align-items:center;gap:12px;color:var(--ed-muted,#adcbc1);margin:8px auto 16px;text-align:center;max-width:900px}
 .pilot-divider::before,.pilot-divider::after{content:"";height:1px;background:var(--ed-panel,#28423a);flex:1}
-.pilot .pilot-turn{display:block;width:fit-content;max-width:min(90%,775px);border:1px solid var(--ed-line,#294139);border-radius:16px 16px 16px 4px;background:var(--ed-panel,#142622);padding:13px 17px 15px;margin:0 0 16px}
-.pilot .pilot-turn.student{margin-left:auto;background:var(--ed-panel,#194536);border-color:var(--ed-line,#2b6252);border-radius:16px 16px 4px 16px}
-.pilot .pilot-turn>b:first-child{color:var(--ed-accent,#7feeca);display:block;margin-bottom:4px;line-height:1.35;font-size:13px}
+.pilot .pilot-turn{display:block;width:fit-content;max-width:min(90%,775px);border:1px solid var(--ed-line,#294139);border-radius:18px 18px 18px 4px;background:var(--ed-panel,#142622);padding:13px 17px 15px;margin:0 0 16px}
+.pilot .pilot-turn.student{margin-left:auto;background:var(--ed-panel,#194536);border-color:var(--ed-line,#2b6252);border-radius:18px 18px 4px 18px}
+.pilot .pilot-turn>b:first-child{color:var(--ed-accent,#7feeca);display:block;margin-bottom:4px;line-height:1.35;font-size:14px}
 .pilot .pilot-turn.student>b:first-child{color:var(--ed-accent,#b0ebd9)}
 .pilot .pilot-turn.student p,.pilot .pilot-turn.student,.pilot .pilot-turn.teacher p{color:var(--ed-ink,#ecf6f2)}
 .pilot-read .fl-foot,.pilot .pilot-composer{flex:none;display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--ed-line,#26463b);background:var(--ed-panel,#102421)}
@@ -90,10 +90,10 @@ body:has(.pilot-read.chat-expanded){overflow:hidden}
 .pilot .pilot-output{
   flex:1;align-self:stretch;min-height:0;min-width:0;margin:0;padding:10px 12px;
   white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;overscroll-behavior:contain;
-  border:1px solid var(--ed-line,#33564c);border-radius:10px;background:var(--ed-panel,#091412);color:var(--ed-accent,#c0eddb);font:14px/1.5 var(--mono)
+  border:1px solid var(--ed-line,#33564c);border-radius:12px;background:var(--ed-panel,#091412);color:var(--ed-accent,#c0eddb);font:14px/1.5 var(--mono)
 }
 .pilot .pilot-output:focus-visible{outline:2px solid var(--ed-accent,#87e9ca);outline-offset:2px}
-.pilot button.pilot-send{display:flex;align-items:center;gap:16px;justify-content:space-between;cursor:pointer;background:#79edc6;color:#05251d;font-size:16px;line-height:1.4;border-radius:14px 14px 4px 14px;padding:12px 16px;max-width:95%;min-height:46px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
+.pilot button.pilot-send{display:flex;align-items:center;gap:16px;justify-content:space-between;cursor:pointer;background:#79edc6;color:#05251d;font-size:16px;line-height:1.4;border-radius:12px 12px 4px 12px;padding:12px 16px;max-width:95%;min-height:46px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
 .pilot button.pilot-send svg{flex:none}
 .pilot button.pilot-send:hover{background:#a0f7d9}
 .pilot .pilot-read .pilot-back{color:var(--ed-accent,#a7e7d2);min-height:40px}
@@ -112,7 +112,7 @@ body:has(.pilot-read.chat-expanded){overflow:hidden}
   .pilot.in-chat .fl-top{margin:10px 0 4px}
   .pilot .pilot-read{height:clamp(390px,calc(100svh - 256px),780px)}
   .pilot .pilot-thread{padding:10px 12px 16px}
-  .pilot .pilot-turn{font-size:15px;padding:12px 14px;margin-bottom:12px;max-width:96%}
+  .pilot .pilot-turn{font-size:16px;padding:12px 14px;margin-bottom:12px;max-width:96%}
   .pilot .pilot-read .fl-foot,.pilot .pilot-composer,.studyDesk .chat-typing,.pilot-read .chat-typing{padding:12px;min-height:70px}
   .pilot .pilot-chat-tools span{display:none}
   .pilot .pilot-chat-bar{padding:10px 12px}
@@ -120,7 +120,7 @@ body:has(.pilot-read.chat-expanded){overflow:hidden}
   .pilot .pilot-chat-bar b{font-size:14px}
   .studyDesk .chatTop .reader-control{flex-wrap:nowrap;gap:5px}
   .studyDesk .chatTop .reader-control .chat-jump{min-width:30px;padding:4px}
-  .pilot button.pilot-send{font-size:15px;max-width:100%;padding:11px 14px}
+  .pilot button.pilot-send{font-size:16px;max-width:100%;padding:11px 14px}
   .studyDesk .responses .turn .face{display:none}
   .studyDesk .responses .talk{max-width:100%}
 }
@@ -130,10 +130,10 @@ body:has(.pilot-read.chat-expanded){overflow:hidden}
 }
 @media(max-width:365px){
   .studyDesk .chatTop .reader-control b{font-size:0}
-  .studyDesk .chatTop .reader-control b::after{content:attr(data-progress);font-size:12px}
-  .pilot .pilot-chat-bar b{font-size:13px}
+  .studyDesk .chatTop .reader-control b::after{content:attr(data-progress);font-size:14px}
+  .pilot .pilot-chat-bar b{font-size:14px}
   .pilot .pilot-chat-bar{padding:8px;gap:4px}
-  .pilot .pilot-chat-tools button{font-size:12px;padding:6px}
+  .pilot .pilot-chat-tools button{font-size:14px;padding:6px}
 }
 @media(prefers-reduced-motion:no-preference){
  .chat-dots i{animation:chatDot .75s ease-in-out infinite alternate}
@@ -147,14 +147,14 @@ body:has(.pilot-read.chat-expanded){overflow:hidden}
 @media(max-width:850px){
   #root:has(main .studyDesk)>header .header :is(.brand,.user){display:none}
   #root:has(main .studyDesk)>header .header{height:auto;min-height:0;padding-block:0;gap:0}
-  .pilot.in-chat .fl-top h1{font-size:clamp(20px,5.8vw,25px)}
+  .pilot.in-chat .fl-top h1{font-size:clamp(21px,2vw,28px)}
   .pilot.in-chat .fl-grid{gap:8px}
   .studyDesk .chatTop .reader-control:has(.chat-jump.unread) b{display:none}
   .studyDesk .chatTop .reader-control .chat-jump.unread span{display:inline}
-  .studyDesk .chatTop .reader-control .chat-jump.unread{font-size:12px}
+  .studyDesk .chatTop .reader-control .chat-jump.unread{font-size:14px}
 }
 @media(min-width:345px) and (max-width:580px){
-  .pilot .pilot-chat-tools .chat-jump.unread span{display:inline;font-size:12px}
+  .pilot .pilot-chat-tools .chat-jump.unread span{display:inline;font-size:14px}
   .pilot .pilot-chat-bar:has(.unread) b{font-size:0}
   .pilot .pilot-chat-bar:has(.unread) b::after{content:"Аслан";font-size:14px}
 }
@@ -168,9 +168,9 @@ body:has(.pilot-read.chat-expanded){overflow:hidden}
   #root main.wrap:has(.studyDesk) .sp-rail small{flex:none}
   #root main.wrap:has(.studyDesk) .between.heading{display:grid;grid-template-columns:1fr 88px;align-items:center;margin-bottom:4px;gap:8px}
   #root main.wrap:has(.studyDesk) .between.heading h1{font-size:16px}
-  #root main.wrap:has(.studyDesk) .heading .badge{white-space:normal;text-align:center;padding:5px;font-size:12px;line-height:1.2}
+  #root main.wrap:has(.studyDesk) .heading .badge{white-space:normal;text-align:center;padding:5px;font-size:14px;line-height:1.2}
   #root main.wrap:has(.studyDesk) .sp-practice{margin:4px 0 6px;padding:7px 10px}
-  #root main.wrap:has(.studyDesk) .sp-practice summary{font-size:13px}
+  #root main.wrap:has(.studyDesk) .sp-practice summary{font-size:14px}
   #root main.wrap .studyDesk:not(.expanded):not(:fullscreen){height:max(375px,calc(100svh - var(--reading-top,255px)))}
   #root main.wrap .studyDesk .thread .turn .face{display:none}
   #root main.wrap .studyDesk .thread .turn .talk{max-width:100%}
@@ -180,20 +180,20 @@ body:has(.pilot-read.chat-expanded){overflow:hidden}
   .pilot.in-chat .fl-progress{margin-top:7px}
   .pilot .pilot-composer.with-output{flex-direction:column;align-items:stretch}
   .pilot .with-output .pilot-send{align-self:flex-end;font-size:14px;padding-block:8px;min-height:36px}
-  .pilot .pilot-output{flex:1 1 auto;padding:7px 10px;font-size:13px}
+  .pilot .pilot-output{flex:1 1 auto;padding:7px 10px;font-size:14px}
 }
 
 /* A stage is a reading aid. It never replaces the command area. */
-.studyDesk .reader-control button.reader-guide{min-height:32px;padding:6px 9px;border-radius:8px;font-size:13px;font-weight:500;border:1px solid var(--ed-line,#33564c);background:transparent;color:var(--ed-accent,#9bead4)}
+.studyDesk .reader-control button.reader-guide{min-height:32px;padding:6px 9px;border-radius:12px;font-size:14px;font-weight:500;border:1px solid var(--ed-line,#33564c);background:transparent;color:var(--ed-accent,#9bead4)}
 .studyDesk .reader-control button.reader-guide:is(:hover,[aria-pressed=true]){background:var(--ed-panel,#183f35)}
-.studyDesk .reader-stop{margin:12px 0 15px;display:flex;align-items:center;gap:12px;color:var(--ed-accent,#8ceccf);font-size:15px;line-height:1.35;font-weight:650}
+.studyDesk .reader-stop{margin:12px 0 15px;display:flex;align-items:center;gap:12px;color:var(--ed-accent,#8ceccf);font-size:16px;line-height:1.35;font-weight:650}
 .studyDesk .reader-stop:after{content:'';height:1px;flex:auto;background:#33564c}
 .studyDesk .reader-stages{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--ed-line,#304248);background:var(--ed-panel,#162127);min-width:0}
-.studyDesk .reader-stages select{width:0;min-width:0;flex:auto;padding:8px 6px;border:1px solid var(--ed-line,#465d5b);color:var(--ed-ink,#e1f4ee);background:var(--ed-panel,#0f191e);border-radius:8px;min-height:38px;font:inherit;font-size:14px;text-overflow:ellipsis}
-.studyDesk .reader-stages button{padding:9px 12px;background:#74edc4;color:#082117;font-weight:600;min-height:38px;border-radius:9px;font-size:14px}
+.studyDesk .reader-stages select{width:0;min-width:0;flex:auto;padding:8px 6px;border:1px solid var(--ed-line,#465d5b);color:var(--ed-ink,#e1f4ee);background:var(--ed-panel,#0f191e);border-radius:12px;min-height:38px;font:inherit;font-size:14px;text-overflow:ellipsis}
+.studyDesk .reader-stages button{padding:9px 12px;background:#74edc4;color:#082117;font-weight:600;min-height:38px;border-radius:12px;font-size:14px}
 .studyDesk :is(.reader-stages,.reader-control) :is(button,select):focus-visible{outline:2px solid var(--ed-accent,#93f6d4);outline-offset:2px}
 @media(max-width:580px){
- .studyDesk .chatTop .reader-control button.reader-guide,.studyDesk .reader-stages button{font-size:12px;padding:6px}
+ .studyDesk .chatTop .reader-control button.reader-guide,.studyDesk .reader-stages button{font-size:14px;padding:6px}
  .studyDesk .reader-stages{gap:5px;padding:8px}
- .studyDesk .reader-stages select{font-size:13px}
+ .studyDesk .reader-stages select{font-size:14px}
 }

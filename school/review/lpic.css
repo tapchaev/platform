@@ -1,4 +1,4 @@
-.rv .lp-card code {font:15px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;color:inherit}
+.rv .lp-card code {font:16px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;color:inherit}
 .rv .lp-card h2,.rv .lp-card code,.rv .lp-card pre {font-variant-ligatures:none}
 .rv .lp-options {display:grid;grid-template-columns:minmax(0,1fr);margin:0 0 20px;gap:8px;min-width:0;padding:0;border:0}
 .rv .lp-options label {
@@ -38,17 +38,17 @@
 #root a.lp-entry:focus-visible,.rv .lp-tools :is(a,select):focus-visible {outline:2px solid var(--ed-accent,#87edcb);outline-offset:3px}
 .lp-emblem {display:grid;place-items:center;aspect-ratio:1;border-radius:13px;background:var(--ed-panel,#1a4939);color:var(--ed-accent,#91efca)}
 .lp-emblem svg {width:32px;height:32px}
-.lp-entry-copy strong {font-size:19px;font-weight:600;letter-spacing:-.02em}
-#root .lp-entry-copy small {display:block;margin-top:4px;color:var(--ed-muted,#b9d1c9);font-size:15px}
-.lp-entry>span {font-size:15px;font-weight:600;color:var(--ed-accent,#88e8c5)}
+.lp-entry-copy strong {font-size:18px;font-weight:600;letter-spacing:-.02em}
+#root .lp-entry-copy small {display:block;margin-top:4px;color:var(--ed-muted,#b9d1c9);font-size:16px}
+.lp-entry>span {font-size:16px;font-weight:600;color:var(--ed-accent,#88e8c5)}
 .lp-progress:has(+.evolution) {margin:20px 0}
-#root .lp-progress a.lp-errors{display:inline-flex;align-items:center;margin-top:8px;min-height:44px;padding:8px 14px;color:var(--ed-accent,#ffda99);background:var(--ed-panel,#302819);border:1px solid var(--ed-line,#695338);border-radius:12px;font-size:15px}
+#root .lp-progress a.lp-errors{display:inline-flex;align-items:center;margin-top:8px;min-height:44px;padding:8px 14px;color:var(--ed-accent,#ffda99);background:var(--ed-panel,#302819);border:1px solid var(--ed-line,#695338);border-radius:12px;font-size:16px}
 #root .lp-progress a.lp-errors:focus-visible{outline:2px solid var(--ed-accent,#ffda99);outline-offset:3px}
 #root .lp-progress a.lp-errors:hover{background:var(--ed-panel,#40341e)}
 .rv .lp-tools,.lp-position,.lp-filters,.rv .lp-filters a {display:flex;align-items:center}
 .rv .lp-tools {justify-content:space-between;gap:12px 18px;flex-wrap:wrap;margin-bottom:18px}
 .lp-filters {padding:4px;border:1px solid var(--ed-line,#345348);background:var(--ed-panel,#0b1c17);border-radius:13px;gap:3px}
-.rv .lp-filters a {gap:9px;justify-content:center;min-height:40px;padding:7px 15px;border-radius:9px;color:var(--ed-ink,#d4e5e0);font-size:15px;font-weight:550}
+.rv .lp-filters a {gap:9px;justify-content:center;min-height:40px;padding:7px 15px;border-radius:9px;color:var(--ed-ink,#d4e5e0);font-size:16px;font-weight:550}
 .rv .lp-filters a[aria-current] {background:var(--ed-panel,#205241);color:var(--ed-ink,#d6ffef)}
 .rv .lp-filters a:hover {background:var(--ed-panel,#193e32)}
 .rv.lp-full .rv-heading {display:flex;align-items:flex-start;flex-direction:column;gap:12px}
@@ -58,7 +58,7 @@
 .lp-position {gap:18px}
 .rv .lp-position select {
   color-scheme:dark;cursor:pointer;width:auto;min-height:42px;padding:8px 12px;border-radius:9px;
-  color:var(--ed-ink,#e7f6f1);background:var(--ed-panel,#0f241e);border:1px solid var(--ed-line,#406759);font-size:15px
+  color:var(--ed-ink,#e7f6f1);background:var(--ed-panel,#0f241e);border:1px solid var(--ed-line,#406759);font-size:16px
 }
 @media(max-width:820px) {
   .lp-position {width:100%;justify-content:space-between}
@@ -69,13 +69,13 @@
   #root a.lp-entry {grid-template-columns:46px minmax(0,1fr);padding:16px;gap:6px 12px}
   .lp-emblem {grid-row:span 2}
   .lp-entry>span {grid-column:2}
-  .lp-entry-copy strong {font-size:17px}
+  .lp-entry-copy strong {font-size:18px}
   #root .lp-entry-copy small,.rv .lp-position small {font-size:14px}
   .rv .lp-filters a {font-size:14px;padding:6px 3px}
   .rv .lp-tools {gap:8px;margin-bottom:12px}
 }
 @media(max-width:380px) {
-  .rv .lp-filters a {font-size:13px;gap:4px}
+  .rv .lp-filters a {font-size:14px;gap:4px}
   .rv .lp-position {gap:4px}
   .rv .lp-position select {padding:6px;font-size:14px}
 }

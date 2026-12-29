@@ -108,7 +108,7 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads},{run,b
       h('p',{className:'nt-free'},lesson.free),
       h('ul',{className:'tr-works'},lesson.can.map(t=>h('li',{key:t},t))),
       div('tr-act',
-        next?h('a',{className:'tr-go',href:'#/net/'+next},'Урок '+next+'. '+lessons[next-1].title):h('a',{className:'tr-go',href:'#networks'},'Проверь себя на заявках по сетям'),
+        next?h('a',{className:'tr-go',href:'#/net/'+next},'Урок '+next+'. '+lessons[next-1].title):h('a',{className:'tr-go',href:'#networks'},'Почини шесть поломок сети'),
         h('a',{className:'tr-quiet',href:'#/review?mode=net-'+lesson.id},'Повторить по карточкам'),
         h('a',{className:'tr-quiet',href:'#/net'},'Все уроки'),
         h('button',{className:'tr-quiet',type:'button',onClick:again},'Пройти ещё раз')),

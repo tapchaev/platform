@@ -4,36 +4,36 @@
 #root .vm-entry svg,#root .vm-caption svg{flex:none}
 #root .vm-entry:hover,#root .vm-close:hover{color:var(--ed-accent,#bbffe6);background:var(--ed-panel,#174a3a);border-color:var(--ed-accent,#51b490)}
 #root .vm-entry:focus-visible,#root .vm-window :focus-visible{outline:2px solid var(--ed-accent,#71e9bd);outline-offset:3px}
-#root .vm-entry em{font:12px ui-monospace,Menlo,monospace;color:var(--ed-ink,#b9e6d6);padding-left:9px;border-left:1px solid var(--ed-line,#386356)}
+#root .vm-entry em{font:14px ui-monospace,Menlo,monospace;color:var(--ed-ink,#b9e6d6);padding-left:9px;border-left:1px solid var(--ed-line,#386356)}
 #root .vm-inline{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;background:var(--ed-panel,#091915);border:1px solid var(--ed-line,#28483f);border-radius:13px;margin:17px 0;padding:16px}
 #root .vm-inline small{display:block;color:var(--ed-muted,#abcac0);margin-top:3px}
 #root .vm-inline .vm-addresses{flex-basis:100%}
-#root .vm-window{box-sizing:border-box;position:fixed;inset:0;display:none;width:min(1120px,96vw);height:min(960px,94dvh);max-height:96dvh;max-width:96vw;padding:0;margin:auto;overflow:hidden;border:1px solid var(--ed-line,#395c50);border-radius:20px;box-shadow:0 12px 70px #0008;color:var(--ed-ink,#f1fbf6);background:var(--ed-panel,#081311);text-align:left;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;white-space:normal;letter-spacing:normal}
+#root .vm-window{box-sizing:border-box;position:fixed;inset:0;display:none;width:min(1120px,96vw);height:min(960px,94dvh);max-height:96dvh;max-width:96vw;padding:0;margin:auto;overflow:hidden;border:1px solid var(--ed-line,#395c50);border-radius:20px;box-shadow:0 12px 70px #0008;color:var(--ed-ink,#f1fbf6);background:var(--ed-panel,#081311);text-align:left;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;white-space:normal;letter-spacing:normal}
 #root .vm-window[open]{display:flex;flex-direction:column}
 #root .vm-window::backdrop{background:var(--ed-panel,#010a09c9);backdrop-filter:blur(4px)}
 html:has(.vm-window[open]){overflow:hidden}
 #root .vm-picker{width:min(565px,94vw);height:fit-content}
 .vm-strip,.vm-caption{display:flex;align-items:center;gap:12px}
 .vm-strip{flex:none;justify-content:space-between;padding:13px 22px;background:var(--ed-panel,#0e211e);border-bottom:1px solid var(--ed-line,#233b35)}
-.vm-caption{color:var(--ed-ink,#f3fff9);font-size:17px;font-weight:600;letter-spacing:-.3px}
+.vm-caption{color:var(--ed-ink,#f3fff9);font-size:18px;font-weight:600;letter-spacing:-.3px}
 .vm-caption svg{color:var(--ed-accent,#73efbe);width:22px;height:22px}
-.vm-caption em{color:var(--ed-muted,#acc5bd);border-left:1px solid var(--ed-line,#36544d);padding-left:12px;font:13px/1.35 ui-monospace,Menlo,monospace}
+.vm-caption em{color:var(--ed-muted,#acc5bd);border-left:1px solid var(--ed-line,#36544d);padding-left:12px;font:14px/1.35 ui-monospace,Menlo,monospace}
 #root .vm-close{background:transparent;color:var(--ed-ink,#e1f4ef);border-color:var(--ed-line,#35524c)}
 .vm-close i{font:400 21px/.9 Arial}
 #root .vm-catalog{padding:10px 22px 22px;overflow:auto}
-#root .vm-catalog p,#root .vm-help p{font-size:15px;color:var(--ed-muted,#b4ccc3);line-height:1.55;margin:10px 0 17px}
+#root .vm-catalog p,#root .vm-help p{font-size:16px;color:var(--ed-muted,#b4ccc3);line-height:1.55;margin:10px 0 17px}
 #root .vm-catalog a{display:flex;align-items:center;padding:13px;gap:15px;margin-bottom:9px;border:1px solid var(--ed-line,#284039);border-radius:12px;background:var(--ed-panel,#0f1f1b)}
 #root .vm-catalog a:hover{background:var(--ed-panel,#14342a);border-color:var(--ed-line,#458f73)}
 #root .vm-catalog i{color:var(--ed-accent,#72eabc);font:14px ui-monospace,Menlo,monospace}
 #root .vm-catalog b{margin-left:auto;color:var(--ed-accent,#79ebc0)}
-#root .vm-catalog small{display:block;color:var(--ed-muted,#acc3ba);font:13px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;margin-top:3px}
+#root .vm-catalog small{display:block;color:var(--ed-muted,#acc3ba);font:14px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;margin-top:3px}
 #root .vm-catalog>small{margin-top:16px}
 .vm-space{position:relative;min-height:0;flex:auto;background:var(--ed-panel,#071010)}
 #root .vm-space iframe{display:block;width:100%;height:100%;position:absolute;inset:0;padding:0;margin:0;border:0;background:var(--ed-panel,#071010);color-scheme:dark}
 #root .vm-wait{visibility:hidden}
 .vm-help{display:grid;place-items:center;position:absolute;inset:0;overflow:auto;padding:22px}
 .vm-help>div{max-width:475px}
-#root .vm-help h2{color:var(--ed-ink,#edf9f3);font-size:24px;line-height:1.3}
+#root .vm-help h2{color:var(--ed-ink,#edf9f3);font-size:28px;line-height:1.3}
 #root .vm-help .vm-entry{margin:0 0 8px}
 #root .fl-nav:has(.vm-entry){padding-block:11px}
 @media(min-width:901px){
@@ -51,20 +51,20 @@ html:has(.vm-window[open]){overflow:hidden}
   #root .vm-session{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}
   .vm-board-actions{width:100%;justify-content:space-between;gap:8px}
   #root .vm-strip{padding:10px 13px}
-  #root .vm-caption{font-size:15px;gap:7px}
+  #root .vm-caption{font-size:16px;gap:7px}
   #root .vm-caption em{display:none}
-  #root .vm-entry,#root .vm-close{font-size:13px;padding:8px 10px;gap:6px}
+  #root .vm-entry,#root .vm-close{font-size:14px;padding:8px 10px;gap:6px}
   #root .vm-catalog{padding:8px 15px 16px}
   #root .vm-catalog a{padding:10px}
   #root .fl-nav .vm-entry{order:2}
   #root .fl-nav:has(.vm-entry)>a:last-child{display:none}
-  #root .sp-rail:has(.vm-entry)>a{font-size:13px}
-  #root .vm-entry em{font-size:10px;padding-left:5px}
+  #root .sp-rail:has(.vm-entry)>a{font-size:14px}
+  #root .vm-entry em{font-size:14px;padding-left:5px}
 }
 #root .vm-picker{height:min(820px,91dvh)}
 #root .vm-find{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:17px 22px 10px;color:var(--ed-ink,#e5fff5)}
-#root .vm-find small,#root .vm-limit{color:var(--ed-muted,#aac9be);font:13px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
-#root .vm-find input{width:100%;margin-top:5px;border:1px solid var(--ed-line,#33594d);background:var(--ed-panel,#06110f);border-radius:10px;padding:11px 12px;color:var(--ed-ink,#ecfff6);font:15px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+#root .vm-find small,#root .vm-limit{color:var(--ed-muted,#aac9be);font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+#root .vm-find input{width:100%;margin-top:5px;border:1px solid var(--ed-line,#33594d);background:var(--ed-panel,#06110f);border-radius:10px;padding:11px 12px;color:var(--ed-ink,#ecfff6);font:16px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
 #root .vm-find input::placeholder{color:var(--ed-muted,#90ada3)}
 #root .vm-catalog{flex:1;min-height:0;overscroll-behavior:contain}
 #root .vm-catalog a>div{min-width:0;overflow-wrap:anywhere}
@@ -72,7 +72,7 @@ html:has(.vm-window[open]){overflow:hidden}
 #root .vm-limit{border-top:1px solid var(--ed-line,#233b35);padding:12px 22px}
 @media(max-width:550px){#root .vm-find,#root .vm-limit{padding:10px 15px}#root .vm-inline{overflow-wrap:anywhere}}
 
-#root .vm-review{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;flex:none;padding:4px 22px;background:var(--ed-panel,#11332b);border-bottom:1px solid var(--ed-line,#285a4c);color:var(--ed-ink,#deefe9);font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+#root .vm-review{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;flex:none;padding:4px 22px;background:var(--ed-panel,#11332b);border-bottom:1px solid var(--ed-line,#285a4c);color:var(--ed-ink,#deefe9);font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
 #root .vm-review a,#root .vm-inline .vm-repeat{display:inline-flex;align-items:center;min-height:40px;color:var(--ed-accent,#82efca);font-weight:550;text-decoration:none}
 #root .vm-review a:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:540px){
@@ -82,7 +82,7 @@ html:has(.vm-window[open]){overflow:hidden}
 /* The home dashboard and the lesson share one local VirtualBox agent. */
 #root .vm-picker{width:min(1360px,96vw);height:min(1050px,94dvh);overflow:auto;background:var(--ed-panel,#061410)}
 #root .vm-picker>.vm-strip{position:sticky;z-index:2;top:0;padding:9px 3.5%}
-#root .vm-picker>.vm-strip .vm-caption{font-size:15px;gap:10px}
+#root .vm-picker>.vm-strip .vm-caption{font-size:16px;gap:10px}
 #root .vm-picker .vm-catalog{flex:none;min-height:auto;overflow:visible;padding-inline:3.5%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:10px}
 #root .vm-catalog a{margin:0}
 #root .vm-picker .vm-find{padding:18px 3.5% 13px;border-top:1px solid var(--ed-line,#284039)}
@@ -91,7 +91,7 @@ html:has(.vm-window[open]){overflow:hidden}
 #root .vm-tools{display:flex;align-items:center;gap:17px}
 #root .vm-tools button,#root .vm-fallback a{font:500 14px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--ed-accent,#91efca);background:none;border:0;padding:5px 0;cursor:pointer}
 #root .vm-tools button:hover{text-decoration:underline}
-#root .vm-dock{display:flex;flex-direction:column;position:fixed;right:1.6vw;top:92px;bottom:26px;width:43vw;z-index:45;background:var(--ed-panel,#061410);color:var(--ed-ink,#eefff6);border:1px solid var(--ed-line,#366454);box-shadow:0 12px 40px #03100c5e;border-radius:16px;overflow:hidden;font:15px/1.35 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+#root .vm-dock{display:flex;flex-direction:column;position:fixed;right:1.6vw;top:92px;bottom:26px;width:43vw;z-index:45;background:var(--ed-panel,#061410);color:var(--ed-ink,#eefff6);border:1px solid var(--ed-line,#366454);box-shadow:0 12px 40px #03100c5e;border-radius:16px;overflow:hidden;font:16px/1.35 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
 #root .vm-dock .vm-strip{padding:9px 14px;gap:10px}
 #root .vm-dock .vm-strip b{margin-right:auto}
 #root .vm-dock .vm-console{flex:1;min-height:0}
@@ -112,8 +112,8 @@ html:has(.vm-window[open]){overflow:hidden}
 }
 @media(max-width:600px){
  #root .vm-tools small{display:none}
- #root .vm-picker>.vm-strip .vm-caption{font-size:13px}
- #root .vm-dock .vm-strip{padding:6px 9px;font-size:13px}
+ #root .vm-picker>.vm-strip .vm-caption{font-size:14px}
+ #root .vm-dock .vm-strip{padding:6px 9px;font-size:14px}
 }
 
 

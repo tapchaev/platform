@@ -85,6 +85,8 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
   const count=Math.max(seen,stop)
   const history=useChatHistory(log,count)
   const limit=history.typing?history.cut:count
+  // On a wide screen the commands go to the terminal on the right, as in every other lesson.
+  const aside=useWideScreen()&&!big&&!fast
   const to=pilotThrough(dialogue,count,end,'student')
   const reply=dialogue.slice(count,to).map(t=>vx(t.text)).join('\n')
   const output=reply.startsWith('Вывод:\n')
@@ -134,15 +136,19 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
   const jump=step? h('button',{type:'button',className:'pilot-back',disabled:history.typing,onClick:()=>go(step-1)},'← Назад'):
     h('a',{href:'#/lesson/'+(id-1),className:'fl-tip'},'← Урок '+(id-1))
   const fullName=big?'Свернуть чат':'Развернуть чат'
-  return h('section',{className:'fl-desk pilot-read'+(big?' chat-expanded':''),ref:panel,'aria-label':'Диалог с Асланом'},
+  const answered=()=>{if(/Вывод:/.test(reply))advance();else{setTyped(count);focusReply(()=>panel.current)}}
+  const line=!history.typing&&reply&&asks&&h(CommandLine,{key:count,commands:asks,gap,done:answered})
+  const lines=P.useMemo(()=>talkLines(dialogue,limit,!!line),[dialogue,limit,!!line])
+  const menu=P.useRef(null)
+  return h(P.Fragment,null,h('section',{className:'fl-desk pilot-read'+(big?' chat-expanded':''),ref:panel,'aria-label':'Диалог с Асланом'},
     h('div',{className:'fl-bar pilot-chat-bar'},
-      h('b',null,'Чат с Асланом'),
+      h('div',{className:'reader-place'},h('b',null,names[step]),h('small',null,'Этап '+(step+1)+' из '+parts.length),
+        h('span',{className:'reader-road','aria-hidden':true},parts.map((_,i)=>h('i',{key:i,'data-state':i<unlocked&&i!==step?'done':i===step?'now':''})))),
       h('div',{className:'pilot-chat-tools'},
         h(ChatJump,{history}),
-        h('button',{className:'pilot-mode',type:'button',disabled:history.typing,'aria-pressed':fast,
-          title:fast?'Обмениваться репликами':'Сразу прочитать все сообщения шага',
-          onClick:()=>{history.stop();setFast(!fast)}},
-          fast?'По репликам':'Весь шаг'),
+        h('details',{className:'reader-menu',ref:menu},h('summary',{'aria-label':'Все шаги урока',title:'Все шаги урока'},h('i'),h('i'),h('i')),
+          h('div',null,...names.map((name,i)=>h('button',{key:name,type:'button',disabled:i>unlocked||history.typing,'aria-current':i===step?'step':undefined,onClick:()=>{menu.current.open=false;go(i)}},(i<unlocked?'✓ ':'')+name)),
+            h('button',{type:'button',className:'pilot-mode',disabled:history.typing,'aria-pressed':fast,onClick:()=>{menu.current.open=false;history.stop();setFast(!fast)}},fast?'Вернуться к репликам':'Прочитать шаг целиком'))),
         h('button',{type:'button',className:'chat-expand',title:fullName,'aria-label':fullName,'aria-pressed':big,onClick:fullscreen},
           h('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.9,'aria-hidden':true},
             h('path',{d:big?'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6':'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6'}))))),
@@ -155,16 +161,16 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
             h('b',null,t.role==='teacher'?'Аслан':viewSettings.label()),
             h('div',null,h(t.role==='teacher'?studioUI.Talk:studioUI.Reply,{text:pilotText(t),lead:t.lead}))))
       })),
-    history.typing?h(ChatTyping):reply&&asks?
-      h('div',{className:'pilot-composer pilot-command'},h(CommandLine,{key:count,commands:asks,gap,
-        done:()=>{if(/Вывод:/.test(reply))advance();else{setTyped(count);focusReply(()=>panel.current)}}})):reply?
+    history.typing?h(ChatTyping):line?(aside?h('div',{className:'pilot-composer td-wait'},h(TalkWait,{gap})):
+      h('div',{className:'pilot-composer pilot-command'},line)):reply?
       h('div',{className:'pilot-composer'+(output?' with-output':'')},
         output&&h('pre',{className:'pilot-output',tabIndex:0,'aria-label':'Твой вывод перед отправкой'},reply),
         h('button',{className:'pilot-send',type:'button',onClick:advance},
           h('span',null,output?'Отправить вывод':reply),h('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,'aria-hidden':true},
             h('path',{d:'M4 12h16m-7-7 7 7-7 7',strokeLinecap:'round',strokeLinejoin:'round'})))) :
       h('div',{className:'fl-foot'},jump,
-        h('button',{type:'button',className:'fl-main pilot-next',onClick:advance},'Дальше · '+names[step+1]+' →')))
+        h('button',{type:'button',className:'fl-main pilot-next',onClick:advance},'Дальше · '+names[step+1]+' →'))),
+    aside&&h(TalkDesk,{lines,ask:line,typing:history.typing}))
 }
 
 function Pilot({id,done}){
@@ -185,7 +191,7 @@ function Pilot({id,done}){
   // A finished lesson opens on its result, so the way on is always in sight.
   const [xp,award]=P.useState(()=>done(id)&&pilotReady(id)?1:null)
   const top=P.useRef(null)
-  const recall=step===last,finished=xp!==null
+  const recall=step===last,finished=xp!==null,wide=useWideScreen()
   // Fit the chat and its reply to the space left by the lesson route and toolbar.
   P.useLayoutEffect(()=>{
     if(recall||finished)return
@@ -253,7 +259,7 @@ function Pilot({id,done}){
     correct&&button('Завершить разбор →',()=>submit(true),'fl-main full'))
   const guide=fast?'Весь шаг перед тобой. Пролистай вверх, если хочешь перечитать прошлые сообщения.':'Команды набирай в строке под сообщением. Чтобы ответить Аслану, нажми на свою реплику внизу. Историю можно листать вверх.'
   if(finished)return h(P.Fragment,null,h(studioUI.LessonHeader,{id}),h(strictUI.Finish,{id,repeated:xp===0,again:replayChat}))
-  return h(P.Fragment,null,h('section',{className:'fl pilot'+(recall?'':' in-chat'),ref:top,tabIndex:-1},
+  return h(P.Fragment,null,h('section',{className:'fl pilot'+(recall?'':' in-chat')+(wide&&!recall&&!fast?' pilot-wide':''),ref:top,tabIndex:-1},
     h(PilotTop,{id,title,step:done(id)?last+1:unlocked,count:last+1}),
     h('div',{className:'fl-grid'},
       h('div',{className:'fl-instruction'},

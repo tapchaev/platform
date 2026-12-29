@@ -15,7 +15,7 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
   & .fl-top .fl-progress{background:none;border:0;padding:0;color:var(--quiet)}
   & .fl .fl-progress progress,& .fl .fl-progress progress::-webkit-progress-bar{background:var(--line)}
   & .fl .fl-outline summary{color:var(--a)}
-  & .pilot .pilot-turn{background:var(--ed-panel,#24252c);border-color:var(--line);border-radius:8px}
+  & .pilot .pilot-turn{background:var(--ed-panel,#24252c);border-color:var(--line);border-radius:12px}
   & .pilot .pilot-turn.student{background:var(--ed-focus)}
   & .pilot .pilot-composer{background:var(--ed-panel);border-color:var(--line)}
   & .studyDesk .responses .turn.learner{flex-direction:row-reverse}
@@ -28,23 +28,23 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
   & :is(.fl-top,.between.heading){margin:0;padding:14px 0;gap:15px}
   & .dm-story-heading{gap:14px}
   & .dm-story-heading :is(.dm-story-caption,.fl-label){display:none}
-  & .dm-story-heading h1{font-size:clamp(23px,2.1vw,34px);line-height:1.16;font-weight:580;letter-spacing:-.033em;text-shadow:none;color:var(--ed-ink);overflow-wrap:anywhere}
+  & .dm-story-heading h1{font-size:clamp(21px,2.8vw,40px);line-height:1.16;font-weight:580;letter-spacing:-.033em;text-shadow:none;color:var(--ed-ink);overflow-wrap:anywhere}
   & .dm-story-lesson{width:39px;height:39px;border-radius:6px}
   & .dm-story-lesson span{right:1px;bottom:1px;padding:2px;background:var(--ed-panel,#141518c9)}
   & .heading .badge{background:none;color:var(--quiet);font:440 14px/1.35 var(--ed-font);padding:0}
-  & .sp-practice,& .sp-extra,& .sp-vm{background:var(--ed-panel);border-color:var(--line);border-radius:8px}
+  & .sp-practice,& .sp-extra,& .sp-vm{background:var(--ed-panel);border-color:var(--line);border-radius:12px}
   & .sp-practice{padding:10px 16px;margin:0 0 14px}
-  & .sp-practice>summary{font-size:15px;line-height:1.45;color:var(--a)}
+  & .sp-practice>summary{font-size:16px;line-height:1.45;color:var(--a)}
   & .sp-practice .hw-name{color:var(--ed-ink)}
   & :is(.vm-inline,.hw-home,.hw-line,.sp-check,.hw-result,.hw-work,.hw-steps li,.hw-columns h4,.vm-scope){border-color:var(--line);color:var(--ed-ink,#dddde4)}
-  & :is(.hw-result,.vm-inline,.hw-line,.sp-source>.snippet){background:var(--ed-floor);border-radius:7px}
-  & .hw-question{background:var(--ed-floor);border-color:var(--ed-line,#454556);border-radius:8px}
+  & :is(.hw-result,.vm-inline,.hw-line,.sp-source>.snippet){background:var(--ed-floor);border-radius:12px}
+  & .hw-question{background:var(--ed-floor);border-color:var(--ed-line,#454556);border-radius:12px}
   & .hw-actions button{border-color:var(--ed-line,#5b596d);color:var(--ed-accent)}
   & .hw-actions button:last-child{color:var(--quiet);border-color:transparent}
   & .hw-actions button:is(:hover,[aria-expanded=true]){background:var(--ed-focus);color:var(--ed-ink);border-color:var(--ed-accent)}
   & .hw-lab .hw-response:not(:empty){border-color:var(--line)}
   & :is(.hw-line b,.sp-practice code,.hw-columns h4 span,.sp-text,.hw-work h4 span){color:var(--a)}
-  & .studyDesk{border-radius:9px;overflow:hidden;border:1px solid var(--line);box-shadow:none;background:var(--ed-floor)}
+  & .studyDesk{border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:none;background:var(--ed-floor)}
   & .studyDesk:is(:fullscreen,.expanded){border-radius:0}
   & :is(.chat,.thread,.pilot-thread,.responses,.fl-instruction,.pilot-read,.pilot-read .fl-foot,.chat-typing,.reader-saved,.reader-stages){background:var(--ed-panel);border-color:var(--line);color:var(--ed-ink,#d8d9e2)}
   & :is(.thread,.pilot-thread,.workbench,.fl-log){scrollbar-color:#555665 transparent}
@@ -68,7 +68,7 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
   & .studyDesk .turn .talk>b{font:550 14px/1.45 var(--ed-font);letter-spacing:0;text-transform:none;color:var(--ed-ink)}
   & .studyDesk .turn.learner .talk>b,& :is(.pilot-turn.student,.pilot-turn.student b:first-child,.pilot-turn.student p){color:var(--a)}
   & .studyDesk .thread .turn.learner{justify-content:flex-start;flex-direction:row-reverse;text-align:left}
-  & .studyDesk .thread .turn.learner .talk>div{background:var(--ed-focus);border-color:var(--ed-line,#454356);border-radius:8px}
+  & .studyDesk .thread .turn.learner .talk>div{background:var(--ed-focus);border-color:var(--ed-line,#454356);border-radius:12px}
   & .studyDesk .thread .turn.learner .talk{color:var(--quiet);text-align:left}
   & .studyDesk .turn .face{width:33px;height:33px;flex:none;border-radius:50%;font-size:0;background:var(--ed-panel,#373649);color:transparent;box-shadow:none;border:0}
   & .studyDesk .turn.mentor .face{background:var(--ridge-aslan) center/cover}
@@ -76,7 +76,7 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
   & .studyDesk :is(.responses .turn .talk,.finalProject){width:100%;text-align:left}
   & .studyDesk .responses .turn{justify-content:flex-end;gap:12px}
   & .studyDesk .responses button,& .pilot .pilot-send{
-    border:1px solid var(--ed-line,#69658c);box-shadow:none;background:var(--ed-panel,#242431);border-radius:7px;color:var(--ed-ink,#dedbff);font:480 15px/1.45 var(--ed-font);padding:11px 15px
+    border:1px solid var(--ed-line,#69658c);box-shadow:none;background:var(--ed-panel,#242431);border-radius:12px;color:var(--ed-ink,#dedbff);font:480 16px/1.45 var(--ed-font);padding:11px 15px
   }
   & .studyDesk .responses button:hover,& .pilot .pilot-send:hover{background:var(--ed-panel,#323148);border-color:var(--a)}
   & :is(.responses button,.pilot-send) svg{color:var(--a);background:none}
@@ -86,7 +86,7 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
   & .studyDesk .editorHead .execute:hover:not(:disabled),& :is(.fl-main,.workbench .full,.reader-try,.reader-stages button):hover{background:#d4d1ff;color:#151523}
   & :is(.rich code,.fl-box code,.reader-stop,.reader-saved button,.mentor-brief summary,.fl-history button,.sp-check a,.recall-task small,.pilot-turn.teacher>b,.pilot-back,.chat-jump){color:var(--a)}
   & :is(.mentor-brief,.pilot-turn,.pilot-divider,.turn .snippet){border-color:var(--rule)}
-  & :is(.rich code,.response-copy,.pilot-output,.reader-stages select,.fl-box,.chat-transcript .snippet){background:var(--ed-floor);border-radius:5px}
+  & :is(.rich code,.response-copy,.pilot-output,.reader-stages select,.fl-box,.chat-transcript .snippet){background:var(--ed-floor);border-radius:6px}
   & .studyDesk .mobileTools,& :is(.recall-panel:not([hidden]),.fl-status:not([data-error=true]),.first-route,.pilot-divider,.fl-history [role=region]>div){background:var(--ed-cap);color:var(--ed-ink,#dbdce6);border-color:var(--line)}
   & .studyDesk :is(.workbench,.codeArea,.workbench textarea,.recall-log,.workbench>pre),& .fl-desk:not(.pilot-read){background:var(--ed-panel,#0e0f12);color:var(--ed-ink,#e3e5ef);border-color:var(--line)}
   & .studyDesk .workbench{border-left-color:var(--line)}
@@ -100,7 +100,7 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
   & .workbench .ridge-chain span+span:after{background:#4b4a60}
   & .workbench .codeArea:focus-within{box-shadow:inset 0 0 0 1px var(--a)}
   & .workbench .codeArea textarea{caret-color:var(--a)}
-  & .fl :is(.fl-instruction,.fl-desk,.first-route,.fl-box){border-color:var(--line);border-radius:8px;box-shadow:none}
+  & .fl :is(.fl-instruction,.fl-desk,.first-route,.fl-box){border-color:var(--line);border-radius:12px;box-shadow:none}
   & .fl h2{letter-spacing:-.03em}
   & .fl .fl-instruction>.fl-label{display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font:500 14px/1.4 var(--ed-font)}
   & .fl .fl-instruction>.fl-label:before{content:'';width:32px;height:32px;border-radius:50%;background:var(--ridge-aslan) center/cover}
@@ -109,7 +109,7 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
   & .fl .fl-steps li[aria-current]{color:var(--ed-ink)}
   & .fl .fl-steps li[data-done=true] span{color:var(--a);background:var(--ed-focus)}
   & .fl .fl-steps li[aria-current] span{background:var(--a);color:var(--ed-floor)}
-  & .fl form{border-color:var(--ed-line,#494a54);background:var(--ed-panel);border-radius:7px}
+  & .fl form{border-color:var(--ed-line,#494a54);background:var(--ed-panel);border-radius:12px}
   & .fl form:focus-within{border-color:var(--a)}
   & .fl .ridge-signal{background:var(--ed-panel);border-color:var(--line)}
   & .fl .ridge-signal :is(span,strong,svg){color:var(--quiet)}
@@ -125,30 +125,30 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
     grid-template-columns:minmax(0,46%) minmax(0,1fr);height:clamp(500px,calc(100dvh - var(--reading-top,195px) - 53px),860px)
   }
   #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-grid{align-items:stretch;gap:0}
-  #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-instruction{border-radius:8px 0 0 8px}
-  #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-desk{border-left:0;border-radius:0 8px 8px 0;display:flex;flex-direction:column}
+  #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-instruction{border-radius:12px 0 0 12px}
+  #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-desk{border-left:0;border-radius:0 12px 12px 0;display:flex;flex-direction:column}
   #root main.wrap:has(.ed-links) .fl:not(.pilot) .fl-log{flex:1}
 }
 @media(max-width:850px){
   #root main.wrap:has(.ed-links){
     width:94%;padding-top:0;
     & :is(.fl-nav,.sp-rail,.sp-rail:has(.vm-entry),.fl-nav:has(.vm-entry)){gap:9px;min-height:48px;flex-wrap:wrap;margin:0;padding:6px 0}
-    & .sp-rail:has(.vm-entry)>small{display:block;order:2;width:100%;flex-basis:100%;font-size:12px}
+    & .sp-rail:has(.vm-entry)>small{display:block;order:2;width:100%;flex-basis:100%;font-size:14px}
     & .fl-nav>span{display:none}
-    & .dm-story-heading .fl-label{display:block;font:440 11px/1.2 var(--ed-font);letter-spacing:0;text-transform:none;color:var(--quiet);margin-bottom:3px}
-    & :is(.fl-nav,.sp-rail) .vm-entry{font-size:13px;padding:7px 10px;margin-left:auto}
+    & .dm-story-heading .fl-label{display:block;font:440 14px/1.2 var(--ed-font);letter-spacing:0;text-transform:none;color:var(--quiet);margin-bottom:3px}
+    & :is(.fl-nav,.sp-rail) .vm-entry{font-size:14px;padding:7px 10px;margin-left:auto}
     & .fl-top,& .between.heading{padding:11px 0;gap:8px}
     & .dm-story-heading h1{font-size:21px}
     & .dm-story-heading{gap:10px}
     & .dm-story-lesson{height:34px;width:34px}
     & .between.heading{display:grid;grid-template-columns:1fr auto}
-    & .heading .badge{font-size:12px;max-width:95px;white-space:normal;text-align:right}
+    & .heading .badge{font-size:14px;max-width:95px;white-space:normal;text-align:right}
     & .studyDesk :is(.editorHead,.chatTop){padding:8px 9px;min-height:45px}
     & .studyDesk .responses button{font-size:14px;padding:10px}
     & .sp-practice{padding:8px 12px;margin-bottom:8px}
-    & .sp-practice>summary{font-size:13px}
+    & .sp-practice>summary{font-size:14px}
     & .ed-links{gap:14px;min-height:50px}
-    & .ed-links a{font-size:13px}
+    & .ed-links a{font-size:14px}
   }
 }
 @media(max-width:560px){
@@ -160,7 +160,7 @@ body:not([data-school]):has(#root .ed-links)::before{content:none}
 @media(max-width:460px){
   #root main.wrap:has(.ed-links){
     & .ed-links{gap:12px}
-    & .ed-links a{font-size:12px;gap:4px}
+    & .ed-links a{font-size:14px;gap:4px}
     & .ed-links svg{display:none}
     & .dm-story-heading h1{font-size:18px}
     & .fl form{margin-inline:11px}

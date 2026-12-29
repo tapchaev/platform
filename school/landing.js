@@ -10,7 +10,7 @@ const status = { open:'Доступно', soon:'Скоро' }
 const state = key => '<span class="state ' + key + '">' + status[key] + '</span>'
 const courses = [
   {name:'Сети', id:'network', level:'open', at:[27,74],
-    about:'Собери сеть своими руками: провод, свитч, роутер, фаервол. Потом закрепи на шести заявках от магазина DAYMAYR Boutique.',
+    about:'Собери сеть своими руками: провод, свитч, роутер, фаервол. Потом закрепи на шести поломках в магазине DAYMAYR Boutique.',
     lab:true},
   {name:'Linux', id:'terminal', level:'open', at:[73,74],
     about:'Подготовь сервер магазина мужской одежды DAYMAYR Boutique к запуску коллекции. Дальше освой Bash, Nginx и мониторинг. Все уроки открыты и бесплатны.',
@@ -265,7 +265,7 @@ function showCourse(index,source) {
       info.innerHTML += '<a class="lab-link" href="#linux-lab">'+icon('terminal')+'Заявки Амины · тренажёр '+icon('arrow')+'</a>'
     } else if (c.lab) {
       info.innerHTML += '<a class="primary" href="#/net">'+(netDone().length?'Продолжить курс':'Начать с первого урока')+' '+icon('arrow')+'</a>'
-      info.innerHTML += '<a class="lab-link" href="#networks">Сразу к заявкам '+icon('arrow')+'</a>'
+      info.innerHTML += '<a class="lab-link" href="#networks">К поломкам сети '+icon('arrow')+'</a>'
     } else if (c.quiz) {
       const [question,answers,right,yes,no] = c.quiz
       info.innerHTML += '<h3>Пробная задача</h3><p>'+question+'</p>' + answers.map(label=>'<button class="choice" aria-pressed="false">'+label+'</button>').join('') + '<p id="answer" role="status"></p>'

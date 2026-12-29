@@ -109,7 +109,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     const task=project?work.at(-1):wanted||byID.get(next)||work.find(t=>!finished(t.id))||work.at(-1)
     const ids=project?task.projectIds:task.ids,names=ids.join(' и ')
     const early=!project&&!wanted&&[1,2].includes(next)
-    const onward=next&&h('a',{className:'tr-go',href:'#/lesson/'+next},(early&&next===1?'Начать урок ':'К уроку ')+path.number(next))
+    const onward=next&&h('a',{className:'tr-go',href:'#/lesson/'+next},lessonCall(next,Ea(e0).choices))
     const head=box('co-heading srv-head',h('h1',null,project?'Серверы магазина':'Мой сервер'),
       h('p',null,project?'Четыре машины, на которых в конце курса работает весь магазин Амины.':'Настоящий Linux внутри твоего компьютера. На нём можно ошибаться: сам компьютер это не затронет. Пользоваться им или нет, решаешь ты: уроки идут и без него.'))
     if(early)return h(Fragment,null,head,h('section',{className:'srv-card'},

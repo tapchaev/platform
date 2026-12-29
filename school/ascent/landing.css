@@ -7,9 +7,9 @@
   .hero:before{background-size:46px 46px;mask-image:radial-gradient(ellipse 66% 56% at 50% 52%,transparent 32%,black 73%,transparent 108%)}
   .hero .canvas{height:max(595px,calc(100svh - var(--bar)));min-height:0;padding:0;display:grid;grid-template-rows:auto 1fr clamp(60px,8vh,92px);justify-items:center}
   .ridge-motto{display:block;text-align:center;padding-top:.7vh;align-self:start;z-index:1;pointer-events:none}
-  .ridge-motto h1{font-size:clamp(44px,4.2vw,80px);font-weight:550;letter-spacing:-.069em;line-height:1.09;margin:0}
+  .ridge-motto h1{font-size:clamp(40px,5.8vw,80px);font-weight:550;letter-spacing:-.069em;line-height:1.09;margin:0}
   .ridge-motto em{font:italic 600 1.24em/.93 ObargScript,Georgia,serif;letter-spacing:-.035em;color:var(--mint)}
-  .ridge-motto p{margin-top:11px;color:#c7d9d4;font-weight:410;font-size:clamp(16px,1.23vw,21px)}
+  .ridge-motto p{margin-top:11px;color:#c7d9d4;font-weight:410;font-size:clamp(16px,1.5vw,21px)}
   .hero .copy,.hero .actions{display:contents}
   .copy>:not(.actions),.copy .subtle,.hero .scroll{display:none}
   #start-linux:before{content:'';width:8px;height:8px;border-radius:100%;background:var(--mint);box-shadow:0 0 12px #58ffac}
@@ -19,7 +19,7 @@
   .hero .legend{width:auto;gap:26px}
   .hero .map{display:block;position:relative;inset:auto;transform:none;width:min(65vw,calc(max(655px,100svh)*1.04));min-width:0;height:100%;aspect-ratio:auto;container-type:inline-size}
   .hero .tree{inset:0 0 -7%;width:100%;height:107%;filter:saturate(.91);mask-image:radial-gradient(ellipse 52% 54% at 50% 48%,black 73%,transparent 100%)}
-  .hero .node{font-size:clamp(14px,1.96cqw,19px);font-weight:490;letter-spacing:-.03em;gap:.77em;min-height:44px;height:auto;padding:.75em 1em;border-radius:.85em}
+  .hero .node{font-size:clamp(14px,1.3vw,18px);font-weight:490;letter-spacing:-.03em;gap:.77em;min-height:44px;height:auto;padding:.75em 1em;border-radius:.85em}
   .hero .node svg{width:1.39em;height:1.39em}
   .hero .node .dot{width:.4em;height:.4em;margin-left:.12em}
   .hero .node.open{border-color:#3fc99e;background:#06221df7}

@@ -1,6 +1,6 @@
 /* The landing opens on the same trail as the course: header.css, type and
    colours. The tokens come from theme.css and cross the shadow boundary. */
-:host{--bar:68px;--body:ObargAscent,"Helvetica Neue",Arial,sans-serif;background:var(--fog);color:var(--ink);font:17px/1.55 var(--body);color-scheme:light}
+:host{--bar:68px;--body:ObargAscent,"Helvetica Neue",Arial,sans-serif;background:var(--fog);color:var(--ink);font:18px/1.55 var(--body);color-scheme:light}
 :host([in-lab]){background:var(--bg);color:var(--fg);color-scheme:dark}
 main,footer{font-family:var(--body)}
 #start-won{scroll-margin-bottom:40px}
@@ -10,24 +10,24 @@ main,footer{font-family:var(--body)}
 .start-hero:before{content:"";position:absolute;inset:0;z-index:-2;background:var(--ridge-trailhead) 72% 45%/cover}
 .start-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071419f2 0,#071419d9 42%,#07141900 78%)}
 .start-in{max-width:760px;display:grid;gap:18px;justify-items:start}
-.start-in h1{font:850 clamp(40px,5vw,74px)/1 var(--sign);letter-spacing:-.012em;color:#fff;margin:0;white-space:normal;text-wrap:balance}
-.start-lead{font-size:20px;max-width:34em;color:#dfeaea}
-.start-term{width:min(100%,640px);background:#0b1a20ee;border:1px solid #47646c;border-radius:8px;padding:20px 22px 22px;font-size:17px}
+.start-in h1{font:850 clamp(40px,5.8vw,80px)/1 var(--sign);letter-spacing:-.012em;color:#fff;margin:0;white-space:normal;text-wrap:balance}
+.start-lead{font-size:21px;max-width:34em;color:#dfeaea}
+.start-term{width:min(100%,640px);background:#0b1a20ee;border:1px solid #47646c;border-radius:12px;padding:20px 22px 22px;font-size:18px}
 .start-term>p{color:#dfeaea}
 .start-term code{font:650 1em var(--mono);color:var(--mint)}
-#history{font:17px/1.6 var(--mono);margin:12px 0 0;color:#e8f3f3}
+#history{font:18px/1.6 var(--mono);margin:12px 0 0;color:#e8f3f3}
 #history:empty{display:none}
 #history div+div{color:var(--mint)}#history .slip{color:#ffc79b;font-family:var(--body);white-space:normal}
-#exercise{gap:12px;margin-top:14px;font:20px/1 var(--mono);flex-wrap:wrap}
+#exercise{gap:12px;margin-top:14px;font:21px/1 var(--mono);flex-wrap:wrap}
 #exercise label{color:var(--mint)}
 #exercise input{flex:1 1 9em;min-height:54px;padding:0 14px;border:2px solid #6b8890;border-radius:12px;background:#050f13;color:#fff;font:inherit;caret-color:var(--jacket)}
 #exercise input::placeholder{color:#8ba4a9;opacity:1}
 #exercise input:focus{border-color:var(--jacket)}
 #exercise:focus-within{border:0}
-#exercise button,.start-go{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:10px 26px;border-radius:12px;background:var(--jacket);color:var(--on-jacket);font:750 22px/1.15 var(--sign)}
+#exercise button,.start-go{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:10px 26px;border-radius:12px;background:var(--jacket);color:var(--on-jacket);font:750 21px/1.15 var(--sign)}
 #exercise button:hover,.start-go:hover{background:var(--jacket-hi);color:var(--on-jacket)}
 #start-won{margin-top:14px;display:grid;gap:10px;justify-items:start}
-#start-won h2{font:800 30px/1.05 var(--sign);letter-spacing:0;color:#fff;margin:0;outline:none}
+#start-won h2{font:800 28px/1.05 var(--sign);letter-spacing:0;color:#fff;margin:0;outline:none}
 #start-won p{color:#dfeaea}#start-won .start-go{margin-top:6px}
 .start-back{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
 .start-quiet{min-height:44px;color:#e8f3f3;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
@@ -37,9 +37,9 @@ main,footer{font-family:var(--body)}
 .hero{color:#f5f8f7;background:#040d0c;scroll-margin-top:var(--bar)}
 .hero .canvas{padding-top:34px}
 .ridge-motto{display:block;text-align:center;pointer-events:none}
-.ridge-motto h2{font:800 clamp(40px,4.4vw,70px)/1 var(--sign);letter-spacing:-.012em;margin:0;color:#fff}
+.ridge-motto h2{font:800 clamp(40px,5.8vw,80px)/1 var(--sign);letter-spacing:-.012em;margin:0;color:#fff}
 .ridge-motto em{font:italic 600 1.24em/.93 ObargScript,Georgia,serif;letter-spacing:-.035em;color:#86ecc4}
-.ridge-motto p{margin-top:10px;color:#c7d9d4;font-size:19px}
+.ridge-motto p{margin-top:10px;color:#c7d9d4;font-size:18px}
 .hero .node{font-family:var(--body);letter-spacing:0}
 .hero .legend{letter-spacing:0;font-size:16px}
 
@@ -53,22 +53,22 @@ main,footer{font-family:var(--body)}
 .zoomed .fires{opacity:0}
 .marker.lamp{color:#ffd98a;background:radial-gradient(circle,#fff8e2,#ffd98a 34%,#ffc55a55 70%,transparent)}
 .hero .base{flex-direction:column;gap:6px;position:relative;z-index:1}
-#fire-count{margin:0;color:#ffe3a6;font-size:17px;text-align:center}
-.thought-art{height:190px;border-radius:10px;background-size:cover;background-position:75% 45%}
+#fire-count{margin:0;color:#ffe3a6;font-size:18px;text-align:center}
+.thought-art{height:190px;border-radius:12px;background-size:cover;background-position:75% 45%}
 dialog .thought-from{color:#ffe3a6;font-size:16px;margin-top:18px}
-dialog .thought{font-size:20px;line-height:1.55;color:#e8f3f3;margin-top:14px}
+dialog .thought{font-size:21px;line-height:1.55;color:#e8f3f3;margin-top:14px}
 @media(prefers-reduced-motion:reduce){.fires button{animation:none}}
 @media(min-width:1000px){.fires{inset:0 0 -7%;width:100%;height:107%}}
 
 .band{background:var(--fog);color:var(--ink);padding:64px var(--edge)}
 .band.up{background:var(--snow);border-block:1px solid var(--rule-2);scroll-margin-top:var(--bar)}
-.band h2{font:800 clamp(32px,3.6vw,50px)/1.03 var(--sign);letter-spacing:-.012em;margin:0 0 26px;text-wrap:balance;max-width:20em}
+.band h2{font:800 clamp(40px,4vw,56px)/1.03 var(--sign);letter-spacing:-.012em;margin:0 0 26px;text-wrap:balance;max-width:20em}
 .trio{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:20px 44px}
 .trio li{border-top:4px solid var(--ink);padding-top:16px}
 .trio h3{font:750 28px/1.08 var(--sign);margin:0 0 8px}
 .trio p,.free p{color:var(--soft)}
 .free{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,7fr);gap:30px 56px;align-items:center}
-.free h2{margin-bottom:16px}.free p{font-size:19px;max-width:32em}
+.free h2{margin-bottom:16px}.free p{font-size:18px;max-width:32em}
 .free-pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .free-pics i{height:clamp(200px,24vw,340px);border-radius:12px;background:var(--ridge-trailhead) 76% 50%/cover}
 .free-pics i:nth-child(2){background-image:var(--ridge-chapter-7)}
@@ -76,19 +76,19 @@ dialog .thought{font-size:20px;line-height:1.55;color:#e8f3f3;margin-top:14px}
 .free+.band{background:var(--snow);border-top:1px solid var(--rule-2)}
 .need{margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:0 56px}
 .need div{border-top:1px solid var(--rule-2);padding:16px 0 20px}
-.need dt{font:750 23px/1.1 var(--sign)}.need dd{margin:5px 0 0;color:var(--soft)}
-footer{display:flex;justify-content:space-between;align-items:center;padding:20px var(--edge);background:var(--snow);color:var(--soft);border-top:1px solid var(--rule-2);font-size:17px}
+.need dt{font:750 21px/1.1 var(--sign)}.need dd{margin:5px 0 0;color:var(--soft)}
+footer{display:flex;justify-content:space-between;align-items:center;padding:20px var(--edge);background:var(--snow);color:var(--soft);border-top:1px solid var(--rule-2);font-size:18px}
 footer a{min-height:44px;text-decoration:underline;text-underline-offset:5px}
 
 /* The course card opens above the night tree. */
 dialog{font-family:var(--body);letter-spacing:0}
-dialog h2{font:800 clamp(34px,3.6vw,44px)/1.03 var(--sign);letter-spacing:0}
-dialog h3{font:750 23px/1.1 var(--sign);letter-spacing:0}
-dialog :is(p,.program li){font-size:17px}
+dialog h2{font:800 40px/1.03 var(--sign);letter-spacing:0}
+dialog h3{font:750 21px/1.1 var(--sign);letter-spacing:0}
+dialog :is(p,.program li){font-size:18px}
 dialog :is(.state,.program small,.program-title span,.net-plan,#all){font-size:16px}
 dialog .primary{background:var(--jacket);color:var(--on-jacket);border-radius:12px;font:750 21px/1.1 var(--sign);letter-spacing:0}
 dialog .primary:hover{background:var(--jacket-hi)}
-dialog .lab-link{border-radius:12px;font-size:17px;color:var(--fg);border-color:#47646c}
+dialog .lab-link{border-radius:12px;font-size:18px;color:var(--fg);border-color:#47646c}
 
 @media(max-width:1000px){.free{grid-template-columns:1fr}}
 @media(max-width:760px){
@@ -98,18 +98,18 @@ dialog .lab-link{border-radius:12px;font-size:17px;color:var(--fg);border-color:
   .start-hero{min-height:0;padding-block:calc(var(--bar) + 26px) 32px;align-content:end}
   .start-hero:before{background-position:80% 30%}
   .start-hero:after{background:linear-gradient(0deg,#071419f7 0,#071419e0 62%,#07141970 100%)}
-  .start-in h1{font-size:clamp(36px,10.4vw,52px)}.start-lead{font-size:17px}
+  .start-in h1{font-size:clamp(40px,4vw,56px)}.start-lead{font-size:18px}
   .start-term{padding:16px}
   #exercise button,.start-back .start-go,#start-won .start-go{width:100%}
   .band{padding:42px var(--edge)}
   .trio,.need{grid-template-columns:1fr}
   .hero .canvas{padding-top:30px}
-  .hero .node{font-size:15px;min-height:44px}
+  .hero .node{font-size:16px;min-height:44px}
 }
 /* The choice of level is a real choice, not a pale footnote. */
 .start-level{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 .start-level p{color:#dfeaea}
-.start-level a{min-height:50px;padding:8px 22px;border:2px solid #b9cfd2;border-radius:12px;color:#fff;font:680 19px/1.2 var(--sign)}
+.start-level a{min-height:50px;padding:8px 22px;border:2px solid #b9cfd2;border-radius:12px;color:#fff;font:680 18px/1.2 var(--sign)}
 .start-level a:hover{background:#ffffff1f;border-color:#fff}
 /* Trainers open under the common header, so the menu never disappears. */
 :host([in-lab])>.tr-head{display:flex!important}

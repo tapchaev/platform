@@ -1,17 +1,32 @@
-/* The incident labs are the terminal at night: same type, same orange step. */
-:host{--mint:#86ecc4;--line:#2c464e;--muted:#a9bfc4;--panel:#142a32;color:#e8f3f3;background:#0b1a20;font-family:ObargAscent,"Helvetica Neue",Arial,sans-serif}
-:host>header,header{background:#f8fbfb;color:#0f2a30;border-bottom:1px solid #bccdd1}
+/* The incident screens follow the theme of the course. Terminals, maps and photos stay dark. */
+:host{--mint:var(--trail);--line:var(--rule-2);--muted:var(--soft);--amber:var(--wait);--panel:var(--snow);color:var(--ink);background:var(--fog);font-family:ObargAscent,"Helvetica Neue",Arial,sans-serif}
+.console,.board,.preview,#content pre{--mint:#86ecc4;--line:#2c464e;--muted:#a9bfc4;--amber:#f0b37c;color:#e8f3f3;background:#071216}
 :is(h1,h2,h3){font-family:var(--sign);letter-spacing:-.012em;font-weight:750}
-h1{font-weight:800;font-size:clamp(32px,3.6vw,54px);line-height:1.04}
-.brand{font:850 25px/1 var(--sign);letter-spacing:0;color:#0f2a30}.brand span{color:inherit}
-.brand svg{border:0;border-radius:0;color:#ff7430;fill:currentColor;stroke:none;width:30px;height:30px;padding:0}
-.back{font-size:17px;color:#48626a}.back:hover{color:#0f2a30}
-.panel,dialog{border-radius:8px;border-color:var(--line);background:#142a32}
-.canvas,.console{border-radius:8px}
-.primary{background:#ff7430;color:#1f0d02;border-radius:6px;font-family:var(--sign);font-weight:750;font-size:21px;border:0}
-.primary:hover{background:#ff8a4f;color:#1f0d02}
-.kicker i{color:var(--muted)}
+h1{font-weight:800;font-size:clamp(28px,4vw,56px);line-height:1.08}
+.wrap{width:calc(100% - 2*var(--edge));max-width:none}
 /* The common menu stands above. Here only the way back is left. */
 header{background:none!important;border:0!important;min-height:0}.bar{height:52px!important;min-height:0}
-.back{color:#c9dadb!important}.back:hover{color:#fff!important}
-.linux-tools,.linux-tools button{background-color:#10242b}.node-info{background:none;padding:14px 20px 16px;border-color:var(--line)}
+.back{font-size:16px;color:var(--soft)!important}.back:hover{color:var(--ink)!important}
+.kicker i{color:var(--muted)}
+.panel,dialog{border-radius:18px;border-color:var(--line);background:var(--snow);color:var(--ink)}
+.panel.console{background:#071216;color:#e8f3f3}
+dialog>.row{background:var(--snow)}
+.primary{background:#ff7430;color:#1f0d02;border-radius:12px;font-family:var(--sign);font-weight:750;font-size:21px;border:0;min-height:56px}
+.primary:hover{background:#ff8a4f;color:#1f0d02}
+#summary p,#task p,.first-case #task p,#case-guide p,dialog p,dialog label,.fact,.node-info{color:var(--soft)}
+#summary b,#task b,.fact strong,#inspect b,#inspect button{color:var(--ink)}
+#signal small{color:var(--soft)}#signal.result,.fact code{color:var(--trail)}
+#tickets,.tools button,#inspect button,#tour,dialog select{background:var(--fog);color:var(--ink);border-color:var(--rule-2)}
+#tour{color:var(--trail)}
+#tickets:hover,.tools button:hover,#inspect button:hover,#tour:hover,.case:hover,.command:hover,#content .mini button:hover{background:var(--hover);color:var(--ink)}
+#tickets b,#content .mini button,.first-case .case-refresh{border-color:var(--rule-2)}
+.case small{color:var(--soft)}
+.case[aria-current=true],#proof .entry:has(:checked),#inspect button[data-last=true]{background:var(--trail-bg);color:var(--ink)}
+#inspect button[data-last=true]{border-color:var(--trail)}
+.steps small,.first-case[data-stage="3"] .steps small,#hint,#hint:hover{background:var(--hover);color:var(--wait)}
+#case-guide li span{border-color:var(--soft)}#case-guide li[aria-current] span{border-color:var(--trail);background:var(--trail);color:var(--snow)}
+.linux-tools{background:none}.linux-tools button,.linux-tools button:nth-child(n){--c:var(--trail);background:var(--fog);border-color:var(--rule-2);color:var(--ink)}
+.linux-tools button:hover,.linux-tools [aria-pressed=true]{border-color:var(--trail);background:var(--trail-bg);color:var(--ink)}
+.linux-tools svg{filter:none}
+.node-info{background:none;padding:14px 20px 16px;border-color:var(--line)}
+.address{background:#0d1e24;color:#cfddda}.photo{color:#fff}
