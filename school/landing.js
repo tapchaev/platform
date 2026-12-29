@@ -378,7 +378,7 @@ function cardsToday(){
 // The same header as in the course: name, progress and cards for today.
 function updateAccount(){
   const name=window.studentDisplay.values().name
-  const passed=window.linuxPath.completedLessons().size+' из '+window.linuxPath.order.length
+  const passed=window.linuxPath.mine().text
   $('.tr-ava').textContent=Array.from(name||'Я')[0].toUpperCase()
   $('.tr-who b').textContent=name||'Кабинет'
   $('.tr-who small').textContent=passed
@@ -406,9 +406,10 @@ function updateStart() {
   const c = window.linuxPath.chapterOf(Number(start.href.split('/').at(-1)))
   $('#start-title').textContent = start.finished ? 'Ты на вершине' : 'С возвращением'+(window.studentDisplay.values().name?', '+window.studentDisplay.values().name:'')
   $('.start-lead').textContent = start.finished ? 'Все 49 уроков пройдены. Магазин Амины работает на сервере, который ты понимаешь.' :
+    window.linuxPath.mine().dev ? 'Linux для разработчика. Пройдено '+window.linuxPath.mine().text+' уроков.' :
     'Глава «'+c.title+'». '+(done.size?'Пройдено '+done.size+' из 49 уроков.':'Первый урок уже начат.')
   $('#start-linux').href = start.href
-  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : 'Продолжить урок '+window.linuxPath.number(Number(start.href.split('/').at(-1)))
+  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : (done.size||!window.linuxPath.mine().dev?'Продолжить урок ':'Начать урок ')+window.linuxPath.number(Number(start.href.split('/').at(-1)))
 }
 function scrollToSection(hash) {
   const target = {'#map':'#map','#method':'#method'}[hash]

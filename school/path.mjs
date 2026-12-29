@@ -19,6 +19,15 @@ export const chapters = [
 const base=[15,20,55,55,105,150,115,120,130,95,50,80,105,185,130,210,65,40,60,60,95,110,105,90,105,60,50,50,80,150,95,65,75,70,45,75,90,100,125,70,70,65,65,100,90,100,125,100,150]
 export const minutes=Object.fromEntries(base.map((m,i)=>[i+1,m*1.2]))
 const order=chapters.flatMap(c=>c.ids)
+// For people who already write code. Kept in course order, so numbers only grow.
+export const developer=[
+  ['Права, программы и службы',[29,26,27,12]],
+  ['Nginx и журналы',[20,17,24]],
+  ['Сайт в сети',[23,45,6]],
+  ['Безопасный вход',[37,48]],
+  ['Скрипты, копии и присмотр',[5,10,21,47,44]],
+  ['Запуск',[49]]
+].map(([title,ids])=>({title,ids}))
 if(order.length!==49||new Set(order).size!==49||order.some(id=>!minutes[id])) throw Error('Invalid Linux path')
 // The server work keeps the number it was published with. Checks, saved attempts on
 // students' computers and older DAYMAYR Lab versions identify the work by it, so a

@@ -283,7 +283,7 @@ function createStudio(React,path){
       id===21&&box('sp-extra',chip('Самопроверка  /  10–15 мин'),h('p',null,'Восстанови фото одного товара из копии в отдельную папку, открой её и проверь, что оригиналы не изменились.')))
   }
   function LessonHeader({id}){
-    return box('sp sp-rail',h(courseNavigation.Back),small('Глава '+path.chapterOf(id).id+' · Урок '+number(id)+' из 49  ·  '+format(path.talk[id])),h(courseLab.Launch,{id}))
+    return box('sp sp-rail',h(courseNavigation.Back),small(path.place(id)),h(courseLab.Launch,{id}))
   }
   // Every lesson ends the same way: one button leads on, the server is a quiet offer below.
   function Next({id,skip,className='tr-go'}){

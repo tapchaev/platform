@@ -5,7 +5,9 @@ function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
   const div=(className,...children)=>h('div',{className},...children)
   return function Finish({id,repeated,proof=recallFirst.proof(id),note,again}){
     const c=chapterOf(id),done=path.completedLessons(),passed=c.ids.filter(x=>done.has(x)).length
-    const whole=passed===c.ids.length,next=path.after(id),heading=React.useRef(null)
+    // On the developers' road the steps and the count belong to that road.
+    const own=path.mine(),dev=own.dev&&own.ids.includes(id),steps=dev?own.ids:c.ids,at=dev?own.done:passed
+    const whole=passed===c.ids.length,top=dev?own.finished:whole,next=path.after(id),heading=React.useRef(null)
     const talk=id>2?pilotChoices(id,ox[id].dialogue.length).length:0
     const short=(Wn.choices[id]||'').length<talk
     React.useLayoutEffect(()=>{
@@ -15,12 +17,12 @@ function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
     const [thought,words]=thoughts[c.id-1]
     return div('tr-finish',
       h('section',{className:'tf-place',style:{'--scene':scene(c.id)},'aria-labelledby':'finish-title'},
-        h('p',{className:'tf-where'},'Глава '+c.id+'. '+c.title),
-        h('h1',{id:'finish-title',ref:heading,tabIndex:-1},whole?'Глава пройдена':repeated?'Урок '+number(id)+' повторён':'Урок '+number(id)+' пройден'),
-        h('p',{className:'tf-lead'},whole?freedom[c.id-1]:title(id)),
+        h('p',{className:'tf-where'},dev?'Linux для разработчика':'Глава '+c.id+'. '+c.title),
+        h('h1',{id:'finish-title',ref:heading,tabIndex:-1},top?(dev?'Маршрут пройден':'Глава пройдена'):repeated?'Урок '+number(id)+' повторён':'Урок '+number(id)+' пройден'),
+        h('p',{className:'tf-lead'},top?(dev?'Теперь ты готовишь сервер, находишь причину сбоя и запускаешь сайт без чужой помощи.':freedom[c.id-1]):title(id)),
         div('tf-proof',h('span',null,'Самопроверка:'),...proof.map(line=>h('code',{key:line},line))),
-        h('ol',{className:'tf-steps','aria-label':'Пройдено '+passed+' '+plural(passed,'урок','урока','уроков')+' главы из '+c.ids.length},
-          ...c.ids.map(x=>h('li',{key:x,'data-done':done.has(x),'data-here':x===id,'aria-hidden':true}))),
+        h('ol',{className:'tf-steps','aria-label':'Пройдено '+at+' '+plural(at,'урок','урока','уроков')+(dev?' маршрута из ':' главы из ')+steps.length},
+          ...steps.map(x=>h('li',{key:x,'data-done':done.has(x),'data-here':x===id,'aria-hidden':true}))),
         div('tf-act',h(studioUI.Next,{id}),next&&h('span',null,title(next)+', '+format(path.talk[next]))),
         h('p',{className:'tf-saved'},path.saved()?'Результат сохранён в этом браузере.':'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.')),
       note&&h('p',{className:'tf-note'},note),

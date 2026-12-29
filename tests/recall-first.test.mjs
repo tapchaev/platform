@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {chapters} from '../school/path.mjs'
+import {chapters,developer} from '../school/path.mjs'
 import {changes,createChecker} from '../school/recall.mjs'
 import {familiar} from '../school/recall-more.mjs'
 import {first} from '../school/recall-first.mjs'
@@ -54,7 +54,7 @@ test('browser time is given for every lesson and adds up honestly',()=>{
   assert.ok(hours>15&&hours<21,hours)
 })
 test('the route for developers names real lessons in order',()=>{
-  const ids=JSON.parse(read('school/strict/catalog.js').match(/devRoute=(\[[\d,]+\])/)[1])
+  const ids=developer.flatMap(p=>p.ids)
   assert.equal(new Set(ids).size,18)
   assert.ok(ids.every(id=>order.includes(id)))
   assert.deepEqual(ids,[...ids].sort((a,b)=>order.indexOf(a)-order.indexOf(b)))

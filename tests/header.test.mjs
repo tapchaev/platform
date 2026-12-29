@@ -25,7 +25,7 @@ test('финал рисуется для каждого из 49 уроков, и
   const {familiar}=await import('../school/recall-more.mjs'),{first}=await import('../school/recall-first.mjs')
   const graded={...recall.changes,...familiar},order=chapters.flatMap(c=>c.ids)
   const React={createElement:(type,props,...kids)=>({type,props,kids}),useRef:()=>({}),useLayoutEffect:()=>{}}
-  const path={number:id=>order.indexOf(id)+1,chapterOf:id=>chapters.find(c=>c.ids.includes(id)),format:n=>n+' мин',completedLessons:()=>new Set(),after:()=>0,talk:{},saved:()=>true}
+  const path={number:id=>order.indexOf(id)+1,chapterOf:id=>chapters.find(c=>c.ids.includes(id)),format:n=>n+' мин',completedLessons:()=>new Set(),after:()=>0,mine:()=>({dev:false}),talk:{},saved:()=>true}
   const steps=new Function('RECALL_FIRST','recallChecker','checkRecall','recallTasks',read('school/recall-steps.js')+';return recallFirst')(first,recall.createChecker,recall.createChecker(graded),graded)
   const ui=new Proxy({},{get:()=>()=>null}),args={React,path,parts:{plural:(n,a)=>a,scene:()=>'',freedom:Array(15).fill(''),thoughts:Array(15).fill(['','']),title:id=>'Урок '+id},recallFirst:steps,recallTasks:graded,studioUI:ui,netUI:ui,reviewUI:ui,shopUI:ui,pilotChoices:()=>[],ox:Array(50).fill({dialogue:[]}),Wn:{choices:{}},window:{scrollTo(){}}}
   const Finish=new Function(...Object.keys(args),read('school/strict/finish.js')+';return createFinish(React,path,parts)')(...Object.values(args))

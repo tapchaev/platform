@@ -23,7 +23,7 @@ export function createBackup(store,order){
       return {steps:pick(v.steps,n=>Number.isInteger(n)&&n>=0&&n<1000),choices:pick(v.choices,s=>typeof s==='string'&&/^n{0,500}$/.test(s)),
         history:(Array.isArray(v.history)?v.history:[]).filter(e=>order.includes(e?.id)&&time(e.time)).map(({id,time})=>({id,time})),
         checked:order.filter(id=>Array.isArray(v.checked)&&v.checked.includes(id)),
-        ...(order.includes(v.last)?{last:v.last}:{}),...(order.includes(v.place)?{place:v.place}:{})}
+        ...(order.includes(v.last)?{last:v.last}:{}),...(order.includes(v.place)?{place:v.place}:{}),...(['all','dev'].includes(v.route)?{route:v.route}:{})}
     }
     if(key===net){
       const v=plain(value),pick=(o,ok)=>Object.fromEntries(Object.entries(plain(o)).filter(([id,n])=>/^\d{1,2}$/.test(id)&&ok(n)))
@@ -67,7 +67,7 @@ export function createBackup(store,order){
       const out={steps:{...mine.steps},choices:{...mine.choices},
         history:Array.from(history,([id,time])=>({id,time})).sort((a,b)=>a.time-b.time),
         checked:order.filter(id=>mine.checked.includes(id)||theirs.checked.includes(id)),
-        ...(further?{last:theirs.last??mine.last,place:theirs.place}:{last:mine.last,place:mine.place})}
+        ...(further?{last:theirs.last??mine.last,place:theirs.place,route:theirs.route??mine.route}:{last:mine.last,place:mine.place,route:mine.route??theirs.route})}
       for(const id of order){
         if((theirs.steps[id]??-1)>(out.steps[id]??-1))out.steps[id]=theirs.steps[id]
         if((theirs.choices[id]?.length??-1)>(out.choices[id]?.length??-1))out.choices[id]=theirs.choices[id]

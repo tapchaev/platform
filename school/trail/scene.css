@@ -301,13 +301,10 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .ed-home .co-kind select{min-height:56px;max-width:100%;padding:0 14px;border:2px solid var(--soft);border-radius:var(--key);background:var(--snow);color:var(--ink);font:500 17px/1.3 var(--ed-font)}
 #root .ed-home .co-about{max-width:46em;margin:0 0 20px;font-size:17px;line-height:1.55}
 #root .ed-home .co-line{display:flex;align-items:center;gap:8px}#root .ed-home .co-line>a{flex:1 1 auto;min-width:0}
-#root .co-marks{flex:none;display:grid;grid-template-columns:11.4em 14.6em;gap:4px;font-size:16px}
+#root .co-marks{flex:none;display:grid;grid-template-columns:6em 6.4em;gap:4px;font-size:16px}
 #root .co-marks>*{display:flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 8px;color:var(--soft);text-decoration:none;white-space:nowrap}
 #root .co-marks>a{border-radius:9px}#root .co-marks>a:hover{background:var(--hover);color:var(--ink)}
-/* An empty circle looked like a switch, so only a finished part carries a mark. */
-#root .co-marks i{flex:none;width:16px}
 #root .co-marks [data-pass=true]{color:var(--trail)}
-#root .co-marks [data-pass=true] i{opacity:1;border:0;border-radius:0;width:9px;height:15px;margin:0 4px 4px 3px;border:solid;border-width:0 3px 3px 0;transform:rotate(42deg)}
 #root .ed-home .tr-stages{margin:0 0 30px;font-size:17px}
 /* «Мой сервер»: one card, one button, the rest is folded. */
 #root .ed-home .srv-head p{max-width:42em}
@@ -371,11 +368,11 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root main.wrap:has(.ed-links) .sp-done .tr-go{min-height:46px;padding:8px 20px;font-size:18px}
 #root main.wrap:has(.ed-links) .bench-body .tr-quiet{color:var(--mint);min-height:0}
 #root .tr-level{margin-top:18px;color:#e8f3f3}
-@media(max-width:1180px){#root .co-marks{grid-template-columns:11.2em 13.6em;gap:0}#root .tr-ch:not(.here)>button:before{background:linear-gradient(90deg,var(--night) 0,var(--night) 52%,#0b1a2000 86%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 26%,#0b1a2000 74%,#0b1a20 100%)}}
+@media(max-width:1180px){#root .tr-ch:not(.here)>button:before{background:linear-gradient(90deg,var(--night) 0,var(--night) 52%,#0b1a2000 86%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 26%,#0b1a2000 74%,#0b1a20 100%)}}
 @media(max-width:760px){
   /* A phone may enlarge the text twice: then the tabs take a second row and the lines wrap. */
-  #root .tr-switch{display:grid;grid-template-columns:1fr 1fr}#root .tr-switch a{padding:8px 12px;gap:0 8px;justify-content:center;flex-wrap:wrap}#root .tr-title strong{overflow-wrap:anywhere;hyphens:auto}#root .co-marks>*{white-space:normal}
-  #root .ed-home .co-line{display:block}#root .co-marks{display:flex;padding:0 0 8px 42px;gap:0 6px;flex-wrap:wrap}#root .co-marks>span{display:none}#root .co-marks [data-pass=false] i{display:none}#root .co-marks>*{min-height:44px;padding:0 8px}
+  #root .tr-switch{display:grid;grid-template-columns:1fr 1fr}#root .tr-switch a{padding:8px 12px;gap:0 8px;justify-content:center;flex-wrap:wrap}#root .tr-title strong{overflow-wrap:anywhere;hyphens:auto}
+  #root .ed-home .co-line{flex-wrap:nowrap;padding:0}#root .co-marks{display:grid;grid-template-columns:auto;gap:0;padding-right:8px;text-align:right}#root .co-marks>*{min-height:24px;justify-content:flex-end}#root .co-marks>a{min-height:44px}
   #root .ed-home .co-tools .co-kind{flex:1 1 100%}#root .ed-home .co-kind select{flex:1;min-width:0}
   #root .ed-home .srv-card{padding:26px 20px}#root .ed-home .srv-act>a{width:100%;box-sizing:border-box;justify-content:center}
   #root .ed-home .srv-act>.tr-quiet{justify-content:flex-start}
@@ -426,3 +423,26 @@ body:has(.dm-story-heading){overflow-x:clip}
   #root main.wrap:has(.ed-links) .studyDesk .chat:has(.pilot-command) .responses{flex:none;max-height:none;overflow:visible}
   #root main.wrap:has(.ed-links) .studyDesk:not(.expanded):not(:fullscreen) .chat:has(.pilot-command){height:max(360px,calc(100svh - var(--reading-top,255px) - 60px))}
 }
+
+/* Три курса открываются одинаково: место, одна фраза, одна кнопка. */
+#root .tr-top{padding-bottom:40px}
+#root .tr-top i{background-position:50% 46%}
+#root .tr-top h1{font-size:clamp(40px,5.6vw,80px);margin:0 0 12px}
+#root .tr-top p{font-size:21px;line-height:1.45;max-width:29em}
+#root .tr-top .tr-act{margin-top:22px}#root .tr-top .tr-act span{color:#d5e4e5}
+#root .tr-long{margin:-8px 0 26px;font-size:17px}
+#root .dv-facts{list-style:none;margin:0 0 34px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:28px;color:var(--soft);font-size:18px;line-height:1.5}
+#root .dv-facts li{border-top:3px solid var(--trail);padding-top:14px}
+#root .dv-facts b{color:var(--ink)}#root .dv-facts a{color:var(--trail);text-decoration:underline;text-underline-offset:3px}
+#root .dv-parts{list-style:none;margin:0;padding:0;display:grid;gap:30px}
+#root .dv-parts h2{font-size:28px;margin:0 0 10px}
+#root .dv-back{margin:30px 0 0;color:var(--soft);font-size:18px}
+@media(max-width:760px){
+  #root .tr-switch{display:flex}#root .tr-switch a{flex:1 1 auto;display:grid;gap:2px;height:auto;min-height:56px;align-content:center;padding:6px;justify-items:center;text-align:center}
+  #root .tr-switch b{font-size:17px}#root .tr-switch span{font-size:14px}
+  #root .tr-top i:after{background:linear-gradient(0deg,#071419f2 0,#071419d9 55%,#07141933 100%)}
+  #root .tr-top p{font-size:18px}
+  #root .dv-facts{grid-template-columns:1fr;gap:18px}
+}
+#root .dv-facts code{font:600 16px/1.4 var(--ed-mono,monospace);padding:1px 5px;border-radius:5px;background:var(--rule-2);color:var(--ink)}
+#root .tr-where a{color:#fff;margin-left:8px;text-decoration:underline;text-underline-offset:4px}

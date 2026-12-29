@@ -1,4 +1,4 @@
-function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes){
+function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes,dev=[]){
   const key='cyborg.linux.path.v1'
   const order=chapters.flatMap(c=>c.ids)
   // The whole lesson with the work on a server, and its part in the browser.
@@ -46,6 +46,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     }
     if(!editing&&order.includes(saved.last))profile.last=saved.last
     if(order.includes(saved.place))progress.place=saved.place
+    if(ways.includes(saved.route))progress.route=saved.route
     if(Array.isArray(saved.checked))progress.checked=order.slice(2).filter(id=>saved.checked.includes(id))
   }
   function initialize(courses,user){
@@ -128,8 +129,39 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   // already passed that place is offered them before going further.
   const moved=[45,44]
   const missed=(id,done)=>moved.find(i=>i!==id&&!done.has(i)&&chapterOf(i)===chapterOf(id)&&order.indexOf(i)<order.indexOf(id))
+  // The student follows either the whole course or the shorter road for people who
+  // write code. Once that road is finished, the rest of the course opens after it.
+  const ways=['all','dev']
+  const onRoute=()=>dev.length>0&&(profile?progress:read(key)).route==='dev'
+  const ahead=(list,id,free)=>list.slice(list.indexOf(id)+1).find(free)??list.find(free)
+  function mine(){
+    const done=completedLessons(),short=onRoute(),ids=short?dev:order,n=ids.filter(id=>done.has(id)).length
+    return {dev:short,ids,done:n,total:ids.length,finished:n===ids.length,text:n+' из '+ids.length}
+  }
+  const place=id=>(onRoute()&&dev.includes(id)?'Шаг '+(dev.indexOf(id)+1)+' из '+dev.length+' · Урок '+number(id):
+    'Глава '+chapterOf(id).id+' · Урок '+number(id)+' из '+order.length)+' · '+format(talk[id])
+  function setRoute(way){
+    if(!ways.includes(way))return
+    if(profile)merge(read(key))
+    else progress=read(key)
+    const done=completedLessons(),last=profile?profile.last:progress.last
+    if((progress.route||'all')!==way){
+      progress.route=way
+      const list=way==='dev'?dev:order
+      // A lesson of this road that is already begun stays the current one.
+      if(!list.includes(last)||done.has(last)||!answered(last,profile||progress)){
+        const id=list.find(i=>!done.has(i))
+        if(id){progress.place=progress.last=id;if(profile)profile.last=id}
+      }
+    }
+    persist()
+  }
   function nextFrom(done,saved){
     const {last}=saved
+    if(onRoute()&&dev.some(id=>!done.has(id))){
+      const from=dev.indexOf(dev.includes(last)?last:saved.place)
+      return dev.slice(Math.max(from,0)).find(id=>!done.has(id))??dev.find(id=>!done.has(id))
+    }
     const chosen=order.includes(saved.place)?saved.place:0
     const from=order.includes(last)&&(answered(last,saved)||done.has(last))?last:chosen
     if(!from)return order.find(i=>!done.has(i))
@@ -141,7 +173,8 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   // One rule for every «Дальше» button: the next lesson that is not finished yet.
   function after(id){
     const done=completedLessons(),rest=i=>i!==id&&!done.has(i)
-    return missed(id,done)??order.slice(order.indexOf(id)+1).find(rest)??order.find(rest)
+    if(onRoute()&&dev.some(rest))return ahead(dev,id,rest)
+    return missed(id,done)??ahead(order,id,rest)
   }
   function setPlace(id){
     if(!order.includes(id))return
@@ -149,13 +182,14 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     else progress=read(key)
     // An explicit choice also replaces an older bookmark.
     progress.place=progress.last=id
+    progress.route='all'
     if(profile)profile.last=id
     persist()
   }
   function start(){
     if(profile){
       const id=nextId()
-      return {href:id?'#/lesson/'+id:'#/courses',continue:!!(completedLessons().size||order.some(id=>answered(id,profile))),finished:!id}
+      return {href:id?'#/lesson/'+id:'#/courses',continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
     }
     // Landing script may run before the deferred React bundle.
     const book=read('cyborg.linux.first.v1'),saved=read(key)
@@ -164,7 +198,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     const steps={...saved.steps}
     for(const i of [1,2])if(book[i]?.commands?.length)steps[i]=steps[i]||1
     const id=nextFrom(done,{...saved,steps,last:saved.last||book.last})
-    return {href:id?'#/lesson/'+id:'#/courses',continue:!!(done.size||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
+    return {href:id?'#/lesson/'+id:'#/courses',continue:!!(done.size||onRoute()||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
   }
   function toggle(id){
     if(!order.includes(id))return
@@ -177,6 +211,6 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,setPlace,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,setPlace,setRoute,mine,place,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }

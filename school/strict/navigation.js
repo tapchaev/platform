@@ -1,7 +1,7 @@
 // State belongs to this tab. The URL holds the filter, not a second copy of progress.
 function createCourseNavigation(React,path,titles){
   const h=React.createElement
-  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Карточки','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками'}
+  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Карточки','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками','/dev':'Linux для разработчика'}
   const positions=new Map(),origins=new Map()
   const section=hash=>hash.slice(1).split('?')[0]
   const lesson=hash=>Number(section(hash).match(/^\/lesson\/(\d+)$/)?.[1])
@@ -57,7 +57,7 @@ function createCourseNavigation(React,path,titles){
     if(!a||!location.hash.startsWith('#/'))return
     const dest=a.hash,from=location.hash,id=lesson(dest)
     if(from===dest)return
-    if(id&&/^#\/(courses|lab|project)([/?]|$)/.test(from))origins.set(id,from)
+    if(id&&/^#\/(courses|dev|lab|project)([/?]|$)/.test(from))origins.set(id,from)
     if(id&&section(from)==='/')origins.delete(id)
     const thread=document.querySelector('#root .thread')
     positions.set(from,{dest,y:window.scrollY,thread:thread?.scrollTop})
@@ -69,6 +69,7 @@ function createCourseNavigation(React,path,titles){
     if(pathname==='/lesson/3'&&p.get('setup')==='1')return '#/lab?lesson=3'
     if(!['/lab','/courses'].includes(pathname))return ''
     const kind=p.get('pending')==='1'||p.get('tab')==='debt'?'left':p.get('kind')
+    if(pathname==='/courses'&&kind==='dev')return '#/dev'
     if(pathname==='/courses'&&!p.has('tab')&&!p.has('pending'))return ''
     if(pathname==='/lab'&&!['tab','pending','q','kind','chapter'].some(key=>p.has(key)))return ''
     if(p.has('chapter')&&!kind&&path.chapters[p.get('chapter')-1])return '#/courses/'+Number(p.get('chapter'))

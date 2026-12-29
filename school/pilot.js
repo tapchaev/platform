@@ -2,7 +2,7 @@
 function PilotTop({id,title}){
   const h=P.createElement
   return h(P.Fragment,null,
-    h('nav',{className:'fl-nav'},h(courseNavigation.Back),h('span',null,'Глава '+schoolPath.chapterOf(id).id+' · Урок '+schoolPath.number(id)+' из '+schoolPath.order.length+'  ·  '+schoolPath.format(schoolPath.talk[id])),h(courseLab.Launch,{id})),
+    h('nav',{className:'fl-nav'},h(courseNavigation.Back),h('span',null,schoolPath.place(id)),h(courseLab.Launch,{id})),
     h('div',{className:'fl-top'},h(boutiqueStory.Heading,{id,title,intro:true})))
 }
 function PilotSteps({names,step,unlocked=step,go,guide}){

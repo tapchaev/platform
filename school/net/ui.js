@@ -164,12 +164,9 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads},{run,b
   }
   function Course(){
     const b=book.read(),next=book.next(b),count=Object.keys(b.done).length,started=count||Object.keys(b.steps).length
-    return h(React.Fragment,null,h(strictUI.Courses,{at:'net'}),
-      div('tr-chapter',h('i',{style:{backgroundImage:'var(--ridge-bridge)'},'aria-hidden':true}),
-        div('',h('h1',null,'Сети руками'),
-          h('p',null,'Начинаем с нуля: что такое сеть, адрес и порт, на примере обычной почты. Потом соберёшь свою сеть: провод, свитч, роутер, фаервол. В конце найдёшь и починишь настоящую поломку.'),
-          div('tr-act',next?h('a',{className:'tr-go',href:'#/net/'+next},(started?'Продолжить урок ':'Начать урок ')+next):h('a',{className:'tr-go',href:'#networks'},'Заявки по сетям'),
-            h('span',null,count?'Пройдено '+count+' из '+lessons.length:lessons.length+' уроков, около '+hours+' часов, всё в браузере')))),
+    return h(React.Fragment,null,h(strictUI.Top,{at:'net',scene:'var(--ridge-bridge)',name:'Сети руками',text:'Соберёшь сеть из провода, свитча и роутера, а в конце починишь настоящую поломку.',
+        href:next?'#/net/'+next:'#networks',go:next?(started?'Продолжить урок ':'Начать урок ')+next:'Поломки сети',
+        note:count?'Пройдено '+count+' из '+lessons.length:lessons.length+' уроков, около '+hours+' часов'}),
       h('p',{className:'tr-lead nt-need'},'Знать сети и Linux заранее не нужно. Каждая команда разобрана по словам, а новые слова объяснены там, где встретились.'),
       h('ol',{className:'nt-list'},lessons.map(l=>{
         const done=!!b.done[l.id],here=l.id===next
@@ -179,7 +176,7 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads},{run,b
             h('em',null,done?'Пройден':b.steps[l.id]?'Шаг '+(b.steps[l.id]+1)+' из '+l.steps.length:l.minutes+' мин')))
       })),
       div('tr-more nt-more',
-        h('a',{href:'#networks'},h('b',null,'Заявки по сетям'),h('span',null,'Шесть сбоев магазина. Причину ищешь без подсказки, какая команда нужна.')),
+        h('a',{href:'#networks'},h('b',null,'Поломки сети'),h('span',null,'Шесть сбоев магазина. Причину ищешь без подсказки, какая команда нужна.')),
         h('a',{href:'#/courses'},h('b',null,'Курс Linux'),h('span',null,'49 уроков, от первой команды до работающего магазина.'))))
   }
   function Page(){
