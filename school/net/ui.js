@@ -127,7 +127,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     return div('nt-done',
       h('p',{className:'nt-where'},'Урок '+place(lesson.id)+' пройден'),
       h('h1',{ref:title,tabIndex:-1},last&&count===lessons.length?course.top:'Готово. Что изменилось'),
-      h('p',{className:'nt-free'},lesson.free),
+      h('p',{className:'nt-free'},rich(lesson.free)),
       h('ul',{className:'tr-works'},lesson.can.map(t=>h('li',{key:t},t))),
       div('tr-act',
         next?h('a',{className:'tr-go',href:course.root+'/'+next},titled(next)):h('a',{className:'tr-go',href:course.beyond[0]},course.beyond[1]),

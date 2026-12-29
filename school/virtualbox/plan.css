@@ -151,7 +151,7 @@
 }
 /* Keep the student's live SSH session mounted, with no lab controls in the example. */
 #root main.wrap:has(.ed-links) .vm-room[data-sample=true]{
-  &>.vm-mentor,&>.vm-bench{display:none}
+  &>.vm-session{display:none}
   & .lp-example{grid-column:1/-1;display:grid;grid-template-columns:subgrid;gap:16px;align-items:start}
   & .lp-example-bar,& .lp-example-result,& .vm-brief{background:var(--ed-panel);border:1px solid var(--rule);border-radius:12px;min-width:0}
   & .lp-example-bar{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:6px 20px;gap:6px;background:var(--ed-focus);font-size:16px}

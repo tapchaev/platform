@@ -1,3 +1,5 @@
+let typed=false
+try{typed=localStorage.getItem('daymayr.typed')==='1'}catch{}
 let selected,task,initial=true,probe='',probing=false
 const clients=new Map()
 function render(){
@@ -8,13 +10,15 @@ function render(){
   x.tab.setAttribute('aria-pressed',String(x===c))
  }
  const inside=Boolean(c.token),name=(c.vm.area?c.vm.area+'-':'')+c.vm.id
- $('#who').textContent='student@'+selected
- $('#where').textContent=inside?'твой сервер, вход по SSH':'твой сервер'
- $('#status').textContent=(c.vm.area?.startsWith('demo-')?'Пример без зачёта. ':'')+(inside?'Ты на '+selected+'. Команды выполняются там, а не на твоём компьютере.':c.status)
+ document.body.dataset.link=inside?'on':c.abort?'wait':'off'
+ $('#who').textContent=$('#whose').textContent=selected
+ $('#tip').hidden=!inside||typed
+ $('#where').textContent=(c.vm.area?.startsWith('demo-')?'Готовый пример, без зачёта. ':'')+(inside?'Команды выполняются там, а не на твоём компьютере':'')
+ $('#status').textContent=c.status;$('#status').hidden=inside
  // The very command behind this window. Only the path of the key is shown, never the key.
  $('#line').textContent='ssh -p '+c.vm.port+' -i ~/.cyborg-obarg/pilot/vbox/seed/'+name+'/key student@127.0.0.1'
  $('#retry').hidden=!!c.abort
- $('#disconnect').hidden=!c.abort
+ $('#off').hidden=!inside
  if(c.opened&&!c.el.hidden&&c.el.clientWidth>55&&c.el.clientHeight>45)c.fit.fit()
 }
 function disconnect(c,status='Сеанс закрыт'){
@@ -69,6 +73,7 @@ function select(id){
   c.opened=true;c.term.open(c.el)
   c.fit.fit()
   c.term.onData(text=>{
+   if(!typed&&/[\r\x20-\x7e]/.test(text)){typed=true;$('#tip').hidden=true;try{localStorage.setItem('daymayr.typed','1')}catch{}}
    for(let i=0;i<text.length;i+=4096)enqueue(c,{data:text.slice(i,i+4096)})
   })
   c.term.onResize(({rows,cols})=>enqueue(c,{rows,cols}))
@@ -125,8 +130,19 @@ async function refreshShop(){
  setTimeout(refreshShop,4500)
 }
 $('#retry').onclick=()=>initial?location.reload():connect(clients.get(selected))
-$('#disconnect').onclick=()=>disconnect(clients.get(selected))
-$('#manage').hidden=true
+// The first press asks, the second one switches the server off. Files on its disk stay.
+let sure
+$('#off').onclick=async()=>{
+ const button=$('#off')
+ if(!sure){
+  button.textContent='Точно выключить? Файлы останутся'
+  sure=setTimeout(()=>{sure=null;button.textContent='Выключить'},5000)
+  return
+ }
+ clearTimeout(sure);sure=null;button.textContent='Выключить'
+ try{await request('action',{n:startLesson,action:'stop',id:selected})}
+ catch(e){$('#status').hidden=false;$('#status').textContent=e.message}
+}
 $('#hint').onclick=()=>{
  const show=$('#how').hidden
  $('#how').hidden=!show

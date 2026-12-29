@@ -3,13 +3,10 @@ function createIndependentExam(React){
   const {createElement:h,Fragment,useState}=React
   function Inputs({task}){
     const {id}=task
-    const {homework,brief}=ox[id]
+    const {brief}=ox[id]
     if(id===4){
-      const start=brief.match(/^bash\n(.+(?:\n.+)*)/m)[1]
-      return h(Fragment,null,
-        h('details',null,h('summary',null,'Как должны лежать файлы'),h('pre',{tabIndex:0},homework.tree)),
-        h('details',null,h('summary',null,'Исходные файлы'),
-          h('p',null,'При первом запуске подготовь восемь пустых файлов в терминале linux-01. Если уже начал раскладывать их, пропусти этот шаг.'),h(bx,{value:start})))
+      const start='mkdir -p ~/project_catalog\ncd ~/project_catalog\ntouch style.css script.js photo1.jpg photo2.png photo3.gif index.html about.html contacts.html'
+      return h('div',{className:'sh-first'},h('p',null,'Начни с восьми пустых файлов'),h(bx,{value:start}))
     }
     if(id===42){
       const data=Array.from(brief.matchAll(/^cat > data\/raw\/(metrics\.txt|events\.log) << 'EOF'\n([\s\S]*?)\nEOF$/gm)).slice(0,2)
@@ -17,6 +14,27 @@ function createIndependentExam(React){
         h('div',{key:file},h('code',null,'data/raw/'+file),h(bx,{value:lines}))))
     }
     return null
+  }
+  // The folders are shelves. Every file has a place, and the check lights the places up,
+  // so the layout, the conditions and the result are one picture.
+  function Shelves({checks,report}){
+    const total=Object.keys(checks).length,failed=!report?null:report.passed===total?[]:Array.isArray(report.failed)?report.failed:null
+    const state=key=>!failed?'wait':failed.includes(key)?'miss':'pass'
+    const word={wait:'место свободно',pass:'на месте',miss:'нужно исправить'}
+    const file=(name,key,photo)=>h('li',{key:name,'data-state':state(key),'data-photo':photo,'data-check':key},name,h('span',{className:'sh-say'},': '+word[state(key)]))
+    const row=(name,...files)=>h('div',{className:'sh-row'},h('b',null,name),h('ul',{'aria-label':'Папка '+name},...files))
+    const fix={assets:['Стили и скрипт','style.css должен лежать в css, а script.js в js.'],photos:['Снимки','В images должны быть все три снимка.'],
+      html:['Страницы','В catalog должны быть index.html, about.html и contacts.html.'],
+      copy:['Осталась обложка','В catalog нет preview.jpg, или это ссылка на снимок. Нужна отдельная копия photo1.jpg.'],
+      moved:['Лишние файлы','Проверь, что все восемь файлов в папках, а в самой project_catalog их не осталось.']}
+    const first=failed&&['assets','photos','html','copy','moved'].find(key=>failed.includes(key))
+    return h('section',{className:'sh'},
+      first&&h('div',{className:'sh-fix',role:'status'},h('b',null,fix[first][0]),h('p',null,fix[first][1])),
+      h('h3',null,'Разложи их по папкам',failed&&h('span',null,'готово ',report.passed,' из ',total)),
+      h('p',{className:'sh-rule'},'Обложка preview.jpg: отдельная копия photo1.jpg'),
+      h('div',{className:'sh-two'},row('css',file('style.css','assets')),row('js',file('script.js','assets'))),
+      row('images',file('photo1.jpg','photos','jacket'),file('photo2.png','photos','shirt'),file('photo3.gif','photos','scarf')),
+      row('catalog',file('index.html','html'),file('about.html','html'),file('contacts.html','html'),file('preview.jpg','copy','cover')))
   }
   function Criteria({checks,report}){
     const entries=Object.entries(checks)
@@ -69,6 +87,13 @@ function createIndependentExam(React){
     }
     const button=(label,action)=>h('button',{type:'button',className:'lp-brief-link',onClick:action},label)
     if(study)return h(Fragment,null,button('← К условиям зачёта',()=>toggle(false)),h(studioUI.Practice,{id}))
+    if(id===4)return h('div',{className:'sp sp-practice lp-exam','data-lesson':id},
+      !own&&!passed&&h(Inputs,{task}),
+      h(Shelves,{checks:card.checks,report:own}),
+      h('div',{className:'sh-more'},
+        button('Разобрать вместе с Асланом',()=>toggle(true)),
+        button('Как выглядит проверка',preview)),
+      h(studioUI.Archive,{work:ox[id].homework}))
     return h('div',{className:'sp sp-practice lp-exam','data-lesson':id},
       ...task.conditions.map((text,key)=>h('p',{key},text)),
       h(Inputs,{task}),h(courseLab.Practice,{id}),
@@ -77,11 +102,7 @@ function createIndependentExam(React){
         own?'Исправь отмеченные пункты и нажми «Проверить работу» ещё раз. Число попыток не ограничено.':
         'Выполни задание на своём сервере и нажми «Проверить работу». Для зачёта нужны все пункты. Число попыток не ограничено.'),
       (own||passed||receipt?.example)&&button('Разобрать с Асланом',()=>toggle(true)),
-      !receipt&&!passed&&!local&&button('Сначала вместе с Асланом',()=>toggle(true)),
-      id===4&&h(Fragment,null,
-        button('Пример проверки',preview),
-        (own||passed)&&h('a',{className:'lp-brief-link',href:'#/lesson/3?practice=1'},'Повторить тренировку →'),
-        h(studioUI.Archive,{work:ox[id].homework})))
+      !receipt&&!passed&&!local&&button('Сначала вместе с Асланом',()=>toggle(true)))
   }
   return {Exam,Example}
 }

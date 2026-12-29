@@ -553,3 +553,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .lab-silent.lab-silent a{text-decoration:underline;text-underline-offset:3px;font-weight:600}
 #root .dv-own{margin:48px 0 0}#root .dv-own h2{font-size:28px;margin:0 0 8px}#root .dv-own>p{max-width:44em;margin:0 0 18px;font-size:18px;line-height:1.6;color:var(--soft)}
 #root .dv-own .nt-list{margin:0}
+/* The place in the course is told on a phone too, and the keyboard never lands under the tabs. */
+@media(max-width:900px){#root main.wrap:has(.ed-links) .fl .fl-nav>span{display:block!important;order:3;flex:1 0 100%}}
+@media(max-width:760px){html{scroll-padding-bottom:84px}}
+@media(min-width:761px) and (max-width:1100px){#root .tr-hero:after{background:linear-gradient(90deg,#071419eb 0,#071419d9 58%,#07141959 100%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 34%)}}

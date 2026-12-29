@@ -54,6 +54,10 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
         full&&next&&h('a',{className:'co-back',href:chapter(next.id)},'Дальше · '+next.title+' →'))
     }
     const shown=courseLab.groups.find(g=>g.kind===params.get('kind')),left=params.get('kind')==='left'
+    React.useLayoutEffect(()=>{
+      // «Этапы проекта» and the other lists open on the list itself.
+      if(params.get('kind'))requestAnimationFrame(()=>document.querySelector('.co-store .co-tools')?.scrollIntoView({block:'start'}))
+    },[])
     const wanted=id=>shown?courseLab.kind(id)===shown.kind:!left||courseLab.supports(id)&&!courseLab.finished(id)
     const search=normalize(query)
     const match=search.match(/^(?:(глава|урок|№)\s*№?\s*)?0*(\d{1,2})$/)
@@ -140,6 +144,8 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
   }
   function Project({store,tasks,heroId,solved}){
     const stages=courseLab.groups.find(g=>g.kind==='project').tasks
+    // After the last lesson the shop still needs its open requests, not lesson four again.
+    const waiting=tasks.map((_,i)=>i+1).sort((a,b)=>path.forTicket(a).id-path.forTicket(b).id).find(n=>!path.solved(n))
     const final=stages.at(-1),current=path.chapterOf(heroId),ready=store.steps.filter(s=>s.ready)
     const early=store.done(2)?'Папка для фотографий коллекции готова.':store.done(1)?'Сервер с фотографиями на связи.':''
     return div('co-project',
@@ -149,7 +155,9 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
             h('b',null,store.started?'Открыть витрину':'Витрина ещё закрыта. Заглянуть'),h('small',null,'Открыто ',store.count,' из ',store.steps.length,' частей')),
           h('a',{className:'tr-launch',href:courseLab.href(final.id)},h('b',null,'Запуск магазина'),h('span',null,'Последний урок: ',final.count,' ',plural(final.count,'проверка','проверки','проверок'),' сайта, HTTPS, базы и счётчика посещений. Можно посмотреть заранее.')),
           h(boutiqueStory.Open,{id:heroId,variant:'index'})),
-        div('',h('section',{className:'tr-ask'},h('h2',null,'Амина просит'),h('q',null,current.request),h('a',{className:'tr-go',href:lesson(heroId)},lessonCall(heroId,Ea(e0).choices))),
+        div('',h('section',{className:'tr-ask'},...(path.nextId()?[h('h2',{key:'t'},'Амина просит'),h('q',{key:'q'},current.request),h('a',{key:'a',className:'tr-go',href:lesson(heroId)},lessonCall(heroId,Ea(e0).choices))]:
+            waiting?[h('h2',{key:'t'},'Уроки пройдены, заявки ждут'),h('p',{key:'q'},'Амина оставила ',tasks.length-solved,' ',plural(tasks.length-solved,'заявку','заявки','заявок'),'. Начни с этой: «',tasks[waiting-1],'»'),h('a',{key:'a',className:'tr-go',href:'#linux-lab/'+waiting},'Открыть заявку')]:
+            [h('h2',{key:'t'},'Магазин открыт полностью'),h('p',{key:'q'},'Все уроки пройдены, все заявки решены.'),h('a',{key:'a',className:'tr-go',href:'#/shop'},'Открыть витрину')])),
           h('h2',null,'Уже работает'),
           h('ul',{className:'tr-works'},...(ready.length?ready.map(s=>h('li',{key:s.id},s.effect)):early?[h('li',{key:0},early)]:[h('li',{key:0,className:'soon'},'Пока ничего. Первое появится после урока 1.')])))),
       div('co-heading',h('h2',null,'Заявки Амины'),h('small',null,'Решено ',solved,' из ',tasks.length)),

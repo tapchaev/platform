@@ -178,7 +178,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
     const next=path.nextId(),own=path.mine()
     return h(React.Fragment,null,
       div('tr-person',h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
-        div('',h('h1',null,name||'Личный кабинет'),h('p',null,own.dev?'Маршрут разработчика: '+own.text+'. Всего пройдено '+done.size+' из '+order.length:'Пройдено '+own.text)),
+        div('',h('h1',null,name||'Личный кабинет'),h('p',null,[own.dev?'Маршрут разработчика: '+own.text+'. Всего уроков Linux '+done.size+' из '+order.length:'Linux: '+own.text,netUI.count()&&'Сети: '+netUI.count()+' из '+netUI.total].filter(Boolean).join('. '))),
         a(next?'#/lesson/'+next:'#/','tr-go',next?lessonCall(next,choices):'Что дальше')),
       h(Road),
       h('section',{className:'tr-done'},h('h2',null,'Результаты'),h('ul',{className:'tr-results'},
@@ -186,7 +186,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
         h(Meter,{name:'Сети руками',value:netUI.count(),max:netUI.total,href:'#/net'})),
         h('details',{className:'co-notes'},h('summary',null,'Работа на сервере и заявки'),h('ul',{className:'tr-results'},
           h(Meter,{name:'Заявки Амины',value:chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,max:6,href:'#linux-lab'}),
-          ...courseLab.groups.map(g=>h(Meter,{key:g.kind,name:(g.kind==='project'?'Этапы проекта':g.title)+' на сервере',value:courseLab.total(g.tasks),max:g.tasks.length,href:courseLab.url(g.kind)}))))),
+          ...courseLab.groups.map(g=>h(Meter,{key:g.kind,name:(g.kind==='project'?'Этапы проекта':g.title)+' на сервере',value:g.tasks.filter(t=>courseLab.credited(t.id)).length,max:g.tasks.length,href:courseLab.url(g.kind)}))))),
       children)
   }
   const Tempo=()=>h(studioUI.Pace,{done:id=>path.completedLessons().has(id)})

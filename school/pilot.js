@@ -191,6 +191,7 @@ function Pilot({id,done}){
   const [busy,wait]=P.useState(false)
   // A finished lesson opens on its result, so the way on is always in sight.
   const [xp,award]=P.useState(()=>done(id)&&pilotReady(id)?1:null)
+  const [again]=P.useState(()=>done(id))
   const top=P.useRef(null)
   const recall=step===last,finished=xp!==null,wide=useWideScreen()
   // Fit the chat and its reply to the space left by the lesson route and toolbar.
@@ -264,7 +265,7 @@ function Pilot({id,done}){
     h(PilotTop,{id,title,step:done(id)?last+1:unlocked,count:last+1}),
     h('div',{className:'fl-grid'},
       h('div',{className:'fl-instruction'},
-        h('div',{className:'fl-label'},(done(id)?'Повтор · ':'')+'Шаг '+(step+1)+' из '+(last+1)),
+        h('div',{className:'fl-label'},(again?'Повтор · ':'')+'Шаг '+(step+1)+' из '+(last+1)),
         h('h2',null,names[step]),
         h('p',null,recall?'Теперь твоя очередь. Введи команду по памяти. Подсказки можно открыть в любой момент.':guide),
         recall&&button('← К переписке',()=>go(last-1),'fl-tip'),

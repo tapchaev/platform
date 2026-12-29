@@ -11,8 +11,8 @@ HERE = Path(__file__).resolve().parent
 BASE = runpy.run_path(str(HERE.parent / 'package-local.py'))
 APP = 'DAYMAYR Lab'
 DMG = 'DAYMAYR-Lab-Mac-Apple-Silicon.dmg'
-VERSION = '0.3.4'  # Raise both for every published build.
-BUILD = '9'
+VERSION = '0.3.5'  # Raise both for every published build.
+BUILD = '10'
 MIN_OS = '13.5'  # The bundled arm64 Node executable requires macOS 13.5.
 
 

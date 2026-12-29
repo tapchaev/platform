@@ -4,6 +4,7 @@ import {frameName,serveDesk} from './desk/assets.mjs'
 import http from 'node:http'
 import fs from 'node:fs/promises'
 import os from 'node:os'
+import path from 'node:path'
 import {host as desktop,openLocal,readyOnHost,setupHint} from './platform.mjs'
 import {randomBytes} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -300,7 +301,17 @@ async function execute(action,l,m,body){
  await grade(l,action!=='check',verified)
 }
 const actions=['terminal','stop','start','create','boot','halt','check','example','manager','switch','prepare','phones','key','restart','snapshot','restore','verify-shop','verify-restart','own','resume','project-start','project-stop','project-check','connect-host','disconnect-host','project-pages']
-const messages=['Подключаю терминал','Останавливаю ВМ','Запускаю ВМ','Создаю ВМ','Подготавливаю урок','Завершаю работу','Проверяю задание','Настраиваю пример','Открываю VirtualBox','Переключаю урок','Готовлю окружение','Настраиваю порты телефонов','Подключаю диск с ключом','Перезапускаю ВМ','Делаю снимок','Восстанавливаю снимок','Проверяю магазин после перезапуска','Проверяю диски после перезапуска','Готовлю отдельную попытку','Возвращаю твою машину','Запускаю серверы DAYMAYR','Останавливаю серверы DAYMAYR','Проверяю службы DAYMAYR','Подключаю компьютер','Закрываю подключение','Проверяю веб-страницы с твоего компьютера']
+const messages=['Подключаю терминал','Выключаю сервер','Запускаю сервер','Создаю сервер','Подготавливаю урок','Завершаю работу','Проверяю задание','Настраиваю пример','Открываю VirtualBox','Переключаю урок','Готовлю окружение','Настраиваю порты телефонов','Подключаю диск с ключом','Перезапускаю ВМ','Делаю снимок','Восстанавливаю снимок','Проверяю магазин после перезапуска','Проверяю диски после перезапуска','Готовлю отдельную попытку','Возвращаю твою машину','Запускаю серверы DAYMAYR','Останавливаю серверы DAYMAYR','Проверяю службы DAYMAYR','Подключаю компьютер','Закрываю подключение','Проверяю веб-страницы с твоего компьютера']
+export const ownMessage=text=>/^(?:[A-Za-z]+ )?[А-ЯЁа-яё]/u.test(text)&&text.length<280
+// The Mac app discards stderr. Keep the last causes on this computer, next to the machines.
+const errorLog=path.join(dir,'errors.log')
+async function keepError(action,n,e){
+ try{
+  const line=[new Date().toISOString(),action,n,e.code||'',String(e.message).replace(/\s+/g,' ').slice(0,1500)].join(' ')+'\n'
+  const old=await fs.readFile(errorLog,'utf8').catch(()=>'')
+  await fs.writeFile(errorLog,(old+line).slice(-60000),{mode:0o600})
+ }catch{}
+}
 function launch(body){
  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['action','id','n','uuid','replace'].includes(k)))return 400
  const {n,action,id}=body
@@ -316,9 +327,11 @@ function launch(body){
  execute(action,l,m,body).then(()=>{
   notice={n,ok:true,serial,action,text:({'project-pages':'Ответы веб-серверов показаны рядом со ссылками.','project-start':'Серверы запущены. Настрой службы и проверь их отдельно.','project-stop':'Работающие серверы DAYMAYR выключены.','project-check':'Проверка служб завершена.','connect-host':'Локальные порты открыты на твоём компьютере.','disconnect-host':'Локальные порты закрыты.','verify-restart':'Перезапуск завершён. Посмотри результаты повторной проверки.','verify-shop':'Повторная проверка магазина завершена.',snapshot:'Снимок создан.',restore:'Снимок восстановлен. Машина выключена.',restart:'Машина перезапущена.',key:'Диск с ключом подключён. Выполни команду в консоли Debian.',phones:voiceConnected()?'Порты телефонов подключены. Теперь можно зарегистрировать 101 и 102.':'Порты телефонов отключены.',manager:'Окно VirtualBox открыто.',prepare:n===48?'На web-01 подключён репозиторий Zabbix. Теперь можно установить агент.':n===47?'Сервер Zabbix готов. Настрой агент, узел и триггер.':n===45?'Debian запускается внутри pbx-01. Через несколько минут нажми «Проверить» для проверки SSH.':'Учебный образ подготовлен.',switch:'Машины урока запущены.',terminal:'Терминал открыт на Mac.',stop:'Машина выключена.',halt:'Учебные машины выключены.',create:'Машина создана в VirtualBox.',check:'Проверка завершена.',example:'Открыт учебный пример. Его проверка не идёт в зачёт.',own:'Можно работать самостоятельно. Это отдельная попытка.',resume:'Предыдущая машина снова доступна.',boot:'Машины урока запущены.',start:'Машина запущена.'})[action]}
  }).catch(e=>{
-  const msg=/^[А-ЯЁ]/u.test(e.message)&&e.message.length<280?e.message:'Операция не завершена. Проверь состояние ВМ и доступность SSH в VirtualBox.'
-  notice={n,ok:false,serial,action,text:msg}
+  // Our own messages may open with a name: «Mac сейчас перегружен». Raw tool output never does.
+  const msg=ownMessage(e.message)?e.message:'Сервер не ответил так, как ожидалось. Попробуй ещё раз. Если не поможет, закрой DAYMAYR Lab и открой её снова.'
+  notice={n,ok:false,serial,action,text:msg,...(e.memory?{memory:e.memory}:{})}
   console.error(new Date().toISOString(),action,n,e.code||'failed',msg)
+  keepError(action,n,e)
  }).finally(async()=>{updated=0;try{await status(true)}finally{busy=null}})
  return 202
 }

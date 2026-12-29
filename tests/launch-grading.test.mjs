@@ -54,8 +54,8 @@ test('27 · дата, содержимое и имя каждого файла �
  const names=['index.html','app.js','style.css']
  for(const name of names)put('blog/'+name,'one\n')
  put('blog_backup.sh','# /var/www/daymayr-blog /opt/backups\n')
- const check=()=>probe(`date(){ echo 2026-01-01; }
-timeout(){ shift; "$@"; }`,s=>s.replace('site=/var/www/daymayr-blog','site="$HOME/blog"').replace('backup=/opt/backups/','backup="$HOME"/'))
+ const check=()=>probe(`recent(){ printf "%s\\n" "$12026-01-01.tar.gz"; }
+timeout(){ shift; "$@"; }`,s=>s.replace('site=/var/www/daymayr-blog','site="$HOME/blog"').replace('recent /opt/backups/','recent "$HOME"/'))
  const pack=(date,members)=>execFileSync('tar',['-czf','daymayr_blog_backup_'+date+'.tar.gz',...members],{cwd,env:{PATH:process.env.PATH,COPYFILE_DISABLE:'1'}})
  pack('2000-01-01',['blog'])
  assert.deepEqual(check(),['site'])
@@ -78,7 +78,7 @@ timeout(){ shift; "$@"; }`,s=>s.replace('site=/var/www/daymayr-blog','site="$HOM
 
 test('28 · дата MySQL-копии, работающий сценарий и файлы соответствуют заданию',t=>{
  const {put,probe,cwd}=sandbox(t,28)
- const check=()=>probe(`date(){ echo 2026-01-02; }
+ const check=()=>probe(`recent(){ printf "%s\\n" "$12026-01-02.tar.gz"; }
 asroot(){ "$@"; }
 active(){ return 0; }
 timeout(){ shift; "$@"; }
@@ -234,7 +234,7 @@ test('26 · $# перед -d не начинает комментарий, ар�
  put('backup26.sh','echo "$1 $2 $3"\nif [ -d "$1" ];then echo hi;fi\n')
  assert.deepEqual(probe(),['script'])
  put('saad_store_backups/backups/backup_2000-01-01.tar.gz','test')
- const dated=()=>probe('archive_has(){ return 0; };date(){ echo 2026-01-05; }')
+ const dated=()=>probe(`archive_has(){ return 0; };recent(){ printf "%s\\n" "$12026-01-05.tar.gz"; }`)
  assert(!dated().includes('archive'))
  put('saad_store_backups/backups/backup_2026-01-05.tar.gz','test')
  assert(dated().includes('archive'))
@@ -374,4 +374,60 @@ test('3 · резервная копия и образец не должны у�
  assert.deepEqual(status(setup('mv config/config.prod original; ln ../config.example config/config.prod; mkdir logs/config; cp ../config.example logs/config/config.prod')),['logs'])
  assert.deepEqual(status(setup('mv config/config.prod earlier; ln -s ../../config.example config/config.prod; mkdir logs/config; cp ../config.example logs/config/config.prod')),[])
  assert.deepEqual(status(setup('mv config/config.prod earlier2; cp ../config.example config/config.prod; cp -R config logs/')),['copy','logs'])
+})
+
+// The shared probes run for real, only the guest's answers are supplied.
+const shared=read('scripts/common.sh').replace(/^cd "\$HOME".*$/m,'').replace(/^exec 2>.*$/m,'').replace(/^export PATH.*$/m,'')
+const ask=(script,env={})=>{
+ try{return execFileSync('/bin/bash',['--noprofile','--norc'],{input:shared+'\n'+script,encoding:'utf8',timeout:6000,env:{PATH:process.env.PATH,...env}}).trim()}
+ catch(e){return 'exit '+e.status}
+}
+
+test('fstab · строка от blkid с кавычками и путь со слешем в конце верны, чужой UUID и комментарий нет',t=>{
+ const {put,cwd}=sandbox(t,36)
+ const ok=line=>{
+  put('fstab',line+'\n')
+  return ask('asroot(){ echo abc-1; }\nmountuuid /srv/backup /dev/sdb1 && echo yes',{FSTAB:join(cwd,'fstab')})==='yes'
+ }
+ for(const line of ['UUID=abc-1 /srv/backup ext4 defaults 0 2','UUID="abc-1" /srv/backup ext4 defaults 0 2','UUID="abc-1"\t/srv/backup/\text4 defaults,nofail 0 2'])assert.equal(ok(line),true,line)
+ for(const line of ['UUID=zzz /srv/backup ext4 defaults 0 2','# UUID=abc-1 /srv/backup ext4 defaults 0 2','UUID=abc-1 /srv/other ext4 defaults 0 2','UUID=abc-1 /srv/backup xfs defaults 0 2'])assert.equal(ok(line),false,line)
+})
+
+test('ufw · список портов и limit засчитываются, запрет и чужой порт нет',()=>{
+ const ok=(port,rule)=>ask(`allowed '${port}' "$RULE" && echo yes`,{RULE:'Status: active\n\n'+rule})==='yes'
+ for(const [port,rule] of [['80','80/tcp                     ALLOW       Anywhere'],['443','80,443/tcp                 ALLOW       Anywhere'],['80','80,443/tcp ALLOW Anywhere'],['2222','2222/tcp                   LIMIT       Anywhere'],['OpenSSH|22','OpenSSH ALLOW Anywhere'],['OpenSSH|22','22/tcp LIMIT Anywhere']])assert.equal(ok(port,rule),true,rule)
+ for(const [port,rule] of [['80','8080/tcp ALLOW Anywhere'],['22','2222/tcp ALLOW Anywhere'],['80','80/tcp DENY Anywhere'],['443','80,8443/tcp ALLOW Anywhere']])assert.equal(ok(port,rule),false,rule)
+})
+
+test('архив · вчерашний и позавчерашний годятся, старый и переименованный нет',t=>{
+ const {put,cwd}=sandbox(t,26)
+ // GNU date and stat of the guest, reduced to what the probe asks for.
+ const setup=`asroot(){ if [[ $1 == stat ]];then echo "$MADE";else "$@";fi; }
+date(){ case "$2" in "-0 day") echo 2026-01-05;; "-1 day") echo 2026-01-04;; "-2 day") echo 2026-01-03;; @*) echo "$MADE";; *) echo 2026-01-05;; esac; }`
+ const found=(name,made)=>{put(name,'x');const out=ask(setup+'\nrecent "'+cwd+'/a_"',{MADE:made});rmSync(join(cwd,name));return out===join(cwd,name)}
+ assert.equal(found('a_2026-01-05.tar.gz','2026-01-05'),true)
+ assert.equal(found('a_2026-01-04.tar.gz','2026-01-04'),true)
+ assert.equal(found('a_2026-01-03.tar.gz','2026-01-03'),true)
+ assert.equal(found('a_2026-01-02.tar.gz','2026-01-02'),false)
+ assert.equal(found('a_2026-01-04.tar.gz','2026-01-05'),false)
+})
+
+test('15 · отчёт на русском и вывод команд равноценны, пустые слова без службы нет',t=>{
+ const {put,probe}=sandbox(t,15)
+ const ok=text=>{put('learning_report.txt',text);return probe('enabled(){ return 1; }; active(){ return 1; }; systemctl(){ :; }; web(){ return 1; }').includes('report')}
+ assert.equal(ok('learning.service активна\nАвтозапуск включён\nПамять 1 ГБ\nСредняя нагрузка 0.02\n'),true)
+ assert.equal(ok('learning.service enabled\nMem: 957\nload average: 0.02\n'),true)
+ assert.equal(ok('Автозапуск включён\nПамять 1 ГБ\nНагрузка 0.02\n'),false)
+ assert.equal(ok('learning.service активна\nПамять 1 ГБ\nНагрузка 0.02\n'),false)
+})
+
+test('33 · cron.d и запуск через bash выполняют условие, другой интервал нет',t=>{
+ const {probe}=sandbox(t,33)
+ const cron=(tab,dir='')=>probe('active(){ return 0; }; pgrep(){ :; }; systemctl(){ :; }; has(){ return 1; }\nasroot(){ case "$1" in crontab) echo "$TAB";; cat) echo "$DIR";; test) return 0;; *) return 1;; esac; }',s=>s,{TAB:tab,DIR:dir}).includes('cron')
+ assert.equal(cron('*/5 * * * * /usr/local/bin/server_check.sh'),true)
+ assert.equal(cron('*/5 * * * * /bin/bash /usr/local/bin/server_check.sh >/dev/null'),true)
+ assert.equal(cron('','*/5 * * * * root /usr/local/bin/server_check.sh'),true)
+ assert.equal(cron('','*/5 * * * * student /usr/local/bin/server_check.sh'),false)
+ assert.equal(cron('*/15 * * * * /usr/local/bin/server_check.sh'),false)
+ assert.equal(cron('# */5 * * * * /usr/local/bin/server_check.sh'),false)
 })

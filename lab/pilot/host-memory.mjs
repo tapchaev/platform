@@ -64,10 +64,17 @@ export async function requireBudget(vms,ids,releasing=[],measure=hostSnapshot){
  const group=vms.filter(v=>ids.includes(v.id)||activeStates.has(v.state)&&!releasing.includes(v.id))
  const ram=rows=>rows.reduce((s,v)=>s+v.ram*GiB,0)
  if(group.some(v=>!valid(v.ram)||!v.ram))throw Error(invalid)
+ // The emulated system uses the guest's RAM. Do not charge a second
+ // whole VM, but require headroom before using that reserved memory.
+ const overhead=GiB/2
+ const nested=ids.includes('pbx-01')&&releasing.includes('pbx-01')
+ const required=ram(newVMs)+newVMs.length*overhead+(nested?2*GiB:GiB/2)
+ // The panel draws these three numbers next to the words.
+ const short=text=>Object.assign(Error(text),{memory:{total:total/GiB,available:available/GiB,required:required/GiB}})
  if(platform==='darwin'){
   if(![1,2,4].includes(pressure)||!valid(swap)||!valid(load)||!valid(cpus)||!cpus||!Number.isInteger(guests)||guests<0)throw Error(unknown)
-  if(pressure!==1)throw Error('Сейчас Mac не хватает памяти. Сохрани работу, закрой тяжёлые программы и повтори запуск, когда нагрузка снизится.')
-  if(swap>=total/2)throw Error('Mac использует '+gib(swap)+' ГиБ подкачки. Сохрани работу и освободи память. Новые ВМ пока не запускаю.')
+  if(pressure!==1)throw short('Сейчас Mac не хватает памяти. Сохрани работу, закрой тяжёлые программы и повтори запуск, когда нагрузка снизится.')
+  if(swap>=total/2)throw short('Память Mac переполнена: '+gib(swap)+' ГиБ ушло в подкачку на диск. Закрой тяжёлые программы или перезагрузи Mac и попробуй снова.')
   if(load>=2*cpus)throw Error('Mac сейчас перегружен. Подожди снижения нагрузки и повтори запуск.')
   if(guests>active.length)throw Error('На Mac работает другая ВМ VirtualBox за пределами лаборатории. Сначала сохрани её работу и заверши сеанс.')
   const warning=separatePBX(platform,total,group)
@@ -75,14 +82,9 @@ export async function requireBudget(vms,ids,releasing=[],measure=hostSnapshot){
  }
  // Include an allowance for each worker and leave space for the desktop even
  // when the original plan contains just one or two machines.
- const overhead=GiB/2
  if(ram(group)+group.length*overhead+Math.min(4*GiB,total/4)>total)
   throw Error('Не хватает памяти для системы и запрошенных ВМ. Запускай серверы по очереди или используй компьютер с большим объёмом ОЗУ.')
  const leaving=active.filter(v=>releasing.includes(v.id)&&!ids.includes(v.id))
- // The emulated system uses the guest's RAM. Do not charge a second
- // whole VM, but require headroom before using that reserved memory.
- const nested=ids.includes('pbx-01')&&releasing.includes('pbx-01')
- const required=ram(newVMs)+newVMs.length*overhead+(nested?2*GiB:GiB/2)
  if(available<GiB/2||available+ram(leaving)<required)
-  throw Error('Для запуска с запасом нужно '+gib(required)+' ГиБ, сейчас доступно примерно '+gib(available)+' ГиБ. Сохрани работу и освободи память.')
+  throw short('Для запуска с запасом нужно '+gib(required)+' ГиБ, сейчас доступно примерно '+gib(available)+' ГиБ. Сохрани работу и освободи память.')
 }

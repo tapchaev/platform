@@ -32,9 +32,23 @@ function rememberCheck(value){
   else sessionStorage.removeItem(pendingKey)
  }catch{}
 }
+// In a lesson the panel has two views. «room» is the dark back room of the shop while
+// the server is off or starting. «desk» is the strip with the check button under the task.
+let view='',entered=0,brief={}
+const calm=matchMedia('(prefers-reduced-motion:reduce)')
+const tell=(event,more)=>{if(courseOrigin)parent.postMessage({type:'daymayr.lab.v1',event,n:lockedLesson,...more},courseOrigin)}
+function setView(next){
+ if(view!==next){view=next;document.body.classList.toggle('in-room',next==='room')}
+ tell('view',{view})
+ if(view==='desk'&&!fromTerminal&&current().ids.every(id=>get(id).ready)){
+  // The command line is the reason to be here, so it opens without another button.
+  fromTerminal=true
+  tell('terminal',{id:current().ids[0]})
+ }
+}
 function sizeLesson(){
  if(!inLesson||!courseOrigin)return
- const height=$('#modal').open?380:$('#lab').getBoundingClientRect().height
+ const height=$('#modal').open?380:view==='room'?($('.say')?.offsetHeight||0)+80:$('#lab').getBoundingClientRect().height
  if(!height)return
  parent.postMessage({type:'daymayr.lab.v1',event:'height',n:lockedLesson,height},courseOrigin)
 }
@@ -71,6 +85,14 @@ if(embedded){
   fromTerminal=e.data.fromTerminal===true
   lessonPassed=e.data.finished===true
   independent=e.data.independent===true
+  document.body.classList.toggle('quiet',inLesson&&e.data.quiet===true)
+  if(inLesson){
+   const {title,from,request,task,time}=e.data.brief||{}
+   brief=Object.fromEntries(Object.entries({title,from,request,task,time}).filter(([,v])=>typeof v==='string'&&v).map(([k,v])=>[k,v.slice(0,700)]))
+   document.body.classList.toggle('light',e.data.theme==='light')
+   last=''
+   if(view)setView(view)
+  }
   if(independent&&$('.criteria'))$('.criteria').open=false
   if(data)draw()
   sizeLesson()
@@ -142,6 +164,47 @@ function workspacePanel(l,prev){
  const own=!mine&&(demo||ws.attempts.includes(l.n))?btn('own',ws.attempts.includes(l.n)?'Продолжить свою попытку':'Попробовать самому','shell','','primary'):''
  return `<div class="workspace">${result}${legacy}${solution}${own}</div>`
 }
+const roomPicture='<div class="view" aria-hidden="true"><div class="pic"><i class="dark"></i><i class="lit"></i><i class="blank"></i><i class="glow"></i></div></div><div class="say"></div>'
+const gb=v=>(Math.floor(v*10)/10).toLocaleString('ru-RU')
+function drawRoom(l,all,{error,memory,limit,extra}){
+ const many=all.length>1,names=l.ids.join(' и ')
+ const action=data.busy?.action,off=['stop','halt'].includes(action),boot=!off&&(!!data.busy||sending)
+ let mood='off',text
+ if(off)text='<h1>Выключаю</h1><p role="status">'+html(data.busy.message)+'</p>'
+ else if(boot){
+  mood='boot'
+  const message=data.busy?.message||'',step=/^(?:Загружается|Проверяю)/.test(message)?1:0
+  const steps=['Готовлю '+(many?'серверы':'сервер'),'Загружается Linux','Вход по SSH на '+names]
+  text='<h1>Включаю</h1><ul class="boot">'+steps.map((s,i)=>'<li class="'+(i<step?'done':i===step?'now':'')+'"><i></i>'+html(s)+'</li>').join('')+'</ul>'+
+   '<p class="plain" role="status">'+html(message)+'</p>'+
+   (all.some(m=>['absent','unfinished'].includes(m.state))?'<p class="plain">В первый раз это занимает несколько минут: готовится диск. Потом будет быстрее.</p>':'')
+ }else if(error&&memory){
+  const lack=memory.available<memory.required
+  text='<h1>'+(many?'Серверам':'Серверу')+' не хватило памяти</h1><p>Ничего не сломалось, файлы на месте. На этом компьютере сейчас занята почти вся память, и я не стал включать '+(many?'серверы':'сервер')+', чтобы он не завис.</p>'+
+   (lack?'<div class="mem"><meter min="0" max="'+memory.total+'" value="'+(memory.total-memory.available)+'"></meter><p><span>Свободно '+gb(memory.available)+' ГБ из '+gb(memory.total)+'</span><b>Нужно '+gb(memory.required)+' ГБ</b></p></div>':'')+
+   '<ol><li>Закрой тяжёлые программы: браузер с десятками вкладок, Docker, игры.</li><li>Не помогло? Перезагрузи компьютер, это освободит память.</li></ol>'+
+   '<div class="act">'+btn('boot','Попробовать ещё раз','play','','primary')+'</div>'
+ }else if(error){
+  text='<h1>'+(many?'Серверы не включились':'Сервер не включился')+'</h1><p role="alert">'+html(error)+'</p>'+
+   (online&&data.version&&data.supported!==false?'<div class="act">'+btn('boot','Попробовать ещё раз','play','','primary')+'</div>':'')
+ }else{
+  const waiting=all.every(m=>m.state==='running')
+  text='<h1>'+html(brief.title||l.title)+'</h1>'+
+   (brief.request?'<div>'+(brief.from?'<p class="from">'+html(brief.from)+'</p>':'')+'<q>'+html(brief.request)+'</q></div>':'<p>'+html(brief.task||l.goal)+'</p>')+
+   '<p class="plain">'+(limit?'Сейчас включены серверы другого урока. Чтобы хватило памяти, я сначала выключу их.':
+    many?'Работать будем на двух серверах с Linux: '+html(names)+'. Команды, которые ты там введёшь, не тронут твой компьютер.':
+    'Работать будем на отдельном сервере с Linux. Команды, которые ты там введёшь, не тронут твой компьютер.')+(brief.time?' '+html(brief.time):'')+'</p>'+
+   '<div class="act">'+(limit?btn('switch','Переключить '+(many?'серверы':'сервер'),'play','','primary'):
+    btn('boot',waiting?'Дождаться загрузки':many?'Включить серверы':'Включить сервер','play','','primary'))+'</div>'+extra
+ }
+ let room=$('.room')
+ if(!room){
+  $('#lab').innerHTML='<section class="room"></section>'
+  room=$('.room');room.innerHTML=roomPicture
+ }
+ room.dataset.mood=mood
+ $('.say').innerHTML=text
+}
 function draw(){
  if(!data)return
  const l=current(),all=l.ids.map(get),active=running(),connected=online&&all.every(m=>m.ready)
@@ -203,28 +266,42 @@ function draw(){
  let body
  if(inLesson){
   const wasOpen=selector=>$(selector)?.open?'open':''
-  const showCriteria=$('.criteria')?wasOpen('.criteria'):!fromTerminal&&!independent&&innerWidth>=520?'open':''
-  const stateLabel=!online?'Нет связи':connected?'На связи':installing?'Установка':data.busy?'Подготовка':'Ожидает запуска'
-  const open=connected&&!fromTerminal?btn('console','Открыть терминал','shell',l.ids[0],'primary'):''
-  const check=btn('check',sample?'Проверить пример':'Проверить работу','check','',fromTerminal?'primary':'',!connected)
-  const controls=connected?open+check:installing?lead:limit?btn('switch','Переключить ВМ','play','','primary'):btn('boot',all.every(m=>m.state==='running')?'Дождаться загрузки':'Запустить ВМ','play','','primary')
-  const showNotice=error||data.busy||!connected||msg&&!reportVisible
-  const report=c?(c.installing?'Установка продолжается':(sample?'Пример · без зачёта':'Состояние ВМ')+' · '+done+' из '+total):'Что проверяется · '+total
   const tools=workspacePanel(l,$('.solution')?.open)
-  // Independent work has its own brief. Keep the installation instructions available
-  // until the student can reach install-01 via SSH.
+  const more=tools?'<details class="examples" '+(!$('.examples')&&sample?'open':wasOpen('.examples'))+'><summary>Готовый пример</summary>'+tools+'</details>':''
+  // A short loss of connection must not take the terminal away.
+  const hold=view==='desk'&&(!online||all.every(m=>m.state==='running'))
+  if(!connected&&!installing&&!hold){
+   entered=0
+   const focused=document.activeElement?.dataset?.action
+   drawRoom(l,all,{error,memory:msg&&!msg.ok&&!localError&&online?msg.memory:null,limit,extra:(sample?'<p class="warn">Сейчас открыт готовый пример, зачёта за него нет.</p>':'')+special+more})
+   $('#lab').dataset.n=l.n
+   if(focused)$('.say button[data-action="'+focused+'"]:not(:disabled)')?.focus({preventScroll:true})
+   setView('room');sizeLesson()
+   return
+  }
+  if(view==='room'&&$('.room')?.dataset.mood==='enter'&&Date.now()-entered<900)return
+  if(view==='room'&&$('.room')?.dataset.mood==='boot'&&!entered&&!calm.matches){
+   // Walk into the monitor once, then hand over to the terminal.
+   entered=Date.now()
+   $('.room').dataset.mood='enter'
+   setTimeout(()=>{last='';draw()},950)
+   return
+  }
+  const showCriteria=$('.criteria')?wasOpen('.criteria'):''
+  setView('desk')
+  const check=btn('check',sample?'Проверить пример':document.body.classList.contains('quiet')?'Проверить сейчас':c&&!c.installing&&done<total?'Проверить ещё раз':'Проверить работу','check','','primary',!connected)
+  const controls=installing?lead:(fromTerminal||!connected?'':btn('console','Открыть терминал','shell',l.ids[0]))+check
+  const showNotice=error||data.busy||!connected||msg&&!reportVisible&&!['boot','start','create','switch'].includes(msg.action)
+  const report=c?(c.installing?'Установка продолжается':(sample?'Пример, без зачёта':'Проверено')+': '+done+' из '+total):'Что проверяется: '+total
+  // Independent work has its own brief with the same list. Keep the installation
+  // instructions available until the student can reach install-01 via SSH.
   const reference=independent&&!sample&&l.n!==42?'':instructions
-  body=`<div class="intro row split">
-   <div class="vm-name"><i class="dot ${connected?'good':''}"></i><b>${html(l.ids.join(' + '))}</b> · ${stateLabel}</div>
-   <div class="lesson-buttons">${controls}${special}${site}</div></div>
-   ${sample?'<p class="warn">Пример · без самостоятельного зачёта</p>':''}
-   ${showNotice?'<div class="hint '+(error?'warn':'')+'">'+html(hint)+'</div>':''}
-   ${!connected&&!installing?memoryNote(all,active,limit):''}
-   <div class="lesson-info">
-   <details class="criteria" ${showCriteria}><summary>${html(report)}</summary>${items}</details>
-   ${reference?`<details class="reference" ${wasOpen('.reference')}><summary>Справка по ВМ</summary>${reference}</details>`:''}
-   ${tools?'<details class="examples" '+(!$('.examples')&&sample?'open':wasOpen('.examples'))+'><summary>Пример и попытки</summary>'+tools+'</details>':''}
-   </div>${reboot}`
+  body=`<div class="intro"><div class="lesson-buttons">${controls}${special}${site}</div></div>
+   ${sample?'<p class="warn">Это готовый пример, зачёта за него нет.</p>':''}
+   ${showNotice?'<div class="hint '+(error?'warn':'')+'">'+html(!connected&&!installing&&!error&&!data.busy?'Связь с сервером прервалась, жду её.':hint)+'</div>':''}
+   ${reboot}<div class="lesson-info">
+   ${independent&&!sample?'':`<details class="criteria" ${showCriteria}><summary>${html(report)}</summary>${items}</details>`}
+   ${reference||more?`<details class="extra" ${wasOpen('.extra')||(sample?'open':'')}><summary>Ещё</summary>${reference?`<details class="reference" ${wasOpen('.reference')}><summary>Справка о сервере</summary>${reference}</details>`:''}${more}</details>`:''}</div>`
  }else body=`<div class="intro row split"><div><div class="eyebrow">Урок ${num(l.no)} · ${html(l.tag)}</div><h1>${html(l.title)}</h1><p>${html(l.goal)}</p>${!connected&&!installing?memoryNote(all,active,limit):''}${l.scope?'<p><b>Где работаешь</b> · '+html(l.scope[0])+'</p><p><b>Что проверяем</b> · '+html(l.scope[1])+'</p>':''}</div>
  ${lead}</div>
  <section class="network"><div class="row split"><div class="minor">${svg('net')}Сеть лаборатории</div><small>${l.n===43?'10.10.10.0':'192.168.56.0'}/24</small></div>
@@ -242,6 +319,7 @@ function draw(){
  <p class="bottom">DAYMAYR Boutique · VirtualBox · Состояние проверяется заново после перезапуска ВМ. Последний результат сохранён в курсе отдельно от зачёта.</p>`
  $('#lab').innerHTML=body
  $('#lab').dataset.n=l.n
+ if(inLesson)sizeLesson()
  const nav=$('#route'),tab=$('.lesson.on')
  if(tab&&nav.scrollHeight>nav.clientHeight&&(tab.offsetTop<nav.scrollTop||tab.offsetTop+tab.offsetHeight>nav.scrollTop+nav.clientHeight))nav.scrollTop=tab.offsetTop-nav.clientHeight/2
  if(nav.scrollWidth>nav.clientWidth&&tab)nav.scrollLeft=tab.offsetLeft-nav.offsetLeft-9

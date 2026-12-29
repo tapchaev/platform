@@ -24,6 +24,6 @@ p=saad_store_backups
 # Оба источника и два исходных рисунка созданы
 ( [[ -d $p/projects && -f $p/images/image1.jpg && -f $p/images/image2.png ]] ) >/dev/null 2>&1 && echo source
 # Датированный архив содержит projects и оба файла images
-a="$p/backups/backup_$(date +%F).tar.gz"
+a=$(recent "$p/backups/backup_")
 ( [[ -s $a && -f $a && ! -L $a ]] && archive_has "$a" 'projects/.*' 'images/image1\.jpg' 'images/image2\.png' ) >/dev/null 2>&1 && echo archive
 exit 0

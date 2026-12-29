@@ -243,6 +243,30 @@ function createCourseLab(React,path,work,book){
     const [state,set]=useState(supportedOrigin?'loading':'elsewhere')
     const [attempt,retry]=useState(0)
     const [added,setAdded]=useState(false)
+    // «room»: the server is off or starting, the panel fills the place. «desk»: the task and the terminal.
+    const [view,setView]=useState(''),[visit,again]=useState(0),[won,celebrate]=useState(false)
+    const work=ox[id].homework,title=id===4?'Обложка для Амины':work?.title||task.workTitle||task.title
+    // Every request keeps its own customer. Amina owns the shop, the others come to her for help.
+    const client=work?.from||'Амина',from=client==='Амина'?'Амина, магазин DAYMAYR':client
+    const request=work?.request?.replaceAll('`','')
+    // On a middle step the way forward is «Дальше», so the check button steps back.
+    const [middle,setMiddle]=useState(false),sheet=useRef(null)
+    // The header counts the browser part only. The server takes longer, so say it before the start.
+    const server=path.minutes[id]-path.talk[id],hours=Math.round(server/30)/2
+    const time=server>0?'Займёт около '+(server<80?Math.round(server/15)*15+' минут':hours===1?'часа':String(hours).replace('.',',')+(hours%1?' часа':' часов'))+'. Можно прерваться и вернуться.':''
+    function hello(){
+      frame.current?.contentWindow?.postMessage({type:'daymayr.lab.open',n:task.n,fromTerminal:!!machine,finished:path.completedLessons().has(id),independent:exam,
+        theme:document.documentElement.dataset.theme==='dark'?'dark':'light',
+        brief:{title,task:task.goal,time,...(request?{from,request}:{})},quiet:middle&&!issue},host)
+    }
+    useLayoutEffect(()=>{
+      if(!supportedOrigin)return
+      const watch=new MutationObserver(hello)
+      watch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
+      return ()=>watch.disconnect()
+    })
+    useLayoutEffect(()=>{if(supportedOrigin)hello()},[middle,issue])
+    useLayoutEffect(()=>{if(issue&&sheet.current)sheet.current.scrollTop=0},[issue,receipt?.time])
     useLayoutEffect(()=>{
       if(!supportedOrigin)return
       let timer
@@ -256,6 +280,11 @@ function createCourseLab(React,path,work,book){
           resize(Math.max(66,Math.min(1600,Math.ceil(msg.height)+2)))
           return
         }
+        if(msg.event==='view'&&['room','desk'].includes(msg.view)){
+          // After a restart the old SSH session is gone, so the terminal starts afresh.
+          setView(old=>{if(old==='room'&&msg.view==='desk')again(v=>v+1);return msg.view})
+          return
+        }
         if(msg.event!=='state')return
         wait()
         set('ready')
@@ -263,7 +292,7 @@ function createCourseLab(React,path,work,book){
         if(!valid(r,task)||last(id)?.time>r.time)return
         if(r.example)feedback(null)
         if(record(id,task,r))setAdded(true)
-        if(!r.example&&Array.isArray(r.failed))feedback(r.failed[0]||null)
+        if(!r.example&&Array.isArray(r.failed)){feedback(r.failed[0]||null);celebrate(!r.failed.length&&r.passed===r.total)}
       }
       window.addEventListener('message',receive)
       timer=setTimeout(()=>set('offline'),7500)
@@ -271,33 +300,55 @@ function createCourseLab(React,path,work,book){
     },[attempt,id])
     const elsewhere=state==='elsewhere'
     const check=issue&&card?.checks[issue]
-    const success=passed&&independent(id,receipt)
-    return h(Fragment,null,
+    const success=passed&&independent(id,receipt),left=receipt?receipt.total-receipt.passed:1
+    // A training ends quietly, inside its own card. Tests and stages open the shop.
+    const quietly=won&&task.kind==='train'
+    return h('div',{className:'vm-session','data-view':state==='ready'?view:'','data-terminal':!!machine,'data-middle':middle&&!issue&&!quietly,'data-done':quietly},
       h('div',{className:'vm-mentor'},
-        h('header',null,h('i',{'aria-hidden':true}),h('strong',null,exam?'Без подсказок':'Аслан ведёт по шагам'),h('span',null,task.kind==='train'?'Тренировка ':exam?'Зачёт ':'Этап проекта ',plan.ordinal(task))),
-        h('div',{className:'vm-brief',tabIndex:0,role:'region','aria-label':'Условия задания'},
-          h('h2',null,id===4?'Запрос Амины':ox[id].homework?.title||task.workTitle||task.title),
-          id===4?h('p',{className:'lp-request'},ox[id].homework.request):h('p',null,task.goal),
+        !exam&&h('header',null,h('i',{'aria-hidden':true}),h('strong',null,'Аслан ведёт по шагам'),h('span',null,task.kind==='train'?'Тренировка ':'Этап проекта ',plan.ordinal(task))),
+        h('div',{ref:sheet,className:'vm-brief',tabIndex:0,role:'region','aria-label':'Условия задания'},
+          h('h2',null,title),
+          // What went wrong stands above the task, where the eyes already are.
+          check&&!success&&id!==4&&h('div',{className:'vm-correction',role:'status'},
+            h('strong',null,left>1?'Осталось '+left+'. Начни с этого: «'+check+'»':'Осталось одно: «'+check+'»'),
+            topic&&h('details',null,h('summary',null,'Подсказка'),h('p',null,topic.question),h('p',null,topic.answer))),
+          quietly&&h('div',{className:'vm-ok',role:'status'},h('strong',null,'Всё на месте'),
+            h('ul',null,...Object.entries(card?.checks||{}).map(([key,text])=>h('li',{key},text))),
+            h('button',{type:'button',className:'lp-brief-link',onClick:()=>celebrate(false)},'Вернуться к заданию')),
+          // A step-by-step task keeps its request one press away, a test shows it at once.
+          exam&&request&&h('p',{className:'lp-request'},request),
+          exam&&id!==4&&request&&h('p',{className:'lp-from'},from),
+          id!==4&&h('p',{className:'vm-goal'},task.goal),
           task.projectIds&&h('p',null,h('a',{className:'vm-project-link',href:'#/lab?project=daymayr'},'Открыть серверы магазина')),
-          exam?h(Exam,{task,card,receipt,passed,local:supportedOrigin}):h(studioUI.Practice,{id}))),
+          exam?h(Exam,{task,card,receipt,passed,local:supportedOrigin}):h(studioUI.Practice,{id,onStep:setMiddle}))),
       h('div',{className:'vm-bench'+(machine?' with-ssh':'')},
         h('div',{className:'vm-controls'},
         supportedOrigin&&h('iframe',{ref:frame,key:attempt,src:host+'/embed/'+task.n+'#lesson',style:{height},title:'VirtualBox · '+task.title,
           referrerPolicy:'no-referrer',className:state==='ready'?'vm-loaded':'vm-wait','aria-hidden':state!=='ready',
-          onLoad:()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.open',n:task.n,fromTerminal:!!machine,finished:path.completedLessons().has(id),independent:exam},host)}),
+          onLoad:hello}),
         state!=='ready'&&h(Bench,{state,id,ids:task.ids,kind:task.kind,href:href(task),again:()=>{set('loading');retry(v=>v+1)}})),
         h('div',{className:'vm-result',role:'status'},
-          check&&!success&&h('div',{className:'vm-correction'},
-            h('strong',null,'Аслан · Проверь пункт «'+check+'»'),
-            topic&&h('details',null,h('summary',null,'Подсказка'),h('p',null,topic.question),h('p',null,topic.answer))),
-          receipt&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ '+format.success:passed?'Результат сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
+          receipt&&(success||!exam&&state!=='ready')&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ '+format.success:passed?'Результат сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
           (passed||state==='ready')&&h(studioUI.Next,{id,skip:!passed,className:passed?'vm-next':'vm-skip'}),
-          passed&&carry.inLab&&h('a',carry.link('#/lesson/'+id),'Отметить на сайте ↗'),
-          (added||book.labDue(id))&&h('div',{className:'vm-review'},
+          passed&&carry.inLab&&h('a',carry.link('#/lesson/'+id),'Показать и на сайте ↗'),
+          (added||book.labDue(id))&&(success||state!=='ready')&&h('div',{className:'vm-review'},
             h('span',null,book.saved()?'Карточка на сегодня':'Карточка доступна до перезагрузки'),
             h('a',{href:courseNavigation.review('lab-'+id)},'Повторить тему →'))),
         state==='ready'&&!machine&&h('div',{className:'bench-way'},h(plan.Route,{ids:task.ids,live:true}),h(plan.Ssh,{ids:task.ids})),
-        machine&&h(DeskFrame,{mode:'console',taskNumber:task.n,machine,onAction:()=>{}})))
+        machine&&h(DeskFrame,{key:visit,mode:'console',taskNumber:task.n,machine,onAction:()=>{}})),
+      won&&state==='ready'&&task.kind!=='train'&&h(Shop,{id,title,format,ordinal:plan.ordinal(task),back:()=>celebrate(false)}))
+  }
+  // The end of a task on the server: the shop opens. The server keeps running behind it.
+  function Shop({id,title,format,ordinal,back}){
+    const ref=useRef(null)
+    useLayoutEffect(()=>ref.current?.focus({preventScroll:true}),[])
+    return h('section',{className:'vm-shop',role:'status'},h('div',null,
+      h('h2',{ref,tabIndex:-1},id===4?'Обложка в витрине':'Сделано'),
+      h('p',null,id===4?'У Амины своя копия снимка, а оригинал остался у дизайнера. Файлы на сервере лежат по местам, и это сделано без подсказок.':
+        '«'+title+'». Lab зашла на сервер и проверила: все условия выполнены.'),
+      h('p',{className:'vm-shop-note'},format.success,'. ',format.label,' ',ordinal,'.'),
+      h('div',{className:'vm-shop-act'},h(studioUI.Next,{id,className:'vm-shop-next'}),
+        h('button',{type:'button',onClick:back},'Вернуться на сервер'))))
   }
   function Practice({id,children}){
     const task=byID(id)
@@ -349,7 +400,7 @@ function createCourseLab(React,path,work,book){
       .replaceAll('АДРЕС_СЕРВЕРА','192.168.56.24').replaceAll(/на своём компьютере/gi,'на client-01').replace('со своего компьютера','с client-01').replace('в панели стенда и в UFW','в UFW')
     if(n===25)return source.replace('1. Создай папки:', 'На net-01 сначала установи Samba и подготовь пользователей.\n\nBASH\nsudo apt update && sudo apt install -y samba\ngetent group designers || sudo groupadd designers\nid accountant || sudo useradd -m accountant\n📋\n1. Создай папки:')
       .replace('sudo systemctl status smbd.', 'sudo systemctl status smbd.\n\n7. На client-01 установи smbclient и введи три учебных пароля в терминале клиента с помощью команды из панели. Нажми «Проверить».')
-    if(n===30)return source.replace('-mtime +30 -delete 2>/dev/null','-mtime +30 -print 2>/dev/null\nsleep 90')
+    if(n===30)return source.replace('-mtime +30 -delete 2>/dev/null','-mtime +30 -print 2>/dev/null\nsleep 600').replace("'.log.'","'*.log.*'")
     if(n===31)return source.replace('Заверши тестовый процесс','Сначала нажми «Проверить» в задании. Затем заверши тестовый процесс')
     if(n===44)return source
       .replace(/^Тебе понадобятся учебная Ubuntu.*$/m,'Для практики нужны voice-01 и два софтфона на своём компьютере. «Подключить телефоны» в практике урока откроет порты только на этом компьютере. Звонки проходят внутри учебной АТС.')

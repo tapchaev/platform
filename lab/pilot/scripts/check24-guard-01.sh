@@ -27,7 +27,7 @@ login_seen && echo login-confirmed
 # sshd слушает 2222, порт 22 закрыт
 ( listen 2222 && ! listen 22 ) >/dev/null 2>&1 && echo port
 # UFW активен, разрешены 2222, 80 и 443
-( u=$(asroot ufw status);grep -q 'Status: active' <<<"$u" || exit 1;for p in 2222 80 443;do grep -Eq "^$p(/tcp)? +ALLOW" <<<"$u" || exit 1;done ) >/dev/null 2>&1 && echo firewall
+( u=$(asroot ufw status);grep -q 'Status: active' <<<"$u" || exit 1;for p in 2222 80 443;do allowed "$p" "$u" || exit 1;done ) >/dev/null 2>&1 && echo firewall
 # Активен jail sshd с тремя попытками и блокировкой на час
 ( active fail2ban && asroot fail2ban-client status sshd && [[ $(asroot fail2ban-client get sshd maxretry) == 3 && $(asroot fail2ban-client get sshd bantime) == 3600 ]] && asroot fail2ban-client get sshd actions | grep -Eq '(^|[[:space:]])ufw([[:space:]]|$)' ) >/dev/null 2>&1 && echo jail
 exit 0

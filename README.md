@@ -22,7 +22,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 
 ## Практика с VirtualBox
 
-Ученик ставит DAYMAYR Lab одной командой `curl -fsSL https://cyberobarg.ru/install | sh`. Команда заработает после публикации. [Как устроен выпуск](lab/mac/README.md).
+Ученик ставит DAYMAYR Lab одной командой `curl -fsSL https://cyberobarg.ru/install | sh`. [Как устроен выпуск](lab/mac/README.md).
 
 Для запуска из исходников нужны Node.js, VirtualBox и подходящая ОС. Запусти `node lab/pilot/course.mjs` на компьютере ученика. Для готовых пакетов предусмотрены отдельные сценарии запуска. Инструкции для сборки на Mac находятся в [lab/mac](lab/mac/README.md). Установщики собираются отдельно.
 

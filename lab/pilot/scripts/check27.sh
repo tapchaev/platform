@@ -15,7 +15,7 @@ for f in blog_backup.sh backup.sh; do
  fi
 done
 # Use the guest's date. Stream members to cmp without unpacking to the filesystem.
-backup=/opt/backups/daymayr_blog_backup_$(date +%F).tar.gz
+backup=$(recent /opt/backups/daymayr_blog_backup_)
 current_backup(){
   local list name entry
   [[ -f $backup && ! -L $backup ]] || return 1

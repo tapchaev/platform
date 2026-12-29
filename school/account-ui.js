@@ -42,6 +42,8 @@ function createAccountUI(React,account,owner,amount){
     if(state.now==='late')return 'Нет связи. Результат в этом браузере, он уйдёт в аккаунт сам.'
     if(!here)return 'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.'
     if(state.now==='out')return h(React.Fragment,null,'Результат сохранён в этом браузере. ',h('a',{href:'#/account?next='+location.hash.slice(1).split('?')[0]},'Войти, чтобы продолжить на любом устройстве'))
+    // Safari drops a site's data after a week of browsing without a visit to it.
+    if(/^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))return h(React.Fragment,null,'Результат сохранён в этом браузере. Safari может стереть его, если не заходить неделю. ',h('a',{href:'#/profile'},'Сохранить файл прогресса'))
     return 'Результат сохранён в этом браузере.'
   }
   function Panel({children}){
@@ -93,6 +95,10 @@ function createAccountUI(React,account,owner,amount){
   const back=h('a',{className:'co-back',href:'#/account'},'← Вход')
   const who=owner.name+', физическое лицо, адрес для обращений: '+owner.email
   function Privacy(){
+    if(!on)return h('section',{className:'ac-page ac-text'},h('h1',null,'Что с твоими данными'),...text(
+      'Аккаунтов на сайте пока нет. Имя и прогресс лежат только в твоём браузере, на сервер они не уходят.',
+      'Счётчиков посещений и рекламы тоже нет.',
+      'Прогресс можно сохранить в файл или стереть. И то и другое делается в Кабинете.'),h('a',{className:'tr-go',href:'#/profile'},'Открыть Кабинет'))
     return h('section',{className:'ac-page ac-text'},back,h('h1',null,'Политика обработки данных'),...text(
       'Действует с '+owner.since+'. Оператор: '+who+'. Сайт: cyberobarg.ru.',
       '# Коротко','Без аккаунта сайт ничего о тебе не получает: имя и прогресс лежат в твоём браузере. С аккаунтом прогресс хранится ещё и на сервере, чтобы ты мог продолжить с другого устройства.',

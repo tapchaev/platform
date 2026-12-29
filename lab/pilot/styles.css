@@ -188,3 +188,57 @@ body.in-lesson{background:var(--panel);overflow-x:hidden;color:#e8f3f3;font-size
 .primary{background:#ff7430;color:#1f0d02;border-color:#ff7430}.primary:hover:not(:disabled){background:#ff8a4f;border-color:#ff8a4f}
 body.embedded{background:#071216;--panel:#071216;--bg:#071216}
 .embedded .primary{background:#ff7430!important;color:#1f0d02!important;border-color:#ff7430!important}.embedded .primary:hover:not(:disabled){background:#ff8a4f!important}
+
+/* In a lesson: the back room of the shop. The lamp shows the state of the server. */
+@font-face{font-family:Golos;src:url(/golos-text-cyrillic.woff2);font-weight:400 700;unicode-range:U+0400-04FF}
+@font-face{font-family:Golos;src:url(/golos-text-latin.woff2);font-weight:400 700}
+@font-face{font-family:Sign;src:url(/geologica-cyr.woff2);font-weight:400 800;size-adjust:78%;unicode-range:U+0400-04FF}
+@font-face{font-family:Sign;src:url(/geologica-lat.woff2);font-weight:400 800;size-adjust:78%}
+@property --lamp{syntax:'<percentage>';inherits:true;initial-value:0%}
+body.in-lesson{background:#11232a;color:#e9f2f2;font:16px/1.5 Golos,Arial,sans-serif;--sub:#a3b9be;--line:#233b43;--link:#86ecc4;--ink:#e9f2f2;--bad:#ffd49f;color-scheme:dark}
+body.in-lesson.light{background:#fff;color:#0f2a30;--sub:#48626a;--line:#d3dfe0;--link:#0c6b4d;--ink:#0f2a30;--bad:#8a4a12;color-scheme:light}
+body.in-lesson.in-room{background:#081512;color:#f3ecd9;--sub:#b9c6bd;--link:#86ecc4;--line:#ffffff2e;--ink:#f3ecd9;--bad:#ffd49f;color-scheme:dark;overflow:hidden}
+.in-lesson #lab{padding:14px 26px 10px}.in-lesson.in-room #lab{padding:0}
+.in-lesson .intro{margin:0}.in-lesson .intro>div.lesson-buttons{flex:1 1 100%;gap:8px}
+.in-lesson :is(button,.button){min-height:44px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);font:500 16px/1.3 Golos,Arial,sans-serif;padding:8px 16px}
+.in-lesson :is(button,.button):hover:not(:disabled){background:#7f9aa022;border-color:var(--sub)}
+.in-lesson button.primary{flex:1 1 100%;min-height:58px;font:750 21px/1.15 Sign,"Arial Narrow",sans-serif;border:0}.in-lesson button.primary svg{display:none}
+.in-lesson dialog{background:#11232a;color:#e9f2f2;border-color:#48636b}.in-lesson dialog button{color:#e9f2f2}.in-lesson dialog button.primary{flex:0 1 auto;min-height:44px;font-size:18px}
+.in-lesson .hint{font-size:16px;color:var(--sub);margin:10px 0 0}.in-lesson :is(.warn,.hint.warn){color:var(--bad)}
+.in-lesson .lesson-info{gap:0 22px;margin:4px 0 0}
+.in-lesson summary{list-style:none;color:var(--sub);font:400 16px/1.4 Golos,Arial,sans-serif;padding:10px 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}.in-lesson summary::-webkit-details-marker{display:none}
+.in-lesson summary:hover{color:var(--ink)}
+.in-lesson .check{font-size:16px;color:var(--ink);padding:6px 0}.in-lesson .check.pass,.in-lesson .check.pass svg{color:var(--link)}.in-lesson .check.fail,.in-lesson .check.fail svg{color:var(--bad)}.in-lesson .check.pending svg{color:var(--sub)}
+.in-lesson :is(p,ol,li){font-size:16px;color:inherit}.in-lesson .verified,.in-lesson .workspace-note b{color:var(--link)}
+.in-lesson .reference code{font:500 14px/1.6 var(--mono);background:#071216;color:#e8f3f3;border-radius:6px;padding:12px 14px}
+
+.room{position:relative;overflow:hidden;min-height:100vh;display:grid;align-items:center;padding:40px clamp(18px,5vw,64px);background:#081512}
+.view{position:absolute;inset:0 0 0 auto;width:max(60vw,100vh);max-width:74vw;-webkit-mask:linear-gradient(90deg,#0000 0,#000 34%);mask:linear-gradient(90deg,#0000 0,#000 34%)}
+.pic{position:absolute;left:50%;top:50%;width:max(100%,100vh);aspect-ratio:1;transform:translate(-50%,-50%)}
+.pic i{position:absolute;inset:0;background:url(/room.webp) center/100% 100%}
+.pic .dark{filter:brightness(.47) saturate(.5) hue-rotate(18deg) contrast(1.05)}
+.pic .lit{--lamp:0%;-webkit-mask:radial-gradient(circle at 62% 38%,#000 0,#000 calc(var(--lamp) - 30%),#0000 var(--lamp));mask:radial-gradient(circle at 62% 38%,#000 0,#000 calc(var(--lamp) - 30%),#0000 var(--lamp));transition:--lamp 1.5s cubic-bezier(.2,.7,.2,1)}
+.pic .blank{background:#050d0b;clip-path:polygon(28.4% 34%,50.9% 34.7%,49.8% 53.5%,27.5% 51%);transition:opacity .4s .9s}
+.pic .glow{background:radial-gradient(circle at 39% 43%,#86ecc455 0,#86ecc41c 13%,#0000 24%);opacity:0;transition:opacity .8s 1s}
+.room:is([data-mood=boot],[data-mood=enter]) .lit{--lamp:135%}.room:is([data-mood=boot],[data-mood=enter]) .blank{opacity:0}.room:is([data-mood=boot],[data-mood=enter]) .glow{opacity:1}
+.room[data-mood=enter] .pic{transition:transform .95s cubic-bezier(.6,0,.35,1);transform-origin:39% 43%;transform:translate(-50%,-50%) scale(5.2)}
+.room[data-mood=enter] .say{opacity:0;transition:opacity .25s}.room[data-mood=enter] .view{-webkit-mask:none;mask:none;max-width:none;width:100%}
+.say{position:relative;z-index:1;width:min(100%,560px);display:grid;gap:20px;justify-items:start;overflow-wrap:anywhere}
+.in-room .say :is(p,li,q){font:400 18px/1.55 Golos,Arial,sans-serif;margin:0;color:#f3ecd9}
+.in-room .say h1{font:800 clamp(40px,5.4vw,72px)/1.03 Sign,"Arial Narrow",sans-serif;letter-spacing:-.012em;color:#fff8e6;margin:0;text-wrap:balance}
+.in-room .say .from{font-size:16px;color:#b9c6bd}.in-room .say q{quotes:"«" "»";font-size:21px;line-height:1.5}.in-room .say .plain{color:#b9c6bd;max-width:30em}.in-room .say .plain:empty{display:none}
+.say .act{margin-top:4px}.in-room .say .act .primary{min-height:60px;padding:12px 32px}
+.say ol{margin:0;padding-left:1.3em;display:grid;gap:6px}
+.say .boot{list-style:none;margin:0;padding:0;display:grid;gap:14px}.say .boot li{display:grid;grid-template-columns:24px 1fr;gap:12px;font-size:21px;color:#8fa198}
+.boot i{width:16px;height:16px;margin-top:8px;border-radius:50%;border:2px solid currentColor}.say .boot .done{color:#f3ecd9}.boot .done i{background:#86ecc4;border-color:#86ecc4}
+.say .boot .now{color:#fff8e6}.boot .now i{background:#ff7430;border-color:#ff7430;animation:beat 1.1s infinite alternate}@keyframes beat{to{opacity:.35}}
+.mem{width:100%}.mem meter{width:100%;height:22px;display:block;-webkit-appearance:none;appearance:none;border-radius:4px;overflow:hidden;background:#21352f}
+.mem meter::-webkit-meter-bar{background:#21352f;border:0;border-radius:4px;height:22px}.mem meter::-webkit-meter-optimum-value,.mem meter::-webkit-meter-suboptimum-value{background:#7d9087}.mem meter::-moz-meter-bar{background:#7d9087}
+.in-room .mem p{display:flex;justify-content:space-between;gap:16px;font-size:16px;color:#b9c6bd;margin-top:8px}.mem b{color:#ffb48a;font-weight:600}
+.in-lesson :focus-visible{outline:3px solid #ff7430;outline-offset:3px}
+.in-room .workspace .solution summary{color:#b9c6bd}
+@media(max-width:760px){.room{align-items:end;padding:0 18px 28px}.view{inset:0 0 auto;width:100%;max-width:none;height:46vh;-webkit-mask:linear-gradient(#000 55%,#0000);mask:linear-gradient(#000 55%,#0000)}.pic{width:max(100%,46vh)}.say{padding-top:36vh;gap:16px}.say .act,.in-room .say .act .primary{width:100%}}
+@media(max-width:400px){.in-lesson #lab{padding:12px 18px}}
+/* On a middle step the lesson has its own orange button. The check is a quiet line, the rest waits for the last step. */
+.quiet.in-lesson:not(.in-room) #lab{padding:4px 26px}.quiet.in-lesson:not(.in-room) .lesson-info{display:none}
+.quiet.in-lesson:not(.in-room) button.primary{flex:0 1 auto;background:none!important;color:var(--sub)!important;min-height:44px;padding:0;font:400 16px/1.4 Golos,Arial,sans-serif;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}.quiet.in-lesson:not(.in-room) button.primary:hover:not(:disabled){background:none!important;color:inherit!important}

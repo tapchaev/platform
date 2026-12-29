@@ -8,10 +8,9 @@
 <script defer src="/common.js"></script><script defer src="/console.js"></script>
 </head>
 <body data-parents="@@PARENTS@@">
-<header><div class="who"><b id="who"></b><span id="where"></span></div><nav aria-label="На каком сервере работать"></nav><button id="manage">Мой сервер</button></header>
+<nav aria-label="На каком сервере работать"></nav>
 <section id="shop" hidden></section>
-<div id="status" role="status">Подключаюсь к лаборатории…</div>
-<main id="screens"></main>
-<div id="how" hidden><p>Терминал в уроке набрал за тебя эту команду. Вставь её в обычный терминал на своём компьютере, и попадёшь на тот же сервер.</p><code id="line"></code></div>
-<footer><button id="hint" aria-expanded="false" aria-controls="how">Как я сюда попал?</button><button id="retry" hidden>Подключиться снова</button><button id="disconnect" hidden>Отключиться</button></footer>
+<main id="screens"><p id="tip" hidden>Набери команду здесь и нажми Enter</p></main>
+<div id="how" hidden><p><b id="whose"></b> — учебный компьютер. Он живёт внутри твоего, как программа в окне. Команды меняют только его, твои файлы они не трогают.</p><p>На работе сервер стоит далеко, но входят на него так же, командой ssh. Терминал в уроке набрал её за тебя. Вставь её в обычный терминал, и попадёшь сюда же:</p><code id="line"></code></div>
+<footer><b id="who"></b><span id="where"></span><span id="status" role="status">Подключаюсь к серверу…</span><button id="retry" hidden>Подключиться снова</button><button id="hint" aria-expanded="false" aria-controls="how">Как я сюда попал?</button><button id="off" hidden>Выключить</button></footer>
 </body></html>

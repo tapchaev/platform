@@ -1,0 +1,101 @@
+/* Practice inside DAYMAYR Lab. The server is a place: a dark back room until it is on,
+   then a task on the left and an old monitor with the terminal on the right. */
+#root .vm-session{display:contents}
+#root .vm-session:is([data-view=room],[data-view=desk]){display:grid;position:relative;grid-column:1/-1;min-width:0;--tall:clamp(560px,calc(100dvh - 118px),1180px)}
+/* The task has its own title here, the lesson title stays for screen readers. */
+#root main.wrap:has(.vm-room:not([hidden]) .vm-session:is([data-view=room],[data-view=desk])) :is(.fl-top,.between.heading){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#root main.wrap:has(.ed-links) .vm-session:is([data-view=room],[data-view=desk]) .vm-bench{display:contents;background:none;box-shadow:none}
+#root main.wrap:has(.ed-links) .vm-session .vm-controls{min-width:0;overflow:hidden;max-height:none}
+
+#root .vm-session[data-view=room]{grid-template-columns:minmax(0,1fr)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=room]>.vm-mentor,#root .vm-session[data-view=room] .vm-result,#root .vm-session[data-view=room] .bench-way,#root .vm-session[data-view=room] .vm-console{display:none}
+#root .vm-session[data-view=room] .vm-controls{border-radius:12px}
+#root main.wrap:has(.ed-links) .vm-session[data-view=room] .vm-controls iframe{min-height:var(--tall);background:#081512}
+
+#root .vm-session[data-view=desk]{grid-template:minmax(0,1fr) auto auto/minmax(380px,460px) minmax(0,1fr);column-gap:24px;height:var(--tall)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk]>.vm-mentor{grid-area:1/1;height:auto;max-height:none;min-height:0;border-radius:6px 6px 0 0;box-shadow:none;background:var(--snow)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-controls{grid-area:2/1;background:var(--snow);border-top:1px solid var(--rule-2);max-height:46vh;overflow:auto}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-controls iframe{background:var(--snow)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-result{grid-area:3/1;background:var(--snow);border-top:1px solid var(--rule-2);border-radius:0 0 6px 6px;padding:8px 26px 14px;font-size:16px;color:var(--soft);max-height:30vh}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-result :is(a,summary){color:var(--trail)}#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-result :is(.vm-correction,.vm-correction p){color:var(--ink)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-result .vm-skip{color:var(--soft);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;margin:0}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] :is(.vm-console,.bench-way){grid-area:1/2/4/3;border:0;min-height:0}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-console{width:100%;height:100%;border-radius:16px 16px 10px 10px;background:#d8c9a3}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .bench-way{background:var(--term);border-radius:12px;overflow:auto}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-brief{padding:22px 26px 14px}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-brief>h2{font:800 28px/1.08 var(--sign);margin:0 0 8px}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-brief .lp-request{border:0;padding:0;font-size:16px;line-height:1.5;margin:0 0 12px;color:var(--ink)!important}
+#root .vm-session[data-view=desk] .lp-request:before{content:"«"}#root .vm-session[data-view=desk] .lp-request:after{content:"»"}
+
+/* The shelves of the project folder */
+#root .sh-first{border-top:1px solid var(--rule-2);padding-top:10px}#root .sh-first p{margin:0 0 8px!important;font-size:16px}
+#root main.wrap:has(.ed-links) .vm-brief .sh-first .snippet{margin:0 0 14px;background:var(--term);color:#e8f3f3;white-space:pre-wrap;font-size:14px;line-height:1.6;padding:12px 48px 12px 14px;position:relative}#root main.wrap:has(.ed-links) .vm-brief .sh-first .snippet code{white-space:pre-wrap;overflow-wrap:anywhere;color:inherit}
+#root .sh{border-top:1px solid var(--rule-2);padding-top:12px;color:var(--ink)}
+#root main.wrap:has(.ed-links) .vm-brief .sh h3{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;font:750 21px/1.2 var(--sign);color:var(--ink)}#root .sh h3 span{font:400 16px/1.4 var(--ed-font);color:var(--soft)}
+#root main.wrap:has(.ed-links) .vm-brief .sh-rule{margin:4px 0 2px;font-size:16px;line-height:1.4;color:var(--soft)}
+#root .sh-two{display:grid;grid-template-columns:1fr 1fr;border-bottom:3px solid #cdbb8c}#root .sh-two .sh-row{border:0}
+#root .sh-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:3px solid #cdbb8c}#root .sh-two .sh-row{grid-template-columns:auto minmax(0,1fr)}#root .sh-two .sh-row+.sh-row{padding-left:14px}#root .sh-two .sh-row:first-child{grid-template-columns:72px minmax(0,1fr)}
+#root .sh-row>b{font:600 16px/1.4 var(--code,ui-monospace,Menlo,monospace);padding-top:6px}
+#root .sh-row ul{list-style:none;display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin:0;padding:0}
+#root .sh-row li{position:relative;margin:0;font:500 14px/1.4 var(--code,ui-monospace,Menlo,monospace);letter-spacing:-.02em;padding:6px 8px;border:1.5px dashed #8aa3a8;border-radius:4px;color:var(--soft);background:none}
+#root .sh-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#root .sh-row li[data-photo]{width:calc((100% - 12px)/3);max-width:104px;padding:0 0 4px;text-align:center;overflow:hidden;white-space:nowrap}
+#root .sh-row li[data-photo]:before{content:"";display:block;aspect-ratio:1/.72;margin-bottom:3px;background:#f2e2c0 var(--dm-items) var(--at,2% 2%)/310% auto;filter:grayscale(1) opacity(.4)}
+#root .sh-row li[data-photo=shirt]{--at:50% 2%}#root .sh-row li[data-photo=scarf]{--at:98% 2%}
+#root .sh-row li[data-photo=cover]:before{background:none}#root .sh-row li[data-photo=cover]{margin-left:auto}
+#root .sh-row li[data-state=pass]{border:1.5px solid var(--trail);color:var(--trail);background:var(--trail-bg)}#root .sh-row li[data-state=pass]:not([data-photo]):before{content:"✓ "}
+#root .sh-row li[data-state=pass][data-photo]:before{filter:none}#root .sh-row li[data-photo=cover][data-state=pass]:before{background:#f2e2c0 var(--dm-items) 2% 2%/310% auto}
+#root .sh-row li[data-state=miss]{border:2px solid var(--jacket);color:var(--wait);background:color-mix(in srgb,var(--jacket) 14%,var(--snow))}#root .sh-row li[data-state=miss]:not([data-photo]):before{content:"! "}
+#root .sh-row li[data-state=miss][data-photo]:before{content:"!";display:grid;place-items:center;background:none;filter:none;font:800 40px/1 var(--sign)}
+#root .sh-fix{margin:0 0 12px;padding:12px 16px;border-radius:4px;background:color-mix(in srgb,var(--jacket) 14%,var(--snow))}#root .sh-fix b{font:750 21px/1.2 var(--sign);color:var(--ink)}#root main.wrap:has(.ed-links) .vm-brief .sh-fix p{margin:4px 0 0;font-size:16px;color:var(--ink)}
+#root .sh-more{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:8px}
+#root main.wrap:has(.ed-links) .vm-brief .sh-more button{min-height:44px;font:400 16px/1.4 var(--ed-font);color:var(--soft);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+
+/* The shop opens */
+#root .vm-shop{position:absolute;inset:0;z-index:3;display:grid;align-items:end;padding:clamp(24px,5vw,64px);border-radius:12px;overflow:hidden;color:#fff8e6;background:linear-gradient(90deg,#0b1a14f0 0,#0b1a14c9 34%,#0b1a1400 62%),var(--dm-facade) 82% 50%/cover #1b130a}
+#root .vm-shop>div{width:min(100%,600px);display:grid;gap:18px;justify-items:start}
+#root main.wrap:has(.ed-links) .vm-shop h2{font:800 clamp(40px,5vw,72px)/1.03 var(--sign);letter-spacing:-.012em;color:#fff8e6;margin:0;outline:0!important;text-wrap:balance}
+#root main.wrap:has(.ed-links) .vm-shop p{margin:0;font-size:18px;line-height:1.55;color:#fff8e6}#root main.wrap:has(.ed-links) .vm-shop .vm-shop-note{color:#e6dcc3}
+#root .vm-shop-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px 26px}
+#root .vm-shop-act .vm-shop-next{display:inline-flex;align-items:center;min-height:60px;padding:12px 32px;border-radius:6px;background:var(--jacket);color:var(--on-jacket)!important;font:750 21px/1.15 var(--sign);text-decoration:none}
+#root .vm-shop-act button{min-height:44px;font:400 18px/1.4 var(--ed-font);color:#fff8e6;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+@media(max-width:900px){
+  #root .vm-session[data-view=desk]{height:auto;grid-template:none/minmax(0,1fr)}
+  #root main.wrap:has(.ed-links) .vm-session[data-view=desk]>.vm-mentor,#root main.wrap:has(.ed-links) .vm-session[data-view=desk] :is(.vm-controls,.vm-result,.vm-console,.bench-way){grid-area:auto}
+  #root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-console{height:76dvh;margin-top:12px}
+}
+
+/* One step at a time: the step, then the way on */
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-mentor>header{display:none}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .lp-from{margin:-6px 0 14px;font-size:16px;color:var(--soft)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .hw-guide[data-step]{position:sticky;bottom:-14px;z-index:1;margin:14px -26px -14px;padding:12px 26px;gap:4px 18px;background:var(--snow);border-top:1px solid var(--rule-2)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .hw-guide[data-step] span{order:1;font-size:16px;color:var(--soft)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .hw-guide[data-step] button{order:2;min-height:44px;padding:0;border:0;background:none;font:400 16px/1.4 var(--ed-font);color:var(--soft);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .hw-guide[data-step] .hw-on{order:0;flex:1 1 100%;min-height:52px;border:2px solid var(--ink);border-radius:6px;color:var(--ink);font:700 18px/1.2 var(--sign);text-decoration:none}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .hw-guide[data-step] .hw-on:hover{background:var(--ink);color:var(--snow)}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] :is(.hw-credit,.hw-home){display:none}
+/* With a passed lesson the practice must be on the screen at once, not below the finish. */
+#root main.wrap:has(.vm-room:not([hidden])) .tr-finish{display:none}
+/* No painting behind the header here, so its words take the colour of the page. */
+#root main.wrap:has(.vm-room:not([hidden]) .vm-session:is([data-view=room],[data-view=desk])) :is(.fl-nav,.sp-rail)>:is(a,small,span),#root main.wrap:has(.vm-room:not([hidden]) .vm-session:is([data-view=room],[data-view=desk])) .sp-rail>a.sp-text{color:var(--ink)!important;text-shadow:none}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk]:has(.hw-guide[data-step]) :is(.vm-goal,.hw-work>h3,.hw-result>h3,.vm-inline:has(>.hw-home:only-child)){display:none}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] :is(.hw,.hw-columns,.hw-work,.hw-result){margin:0;padding:0;border:0;background:none;gap:0}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .hw-guide[data-step]~*{display:none}
+#root .vm-session[data-view=desk][data-middle=true] .vm-result{display:none}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk][data-done=true] .vm-result .vm-next{display:flex;justify-content:center;align-items:center;flex:1 1 100%;min-height:58px;border-radius:6px;background:var(--jacket);color:var(--on-jacket)!important;font:750 21px/1.15 var(--sign);text-decoration:none}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk][data-done=true] .vm-controls{display:none}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-brief .vm-correction{margin:0 0 14px;padding:12px 16px;border:0;border-radius:4px;background:color-mix(in srgb,var(--jacket) 14%,var(--snow));color:var(--ink);font-size:16px}
+#root main.wrap:has(.ed-links) .vm-session .vm-correction summary{color:var(--ink);text-decoration:underline;text-underline-offset:4px;min-height:32px}
+#root main.wrap:has(.ed-links) .vm-session .vm-ok{color:var(--ink)}#root .vm-ok strong{display:block;font:800 21px/1.2 var(--sign);color:var(--trail);margin:4px 0 8px}
+#root main.wrap:has(.ed-links) .vm-session .vm-ok ul{list-style:none;margin:0 0 10px;padding:0}#root .vm-ok li{position:relative;margin:0;padding:9px 0 9px 30px;border-top:1px solid var(--rule-2);font-size:16px;line-height:1.45}#root .vm-ok li:before{content:"✓";position:absolute;left:4px;color:var(--trail);font-weight:700}
+#root main.wrap:has(.ed-links) .vm-session[data-view=room] .vm-result :is(a,.vm-skip){color:var(--ink)}
+/* The card keeps its last row at the bottom, so the button never jumps. */
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-brief{display:flex;flex-direction:column}#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-brief>.sp-practice{flex:1 0 auto;display:flex;flex-direction:column}#root .vm-session[data-view=desk] .hw-guide[data-step]{margin-top:auto!important}
+@media(max-width:760px){
+  #root .vm-session[data-view]{width:100%;max-width:100%}
+  #root .sh-row li[data-photo]{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+  #root main.wrap:has(.ed-links):has(.vm-room:not([hidden]) .vm-session[data-view]) .vm-modes button[aria-pressed=false]{color:var(--ink)}
+  /* The bottom menu would lie over the terminal. */
+  #root main.wrap:has(.vm-room:not([hidden]) .vm-session[data-view]) .ed-links{display:none}
+}
+#root main.wrap:has(.ed-links) .vm-session[data-view=desk][data-done=true] .vm-brief>.sp-practice{display:none}

@@ -5,5 +5,5 @@
 # UFW включён при старте и блокирует входящие по умолчанию
 ( enabled ufw && asroot ufw status verbose | grep -q 'Default: deny (incoming)' && asroot ufw status | grep -q 'Status: active' ) >/dev/null 2>&1 && echo firewall
 # Разрешены SSH, 80 и 443 по TCP
-( u=$(asroot ufw status); for p in 'OpenSSH|22' 80 443; do grep -Eq "^($p)(/tcp)? +ALLOW" <<<"$u" || exit 1;done ) >/dev/null 2>&1 && echo ports
+( u=$(asroot ufw status); for p in 'OpenSSH|22' 80 443; do allowed "$p" "$u" || exit 1;done ) >/dev/null 2>&1 && echo ports
 exit 0

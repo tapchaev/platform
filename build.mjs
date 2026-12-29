@@ -68,13 +68,13 @@ change('text:"Диалог завершён. Теперь попробуй вы�
 // Update the export by stable lesson ID, before the chapter reorder.
 const edited=new Set()
 html=html.replace(/(\{id:(\d+),title:"[^"]*",task:)"[^"]*",command:"[^"]*"\}/g,(original,prefix,id)=>{
-  const task=changes[id]
+  const task=changes[id]||familiar[id]
   if(!task)return original
   if(edited.has(id))throw Error('Duplicate exercise '+id)
   edited.add(id)
   return prefix+JSON.stringify(task.task)+',command:'+JSON.stringify(task.command)+'}'
 })
-if(edited.size!==Object.keys(changes).length)throw Error('Missing simulator exercise')
+if(edited.size!==Object.keys({...changes,...familiar}).length)throw Error('Missing simulator exercise')
 change('Готово к проверке · Ctrl + Enter','Введи команду и нажми Enter.')
 const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString('base64')
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
@@ -263,12 +263,17 @@ change('const h=ih[d];','const h=ih[d%ih.length];')
 // have no answers, their steps are accepted commands.
 change('case"open":Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;break;',
   'case"open":if(i>2?(c.choices||"")===(Wn.choices[i]||""):(c.step||0)===(Wn.steps[i]||0))break;Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;schoolPath.sync(i);break;')
-change('Tc[0].completed=Wn.history.length);break}', 'Tc[0].completed=Wn.history.length,schoolPath.sync());break}')
+// The right answer earns the lesson at once. Closing the tab before the last
+// button loses nothing, and the finish still greets it as the first time.
+change(',l==="complete"&&(u.xp=Wn.history.some(h=>h.id===i)?0:100,u.xp&&Wn.history.push({id:i,time:Date.now()}),Tc[0].completed=Wn.history.length);break}',
+  ';if((l==="complete"||i>2&&(i>4||pilotReady(i)))&&!Wn.history.some(h=>h.id===i))Wn.history.push({id:i,time:Date.now()}),freshCredit.add(i),u.credited=true,Tc[0].completed=Wn.history.length,schoolPath.sync();if(l==="complete")u.xp=freshCredit.delete(i)?100:0;break}')
+change('["settings","complete","open"].includes(i)?["User"]:[]','(l?.credited||["settings","complete","open"].includes(i))?["User"]:[]')
 change('p.jsx(rv,{}),"Курсы"]','p.jsx(rv,{}),"Главы"]')
 change('J=p.jsxs(st,{className:"back",to:"/courses/"+v.id,children:[p.jsx(ev,{}),v.title]})','J=p.jsx(studioUI.LessonHeader,{id:l})')
 addReader(change,file,changeBetween)
 change('className:"between heading",children:[p.jsx("h1",{children:f.title})',
   'className:"between heading",children:[p.jsx(boutiqueStory.Heading,{id:l,title:f.title})')
+change('p.jsx(boutiqueStory.Heading,{id:l,title:f.title}),u(l)?','p.jsx(boutiqueStory.Heading,{id:l,title:f.title}),u(l)&&!C?')
 change('["Первый курс",o.some','["Первая глава",o.some')
 const favicon=readFileSync(join(dir,'assets/mark.svg')).toString('base64')
 change('<title>Cyborg Obarg Linux</title>', '<title>CyberObarg — школа инженеров</title><link rel="icon" href="data:image/svg+xml;base64,'+favicon+'"><meta name="theme-color" content="#050b0b">')
@@ -300,7 +305,7 @@ change('  </head>\n  <body>', `<style>
   ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
   #root{${file('school/strict/header.css')}}
-  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
+  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/geologica-'+name.toLowerCase()+'.woff2')).toString('base64'))
     .replace('TRAIL_WALKER','data:image/svg+xml;base64,'+readFileSync(join(dir,'assets/ascent/walker.svg')).toString('base64'))}
 </style></head>\n  <body>`)

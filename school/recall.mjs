@@ -99,7 +99,7 @@ export const changes={
     'Видишь test is successful? Конфигурация прошла проверку. Службу мы не перезапускали.',
     {also:['sudo nginx -t -c /etc/nginx/nginx.conf','sudo nginx -c /etc/nginx/nginx.conf -t']}),
   17:exercise(
-    'Ты под student в /var/log/nginx. Глянь, сколько строк накопилось в access.log. Журнал доступен владельцу и группе adm, а student в неё не входит.',
+    'Вернись к самому журналу. Ты под student в /var/log/nginx. Глянь, сколько всего строк накопилось в access.log. Журнал доступен владельцу и группе adm, а student в неё не входит.',
     'sudo wc -l access.log','150425 access.log',
     'Вспомни утилиту, которая считает строки, слова и байты.',
     'У wc выбери флаг для подсчёта строк и укажи файл. Для чтения системного журнала используй sudo.',
@@ -164,7 +164,7 @@ export const changes={
     'Тишина в терминале тут в порядке вещей. Скрипту выдали право на выполнение.',
     {also:['chmod u+x ~/backup.sh']}),
   21:exercise(
-    'Бэкап создался. Красота. А внутри-то что? Покажи содержимое сегодняшнего архива сайта без распаковки. Путь можно вставить кнопкой ниже.',
+    'Ночью сервер сделал свой бэкап, вместе с базой. А внутри-то что? Покажи содержимое сегодняшнего архива сервера без распаковки. Путь можно вставить кнопкой ниже.',
     'tar -tzf '+archive,'technosfera_db.sql\nvar/www/technosfera/\nvar/www/technosfera/index.html',
     'Нужно прочитать список файлов архива .tar.gz. Извлекать их на диск не нужно.',
     'Вспомни tar. Нужны флаги списка, gzip и имени файла. Длинный путь уже готов.',
@@ -290,6 +290,7 @@ export function terminalReply(id,line,ex){
   const answer=(output,about)=>output+'\nАслан · Команда сработала и ответила, '+about+'. А в задании вопрос другой. Прочитай его ещё раз.'
   if(id===28&&cmd==='id')return 'uid=1000(student) gid=1000(student) groups=1000(student),100(users)\nАслан · Группы здесь уже видны, в конце строки. А есть команда, которая покажет только их имена. Вспомнишь?'
   if(ex.command.includes('|')&&!cmd.includes('|')&&cmd.split(' ')[0]===ex.command.split(' ')[0])return 'Здесь можно связать две команды. Как передать вывод первой на вход второй?'
+  if(id===1003&&/^mkdir (?:-p )?(?:\.\/)?fonts\/?$/.test(cmd))return 'Так папка появится рядом с assets, а нужна внутри. Напиши путь: сначала assets, потом косая черта и имя.'
   if(cmd.split(' ')[0]===ex.command.replace(/^sudo /,'').split(' ')[0])return 'Начало знакомое. Сверь параметры с заданием и попробуй ещё раз.'
   // Some tasks move the learner to another server, account or folder.
   if(!/[Тт]ы (?:уже )?(?:в|на|под) /.test(ex.task)){
@@ -334,6 +335,8 @@ export function createChecker(exercises){
     }
     if(quote)return null
     end()
+    // For mkdir a leading ./, a closing slash and -p lead to the same folder.
+    if(args[0]==='mkdir'&&args.length>1)return ['mkdir',...args.slice(1).filter(a=>a!=='-p'&&a!=='--parents').map(a=>a.replace(/^\/home\/student\//,'~/').replace(/^(?:\.\/+)+(?=[^-])/,'').replace(/(.)\/+$/,'$1'))]
     if(!exercise.protectedLog&&args[0]==='sudo' && ['systemctl','dpkg','df','ls','ping','ip','groups','id','ps','chmod','nginx','wc'].includes(args[1]))args.shift()
     return args.map((arg,i)=>{
       // A relative path is equivalent to a filename only in a file operand.

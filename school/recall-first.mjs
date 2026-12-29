@@ -4,9 +4,9 @@
 const act=(task,command,output,hint,more,success,options={})=>({task,command,output,hint,more,success,...options})
 const quiet='Тишина в терминале значит, что ошибок нет.'
 export const first={
-  3:act('Дизайнер просит место для стилей. Ты в ~/daymayr_project. Создай папку styles внутри assets.','mkdir assets/styles','',
+  3:act('Дизайнер просит место для шрифтов. Ты в ~/daymayr_project. Создай папку fonts внутри assets.','mkdir assets/fonts','',
     'Папки создаёт команда из двух английских слов: make directory.','Набери mkdir и путь: сначала папка assets, через косую черту новая.',quiet,
-    {also:['mkdir -p assets/styles','mkdir ./assets/styles','mkdir ~/daymayr_project/assets/styles','mkdir assets/styles/']}),
+    {also:['mkdir ~/daymayr_project/assets/fonts','cd assets && mkdir fonts']}),
   4:act('Снимок photo3.gif остался рядом с тобой, в ~/project_catalog. Перенеси его в папку images.','mv photo3.gif images/','',
     'Копия здесь не нужна, файл надо переместить.','После mv назови файл, затем папку.','Файл переехал. Старого места у него больше нет.',
     {also:['mv photo3.gif images','mv ./photo3.gif images/','mv photo3.gif ./images/','mv photo3.gif images/photo3.gif']}),

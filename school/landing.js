@@ -341,7 +341,7 @@ $('#exercise').onsubmit = e => {
   if (right) out.textContent = 'photo-server'
   else {
     out.className = 'slip'
-    out.textContent = command.toLowerCase()==='hostname' ? 'Почти. Linux различает большие и маленькие буквы: набери hostname маленькими.' :
+    out.textContent = /[а-яё]/i.test(command) ? 'Похоже, включена русская раскладка. Переключи её на английскую и набери ещё раз.' : command.toLowerCase()==='hostname' ? 'Почти. Linux различает большие и маленькие буквы: набери hostname маленькими.' :
       'Такой команды в этом шаге нет. Набери hostname, одним словом.'
   }
   history.replaceChildren(line,out)

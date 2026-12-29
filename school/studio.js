@@ -140,7 +140,7 @@ function createStudio(React,path){
   }
   function HomeworkIntro({work}){
     const say=(name,text,role)=>h('div',cls('hw-line '+role),h('b',null,name),h('p',null,BE(text)))
-    return h('details',{className:'hw-dialogue'},h('summary',null,'Пояснение Аслана'),
+    return h('details',{className:'hw-dialogue'},h('summary',null,(work.from||'Амина')==='Амина'?'О чём просит Амина':'Что просят сделать'),
       say(work.from||'Амина',work.request,'client'),say(viewSettings.label(),work.question,'learner'),say('Аслан',work.answer,'mentor'))
   }
   // Only render the original command and its copy control on request.
@@ -170,13 +170,13 @@ function createStudio(React,path){
         stage?h('p',null,BE(stage===1?task.hint:task.more)):null))
   }
   function StepGuide({steps,step,onChange}){
-    const button=(label,to)=>h('button',{type:'button',onClick:()=>onChange(to)},label)
-    return h('div',{className:'hw-guide',role:'group','aria-label':'Помощь Аслана'},
+    const button=(label,to,className)=>h('button',{type:'button',className,onClick:()=>onChange(to)},label)
+    return h('div',{className:'hw-guide','data-step':step===null?undefined:step+1,role:'group','aria-label':'Помощь Аслана'},
       step===null?button('По шагам с Асланом',0):h(React.Fragment,null,
-        h('span',{'aria-live':'polite'},step===steps?'Самопроверка':'Шаг '+(step+1)+' из '+steps),
-        button('Все шаги',null),
-        step>0&&button('Назад',step-1),
-        step<steps&&button(step===steps-1?'Как проверить':'Дальше →',step+1)))
+        h('span',{'aria-live':'polite'},step===steps?'Проверь себя':'Шаг '+(step+1)+' из '+steps),
+        step<steps&&button(step===steps-1?'Сделано, осталась проверка':'Сделано, к шагу '+(step+2),step+1,'hw-on'),
+        step>0&&button('Назад',step-1,'hw-back'),
+        button('Все шаги',null,'hw-all')))
   }
   function OutputSample({text}){
     const ref=React.useRef(null)
@@ -264,20 +264,26 @@ function createStudio(React,path){
       h('p',null,extra.check),h(bx,{value:archive[1]}),
       blog&&link('#/lesson/16?practice=1','Вернуться к заданию 43 →','hw-return'))
   }
-  function Practice({id}){
-    const [stepIndex,setStep]=React.useState(null)
+  // Beside a live terminal the work goes one step at a time. On the site it is a sheet to read.
+  function Practice({id,onStep}){
+    const {homework:work,brief}=ox[id],count=work?.steps?.length||0
+    const live=courseLab.local&&count>0
+    const [stepIndex,setStep]=React.useState(live?0:null)
+    const first=React.useRef(true)
     const panel=React.useRef(null)
-    const {homework:work,brief}=ox[id]
     React.useLayoutEffect(()=>{
+      onStep?.(stepIndex!==null&&stepIndex<count)
+      if(first.current){first.current=false;return}
       if(stepIndex===null)return
       const brief=panel.current?.closest('.vm-brief')
       if(brief)brief.scrollTop=panel.current.getBoundingClientRect().top-brief.getBoundingClientRect().top+brief.scrollTop-10
     },[stepIndex])
     const source=courseLab.instructions(id,OE(brief))
     return h('div',{ref:panel,className:'sp sp-practice','data-lesson':id},
-      work?.steps?.length>0&&h(StepGuide,{steps:work.steps.length,step:stepIndex,onChange:setStep}),
-      work?h(Homework,{id,source,work,stepIndex}):h(React.Fragment,null,
+      stepIndex===null&&count>0&&h(StepGuide,{key:'guide',steps:count,step:stepIndex,onChange:setStep}),
+      work?h(Homework,{key:'work',id,source,work,stepIndex}):h(React.Fragment,{key:'work'},
         h(courseLab.Practice,{id}),h(Brief,{text:source})),
+      stepIndex!==null&&h(StepGuide,{key:'guide',steps:count,step:stepIndex,onChange:setStep}),
       id===30&&h(MailLab),
       id===20&&h('p',null,'Проверь, открывается ли нужная страница.'),
       id===29&&h('p',null,'Проверь доступ от имени другого пользователя.'),
@@ -290,7 +296,7 @@ function createStudio(React,path){
   // Every lesson ends the same way: one button leads on, the server is a quiet offer below.
   function Next({id,skip,className='tr-go'}){
     const next=path.after(id)
-    return link(next?lesson(next):'#/project',!next?'К магазину Амины':(skip?'Пропустить, к уроку ':number(next)<number(id)?'К пропущенному уроку ':'Дальше · Урок ')+number(next),className)
+    return link(next?lesson(next):'#/project',!next?'К магазину Амины':(number(next)<number(id)?'К пропущенному уроку ':skip?'Пропустить, к уроку ':'Дальше · Урок ')+number(next),className)
   }
   function OnServer({id}){
     courseLab.useReceipt(id)

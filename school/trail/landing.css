@@ -9,7 +9,7 @@ main,footer{font-family:var(--body)}
 .start-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:var(--moon);min-height:min(760px,calc(100svh - var(--bar)));display:grid;align-content:center;padding:calc(var(--bar) + 36px) var(--edge) 44px}
 .start-hero:before{content:"";position:absolute;inset:0;z-index:-2;background:var(--ridge-trailhead) 72% 45%/cover}
 .start-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071419f2 0,#071419d9 42%,#07141900 78%)}
-.start-in{max-width:760px;display:grid;gap:18px;justify-items:start}
+.start-in{max-width:760px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;justify-items:start}
 .start-in h1{font:850 clamp(40px,4vw,56px)/1.04 var(--sign);letter-spacing:-.012em;color:#fff;margin:0;white-space:normal;text-wrap:balance}
 .start-lead{font-size:21px;max-width:34em;color:#dfeaea}
 .start-term{width:min(100%,640px);background:#0b1a20ee;border:1px solid #47646c;border-radius:12px;padding:20px 22px 22px;font-size:18px}
@@ -99,6 +99,7 @@ dialog .lab-link{border-radius:12px;font-size:18px;color:var(--fg);border-color:
   .start-hero:before{background-position:80% 30%}
   .start-hero:after{background:linear-gradient(0deg,#071419f7 0,#071419e0 62%,#07141970 100%)}
   .start-in h1{font-size:clamp(40px,4vw,56px)}.start-lead{font-size:18px}
+  .start-level a{scroll-margin-bottom:84px}
   .start-term{padding:16px}
   #exercise button,.start-back .start-go,#start-won .start-go{width:100%}
   .band{padding:42px var(--edge)}
@@ -119,3 +120,6 @@ dialog .lab-link{border-radius:12px;font-size:18px;color:var(--fg);border-color:
 .hero:before{display:none}
 .hero .tree{filter:saturate(.62) hue-rotate(12deg) brightness(1.06);mask-image:radial-gradient(ellipse 50% 50% at 50% 48%,#000 58%,#0000 100%)}
 #start-note{justify-self:start;margin:0 0 6px;padding:10px 18px;border-radius:12px;background:#0b1a20d9;color:#86ecc4;font-weight:600}#start-note[hidden]{display:none}
+/* Between a phone and a wide screen the text crosses the bright ridge, so the shade reaches further. */
+@media(min-width:761px) and (max-width:1100px){.start-hero:after{background:linear-gradient(90deg,#071419f2 0,#071419e6 62%,#07141966 100%)}}
+@media(max-width:360px){.start-in h1{font-size:28px;overflow-wrap:anywhere}}

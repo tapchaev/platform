@@ -1,5 +1,5 @@
 p=/var/backups/saad_store
-a="$p/saad_store-backup-$(date +%F).tar.gz"
+a=$(recent "$p/saad_store-backup-")
 # MySQL отвечает, база saad_store_db содержит таблицу
 tables=$(sql saad_store_db 'SHOW TABLES') || tables=
 ( active mysql && [[ -n $tables ]] ) >/dev/null 2>&1 && echo mysql
