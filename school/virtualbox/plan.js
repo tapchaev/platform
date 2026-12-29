@@ -97,7 +97,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
         h('ul',{className:'srv-list'},...machines.map(vm=>{
           const lessons=work.filter(t=>t.ids.includes(vm.id))
           return h('li',{key:vm.id},h('code',null,vm.id),h('b',null,vm.title),
-            h('span',null,vm.ram+' ГиБ памяти. ',lessons.length>1?'Уроки ':'Урок ',...lessons.flatMap((t,i)=>[i?', ':'',h('a',{key:t.id,href:'#/lab?lesson='+t.id},t.n)])))
+            h('span',null,vm.ram+' ГиБ памяти. ',lessons.length>1?'Уроки ':'Урок ',...lessons.flatMap((t,i)=>[i?', ':'',h('a',{key:t.id,href:'#/lab?lesson='+t.id},t.no)])))
         }))),
       h(studioUI.Lab))
   }
@@ -116,7 +116,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       h('h2',null,'Сейчас сервер не нужен'),
       h('p',null,'Первые два урока целиком идут в браузере. Потом под каждым уроком появится предложение повторить его на настоящем сервере.'),
       box('srv-act',onward,h('a',{className:'tr-quiet',href:'#/lab?lesson='+work[0].id},'Подготовить сервер заранее'))),h(More,{ids:work[0].ids}))
-    const lesson=!project&&h('p',{className:'srv-for'},'Для урока '+task.n+'. ',h('a',{href:href(task)},task.title))
+    const lesson=!project&&h('p',{className:'srv-for'},'Для урока '+task.no+'. ',h('a',{href:href(task)},task.title))
     if(local)return h(Fragment,null,head,lesson,
       h(DeskFrame,{key:task.n+(project?'-project':''),taskNumber:task.n,machine:project?'daymayr':null,onAction:navigate}),h(More,{ids}))
     return h(Fragment,null,head,h('section',{className:'srv-card'},lesson,

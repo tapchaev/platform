@@ -1,16 +1,14 @@
 // The course shell: one trail, five sections, one main action per screen.
 // It uses the same route IDs, receipts and study schedule as the course.
-function createStrictUI(React,path,freedom,thoughts){
+function createStrictUI(React,path,freedom,thoughts,{sections,brandMark}){
   const h=React.createElement,{chapters,order,number,pad,format,chapterOf}=path
   const div=(className,...children)=>h('div',{className},...children)
   const a=(href,className,...children)=>h('a',{href,className},...children)
+  const section=id=>sections.find(s=>s[0]===id)[3]
   const paths={
-    ridge:'m2 19 7-14 5 9 2-4 6 9z M6 13l3-1 2 1 1-2',down:'m6 9 6 6 6-6',
+    down:'m6 9 6 6 6-6',
     home:'M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z',
-    book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
-    server:'M4 3h16q2 0 2 2v3q0 2-2 2H4q-2 0-2-2V5q0-2 2-2z M4 14h16q2 0 2 2v3q0 2-2 2H4q-2 0-2-2v-3q0-2 2-2z M6 6.5h.3M6 17.5h.3',
-    folder:'M2 7q0-3 2-3h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z',
-    cards:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+    book:section('home'),ridge:section('courses'),server:section('lab'),folder:section('project'),cards:section('review'),
     exam:'m12 3 10 5-10 5L2 8zM6 10v6q6 5 12 0v-6m4-2v7',
     clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
     right:'m9 6 6 6-6 6',go:'M4 12h16m-7-7 7 7-7 7',up:'M5 19 18 6M6 6h12v12',
@@ -20,12 +18,12 @@ function createStrictUI(React,path,freedom,thoughts){
     tree:'M12 21v-9m0 4 4-3m-4 1-3-2M7 21h10M12 3a4 4 0 0 1 4 3 4 4 0 0 1 1 7.500H7A4 4 0 0 1 8 6a4 4 0 0 1 4-3Z'
   }
   const icon=(name,size=18)=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.7,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:paths[name]}))
-  const brand=h('svg',{width:28,height:28,viewBox:'0 0 32 32',fill:'currentColor','aria-hidden':true},h('path',{d:'M1 15.9 9 2h15l4.3 7.4h-15l-3.8 6.5 3.8 6.7h15L24 30H9zM15.4 12.5h13l2.5 3.5-2.500 3.7h-13l-2-3.7z'}))
+  const brand=h('svg',{width:28,height:28,viewBox:'0 0 32 32',fill:'currentColor','aria-hidden':true},h('path',{d:brandMark}))
   const title=(id,fallback)=>courseTitles[id]||fallback
   const plural=(n,one,few,many)=>({one,few})[new Intl.PluralRules('ru').select(n)]||many
   const scene=id=>'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
   const catalog=createCatalog(React,path,icon,{plural,scene,freedom,Thought})
-  const sections=[['home','#/','Учиться','book'],['courses','#/courses','Курс','ridge'],['lab','#/lab','Мой сервер','server'],['review','#/review','Карточки','cards'],['project','#/project','Магазин','folder']]
+  const Finish=createFinish(React,path,{plural,scene,freedom,thoughts,title})
   // Networks are the second course. The name form belongs to the cabinet.
   const parent={register:'profile',net:'courses'}
 
@@ -33,18 +31,18 @@ function createStrictUI(React,path,freedom,thoughts){
     const [dark,set]=React.useState(()=>viewSettings.theme()==='dark')
     return h('button',{type:'button',className:'tr-theme','aria-pressed':dark,onClick:()=>{viewSettings.theme(dark?'light':'dark');set(!dark)}},dark?'Включить светлую тему':'Включить тёмную тему')
   }
-  function Header({section='home'}){
+  function Header({section='home',over}){
     const {name}=viewSettings.values()
     const {today:due}=reviewUI.usePlan()
     const here=parent[section]||section,done=path.completedLessons().size
     const links=(mobile)=>sections.map(([id,href,text,glyph])=>h('a',{key:id,href,'aria-current':here===id?'page':undefined},
-      mobile&&icon(glyph,21),h('span',null,text),id==='review'&&due.length>0&&h('span',{className:'tr-due'},due.length,h('span',{className:'ed-sr'},' на сегодня'))))
+      mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text),id==='review'&&due.length>0&&h('span',{className:'tr-due'},due.length,h('span',{className:'ed-sr'},' на сегодня'))))
     return h(React.Fragment,null,
-      h('header',{className:'tr-head'},
+      h('header',{className:'tr-head'+(over?' tr-over':'')},
         h('a',{href:'#map',className:'tr-logo','aria-label':'Cyborg Obarg, дерево направлений',title:'Дерево направлений'},brand,h('span',null,'Cyborg Obarg')),
         h('nav',{className:'tr-nav','aria-label':'Разделы курса'},...links(false)),
         h('a',{href:'#/profile',className:'tr-me','aria-label':'Личный кабинет, пройдено '+done+' из '+order.length,'aria-current':here==='profile'?'page':undefined},
-          h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'У')[0].toUpperCase()),
+          h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
           h('span',{className:'tr-who'},h('b',null,name||'Кабинет'),h('small',null,done+' из '+order.length)))),
       h('nav',{className:'tr-tabs','aria-label':'Разделы'},...links(true)))
   }
@@ -95,7 +93,7 @@ function createStrictUI(React,path,freedom,thoughts){
     const goal=extra?extra.note:id===1?'Узнаешь, что это за сервер, под каким именем тебя пустили и в какой ты папке.':id===2?'Подготовишь место для фотографий новой коллекции.':courseLab.goal(id)
     const left=lessons.filter(l=>!done(l.id)).length
     return h('section',{className:'sp ed-home tr-learn'},
-      h(Skip),h(Header,{}),
+      h(Skip),h(Header,{over:true}),
       h('div',{className:'ed-body',tabIndex:-1},
         h('section',{className:'tr-hero',style:{'--scene':scene(c.id)}},
           h(Today),
@@ -183,5 +181,5 @@ function createStrictUI(React,path,freedom,thoughts){
     return h(React.Fragment,null,id===c.ids[0]&&h(netUI.Before,{chapter:c.id}),h(studioUI.More,{key:id,id}),h('nav',{className:'ed-links','aria-label':'Материалы урока'},
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы'),a(courseNavigation.review(),'ed-review',icon('cards'),'Карточки')))
   }
-  return {Home,Level,Cabinet,Courses,LessonLinks,title,Frame,icon,plural,scene,Thought,...catalog}
+  return {Home,Level,Cabinet,Courses,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
 }

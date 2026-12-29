@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {chapters} from '../school/path.mjs'
+import {works} from '../school/path.mjs'
 import * as recall from '../school/recall.mjs'
 import {lessons} from '../lab/pilot/lessons.mjs'
 import {fullLpicBank} from '../school/review/lpic.mjs'
@@ -9,8 +9,8 @@ import {fullLpicBank} from '../school/review/lpic.mjs'
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
 const html=read('index.html')
 const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
-const ids=chapters.flatMap(c=>c.ids)
-const lesson=n=>data[ids[n-1]]
+// Номера в этом файле — постоянные номера работ, а не место урока в курсе.
+const lesson=n=>data[works[n-1]]
 const lab=n=>lessons.find(l=>l.n===n)
 const check=recall.createChecker(recall.changes)
 

@@ -9,8 +9,8 @@ const rows=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexO
 const ids=chapters.flatMap(c=>c.ids)
 test('the eleven renamed lessons tell the learner what the independent job is',()=>{
   const keys={
-    12:/рабочие папки/,19:/отчёт по файлам/,22:/Диагностируем сеть/,24:/SSH.*Fail2ban/,
-    29:/мониторинг сервера/,33:/службы и cron/,34:/Обновляем Debian/,41:/разделы и LVM/,
+    12:/рабочие папки/,19:/отчёт по файлам/,21:/Диагностируем сеть/,24:/SSH.*Fail2ban/,
+    29:/мониторинг сервера/,30:/службы и cron/,34:/Обновляем Debian/,41:/разделы и LVM/,
     43:/два сервера/,46:/почту.*аудит/,49:/Финальный проект.*DAYMAYR Boutique/
   }
   for(const [n,pattern] of Object.entries(keys)){

@@ -113,7 +113,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
  .sp-graph a{font-size:clamp(10px,3vw,13px)}
  #lesson-banner{font-size:12px!important}
 }
-.sp-reward{display:grid;gap:12px;margin:12px 0 22px}
 .sp-guide>.sp-text{display:flex;margin-top:12px}
 .sp-topic{color:var(--quiet);margin-bottom:10px}
 .sp-preview .sp-line button:not(:first-child){color:var(--a);background:transparent}
@@ -151,7 +150,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 .sp-inline-practice .sp-brief{overflow-wrap:anywhere}
 .sp-inline-practice .sp-check{text-align:left}
 .sp-inline-practice .sp-practice summary{white-space:normal;scroll-margin-top:12px}
-.sp-reward{min-width:0}
 .columns:has(.sp-inline-practice)>div,.reward:has(.sp-inline-practice){min-width:0}
 .sp-stat .sp-returns a{margin:0}
 .sp-pace small{display:block;margin-top:8px}

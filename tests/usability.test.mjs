@@ -71,7 +71,7 @@ test('real multiline examples are slices of the export, including both ends',()=
    assert.ok(src[id].brief.includes(part.code))
  }
  for(const id of [26,31]){
-    const raw=[src[id].brief,...src[id].dialogue.map(t=>t.text)]
+    const raw=[src[id].brief,...[...src[id].dialogue,...src[id].more?.turns||[]].map(t=>t.text)]
     const parts=raw.flatMap(t=>segment(t)||[])
     assert.ok(parts.some(p=>p.code?.startsWith('cat ')&&p.code.includes('DAYMAYR')&&p.code.endsWith('EOF')),id)
  }
@@ -91,7 +91,7 @@ test('audit maps all 49 export IDs without moving a single course chapter',()=>{
    assert.equal(row.length,6)
    assert.ok(levels[row[0]]&&profiles[row[1]]&&row.slice(2).every(t=>t.length>10))
  }
- assert.deepEqual(byId.filter(id=>lessons[id][0]==='stop').map(id=>byId.indexOf(id)+1),[10,18,24,32,33,35,41,48])
+ assert.deepEqual(byId.filter(id=>lessons[id][0]==='stop').map(id=>byId.indexOf(id)+1),[10,18,24,30,33,35,41,48])
  assert.equal(Object.keys(sources).length,17)
  assert.deepEqual(Object.values(cases).map(t=>t.length),[6,6])
 })

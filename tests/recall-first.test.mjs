@@ -36,9 +36,11 @@ test('the graded answer waits for its turn and a repeat starts from the first ha
   steps.reset(12);assert.ok(steps.open(12))
 })
 test('corrected dialogues keep their length and lose the old mistakes',()=>{
+  // Исправления старых разговоров живут там же, где сам старый разговор.
+  const old=id=>data[id].more?.turns||data[id].dialogue
   for(const [id,edits] of Object.entries(corrections))for(const [i,,right] of edits)
-    assert.ok((data[id].dialogue[i].lead||'')+data[id].dialogue[i].text,id+'/'+i+': '+right)
-  const text=id=>data[id].dialogue.map(t=>t.text).join('\n')
+    assert.ok((old(id)[i].lead||'')+old(id)[i].text,id+'/'+i+': '+right)
+  const text=id=>old(id).map(t=>t.text).join('\n')
   assert.match(text(36),/sudo updatedb/)
   assert.match(text(34),/UUID=/)
   assert.match(text(22),/mdadm\.conf/)
@@ -52,8 +54,8 @@ test('browser time is given for every lesson and adds up honestly',()=>{
   assert.ok(hours>15&&hours<21,hours)
 })
 test('the route for developers names real lessons in order',()=>{
-  const numbers=JSON.parse(read('school/strict/catalog.js').match(/devRoute=(\[[\d,]+\])/)[1])
-  assert.equal(new Set(numbers).size,18)
-  assert.deepEqual(numbers,[...numbers].sort((a,b)=>a-b))
-  assert.ok(numbers.every(n=>order[n-1]))
+  const ids=JSON.parse(read('school/strict/catalog.js').match(/devRoute=(\[[\d,]+\])/)[1])
+  assert.equal(new Set(ids).size,18)
+  assert.ok(ids.every(id=>order.includes(id)))
+  assert.deepEqual(ids,[...ids].sort((a,b)=>order.indexOf(a)-order.indexOf(b)))
 })

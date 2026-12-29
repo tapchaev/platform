@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises'
-import {chapters} from '../../../school/path.mjs'
+import {works} from '../../../school/path.mjs'
 import {lessons} from '../lessons.mjs'
 
 const entries=new Map()
@@ -11,12 +11,11 @@ for(const file of ['art.js','project.js','cabinet.js','cabinet.css','common.js',
 for(const file of ['client.webp','host.webp','storage.webp','topology.css'])register('/'+file)
 for(const name of ['aslan.webp','golos-text-latin.woff2','golos-text-cyrillic.woff2'])register('/'+name,'../../../assets/ascent/'+name)
 register('/daymayr.webp','../../../assets/daymayr/story/lesson-49.webp')
-const order=chapters.flatMap(c=>c.ids)
 export function frameName(url){
  const match=/^\/(cabinet|console)\/([1-9]\d?)$/.exec(url)
  if(!match)return null
  const n=Number(match[2])
- return (match[1]==='cabinet'?n<=order.length:lessons.some(t=>t.n===n))?match[1]:null
+ return (match[1]==='cabinet'?n<=works.length:lessons.some(t=>t.n===n))?match[1]:null
 }
 export async function serveDesk(url,frame,send,nonce,origins){
  if(frame){

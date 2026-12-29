@@ -117,8 +117,8 @@ export function editCourse(html){
       lesson.homework=homework[id]
       writeConversation(id,lesson)
     }
-    teachTopic(id,lesson)
     correct(id,lesson)
+    teachTopic(id,lesson)
     askToType(id,lesson)
     const exercise=changes[id]||familiar[id]
     if(exercise)lesson.output=exercise.output

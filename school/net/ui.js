@@ -187,7 +187,7 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads},{run,b
     return h(strictUI.Frame,{section:'net'},lesson?h(Lesson,{key:lesson.id,lesson}):h(Course))
   }
   // Two chapters of the Linux course lean on this one. Say so where they begin.
-  const before={4:[[1,2,3],'В этой главе появятся адреса и порты. Если эти слова пока чужие, сначала пройди три коротких урока о сетях, это 36 минут в браузере.'],
+  const before={4:[[1,2,3],'Дальше в курсе появятся адреса и порты. Если эти слова пока чужие, сначала пройди три коротких урока о сетях, это 36 минут в браузере.'],
     6:[[4,5,6,7,8,9,10,11],'Дальше серверы разговаривают друг с другом. Легче будет, если сначала собрать такую сеть руками в курсе «Сети».']}
   function Before({chapter}){
     const need=before[chapter]

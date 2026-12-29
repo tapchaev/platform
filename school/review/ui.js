@@ -112,6 +112,9 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
   }
   function usePlan(){
     const plan=book.plan(history().concat(netUI.learned()))
+    // The front page opens without the course, so it reads when the nearest cards are due.
+    const near=JSON.stringify({daily,times:plan.unlocked.map(c=>c.record?.due||0).sort((a,b)=>a-b).slice(0,daily)})
+    React.useEffect(()=>{try{localStorage.setItem('cyborg.linux.cards.v1',near)}catch{}},[near])
     // Five a day is a habit, sixty at once is a wall. More is always a choice.
     return {...plan,today:plan.due.slice(0,Math.max(0,daily-ratedToday())),refresh:useRefresh(plan.next)}
   }
@@ -143,7 +146,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
       h('span',null,!unlocked.length?'Попробовать →':due.length?'Начать →':'Открыть →'))
   }
   function LessonLink({id}){
-    return link(route(id),'Карточки урока →','rv-link')
+    return link(route(id),'Карточки урока','rv-link')
   }
   function Page(){
     const plan=usePlan()

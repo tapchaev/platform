@@ -125,7 +125,8 @@ function workspacePanel(l,prev){
  const active=ws.active.filter(a=>data.lessons.find(t=>t.n===a.n)?.ids.some(id=>l.ids.includes(id)))
  const demo=data.examples.includes(l.n)
  const result=active.map(a=>{
-  const label=a.kind==='demo'?'Пример № '+a.n+' · проверка без зачёта':'Самостоятельная попытка № '+a.n
+  const {no}=data.lessons.find(t=>t.n===a.n)
+  const label=a.kind==='demo'?'Пример № '+no+' · проверка без зачёта':'Самостоятельная попытка № '+no
   const back=a.kind==='demo'?'Вернуться к своей работе':'Вернуться на исходную ВМ'
   return `<div class="workspace-note"><b>${label}</b>${btn('resume',back,'refresh',String(a.n))}</div>`
  }).join('')
@@ -164,11 +165,11 @@ function draw(){
  const filter=$('#search').value.toLowerCase().trim().replaceAll('ё','е')
  const number=filter.match(/^(?:урок\s*|№\s*)?0*(\d{1,2})$/)
  const visible=data.lessons.filter(t=>{
-  if(number)return t.n===Number(number[1])
+  if(number)return t.no===Number(number[1])
   const text=[t.title,t.tag,t.topics,...t.ids].join(' ').toLowerCase().replaceAll('ё','е')
   return filter.split(/\s+/).every(word=>text.includes(word))
  })
- if(!embedded)$('#route').innerHTML=visible.map(t=>`<a class="lesson ${t===l?'on':''}" href="#${t.n}" ${t===l?'aria-current="page"':''}><i>${num(t.n)}</i>${html(t.title)}${complete(t)?svg('check'):''}</a>`).join('')||'<p>Попробуй номер урока или тему, например SSH, PHP, сети или tree.</p>'
+ if(!embedded)$('#route').innerHTML=visible.map(t=>`<a class="lesson ${t===l?'on':''}" href="#${t.n}" ${t===l?'aria-current="page"':''}><i>${num(t.no)}</i>${html(t.title)}${complete(t)?svg('check'):''}</a>`).join('')||'<p>Попробуй номер урока или тему, например SSH, PHP, сети или tree.</p>'
  const usage=active.reduce((a,m)=>a+m.ram,0)
  $('#fleet').innerHTML=`<div class="minor">Мой компьютер · ${data.ram} ГиБ</div><div class="bar">${Array.from({length:16},(_,i)=>'<b class="'+(i<Math.ceil(usage/data.ram*16)?'filled':'')+'"></b>').join('')}</div>
  <small>В работе ${active.length} ВМ · ${usage} ГиБ ОЗУ</small>
@@ -224,7 +225,7 @@ function draw(){
    ${reference?`<details class="reference" ${wasOpen('.reference')}><summary>Справка по ВМ</summary>${reference}</details>`:''}
    ${tools?'<details class="examples" '+(!$('.examples')&&sample?'open':wasOpen('.examples'))+'><summary>Пример и попытки</summary>'+tools+'</details>':''}
    </div>${reboot}`
- }else body=`<div class="intro row split"><div><div class="eyebrow">Урок ${num(l.n)} · ${html(l.tag)}</div><h1>${html(l.title)}</h1><p>${html(l.goal)}</p>${!connected&&!installing?memoryNote(all,active,limit):''}${l.scope?'<p><b>Где работаешь</b> · '+html(l.scope[0])+'</p><p><b>Что проверяем</b> · '+html(l.scope[1])+'</p>':''}</div>
+ }else body=`<div class="intro row split"><div><div class="eyebrow">Урок ${num(l.no)} · ${html(l.tag)}</div><h1>${html(l.title)}</h1><p>${html(l.goal)}</p>${!connected&&!installing?memoryNote(all,active,limit):''}${l.scope?'<p><b>Где работаешь</b> · '+html(l.scope[0])+'</p><p><b>Что проверяем</b> · '+html(l.scope[1])+'</p>':''}</div>
  ${lead}</div>
  <section class="network"><div class="row split"><div class="minor">${svg('net')}Сеть лаборатории</div><small>${l.n===43?'10.10.10.0':'192.168.56.0'}/24</small></div>
  <div class="conn">${svg('mac',26)}Мой компьютер · VirtualBox</div><div class="wire ${all.length===2?'two':''}"></div>

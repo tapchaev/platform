@@ -5,10 +5,10 @@ export const chapters = [
   ['Команда и права доступа',[28,41,29,31,43],2],
   ['Первый веб-сервер',[26,27,12,20],3],
   ['Диагностика по журналам',[17,24,42]],
-  ['Публикация сайта',[23,6,45],5],
+  ['Публикация сайта',[23,45,6],5],
   ['Защита и общее хранилище',[37,48,7]],
   ['Автоматизация и резервные копии',[5,10,21,47]],
-  ['Производительность сервера',[18,19,40,44]],
+  ['Производительность сервера',[44,18,19,40]],
   ['Диски и восстановление',[38,32,34,33,13],4],
   ['Расширение хранилища',[22,25,46]],
   ['Новая инфраструктура',[39,16]],
@@ -16,10 +16,15 @@ export const chapters = [
   ['Мониторинг',[14,15]],
   ['Финальный проект',[49],6]
 ].map(([title,ids,ticket],i)=>({id:i+1,title,ids,ticket}))
-const base=[15,20,55,55,105,150,115,120,130,95,50,80,105,185,130,210,65,40,60,60,95,110,105,90,105,60,50,50,95,150,110,65,75,70,45,75,90,100,125,70,70,65,65,100,90,100,125,100,150]
+const base=[15,20,55,55,105,150,115,120,130,95,50,80,105,185,130,210,65,40,60,60,95,110,105,90,105,60,50,50,80,150,95,65,75,70,45,75,90,100,125,70,70,65,65,100,90,100,125,100,150]
 export const minutes=Object.fromEntries(base.map((m,i)=>[i+1,m*1.2]))
 const order=chapters.flatMap(c=>c.ids)
 if(order.length!==49||new Set(order).size!==49||order.some(id=>!minutes[id])) throw Error('Invalid Linux path')
+// The server work keeps the number it was published with. Checks, saved attempts on
+// students' computers and older DAYMAYR Lab versions identify the work by it, so a
+// lesson can move in the course and its work stays the same. Append, never reorder.
+export const works=[1,2,3,4,11,35,36,28,41,29,31,43,26,27,12,20,17,24,42,23,6,45,37,48,7,5,10,21,47,18,19,40,44,38,32,34,33,13,22,25,46,39,16,8,9,30,14,15,49]
+if(works.length!==order.length||order.some(id=>!works.includes(id))) throw Error('Invalid server works')
 // Amina's requests are fictional. All activity takes place on the training systems.
 const boutique = [
   ['К открытию DAYMAYR Boutique готовим мужскую коллекцию. Дизайнер прислал всё одной папкой. Соберёшь витрину?', 'Страницы, стили и фотографии разложены по папкам. У обложки коллекции есть копия для предпросмотра.'],

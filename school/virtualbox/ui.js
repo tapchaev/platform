@@ -1,4 +1,4 @@
-// Local VirtualBox practice. Course IDs are stable, lesson numbers are display positions.
+// Local VirtualBox practice. Course IDs and work numbers `n` are stable, `no` is the place in the course.
 function createCourseLab(React,path,work,book){
   const {createElement:h,useState,useLayoutEffect,useRef,Fragment}=React
   const host='http://127.0.0.1:58715'
@@ -10,7 +10,7 @@ function createCourseLab(React,path,work,book){
   function match(t,query,extra=[]){
     const value=normalized(query)
     const numeric=value.match(/^(?:урок\s*|№\s*)?0*(\d{1,2})$/)
-    if(numeric)return t?.n===Number(numeric[1])
+    if(numeric)return t?.no===Number(numeric[1])
     const text=normalized([t?.title,t?.workTitle,t?.topics,...t?.ids||[],...extra].join(' '))
     return value.split(/\s+/).every(word=>text.includes(word))
   }
@@ -136,7 +136,7 @@ function createCourseLab(React,path,work,book){
     },[attempt,taskNumber,mode])
     if(offline)return h('div',{className:'srv-card'},h('h2',null,'Сервер пока не отвечает'),h(Health),
       h('div',{className:'srv-act'},h('button',{type:'button',className:'tr-go',onClick:()=>{fail(false);retry(v=>v+1)}},'Подключиться снова')))
-    return h('iframe',{ref,key:attempt,className:'vm-'+mode,title:mode==='cabinet'?'Управление виртуальными машинами':'Терминал SSH · Урок '+taskNumber,
+    return h('iframe',{ref,key:attempt,className:'vm-'+mode,title:mode==='cabinet'?'Управление виртуальными машинами':'Терминал SSH · Урок '+(work.find(t=>t.n===taskNumber)?.no??taskNumber),
       style:mode==='cabinet'?{height}:undefined,src:host+'/'+mode+'/'+taskNumber+(machine?'#'+machine:''),
       referrerPolicy:'no-referrer',onLoad:()=>ref.current?.contentWindow?.postMessage({type:'daymayr.desk.open',n:taskNumber},host)})
   }
@@ -144,7 +144,7 @@ function createCourseLab(React,path,work,book){
   function LabRoute(){
     const [params]=I_()
     function navigate(msg){
-      const target=path.order[msg.n-1],task=byID(target)
+      const task=work.find(t=>t.n===msg.n),target=task?.id??path.order[msg.n-1]
       if(!target||!Number.isInteger(msg.n))return
       if(msg.action==='terminal'&&(task?.projectIds||task?.ids)?.includes(msg.id)){
         pendingConsole={id:target,machine:msg.id}

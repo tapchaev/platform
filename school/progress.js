@@ -71,12 +71,15 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function renew(){
     const mark='cyborg.linux.topics.v1'
     try{
-      if(store.getItem(mark))return
+      // The first release of the new dialogues left a plain "1" for these nine.
+      const before=store.getItem(mark),seen=before==='1'?[45,48,44,38,46,43,42,47,49]:(before||'').split(',').map(Number)
+      const fresh=rewritten.filter(id=>!seen.includes(id))
+      if(!fresh.length)return
       const saved=read(key),done=new Set((Array.isArray(saved.history)?saved.history:[]).map(x=>x?.id))
-      const stale=rewritten.filter(id=>!done.has(id)&&saved.choices?.[id])
+      const stale=fresh.filter(id=>!done.has(id)&&saved.choices?.[id])
       for(const id of stale){delete saved.choices[id];if(saved.steps)delete saved.steps[id]}
       if(stale.length)store.setItem(key,JSON.stringify(saved))
-      store.setItem(mark,'1')
+      store.setItem(mark,rewritten.join(','))
     }catch{}
   }
   function restart(id){

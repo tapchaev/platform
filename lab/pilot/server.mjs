@@ -112,7 +112,7 @@ async function grade(l,waitForZabbix=false,afterRestart=false){
  const initial=epoch(l)
  const until=Date.now()+80000
  while(true){
-  progress('Проверяю задание · урок '+l.n)
+  progress('Проверяю задание · урок '+l.no)
   const {passed,installing,details}=await checkResult(l)
   if(l.n===47&&waitForZabbix&&passed.includes('item')&&!passed.includes('fresh')&&passed.includes('maria')&&Date.now()<until){
    progress('Жду новую метрику от агента Zabbix')

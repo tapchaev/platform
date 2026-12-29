@@ -21,7 +21,7 @@ test('49 lessons · two simulator lessons and 47 distinct VM tasks in the approv
   assert.deepEqual(numbers('project'),[21,25,28,29,39,41,43,44,45,46,47,48,49])
   for(const c of chapters)assert.ok(work.some(t=>c.ids.includes(t.id)),c.title)
   for(const t of work){
-    assert.equal(t.id,order[t.n-1])
+    assert.equal(t.id,order[t.no-1])
     assert.equal(!!t.conditions?.length,t.kind==='exam')
     assert.equal(practiceTask({...t,n:100,checks:{}}).kind,t.kind,'Format follows stable id, not display order')
   }

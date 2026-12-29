@@ -1,7 +1,7 @@
 import {practice} from './practice.mjs'
 import {byID,company} from './machines.mjs'
 import {courseTitles} from '../../school/lesson-titles.mjs'
-import {chapters} from '../../school/path.mjs'
+import {chapters,works} from '../../school/path.mjs'
 import {lessonIndex} from '../../school/lesson-index.mjs'
 import {restartChecks} from './lifecycle.mjs'
 
@@ -12,17 +12,18 @@ const core=[
 {n:25,title:'Общие папки Samba',ids:['client-01','net-01'],tag:'Доступ',flow:'client-01  →  SMB · TCP 445  →  net-01',goal:'Раздели доступ к общей папке, эскизам и договорам. Проверь операции через SMB.',steps:['На net-01 установи Samba. В /srv/samba создай public (root:users 775), design (root:designers 770) и contracts (accountant:accountant 700). Опубликуй их под этими именами.','Для public разреши гостевое чтение и запись менеджеру manager. Разреши дизайн группе designers, включая designer1. Спрячь contracts из списка и разреши запись только accountant. Создай пароли через smbpasswd.','На client-01 установи smbclient. Для ручной настройки запусти команду ниже и введи три учебных пароля. Они сохраняются только в клиентской ВМ с правами 600. Для готового примера этот шаг автоматический.','Проверка создаёт в ресурсах временные файлы со случайными именами, читает их и удаляет. Отказ для дизайнера учитывается только после успешной записи в design.'],command:'umask 077; mkdir -p ~/.daymayr-smb; for u in manager designer1 accountant; do read -rs -p "$u " p; echo; printf "username = %s\\npassword = %s\\n" "$u" "$p" > ~/.daymayr-smb/"$u"; unset p; done',checks:{smbd:'Служба smbd и конфигурация testparm',public:'Путь и права public',design:'Путь и права design',contracts:'Права и скрытый ресурс contracts',tool:'Клиент smbclient доступен',guest:'Гость читает public',credentials:'На клиенте подготовлены три роли',rw1:'Менеджер записывает и читает public',rw2:'Дизайнер записывает и читает design',rw3:'Бухгалтер записывает и читает contracts',denied:'Дизайнеру отказано в доступе к contracts'},scripts:['check25-client','check25-server']},
 {n:47,title:'Zabbix и MariaDB',ids:['monitor-01','db-01'],tag:'Мониторинг',flow:'monitor-01  →  Агент · TCP 10050  →  db-01',goal:'Подключи резервную базу к Zabbix и настрой оповещение об остановке MariaDB.',steps:['На чистой monitor-01 нажми «Подготовить задачу». Появятся Zabbix 7.0 LTS, zabbix-get и локальная база zabbix. Для входа под Admin получи пароль командой ниже в терминале этой ВМ. Агент на db-01 и мониторинг настрой самостоятельно.','На db-01 репозиторий Zabbix уже подключён после подготовки. Установи mariadb-server и zabbix-agent. Разреши опрос с 192.168.56.30, включи автозапуск агента. Добавь в Zabbix узел с адресом 192.168.56.40 и шаблоном Linux by Zabbix agent.','Создай числовую метрику proc.num[mariadbd] с интервалом 15 секунд и триггер High по последнему значению 0. Имя процесса в Ubuntu 24.04 может отличаться от примера mysqld из курса.','Проверь «Последние данные». Для эксперимента останови только MariaDB на db-01, дождись проблемы в Zabbix, затем запусти MariaDB. Проверь, что метрика снова больше нуля и проблема закрылась. Теперь сдай задание. На monitor-01 базу не останавливай.'],command:'cat ~/.daymayr-zabbix',checks:{maria:'MariaDB на db-01 отвечает на SELECT 1',agent:'Агент работает и включён в автозапуск',zabbix:'Сервер Zabbix запущен',probe:'Сервер получил agent.ping = 1',host:'Подключён узел .40 на порту 10050',template:'Привязан Linux by Zabbix agent',item:'Активна метрика процесса MariaDB с интервалом 15 секунд',fresh:'Последнее значение за 3 минуты больше нуля',trigger:'Включён триггер High на остановку процесса'},scripts:['check47-monitor','check47-db'],url:'http://127.0.0.1:48047/zabbix/',site:'Открыть Zabbix'}
 ]
+// `n` is the permanent number of the work, `no` is the place of its lesson in the course.
 const order=chapters.flatMap(c=>c.ids)
 const sites={13:48012,16:48080,21:48021,34:48012,42:48042,45:48045,48:48047,49:48449}
 const installer='https://github.com/FreePBX/sng_freepbx_debian_install'
-export const lessons=[...core,...practice].sort((a,b)=>a.n-b.n).map(task=>{
- const {n,ids}=task,id=order[n-1]
+export const lessons=[...core,...practice].map(task=>{
+ const {n,ids}=task,id=works[n-1]
  const link=sites[n]?{
   url:(n===49?'https':'http')+'://127.0.0.1:'+sites[n]+(n===48?'/zabbix/':'/'),
   site:({45:'Открыть FreePBX',48:'Открыть Zabbix',49:'Открыть магазин'})[n]||'Открыть сайт'
  }:{}
  return {
-  id,...lessonIndex(n),tag:chapters.find(c=>c.ids.includes(id)).title,
+  id,no:order.indexOf(id)+1,...lessonIndex(n),tag:chapters.find(c=>c.ids.includes(id)).title,
   flow:ids.map(i=>i+' · '+byID(i).ip).join('  ↔  '),
   example:[3,4,14,20,25,47].includes(n),
   prepare:n===48?['zrepo']:n===47?['zrepo','zserver']:[37,38,45].includes(n)?['prepare'+n]:undefined,
@@ -31,7 +32,7 @@ export const lessons=[...core,...practice].sort((a,b)=>a.n-b.n).map(task=>{
   ...(n===49?{projectIds:company.map(s=>s.id)}:{}),
   ...(n===45?{installer}:{}),...task,...link,workTitle:task.title,title:courseTitles[id]||task.title
  }
-})
-if(lessons.length!==order.length-2||lessons.some((l,i)=>l.n!==i+3||l.ids.length!==l.scripts.length)){
+}).sort((a,b)=>a.no-b.no)
+if(lessons.length!==order.length-2||lessons.some((l,i)=>l.no!==i+3||l.ids.length!==l.scripts.length)){
  throw Error('Практика не соответствует порядку курса.')
 }

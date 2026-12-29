@@ -4,20 +4,31 @@ import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
-import {chapters} from '../school/path.mjs'
+import {chapters,works} from '../school/path.mjs'
 import {lessons} from '../lab/pilot/lessons.mjs'
 import {machines,byID,installerSetup} from '../lab/pilot/vbox.mjs'
 import * as grade from '../lab/pilot/grading.mjs'
 const numbers=chapters.flatMap(c=>c.ids)
 test('every practice has a unique, correctly ordered route and actual checks',()=>{
- assert.deepEqual(lessons.map(l=>l.n),numbers.slice(2).map((_,i)=>i+3))
+ assert.deepEqual(lessons.map(l=>l.no),numbers.slice(2).map((_,i)=>i+3))
+ assert.deepEqual(lessons.map(l=>l.id),numbers.slice(2))
  for(const l of lessons){
-  assert.equal(l.id,numbers[l.n-1])
+  assert.equal(l.id,works[l.n-1])
   assert.ok(l.goal&&l.title&&l.command&&l.steps.length>=2)
   assert.ok(l.ids.length&&l.ids.length<=2&&l.ids.every(byID))
   assert.ok(Object.keys(l.checks).length>=3)
   assert.equal(l.ids.length,l.scripts.length)
   for(const name of l.scripts)execFileSync('/bin/bash',['-n'],{input:readFileSync(new URL('../lab/pilot/scripts/'+name+'.sh',import.meta.url))})
+ }
+})
+test('a lesson moves in the course and keeps its server work',()=>{
+ // Saved attempts, receipts and published Lab versions know the work by this number.
+ assert.deepEqual(works,[1,2,3,4,11,35,36,28,41,29,31,43,26,27,12,20,17,24,42,23,6,45,37,48,7,5,10,21,47,18,19,40,44,38,32,34,33,13,22,25,46,39,16,8,9,30,14,15,49])
+ for(const [id,n,ids] of [[6,21,['blog-01']],[45,22,['client-01','net-01']],[44,33],[18,30],[40,32]]){
+  const l=lessons.find(t=>t.id===id)
+  assert.equal(l.n,n)
+  assert.deepEqual(l.scripts,l.scripts.filter(s=>s.startsWith('check'+n)))
+  if(ids)assert.deepEqual([...l.ids].sort(),ids)
  }
 })
 test('separate disk sets, Debian installation and unique local ports',()=>{

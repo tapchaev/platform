@@ -1,15 +1,15 @@
 {
-  "version": "0.3.0",
+  "version": "0.3.1",
   "files": {
     "mac": {
       "name": "DAYMAYR-Lab-mac-arm64.zip",
-      "sha256": "43b3fd03d78bf1cbccaf38bf3a1fbe0e50c40108addf7386b3638f76440d4962",
-      "bytes": 66754367
+      "sha256": "f854cb7758af389f872db1eb42c97b1af8cc585bd6be10ee9495b8d4888b730c",
+      "bytes": 66777026
     },
     "linux": {
       "name": "DAYMAYR-Lab-linux-x64.tar.gz",
-      "sha256": "42be4887964df03bc6f2c99fe62116d0d74de48236bbc2857853bf56b437b1c6",
-      "bytes": 71191769
+      "sha256": "2651a18cbfad1751db8508591893d48e040845d28f23122abcf4138f79cfd35f",
+      "bytes": 71215198
     }
   }
 }

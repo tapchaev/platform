@@ -64,9 +64,9 @@ test('46 · copyable manual setup in order, local-only mail, three different use
   }
 })
 
-test('21 and 44 · keep progress positions, simulator checks and both submission screens',()=>{
+test('22 and 44 · keep progress positions, simulator checks and both submission screens',()=>{
   const order=chapters.flatMap(c=>c.ids)
-  for(const [id,n,length,command] of [[6,21,170,'nginx -t'],[8,44,137,'sudo systemctl status asterisk']]){
+  for(const [id,n,length,command] of [[6,22,170,'nginx -t'],[8,44,137,'sudo systemctl status asterisk']]){
     assert.equal(order[n-1],id)
     assert.equal(rows[id].dialogue.length,length)
     assert.equal(commands.get(id),command)
@@ -78,7 +78,7 @@ test('21 and 44 · keep progress positions, simulator checks and both submission
   assert.throws(()=>asterisk({dialogue:[]}),/dialogue/)
 })
 
-test('21 · Ubuntu 24.04, PHP package, service and both Nginx configs agree',()=>{
+test('22 · Ubuntu 24.04, PHP package, service and both Nginx configs agree',()=>{
   const talk=dialogue(6)
   const socket='fastcgi_pass unix:/run/php/php8.3-fpm.sock;'
   const server=snippets(talk).find(v=>v.startsWith('server {'))

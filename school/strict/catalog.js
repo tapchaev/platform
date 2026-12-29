@@ -1,7 +1,7 @@
 function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
   const h=React.createElement,{chapters,order,talk,format,pad,number,talkTime:time}=path
   // For people who write code: rights, packages, web, logs, access, backups, launch.
-  const devRoute=[10,13,14,15,16,17,18,20,21,22,23,24,26,27,28,29,33,49].map(n=>order[n-1])
+  const devRoute=[29,26,27,12,20,17,24,23,45,6,37,48,5,10,21,47,44,49]
   const div=(className,...children)=>h('div',{className},...children)
   const normalize=s=>s.trim().toLowerCase().replaceAll('ё','е').replace(/\s+/g,' ')
   const lesson=id=>'#/lesson/'+id

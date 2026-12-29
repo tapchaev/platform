@@ -22,7 +22,7 @@ function diagram(){
      `aria-label="${esc(caption)}" aria-expanded="${node===info}" ${chosen?'aria-current="true"':''}`)
  }
  const wire=(left,right,d)=>`<path d="${d}" class="trace ${left.online&&right.online?'lit':''}"/>`
- return `<section class="topo" aria-label="Схема урока ${preview?3:n}">
+ return `<section class="topo" aria-label="Схема урока ${preview?3:current.no||n}">
   ${preview?'<div class="topo-preview">Первая машина · урок 3</div>':''}
   <div class="topo-stage">
   <svg class="net-grid" viewBox="0 0 600 365" preserveAspectRatio="none" aria-hidden="true">

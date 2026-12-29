@@ -1,4 +1,4 @@
-// Route № 21, export id 6. Only the PHP environment and the publication
+// Route № 22, export id 6. Only the PHP environment and the publication
 // milestone change. Keep the existing SSH, database and cleanup steps intact.
 // https://wordpress.org/about/requirements/   https://packages.ubuntu.com/noble/php8.3-fpm
 // https://developer.wordpress.org/advanced-administration/before-install/howto-install/

@@ -53,10 +53,10 @@ const exams=new Map([
 ])
 const projects=new Set([6,7,21,47,22,46,16,8,9,30,14,15,49])
 
-export function practiceTask({id,n,title,workTitle,ids,projectIds,checks,goal,steps,command,topics,scope,temporary}){
+export function practiceTask({id,n,no,title,workTitle,ids,projectIds,checks,goal,steps,command,topics,scope,temporary}){
   const conditions=exams.get(id)
   const kind=conditions?'exam':projects.has(id)?'project':'train'
-  return {id,n,title,workTitle,ids,projectIds,topics,scope,temporary,goal,kind,conditions,
+  return {id,n,no,title,workTitle,ids,projectIds,topics,scope,temporary,goal,kind,conditions,
     count:Object.keys(checks).length,
     guide:[35,36,37,38,42,43].includes(n)?{goal,steps,command}:undefined}
 }

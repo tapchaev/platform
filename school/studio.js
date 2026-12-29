@@ -309,19 +309,8 @@ function createStudio(React,path){
       h('summary',null,h('b',null,more.title),h('span',null,more.about)),
       open&&box('thread chat-transcript sp-more-talk',...more.turns.map((turn,key)=>h(LE,{key,turn}))))
   }
-  function Reward({id,next}){
-    const c=path.chapterOf(id)
-    const whole=pilotChoices(id,ox[id].dialogue.length).length
-    return box('sp sp-reward',h('p',null,path.saved()?'Результат сохранён в этом браузере.':'Результат доступен до перезагрузки.'),
-      (Wn.choices[id]||'').length<whole&&h('p',{className:'sp-honest'},'Самопроверка сдана, а разбор пройден не до конца. Он останется в уроке, вернуться можно в любой момент.'),
-      h(Next,{id}),h(OnServer,{id}),
-      related(id),h(shopUI.Result,{id}),h(reviewUI.LessonLink,{id}),
-      !next&&h(ChapterEnd,{c}))
-  }
-  function ChapterEnd({c}){
-    return h(React.Fragment,null,h(netUI.Before,{chapter:c.id+1}),box('sp-extra',h('b',null,'Глава «'+c.title+'» пройдена'),
-      link(route(c.id),'Итоги главы','tr-quiet'),
-      c.ticket&&!path.solved(c.ticket)&&link(ticket(c.ticket),'Заявка Амины: '+tasks[c.ticket-1].toLowerCase(),'tr-quiet')))
+  function Ticket({c}){
+    return c.ticket&&!path.solved(c.ticket)?link(ticket(c.ticket),'Заявка Амины: '+tasks[c.ticket-1].toLowerCase()):null
   }
   function CatalogPreview(){
     const {files,dirs}=shopModel
@@ -344,5 +333,5 @@ function createStudio(React,path){
       ready&&link('#/shop','Открыть собранную витрину →','sp-text'),
       ready&&box('sp-photo',small('DAYMAYR   /   BOUTIQUE'),title(2,'Новая коллекция'),h('span',null,'✓ Амина видит обложку')))
   }
-  return {Next,OnServer,Done,ChapterEnd,More,Board,Pace,Lab,Practice,Archive,LessonHeader,Reward,Brief,Talk,Reply,showPractice}
+  return {Next,OnServer,Done,Ticket,related,More,Board,Pace,Lab,Practice,Archive,LessonHeader,Brief,Talk,Reply,showPractice}
 }

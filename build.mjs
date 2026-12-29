@@ -24,6 +24,7 @@ import {fullLpicBank,createLpicPractice} from './school/review/lpic.mjs'
 import {lessons as vmLessons} from './lab/pilot/lessons.mjs'
 import {freedom} from './school/trail/freedom.mjs'
 import {thoughts} from './school/trail/thoughts.mjs'
+import {brandMark,headerMarkup,sections} from './school/strict/header.mjs'
 import {netCards} from './school/net/cards.mjs'
 import {createBackup} from './school/backup.mjs'
 import {createCarry} from './school/carry.mjs'
@@ -42,6 +43,11 @@ let html = editCourse(readFileSync(source,'utf8'))
 function change(marker, value) {
   if (html.split(marker).length !== 2) throw Error('Expected a unique marker: ' + marker)
   html = html.replace(marker, () => value)
+}
+function changeBetween(from, to, value) {
+  const start = html.indexOf(from), end = html.indexOf(to, start)
+  if (html.split(from).length !== 2 || end < 0) throw Error('Expected unique bounds: ' + from)
+  html = html.slice(0, start) + value + html.slice(end + to.length)
 }
 const mailBundle = readFileSync(join(dir,'lab/daymayr-mail.zip')).toString('base64')
 const art = readFileSync(join(dir,'assets/engineering-tree.png')).toString('base64')
@@ -66,9 +72,9 @@ change('Готово к проверке · Ctrl + Enter','Введи коман
 const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString('base64')
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
-const landing = file('school/landing.html').replace('TREE_SOURCE','data:image/png;base64,' + art)
+const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length)).replace('TREE_SOURCE','data:image/png;base64,' + art)
   .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html')) + lab
-const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/trail/landing.css')
+const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + file('school/trail/landing.css')
 const logic = ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>l.title)))
 // Integrate with the preview's React router, user history and XP accounting.
 // The original Wolf-Emerald file remains the source for every rebuild.
@@ -147,10 +153,11 @@ const shopUI=createShopUI(P,schoolPath,schoolPath.results,shopModel)
 ${ascent.code}
 ${file('school/strict/navigation.js')}
 ${file('school/strict/catalog.js')}
+${file('school/strict/finish.js')}
 ${file('school/strict/ui.js')}
 ${netModule(file)}
 const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,siteStore))
-const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)})
+const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark})})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)
 Tc[0].completed = Wn.history.length
@@ -239,11 +246,7 @@ change('case"open":Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;break;',
 change('Tc[0].completed=Wn.history.length);break}', 'Tc[0].completed=Wn.history.length,schoolPath.sync());break}')
 change('p.jsx(rv,{}),"Курсы"]','p.jsx(rv,{}),"Главы"]')
 change('J=p.jsxs(st,{className:"back",to:"/courses/"+v.id,children:[p.jsx(ev,{}),v.title]})','J=p.jsx(studioUI.LessonHeader,{id:l})')
-change('p.jsx("p",{children:W?"Прогресс обновлён до перезагрузки.":"Все уроки пройдены!"})',
- 'p.jsx(studioUI.Reward,{id:l,next:v.lessons.some(x=>x.id!==l&&!u(x.id))})')
-change('to:W?"/lesson/"+W.id:"/profile",children:[W?"Следующий урок":"К достижениям"',
- 'to:W&&v.lessons.includes(W)?"/lesson/"+W.id:"/courses/"+v.id,children:[W&&v.lessons.includes(W)?"Следующий урок":"К итогам главы"')
-addReader(change,file)
+addReader(change,file,changeBetween)
 change('className:"between heading",children:[p.jsx("h1",{children:f.title})',
   'className:"between heading",children:[p.jsx(boutiqueStory.Heading,{id:l,title:f.title})')
 change('["Первый курс",o.some','["Первая глава",o.some')
@@ -274,6 +277,7 @@ change('  </head>\n  <body>', `<style>
   ${file('school/strict/platform.css').replace('CO_STORE_IMAGE','data:image/webp;base64,'+photo)}
   ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
+  #root{${file('school/strict/header.css')}}
   ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/geologica-'+name.toLowerCase()+'.woff2')).toString('base64'))
     .replace('TRAIL_WALKER','data:image/svg+xml;base64,'+readFileSync(join(dir,'assets/ascent/walker.svg')).toString('base64'))}

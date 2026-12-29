@@ -231,7 +231,6 @@ function Pilot({id,done}){
       const data=await action({url:complete?'complete':'run',id,command:input}).unwrap()
       if(complete){
         award(data.xp);edit('');pass(false);write('')
-        requestAnimationFrame(()=>window.scrollTo(0,0))
       }else if(data.first){write(recallFirst.mark+data.output);edit('')}
       else{write(data.output);pass(true)}
     }catch(e){write(e.data?.error||'Не получилось проверить. Попробуй ещё раз.');pass(false)}
@@ -250,23 +249,17 @@ function Pilot({id,done}){
       !correct&&button('Проверить ↵',()=>submit(false),'fl-main execute')),
     h(recallUI.Feedback,{id,passed:correct,log}),
     correct&&button('Завершить разбор →',()=>submit(true),'fl-main full'))
-  const reward=()=>h('div',{className:'fl-desk sp-reward pilot-result'},
-    h('h2',null,xp===0?'Урок повторён':'Урок пройден'),
-    h('p',null,recallTasks[id].success),
-    h('div',{className:'fl-actions'},h(studioUI.Next,{id,className:'fl-main'})),
-    h(studioUI.OnServer,{id}),
-    h('div',{className:'fl-actions'},button('Повторить разбор',replayChat,'fl-tip'),h(reviewUI.LessonLink,{id})),
-    id===4&&h(studioUI.ChapterEnd,{c:schoolPath.chapterOf(id)}),h(shopUI.Result,{id}))
   const guide=fast?'Весь шаг перед тобой. Пролистай вверх, если хочешь перечитать прошлые сообщения.':'Команды набирай в строке под сообщением. Чтобы ответить Аслану, нажми на свою реплику внизу. Историю можно листать вверх.'
-  return h(P.Fragment,null,h('section',{className:'fl pilot'+(!finished&&!recall?' in-chat':''),ref:top,tabIndex:-1},
-    h(PilotTop,{id,title,step:finished||done(id)?last+1:unlocked,count:last+1}),
+  if(finished)return h(P.Fragment,null,h(studioUI.LessonHeader,{id}),h(strictUI.Finish,{id,repeated:xp===0,again:replayChat}))
+  return h(P.Fragment,null,h('section',{className:'fl pilot'+(recall?'':' in-chat'),ref:top,tabIndex:-1},
+    h(PilotTop,{id,title,step:done(id)?last+1:unlocked,count:last+1}),
     h('div',{className:'fl-grid'},
       h('div',{className:'fl-instruction'},
-        h('div',{className:'fl-label'},finished?'Результат':(done(id)?'Повтор · ':'')+'Шаг '+(step+1)+' из '+(last+1)),
-        h('h2',null,finished?title:names[step]),
-        h('p',null,finished?(schoolPath.saved()?'Результат сохранён в этом браузере.':'Результат доступен до перезагрузки.'):recall?'Теперь твоя очередь. Введи команду по памяти. Подсказки можно открыть в любой момент.':guide),
-        recall&&!finished&&button('← К переписке',()=>go(last-1),'fl-tip'),
-        recall&&!finished&&button('Пройти диалог заново',replayChat,'fl-tip'),
-        h(PilotSteps,{names,step:finished?last+1:step,unlocked:finished||done(id)?last+1:unlocked,go,guide:finished||recall?null:guide})),
-      finished?reward():recall?test():review())))
+        h('div',{className:'fl-label'},(done(id)?'Повтор · ':'')+'Шаг '+(step+1)+' из '+(last+1)),
+        h('h2',null,names[step]),
+        h('p',null,recall?'Теперь твоя очередь. Введи команду по памяти. Подсказки можно открыть в любой момент.':guide),
+        recall&&button('← К переписке',()=>go(last-1),'fl-tip'),
+        recall&&button('Пройти диалог заново',replayChat,'fl-tip'),
+        h(PilotSteps,{names,step,unlocked:done(id)?last+1:unlocked,go,guide:recall?null:guide})),
+      recall?test():review())))
 }

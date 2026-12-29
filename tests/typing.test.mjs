@@ -34,7 +34,7 @@ test('every later lesson with a terminal has commands to type',()=>{
 })
 test('a skipped step says what to do, has a hint and never shows the answer',()=>{
   const gaps=Object.entries(data).flatMap(([id,l])=>l.dialogue.filter(t=>t.gap).map(t=>[Number(id),t]))
-  assert.deepEqual(gaps.map(([id])=>id).sort((a,b)=>a-b),[4,48,49])
+  assert.deepEqual(gaps.map(([id])=>id).sort((a,b)=>a-b),[4,29,31,48,49])
   for(const [id,turn] of gaps){
     assert.equal(turn.type.length,1)
     assert.ok(turn.gap.hint.length>20,id+': no hint')

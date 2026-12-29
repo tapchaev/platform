@@ -67,7 +67,7 @@ function inspector(){
  control('manager','Открыть VirtualBox','accent')
  return `<aside class="inspector">${server?projectDiagram():diagram()}<div class="body">
  <div class="line vm-name"><h2>${m.id}</h2>${dot(m)}</div>
- <div class="subtitle">${esc(server?.role||m.title)}${m.area?' · '+(m.area.startsWith('demo-')?'Пример без зачёта':'Своя попытка')+' № '+esc(m.area.split('-')[1]):''}</div>
+ <div class="subtitle">${esc(server?.role||m.title)}${m.area?' · '+(m.area.startsWith('demo-')?'Пример без зачёта':'Своя попытка')+' № '+esc(data.lessons.find(t=>t.n===Number(m.area.split('-')[1]))?.no):''}</div>
  ${!server&&story(m)?'<p class="story">'+story(m)+'</p>':''}
  <details class="about" ${specs||server?'open':''}><summary>Память, диск и адрес</summary><div class="specs"><div><small>Система</small><b>${m.os==='ubuntu'?'Ubuntu 24.04':'Debian 12'}</b></div><div><small>Память</small><b>${m.ram} ГиБ</b></div><div><small>Диск</small><b>${m.size} ГиБ</b></div></div>
  ${m.disks.length?`<p class="extra">Учебные диски · ${m.disks.map(v=>v/1024+' ГиБ').join(' + ')}</p>`:''}
@@ -124,7 +124,7 @@ function draw(){
  root.innerHTML=html
  if(act)Array.from(root.querySelectorAll('button')).find(v=>v.dataset.do===act)?.focus({preventScroll:true})
  if(focus?.id)document.getElementById(focus.id)?.focus({preventScroll:true})
- $('.announce').textContent=message||'Урок '+n+(selected?' · '+selected+' · '+label(vm(selected)):'')
+ $('.announce').textContent=message||'Урок '+(current.no||n)+(selected?' · '+selected+' · '+label(vm(selected)):'')
 }
 async function poll(){
  if(fetching){retry=true;return}

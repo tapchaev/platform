@@ -366,11 +366,28 @@ function linuxStart(){return window.linuxPath.start()}
 prepareLinuxFrame($('#netlab'),$('#linuxlab'))
 const network = createInvestigationLab($('#netlab'))
 const linuxLab = createInvestigationLab($('#linuxlab'),true)
+// The course leaves the time of the nearest cards, see usePlan in review/ui.js.
+function cardsToday(){
+  try{
+    const read=key=>JSON.parse(localStorage.getItem('cyborg.linux.'+key))||{}
+    const {daily,times}=read('cards.v1'),{day,n}=read('review-day.v1')
+    const left=daily-(day===new Date().toLocaleDateString('sv')?n:0)
+    return Math.max(0,Math.min(left,times.filter(t=>t<=Date.now()).length))||0
+  }catch{return 0}
+}
+// The same header as in the course: name, progress and cards for today.
 function updateAccount(){
   const name=window.studentDisplay.values().name
-  $('.account i').textContent=(name||'Я').charAt(0).toUpperCase()
-  $('.account span').textContent=name||'Кабинет'
-  $('.account').setAttribute('aria-label',name?name+', личный кабинет':'Личный кабинет')
+  const passed=window.linuxPath.completedLessons().size+' из '+window.linuxPath.order.length
+  $('.tr-ava').textContent=Array.from(name||'Я')[0].toUpperCase()
+  $('.tr-who b').textContent=name||'Кабинет'
+  $('.tr-who small').textContent=passed
+  $('.tr-me').setAttribute('aria-label','Личный кабинет, пройдено '+passed)
+  const due=cardsToday()
+  for(const badge of root.querySelectorAll('.tr-due')){
+    badge.hidden=!due
+    badge.firstElementChild.textContent=due
+  }
 }
 window.addEventListener('storage',e=>{if(e.key==='cyborg.linux.display.v1')updateAccount()})
 // A newcomer types the first command. Someone who has already begun sees one
@@ -411,6 +428,8 @@ function route() {
   const match=location.hash.match(/^#linux-lab(?:\/([1-6]))?$/)
   const linux=!!match
   host.toggleAttribute('in-lab',lab||linux)
+  // Over the painting the header is transparent, over a trainer it is a bar.
+  $('.tr-head').classList.toggle('tr-over',!lab&&!linux)
   network.show(lab,Number(netMatch?.[1]))
   linuxLab.show(linux,Number(match?.[1]))
   const school = !location.hash.startsWith('#/')
@@ -428,5 +447,5 @@ window.addEventListener('hashchange',route)
 // The path merges another tab's progress first; the page must not lose focus.
 window.addEventListener('storage',e=>{
   if(e.key&&!/^cyborg\.linux\.(?:path\.|first\.|vbox\.(?:last|earned)\.)/.test(e.key))return
-  setTimeout(()=>{if(!location.hash.startsWith('#/')&&!fires.contains(root.activeElement))updateStart()})
+  setTimeout(()=>{if(!location.hash.startsWith('#/')&&!fires.contains(root.activeElement)){updateAccount();updateStart()}})
 })

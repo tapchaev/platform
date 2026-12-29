@@ -12,7 +12,7 @@ const published=new Map([...html.matchAll(/\{id:(\d+),title:"[^"]*",task:("(?:\\
 test('approved 30 lessons are mapped by syllabus number and use existing commands',()=>{
   const order=chapters.flatMap(c=>c.ids)
   assert.deepEqual(order.map((id,i)=>changes[id]?i+1:null).filter(Boolean),
-    [3,4,5,6,7,9,12,14,15,16,17,18,19,20,22,23,24,26,28,29,33,34,36,41,42,43,44,46,48,49])
+    [3,4,5,6,7,9,12,14,15,16,17,18,19,20,21,23,24,26,28,29,30,34,36,41,42,43,44,46,48,49])
   for(const id of order){
     const ex=changes[id]
     if(!ex){assert.equal(check(id,''),null);continue}

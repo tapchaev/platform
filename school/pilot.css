@@ -31,7 +31,6 @@
 .pilot .recall-log pre{white-space:pre-wrap;background:none;color:var(--ed-ink,#c4e3d9)}
 .pilot .recall-retry{color:var(--ed-accent,#ffd69d)}
 .pilot-test button.full{margin:0 20px 20px;width:calc(100% - 40px)}
-.pilot .pilot-result{padding:28px;background:var(--ed-panel,#0e201d)}
 .pilot+.sp-practice{margin-top:24px}
 @media(max-height:720px){.pilot .fl-instruction{position:static}}
 @media(max-width:850px){
@@ -52,7 +51,6 @@
   .pilot-test .recall-tips button{font-size:12px;padding:10px 6px;flex:auto}
   .pilot .pilot-test .practicePrompt{font-size:16px;padding:15px}
 }
-.fl .fl-results .fl-box+.fl-box{margin-top:5px}
 .fl .fl-tree ul{margin:0;list-style:none;padding:0}
 .fl .fl-tree ul:empty{display:none}
 .fl .fl-tree ul ul{padding-left:17px}
@@ -72,10 +70,8 @@
 }
 
 /* The first server is a separate milestone from the lesson's XP. */
-.first-invite{border-left:2px solid var(--ed-accent,#65d8ad);padding-left:16px;margin-top:18px}
-.fl .first-invite b,.fl .first-setup [role=status]{color:var(--a);font-size:15px}
-.fl .first-invite p,.fl .first-setup p{font-size:16px;line-height:1.55;margin:6px 0 10px}
-.fl .first-invite small{font-size:14px;line-height:1.5;color:var(--quiet);display:block}
+.fl .first-setup [role=status]{color:var(--a);font-size:15px}
+.fl .first-setup p{font-size:16px;line-height:1.55;margin:6px 0 10px}
 .fl.pilot.in-chat:has(.first-route) .pilot-read:not(.chat-expanded,:fullscreen){height:clamp(345px,calc(100dvh - var(--first-offset,380px)),850px)}
 .pilot .fl-progress b{white-space:nowrap}
 .first-route{margin:0 0 18px;font-size:15px;background:var(--ed-panel,#081713eb);padding:15px 18px 11px;border:1px solid var(--ed-line,#26413c);border-radius:15px}

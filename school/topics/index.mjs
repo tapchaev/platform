@@ -1,8 +1,9 @@
 import {readFileSync} from 'node:fs'
 
-// Nine lessons whose exported dialogue taught another subject than their title.
-// Here is a dialogue on the subject itself. The exported one is kept in the
-// lesson as extra reading, so no material is lost.
+// Lessons with a dialogue written anew. In nine of them the exported one taught
+// another subject than their title, in 29 and 31 it was twice as long as the lesson
+// needs. The exported one is kept as extra reading, so no material is lost.
+// Append new ids: progress.js restarts unfinished lessons once per id.
 //
 //   lead / reply      the opening line and the student's first question
 //   todo              what the work consists of, ¶ separates paragraphs
@@ -13,7 +14,7 @@ import {readFileSync} from 'node:fs'
 //   > output          what the student gets back
 //   ? a | b           a step Aslan skips aloud: the learner finds the command, b also fits
 //   ?? text           what he says when the learner is stuck
-export const ids=[45,48,44,38,46,43,42,47,49]
+export const ids=[45,48,44,38,46,43,42,47,49,29,31]
 export const said='\n\nОтвет: '
 
 export function parse(source){

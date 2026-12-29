@@ -8,10 +8,11 @@ const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const html=read('index.html')
 const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
 
-test('девять разборов говорят о том, что обещает заголовок',()=>{
+test('новые разборы говорят о том, что обещает заголовок',()=>{
   const words={45:/ip route[\s\S]*dig [\s\S]*ss -tlnp/,48:/sshd_config[\s\S]*fail2ban/,44:/ps aux[\s\S]*systemctl[\s\S]*crontab/,
     38:/apt update[\s\S]*lighttpd[\s\S]*unattended/,46:/fdisk[\s\S]*fstab[\s\S]*lvcreate/,43:/groupadd[\s\S]*chmod 770[\s\S]*umask/,
-    42:/grep[\s\S]*sort [\s\S]*archive/,47:/#!\/bin\/bash[\s\S]*systemctl is-active[\s\S]*Код/,49:/nginx[\s\S]*php-fpm[\s\S]*mariadb[\s\S]*https/}
+    42:/grep[\s\S]*sort [\s\S]*archive/,47:/#!\/bin\/bash[\s\S]*systemctl is-active[\s\S]*Код/,49:/nginx[\s\S]*php-fpm[\s\S]*mariadb[\s\S]*https/,
+    29:/chown[\s\S]*-type d[\s\S]*775[\s\S]*664[\s\S]*www-data/,31:/umask[\s\S]*2770[\s\S]*\/tmp[\s\S]*chmod \+t[\s\S]*visudo/}
   assert.deepEqual(ids.map(String).sort(),Object.keys(words).sort())
   for(const id of ids)assert.match(data[id].dialogue.map(t=>t.text).join('\n'),words[id],id)
 })

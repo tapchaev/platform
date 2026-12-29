@@ -1,4 +1,4 @@
-// Display numbers, just like the lesson catalogue. Keep these short and public:
+// Keyed by the work number from path.mjs. Keep these short and public:
 // searching the web edition must not download the 49 homework texts or solutions.
 const topics={
  3:'tree mkdir cp mv ls touch файлы папки дерево склад каталог',

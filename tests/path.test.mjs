@@ -18,9 +18,9 @@ test('15 chapters contain the original 49 lessons exactly once, expected order a
   assert.equal(courses.length,15)
   assert.deepEqual(courses.flatMap(c=>c.lessons.map(l=>l.id)),numbers)
   assert.deepEqual(numbers.slice().sort((a,b)=>a-b),Array.from({length:49},(_,i)=>i+1))
-  assert.equal(path.time(numbers),5334)
+  assert.equal(path.time(numbers),5298)
   assert.deepEqual([1,2,3,4,5,6].map(k=>path.forTicket(k).id),[2,3,4,10,6,15])
-  assert.equal(path.number(44),33)
+  assert.equal(path.number(44),30)
   assert.equal(path.number(49),49)
 })
 test('chapter transition follows the syllabus, not numeric IDs. Reopening retains position and no XP for self-check',()=>{

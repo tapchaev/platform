@@ -26,22 +26,6 @@
 #root .ed-home .co-heading{align-items:end;gap:12px 40px;margin-bottom:28px}
 #root .ed-home .co-heading p{color:var(--soft);font-size:19px;max-width:36em;margin:0;flex:1 1 20em}
 #root .ed-home h2{font-size:clamp(27px,2.6vw,36px)}
-#root .tr-head{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:26px;padding:0 var(--edge);min-height:68px;background:var(--snow);border-bottom:1px solid var(--rule-2);color:var(--ink)}
-#root .tr-head a{text-decoration:none;color:inherit}
-#root .tr-logo{font:850 25px/1 var(--sign);display:flex;align-items:center;gap:10px;white-space:nowrap;min-height:44px}
-#root .tr-logo svg{color:var(--jacket)}
-#root .tr-tree{display:flex;align-items:center;gap:7px;color:var(--soft)!important;min-height:44px;font-weight:550}
-#root .tr-tree svg{color:var(--trail)}
-#root .tr-nav{display:flex;gap:4px;align-self:stretch}
-#root .tr-nav a{display:flex;gap:8px;align-items:center;padding:0 16px;font-weight:550;color:var(--soft);border-block:4px solid transparent}
-#root .tr-nav a:hover,#root .tr-tree:hover{color:var(--ink)!important}
-#root .tr-nav a[aria-current]{color:var(--ink);border-bottom-color:var(--jacket)}
-#root .tr-due{min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--trail);color:var(--snow);font:650 14px/22px var(--ed-font);text-align:center}
-#root .tr-me{margin-left:auto;display:flex;gap:10px;align-items:center;min-height:52px;border-bottom:4px solid transparent;border-top:4px solid transparent}
-#root .tr-me[aria-current]{border-bottom-color:var(--jacket)}
-#root .tr-ava{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--trail);color:var(--snow);font:800 21px/1 var(--sign)}
-#root .tr-who{line-height:1.2}#root .tr-who b{display:block;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#root .tr-who small{font-size:14px;color:var(--soft)}
-#root .tr-tabs{display:none}
 #root .ed-home :is(.tr-go,.lp-primary,.sp-cta,.primary),#root main.wrap:has(.ed-links) :is(.reader-try,.reader-stages button,.workbench .full,.fl-main,.sp-cta,.execute,.lp-primary){
   background:var(--jacket);color:var(--on-jacket);border:0;border-radius:6px;font-family:var(--sign);font-weight:750;letter-spacing:0;text-decoration:none;transition:background .15s
 }
@@ -173,19 +157,12 @@
 #root .ed-home .sp-pace :is(summary,p,small){color:var(--ink);font-size:16px}#root .ed-home .sp-pace select{color:var(--ink);background:var(--snow);min-height:44px;border-radius:6px}
 
 @media(max-width:1000px){
-  #root .tr-head{gap:16px}#root .tr-nav a{padding:0 9px}#root .tr-who{display:none}
   #root .tr-shop,#root .tr-cab{grid-template-columns:1fr}#root .tr-road ol{grid-template-columns:repeat(8,1fr)}
 }
 @media(max-width:760px){
   #root .ed-home{padding-bottom:calc(8px + env(safe-area-inset-bottom));font-size:16px}
   /* Empty lines as tall as the tab bar: they grow with it when the phone enlarges the text. */
   #root .ed-home:after{content:'\A\A\A\A\A';display:block;white-space:pre;font:12px/13px var(--ed-font)}
-  #root .tr-nav{display:none}#root .tr-head{min-height:58px;gap:14px}#root .tr-logo{font-size:22px}
-  #root .tr-tree{margin-left:auto}#root .tr-me{margin-left:0}#root .tr-ava{width:36px;height:36px;font-size:19px}
-  #root .tr-tabs{position:fixed;z-index:40;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--snow);border-top:1px solid var(--rule-2);padding-bottom:env(safe-area-inset-bottom)}
-  #root .tr-tabs a{position:relative;display:grid;justify-items:center;gap:3px;padding:9px 2px 8px;min-height:62px;box-sizing:border-box;font:550 13px/1.2 var(--ed-font);color:var(--soft);text-decoration:none;border-top:4px solid transparent}
-  #root .tr-tabs a[aria-current]{color:var(--ink);border-top-color:var(--jacket)}
-  #root .tr-tabs .tr-due{position:absolute;top:2px;left:calc(50% + 8px);min-width:20px;height:20px;font-size:12px;line-height:20px;padding:0 5px}
   #root .ed-home.co-frame .ed-content{padding:26px var(--edge) 40px}
   #root .tr-hero{min-height:430px;padding-block:26px 28px;gap:10px}
   #root .tr-hero:before{background-position:78% 30%}
@@ -208,7 +185,6 @@
   #root .tr-road{padding:22px 18px}#root .tr-road ol{grid-template-columns:repeat(5,1fr)}#root .tr-road button{height:64px}
   #root .tr-person .tr-go{width:100%}#root .tr-person>.tr-ava{width:60px;height:60px;font-size:32px}
 }
-@media(max-width:380px){#root .tr-tree span{display:none}}
 @media(prefers-reduced-motion:reduce){#root .tr-road button,#root .tr-go{transition:none}}
 
 /* The profile, cards and practice were drawn for the dark theme. */
@@ -233,19 +209,18 @@
 #root main.wrap:has(.ed-links) :is(.studyDesk .responses button,.pilot .pilot-send):hover{background:var(--jacket-hi)}
 #root main.wrap:has(.ed-links) :is(.responses button,.pilot-send) svg{color:inherit}
 #root main.wrap:has(.ed-links) .workbench .execute{background:var(--moon);color:var(--night)}
-#root main.wrap:has(.ed-links) .fl .fl-instruction>.fl-box:not(.fl-results *){border:0;border-left:5px solid var(--jacket);border-radius:0;background:none;padding:4px 0 4px 18px}
+#root main.wrap:has(.ed-links) .fl .fl-instruction>.fl-box{border:0;border-left:5px solid var(--jacket);border-radius:0;background:none;padding:4px 0 4px 18px}
 #root main.wrap:has(.ed-links) .fl .fl-instruction>.fl-box code{font-size:23px;font-weight:650;color:var(--ink)}
 #root main.wrap:has(.ed-links) .fl :is(h2,h3){font-family:var(--sign);font-size:clamp(28px,2.6vw,38px)}
 #root .fl .fl-steps li[aria-current] span{background:var(--jacket)!important;color:var(--on-jacket)!important}
 #root .tr-history{margin-top:20px}
 
-#root .ed-home .tr-tabs svg{display:block}
 #root main.wrap:has(.ed-links) h1[tabindex="-1"]{text-decoration:none}
 /* Only the next step is orange. Checking a command is the terminal's own key. */
 #root main.wrap:has(.ed-links) .studyDesk .workbench .execute{background:var(--moon);color:var(--night)}
 #root main.wrap:has(.ed-links) .workbench pre{background:var(--night)}
 #root main.wrap:has(.ed-links) .vm-brief>h2{color:var(--ink);font-family:var(--sign);font-size:30px;line-height:1.08}
-#root main.wrap:has(.ed-links) .fl .fl-instruction>.fl-box:not(.fl-results *){display:flex;justify-content:flex-start;align-items:baseline;gap:8px 14px;flex-wrap:wrap}
+#root main.wrap:has(.ed-links) .fl .fl-instruction>.fl-box{display:flex;justify-content:flex-start;align-items:baseline;gap:8px 14px;flex-wrap:wrap}
 #root main.wrap:has(.ed-links) .pilot-divider,#root main.wrap:has(.ed-links) .pilot-divider *{background:none}
 #root .ed-home .rv :is(.rv-kicker,.rv-meta){text-transform:none;letter-spacing:0;font-family:var(--ed-font)}
 #root .nt-home summary{color:var(--ink)}

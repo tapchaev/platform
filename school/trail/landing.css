@@ -1,20 +1,9 @@
-/* The landing opens on the same trail as the course: same header, type and
+/* The landing opens on the same trail as the course: header.css, type and
    colours. The tokens come from theme.css and cross the shadow boundary. */
 :host{--bar:68px;--body:ObargAscent,"Helvetica Neue",Arial,sans-serif;background:var(--fog);color:var(--ink);font:17px/1.55 var(--body);color-scheme:light}
 :host([in-lab]){background:var(--bg);color:var(--fg);color-scheme:dark}
 main,footer{font-family:var(--body)}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:26px;min-height:var(--bar);padding:0 var(--edge);background:var(--snow);color:var(--ink);border-bottom:1px solid var(--rule-2);font:17px/1.4 var(--body)}
-:host(:not([in-lab]))>header{background:var(--snow);border-bottom:1px solid var(--rule-2)}
-.brand{font:850 25px/1 var(--sign);letter-spacing:0;gap:10px;min-height:44px;white-space:nowrap}
-.brand span{color:inherit;margin:0}
-.brand svg{width:30px;height:30px;border:0;border-radius:0;padding:0;margin:0;color:var(--jacket);fill:currentColor;stroke:none}
-nav{gap:4px;align-self:stretch;letter-spacing:0;font-size:17px;color:var(--soft)}
-#links svg{display:none}
 #start-won{scroll-margin-bottom:40px}
-nav>*{padding:0 16px;font-weight:550;color:var(--soft)}
-.account{margin-left:auto;border:0;padding:0;gap:10px;min-height:52px;font-size:17px}
-.account i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--trail);color:var(--snow);font:800 21px/1 var(--sign)}
-.account span{max-width:12ch}
 :host :is(a,button):focus-visible{outline:3px solid var(--jacket);outline-offset:3px}
 
 .start-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:var(--moon);min-height:min(760px,calc(100svh - var(--bar)));display:grid;align-content:center;padding:44px var(--edge)}
@@ -101,18 +90,12 @@ dialog .primary{background:var(--jacket);color:var(--on-jacket);border-radius:12
 dialog .primary:hover{background:var(--jacket-hi)}
 dialog .lab-link{border-radius:12px;font-size:17px;color:var(--fg);border-color:#47646c}
 
-@media(max-width:1000px){header{gap:16px}nav>*{padding:0 9px}.account span{display:none}.free{grid-template-columns:1fr}}
+@media(max-width:1000px){.free{grid-template-columns:1fr}}
 @media(max-width:760px){
   :host{--bar:58px;font-size:16px}
   :host(:not([in-lab])){padding-bottom:calc(66px + env(safe-area-inset-bottom))}
-  header{gap:14px}.brand{font-size:22px}.brand svg{width:26px;height:26px}
-  .brand{margin-right:auto}
-  .account{margin-left:0}.account i{width:36px;height:36px;font-size:19px}
-  #links{position:fixed;z-index:40;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);gap:0;background:var(--snow);border-top:1px solid var(--rule-2);padding:0 0 env(safe-area-inset-bottom);box-shadow:none}
-  #links a{display:grid;justify-items:center;align-content:center;gap:3px;padding:4px 2px 0;min-height:62px;border:0;font-size:12px;text-align:center;line-height:1.2;width:auto}
-  #links svg{display:block}
   #start-won{scroll-margin-bottom:96px}
-  .start-hero{min-height:0;padding-block:28px 32px;align-content:end}
+  .start-hero{min-height:0;padding-block:calc(var(--bar) + 26px) 32px;align-content:end}
   .start-hero:before{background-position:80% 30%}
   .start-hero:after{background:linear-gradient(0deg,#071419f7 0,#071419e0 62%,#07141970 100%)}
   .start-in h1{font-size:clamp(36px,10.4vw,52px)}.start-lead{font-size:17px}
@@ -129,5 +112,5 @@ dialog .lab-link{border-radius:12px;font-size:17px;color:var(--fg);border-color:
 .start-level a{min-height:50px;padding:8px 22px;border:2px solid #b9cfd2;border-radius:12px;color:#fff;font:680 19px/1.2 var(--sign)}
 .start-level a:hover{background:#ffffff1f;border-color:#fff}
 /* Trainers open under the common header, so the menu never disappears. */
-:host([in-lab])>header{display:flex!important}
-@media(max-width:1180px){nav>*{padding:0 9px}}
+:host([in-lab])>.tr-head{display:flex!important}
+.ed-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

@@ -178,66 +178,59 @@ function createChapter(React,useAction,profile){
         lines.map(([name,value,command],i)=>h('div',{key:i,className:command?'learner':'mentor'},
           h('b',null,name),h(command?'code':'span',null,command?value:value.replaceAll('`',''))))))
   }
+  const notes={
+    1:'Можно отвечать Амине «Да, я на photo-server». А если откроешь второй терминал, ты уже знаешь, как проверить, куда он тебя привёл.',
+    2:'Есть куда складывать фотографии. Дальше разложим файлы магазина по папкам, всё так же в браузере. А если захочешь повторить на настоящем сервере, в каждом уроке будет кнопка «На сервере».'
+  }
   function Page({id}){
     const unit=units[id-1]
     const [action]=useAction()
     const [s,set]=React.useState(()=>replay(id,(readBook()[id]||book[id])?.commands))
     const [hint,show]=React.useState(false)
-    const [xp,award]=React.useState(0)
     const [saved,persist]=React.useState(true)
     const [busy,wait]=React.useState(false)
-    const field=React.useRef(null),log=React.useRef(null),result=React.useRef(null),justPassed=React.useRef(false)
+    const field=React.useRef(null),log=React.useRef(null)
     const passed=finished(s)
     const recall=s.step===unit.steps.length-1
     const step=unit.steps[s.step]
     const count=unit.steps.length
     React.useEffect(()=>{action({url:'open',id,step:s.step,choices:''})},[id,s.step,action])
     React.useLayoutEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[s])
-    // The field disappears with the last command: without this the keyboard starts from the top of the page.
-    React.useEffect(()=>{if(passed&&justPassed.current){justPassed.current=false;result.current?.focus()}},[passed])
     async function submit(raw){
       if(busy||!raw.trim())return
       const next=attempt(s,raw)
       if(finished(next)){
         wait(true)
-        try{award((await action({url:'complete',id,attempts:next.commands}).unwrap()).xp)}
+        try{await action({url:'complete',id,attempts:next.commands}).unwrap()}
         catch{set({...s,error:'Не получилось сохранить результат. Попробуй ещё раз, остался один шаг.'});return}
         finally{wait(false)}
       }
       if(next.step!==s.step||next.commands!==s.commands)show(false)
       persist(save(id,next.commands,finished(next)))
-      justPassed.current=finished(next)
       set(next)
       // A mistake stays in the field, so one letter can be fixed without retyping.
       if(field.current){if(!next.error)field.current.value='';field.current.focus()}
     }
     function repeat(){
       schoolPath.restart(id)
-      set(initial(id));award(0);show(false);persist(save(id,[],false,true))
+      set(initial(id));show(false);persist(save(id,[],false,true))
     }
     const link=(href,text,style)=>h('a',{href,className:style},text)
     const code=text=>h('code',null,text)
-    const heading=passed?'Урок пройден':recall?'Самопроверка':step[0]
-    const example=passed?null:s.cwd===project+'/images'||(s.step===3&&s.cwd===project)?'pwd':s.step===4&&s.dirs.includes(project+'/images')?'cd images':step[2]
+    if(passed)return h(React.Fragment,null,h(studioUI.LessonHeader,{id}),h(strictUI.Finish,{id,again:repeat,
+      proof:id===1?['hostname']:['cd images','pwd'],note:notes[id]}))
+    const example=s.cwd===project+'/images'||(s.step===3&&s.cwd===project)?'pwd':s.step===4&&s.dirs.includes(project+'/images')?'cd images':step[2]
     const box=(...children)=>h('div',{className:'fl-box'},...children)
     return h('section',{className:'fl'},
       h(PilotTop,{id,title:unit.title,step:s.step,count}),
       h('div',{className:'fl-grid'},
         h('div',{className:'fl-instruction'},
-          h('div',{className:'fl-label'},passed?'✓ Результат':(recall?'Самостоятельно':'Аслан')+' · шаг '+(s.step+1)+' из '+count),
-          h('h2',{'aria-live':'polite',ref:result,tabIndex:-1},heading),
-          h('p',null,passed?(id===1?'Можно отвечать Амине «Да, я на photo-server». А если откроешь второй терминал, ты уже знаешь, как проверить, куда попал.':'Есть куда складывать фотографии! Этот путь можно передать Амине, чтобы она сразу нашла нужную папку.'):BE(viewSettings.address(step[1]))),
-          passed?(id===2?box(code(s.cwd)):h('div',{className:'fl-results'},
-            box('Сервер',code('photo-server')),box('Пользователь',code('student')),box('Папка',code(home)))):
+          h('div',{className:'fl-label'},(recall?'Самостоятельно':'Аслан')+' · шаг '+(s.step+1)+' из '+count),
+          h('h2',{'aria-live':'polite'},recall?'Самопроверка':step[0]),
+          h('p',null,BE(viewSettings.address(step[1]))),
           s.step<3?box(h('span',null,'Введи в терминале'),code(step[2])):null,
-          !passed&&h('button',{className:'fl-tip',type:'button','aria-expanded':hint,onClick:()=>show(!hint)},hint?'− Скрыть подсказку':'+ Подсказка'),
-          hint&&!passed&&h('p',{className:'fl-help'},BE(step[3]),' ',code(example)),
-          passed&&id===2&&h('div',{className:'first-invite'},
-            h('b',null,'Аслан'),
-            h('p',null,'Ну всё, с терминалом познакомились. Дальше разложим файлы магазина по папкам. Всё так же в браузере. А если захочешь повторить на настоящем сервере, в каждом уроке будет кнопка «На сервере».')),
-          passed&&h('div',{className:'fl-actions'},h(studioUI.Next,{id,className:'fl-main'}),
-            h('button',{className:'fl-tip',onClick:repeat},'Пройти ещё раз')),
-          passed&&h(shopUI.Result,{id}),passed&&h(reviewUI.LessonLink,{id}),
+          h('button',{className:'fl-tip',type:'button','aria-expanded':hint,onClick:()=>show(!hint)},hint?'− Скрыть подсказку':'+ Подсказка'),
+          hint&&h('p',{className:'fl-help'},BE(step[3]),' ',code(example)),
           h(PilotSteps,{names:unit.steps.map(([name],i)=>i===count-1?'Самопроверка':name),step:s.step}),
           h(StepHistory,{id,commands:s.commands,key:recall?'recall':'practice'})),
         h('div',{className:'fl-desk'},
@@ -246,12 +239,12 @@ function createChapter(React,useAction,profile){
           h('div',{className:'fl-log',ref:log,role:'log','aria-label':'История команд'},
             h('div',{className:'fl-note'},'# '+unit.goal),
             s.log.map((l,i)=>h('div',{key:i,className:'fl-line'},h('span',null,l.display+' $ '),l.command,l.out&&h('pre',null,l.out)))),
-          !passed&&h('form',{onSubmit:e=>{e.preventDefault();submit(field.current.value)}},
+          h('form',{onSubmit:e=>{e.preventDefault();submit(field.current.value)}},
             h('label',{htmlFor:'fl-in'},short(s.cwd)+' $'),
             h('input',{id:'fl-in',ref:field,placeholder:recall?'Введи команду по памяти':'Введи команду',maxLength:150,autoComplete:'off',spellCheck:false,autoCapitalize:'off','aria-label':'Команда Linux'}),
             h('button',{className:'fl-main',disabled:busy},'Выполнить ↵')),
           h('div',{className:'fl-status','data-error':!!s.error,role:'status'},
-            passed?(xp?'✓ Урок засчитан':'✓ Урок уже засчитан. Результат сохранён.'):s.error||s.feedback||(recall?'Попробуй по памяти. Подсказку можно открыть в любой момент.':step[5]?'✓ '+step[5]:'Набери команду и нажми Enter.')),
+            s.error||s.feedback||(recall?'Попробуй по памяти. Подсказку можно открыть в любой момент.':step[5]?'✓ '+step[5]:'Набери команду и нажми Enter.')),
           id===2&&h(DirectoryTree,{s}),
           h('div',{className:'fl-foot'},saved?'Прогресс этой главы сохраняется в браузере.':'Хранилище недоступно. Прогресс сохранится только до перезагрузки.',
             id===2&&link('#/lesson/1','← К уроку 1')))))
