@@ -27,3 +27,10 @@ Create an original breathtaking, premium art-directed cinematic key visual for t
 ### [Побережье](../assets/riviera.png)
 
 Use case: illustration-story. A single full-bleed landscape illustration for an interactive art print viewer, wide 16:10 composition, completely full color across the entire picture. A stunning graphic travel print of the Italian Riviera in summer. A lush hillside on the LEFT with tall near-black cypress trees, a terracotta villa and yellow lemon trees descending in layers to a bright ultramarine cove; delicate white sailboats with reflections, little cream and coral village on a rocky promontory on the RIGHT, overlapping receding blue cliffs beyond. Dramatic oversized orange-red sun disk upper left of center above distant mountains, against a pale peach buttery sky with wispy clouds. A couple of tiny flying swifts, and bold vermilion poppies and rich evergreen foliage framing bottom left and bottom right. Illustration in a refined vintage 1960s Italian print / contemporary woodcut style, elegant strong graphic shapes, paper grain, tactile irregular gouache marks, delicate screenprinted shadows, sophisticated restrained details, luminous light, juicy palette of deep cobalt-blue, cyan, warm cream, tomato-red and olive. Cinematic, relaxed. Balanced artwork with a bold silhouette and depth across both sides. No text, no border, no watermark, no signature, no lettering, no photos, no UI.
+
+## Место, свет и терминал
+
+- Картина главы занимает весь экран и служит местом, где стоит ученик. В маленькую рамку её не ставим.
+- Свет означает пройденное. Будущие главы видны в темноте, но открыты: свет зависит от прогресса, доступ не зависит.
+- Терминал один на весь курс: имя машины, приглашение, ответ. Подпись честно говорит, тренажёр это или сервер ученика.
+- Там, где команда уходит на сервер, показываем путь по SSH и саму команду. Кнопка не должна прятать то, чему учим.

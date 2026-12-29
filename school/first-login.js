@@ -208,7 +208,7 @@ function createChapter(React,useAction,profile){
           h(PilotSteps,{names:unit.steps.map(([name],i)=>i===count-1?'Самопроверка':name),step:s.step}),
           h(StepHistory,{id,commands:s.commands,key:recall?'recall':'practice'})),
         h('div',{className:'fl-desk'},
-          h('div',{className:'fl-bar'},h('b',null,'>_  Терминал'),h('span',null,'Симулятор Linux')),
+          h('div',{className:'fl-bar'},h('b',null,'student@photo-server'),h('span',null,'тренажёр в браузере')),
           !recall&&h(ascentUI.Signal,{id,s}),
           h('div',{className:'fl-log',ref:log,role:'log','aria-label':'История команд'},
             h('div',{className:'fl-note'},'# '+unit.goal),

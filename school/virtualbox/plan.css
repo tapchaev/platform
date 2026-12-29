@@ -40,8 +40,7 @@
   & .lp-scheme>div{display:grid;justify-items:center;text-align:center;flex:1;align-items:center;gap:9px;color:var(--ed-ink);font-size:13px;text-shadow:0 1px 5px #090a0d}
   & .lp-scheme i{height:114px;width:100%;display:block;background:transparent center/contain no-repeat}
   & .lp-scheme i{filter:hue-rotate(35deg) saturate(.5)}
-  & .lp-scheme .lp-pc{background-image:url("VM_CLIENT");background-size:auto 78%;background-position:center bottom}
-  & .lp-scheme .lp-host{background-image:url("VM_HOST")}
+  & .lp-scheme .lp-pc{background-size:auto 78%;background-position:center bottom}
   & .lp-scheme code{display:flex;flex-direction:column;white-space:nowrap;color:inherit;background:var(--ed-panel,#16171c);padding:1px 4px;font:13px/1.4 var(--ed-code)}
   & .lp-rig .lp-between{padding:7px 17px;border-top:1px solid var(--line);gap:4px 12px;color:var(--quiet);font-size:13px}
   & .lp-rig .lp-link{font-size:14px}

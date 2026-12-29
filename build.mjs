@@ -107,7 +107,7 @@ const reviewStore={
   getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
 }
 const labInventory=${JSON.stringify({
-  machines:machines.map(({id,title,os,ram,size,ip})=>({id,title,os,ram,size,ip})),
+  machines:machines.map(({id,title,os,ram,size,ip,port})=>({id,title,os,ram,size,ip,port})),
   company:company.map(({id,role,checks})=>({id,role,services:Object.values(checks)}))
 }).replaceAll('<','\\u003c')}
 const labCards=${JSON.stringify(createLabCards(vmLessons)).replaceAll('<','\\u003c')}
@@ -149,9 +149,9 @@ change('"borz-code-"+o.id','draftKey(o.id)')
 change('localStorage.getItem("borz-code-"+l)||""','readPracticeDraft(l)')
 change('className:"workbench",children:[','className:recallTasks[o.id]?"workbench recall":"workbench",children:[')
 change('p.jsxs("div",{className:"practicePrompt",children:[',
-  'p.jsx(ascentUI.Chain,{id:o.id}),recallTasks[o.id]?p.jsx(recallUI.Prompt,{id:o.id,input:f,update:v}):p.jsxs("div",{className:"practicePrompt",children:[')
+  'recallTasks[o.id]?p.jsx(recallUI.Prompt,{id:o.id,input:f,update:v}):p.jsxs("div",{className:"practicePrompt",children:[')
 change('placeholder:"Введи команду",maxLength:8192',
-  'placeholder:recallTasks[o.id]?"Введи команду по памяти":"Введи команду","aria-describedby":recallTasks[o.id]?"recall-task":void 0,readOnly:U,maxLength:8192')
+  'placeholder:"введи команду и нажми Enter","aria-describedby":recallTasks[o.id]?"recall-task":void 0,readOnly:U,maxLength:8192')
 change('onKeyDown:B=>{(B.ctrlKey||B.metaKey)&&B.key==="Enter"&&!U&&S()}',
   'onKeyDown:B=>{if(B.key==="Enter"&&!B.nativeEvent.isComposing&&(!B.shiftKey||B.ctrlKey||B.metaKey)){B.preventDefault();if(!U&&!B.repeat)S()}}')
 const tipsFrom=html.indexOf('p.jsxs("div",{className:"tips",children:[')
@@ -250,7 +250,8 @@ change('  </head>\n  <body>', `<style>
   ${file('school/strict/platform.css').replace('CO_STORE_IMAGE','data:image/webp;base64,'+photo)}
   ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
-  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/ssc-'+name.toLowerCase()+'.woff2')).toString('base64'))
+  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
+    'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/geologica-'+name.toLowerCase()+'.woff2')).toString('base64'))
     .replace('TRAIL_WALKER','data:image/svg+xml;base64,'+readFileSync(join(dir,'assets/ascent/walker.svg')).toString('base64'))}
 </style></head>\n  <body>`)
 change('<body><div style="background:#173932;', `<body data-school>

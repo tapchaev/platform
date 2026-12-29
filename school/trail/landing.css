@@ -33,11 +33,11 @@ nav>*{padding:0 16px;font-weight:550;color:var(--soft)}
 #history div+div{color:var(--mint)}#history .slip{color:#ffc79b;font-family:var(--body);white-space:normal}
 #exercise{gap:12px;margin-top:14px;font:20px/1 var(--mono);flex-wrap:wrap}
 #exercise label{color:var(--mint)}
-#exercise input{flex:1 1 9em;min-height:54px;padding:0 14px;border:2px solid #6b8890;border-radius:6px;background:#050f13;color:#fff;font:inherit;caret-color:var(--jacket)}
+#exercise input{flex:1 1 9em;min-height:54px;padding:0 14px;border:2px solid #6b8890;border-radius:12px;background:#050f13;color:#fff;font:inherit;caret-color:var(--jacket)}
 #exercise input::placeholder{color:#8ba4a9;opacity:1}
 #exercise input:focus{border-color:var(--jacket)}
 #exercise:focus-within{border:0}
-#exercise button,.start-go{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:10px 26px;border-radius:6px;background:var(--jacket);color:var(--on-jacket);font:750 22px/1.15 var(--sign)}
+#exercise button,.start-go{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:10px 26px;border-radius:12px;background:var(--jacket);color:var(--on-jacket);font:750 22px/1.15 var(--sign)}
 #exercise button:hover,.start-go:hover{background:var(--jacket-hi);color:var(--on-jacket)}
 #start-won{margin-top:14px;display:grid;gap:10px;justify-items:start}
 #start-won h2{font:800 30px/1.05 var(--sign);letter-spacing:0;color:#fff;margin:0;outline:none}
@@ -83,7 +83,7 @@ dialog .thought{font-size:20px;line-height:1.55;color:#e8f3f3;margin-top:14px}
 .free{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,7fr);gap:30px 56px;align-items:center}
 .free h2{margin-bottom:16px}.free p{font-size:19px;max-width:32em}
 .free-pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.free-pics i{height:clamp(200px,24vw,340px);border-radius:6px;background:var(--ridge-trailhead) 76% 50%/cover}
+.free-pics i{height:clamp(200px,24vw,340px);border-radius:12px;background:var(--ridge-trailhead) 76% 50%/cover}
 .free-pics i:nth-child(2){background-image:var(--ridge-chapter-7)}
 .free-pics i:nth-child(3){background-image:var(--ridge-chapter-15)}
 .free+.band{background:var(--snow);border-top:1px solid var(--rule-2)}
@@ -99,9 +99,9 @@ dialog h2{font:800 clamp(34px,3.6vw,44px)/1.03 var(--sign);letter-spacing:0}
 dialog h3{font:750 23px/1.1 var(--sign);letter-spacing:0}
 dialog :is(p,.program li){font-size:17px}
 dialog :is(.state,.program small,.program-title span,.net-plan,#all){font-size:16px}
-dialog .primary{background:var(--jacket);color:var(--on-jacket);border-radius:6px;font:750 21px/1.1 var(--sign);letter-spacing:0}
+dialog .primary{background:var(--jacket);color:var(--on-jacket);border-radius:12px;font:750 21px/1.1 var(--sign);letter-spacing:0}
 dialog .primary:hover{background:var(--jacket-hi)}
-dialog .lab-link{border-radius:6px;font-size:17px;color:var(--fg);border-color:#47646c}
+dialog .lab-link{border-radius:12px;font-size:17px;color:var(--fg);border-color:#47646c}
 
 @media(max-width:1000px){header{gap:16px}nav>*{padding:0 9px}.account span{display:none}.free{grid-template-columns:1fr}}
 @media(max-width:760px){

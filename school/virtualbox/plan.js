@@ -4,10 +4,13 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   const {chapters,pad,chapterOf}=path
   const meta={
     train:{title:'Тренировки',name:'Тренировка с Асланом',label:'Тренировка на ВМ',action:'К тренировке',success:'Тренировка пройдена',
+      what:'Аслан ведёт по шагам, команды перед глазами. Так руки запоминают новое.',proof:'Засчитывается, когда пройден разбор урока или сошлась проверка на сервере.',
       note:'Тренируйся с Асланом прямо в уроке. Если разбор уже пройден, отдельно сдавать эту работу не нужно.'},
     exam:{title:'Зачёты',name:'Самостоятельный зачёт',label:'Зачёт на ВМ',action:'Открыть зачёт',success:'Зачёт сдан',
+      what:'Есть задача и условия, шагов нет. Как решить, выбираешь ты.',proof:'Засчитывается, когда на твоём сервере выполнены все условия.',
       note:'Выполни задание на своей ВМ и нажми «Проверить работу». После попытки можно разобрать ошибки с Асланом и попробовать снова.'},
     project:{title:'Проект',name:'Этап проекта DAYMAYR',label:'Этап проекта',action:'К проекту',success:'Этап пройден',
+      what:'Настраиваешь настоящую службу магазина: сайт, почту, телефонию, мониторинг.',proof:'Засчитывается, когда служба на твоём сервере работает как нужно.',
       note:'Все этапы входят в один проект DAYMAYR. В каждом проверяется результат работы на виртуальной машине.'}
   }
   const groups=Object.entries(meta).map(([kind,props])=>({kind,...props,tasks:work.filter(t=>t.kind===kind)}))
@@ -62,13 +65,45 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       box('lp-between lp-foot',link('#/courses','← Программа Linux'),
         box('lp-inline','В тренажёре',link('#/lesson/1','Урок 01'),link('#/lesson/2','Урок 02'))))
   }
+  const machine=id=>labInventory.machines.find(m=>m.id===id)
+  const system=vm=>vm.os==='ubuntu'?'Ubuntu':'Debian'
+  const mac=/^Mac/.test(globalThis.navigator?.platform)
+  // Where a typed command goes. The same picture stands on the bench and in the laboratory.
+  function Route({ids,live=false}){
+    return h('ol',{className:'ssh-route','data-live':live,'aria-label':'Путь команды до сервера'},
+      h('li',null,h('i',{className:'lp-pc','aria-hidden':true}),h('b',null,'Терминал в уроке'),h('span',null,'здесь ты печатаешь')),
+      h('li',{className:'ssh-wire'},h('b',null,'SSH'),h('span',null,'защищённый канал')),
+      h('li',null,h('i',{className:'lp-host','aria-hidden':true}),...ids.map(id=>h('b',{key:id},h('code',null,id))),h('span',null,ids.length>1?'здесь команды выполняются':'здесь команда выполняется')))
+  }
+  // Nothing is hidden behind the button: this is the command it runs for the student.
+  function Ssh({ids,open=false}){
+    const vm=machine(ids[0])
+    if(!vm)return null
+    const key='~/.cyborg-obarg/pilot/vbox/seed/'+vm.id+'/key'
+    return h('details',{className:'ssh-how',open},h('summary',null,'Как ты попадаешь на '+vm.id),
+      h('p',null,'Сервер обычно стоит далеко: в дата-центре или в другом городе. Инженер не подходит к нему, а заходит по сети через SSH. Команда уходит на сервер, выполняется там, а назад приходит только ответ.'),
+      h('p',null,'Здесь всё так же, только сервер работает внутри твоего компьютера. Терминал в уроке набирает за тебя вот эту команду:'),
+      h('pre',{className:'ssh-line',tabIndex:0},h('span',null,'ssh'),' ',h('span',null,'-p '+vm.port),' ',h('span',null,'-i '+key),' ',h('span',null,'student'),h('span',null,'@127.0.0.1')),
+      h('dl',null,
+        ...[['ssh','открыть защищённый канал до другого компьютера'],['-p '+vm.port,'через какой порт войти. У каждой твоей машины он свой'],['-i …/key','твой ключ вместо пароля. Его создала DAYMAYR Lab, он остаётся на твоём компьютере'],
+          ['student','под каким именем войти'],['@127.0.0.1','куда идти. Это адрес твоего компьютера, порт '+vm.port+' ведёт внутрь '+vm.id]]
+          .flatMap(([word,text])=>[h('dt',{key:word},h('code',null,word)),h('dd',{key:word+'-'},text)])),
+      h('p',null,h('b',null,'Зачем терминал прямо в уроке. '),'Чтобы задание и сервер были рядом, а адрес и ключ не приходилось искать. На работе ты набираешь эту команду сам.'),
+      h('p',null,h('b',null,'Проверь, что это правда. '),'Запусти '+vm.id+', открой обычный терминал '+(mac?'на своём Mac':'на своём компьютере')+' и вставь команду. Набери ',h('code',null,'hostname'),': сервер ответит ',h('code',null,vm.id),'. Чтобы выйти, набери ',h('code',null,'exit'),'.'),
+      vm.os==='install'&&h('p',null,'Пока Linux не установлен, входить по SSH некуда. Систему ставишь в окне VirtualBox, а SSH заработает после установки.'),
+      ids.length>1&&h('p',null,'В этом уроке машин две: ',ids.join(' и '),'. Переключатель над терминалом меняет сервер, на который уходят команды. Перед важной командой посмотри на имя в приглашении, например ',h('code',null,'student@'+ids[1]),'.'))
+  }
   function Diagram({task,manage}){
-    return box('lp-rig',
-      box('lp-scheme',
-        h('div',null,h('i',{className:'lp-pc'}),'Терминал'),
-        h('div',null,h('i',{className:'lp-host'}),h('code',null,...task.ids.map(id=>h('span',{key:id},id))))),
-      box('lp-between',h('span',null,local?'DAYMAYR Lab':task.ids.length===1?'Локальная ВМ':'Две локальные ВМ'),
+    return box('lp-rig',h(Route,{ids:task.ids}),
+      box('lp-between',h('span',null,...task.ids.flatMap((id,i)=>{const vm=machine(id);return [i?', ':'',id+': '+system(vm)+', '+vm.ram+' ГиБ памяти']})),
         h('button',{type:'button',className:'lp-link',onClick:manage},'Управление',icon('right',14))))
+  }
+  // What the three kinds of practice are and where each result comes from.
+  function Kinds({current,chapter}){
+    return h('section',{className:'lp-kinds','aria-label':'Виды практики'},...groups.map(g=>
+      h('a',{key:g.kind,href:url(g.kind,chapter),'aria-current':g===current?'page':undefined},
+        h('b',null,g.title==='Проект'?'Этапы проекта':g.title),h('span',null,meta[g.kind].what),h('small',null,meta[g.kind].proof),
+        h('em',null,'Готово '+count(g.tasks)))))
   }
   function Feature({task,manage,complete,chapter}){
     const {id,n}=task,m=info(id),done=finished(id),r=last(id)
@@ -129,10 +164,8 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       !local&&h(MachineInfo,{ids:project?work.at(-1).projectIds:active.ids}),
       h(DeskFrame,{key:taskNumber,taskNumber,machine:project?'daymayr':null,onAction:navigate}),h(studioUI.Lab))
     if(project)return h(Fragment,null,heading('Серверы DAYMAYR',link(url('project'),'Все этапы проекта →')),controls)
-    const nav=(group)=>h('a',{key:group?.kind||'chapter',href:url(group?.kind,c.id),'aria-current':group===filter?'page':undefined},
-      group?group.title:'В главе',group&&h('span',null,group.tasks.length))
     return h('div',{className:'lp-overview',ref:top,tabIndex:-1},
-      heading('Моя лаборатория',link('#/courses?tab=plan','Все '+chapters.length+' глав →')),
+      heading('Моя лаборатория',h('p',null,'Здесь твои учебные серверы: настоящий Linux, который работает внутри твоего компьютера. На них можно ошибаться. Сам компьютер это не затронет, а сервер вернёшь из снимка.')),
       !filter&&h(Fragment,null,
         box('lp-between lp-pick',
           h('label',null,icon('ridge',20),h('span',null,'Глава '+pad(c.id)+' · '+c.title),icon('down',15),
@@ -140,14 +173,18 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
               ...chapters.map(x=>h('option',{key:x.id,value:x.id},'Глава '+pad(x.id)+' · '+x.title)))),
           single&&h('small',null,list.length===2?'Одна ВМ на оба задания':'Одна ВМ на всю главу')),
         h(Feature,{task:active,manage:()=>{chooseTask(true);move(desk)},complete:list.every(t=>finished(t.id)),chapter:c.id})),
-      h('nav',{className:'lp-tabs','aria-label':'Форматы практики'},nav(),...groups.map(nav)),
+      !filter&&h(Ssh,{ids:active.ids}),
+      !filter&&box('lp-proof',h('h2',null,'Три вида практики'),h('p',null,'Программа не читает твои команды и не сверяет их с ответом. Она заходит на сервер и смотрит, что получилось: какие файлы лежат, какие права стоят, отвечает ли служба. Поэтому решить можно по-своему.')),
+      h(Kinds,{current:filter,chapter:c.id}),
+      filter?h(Fragment,null,link(url(null,c.id),'← Моя лаборатория','co-back'),h('h2',null,filter.kind==='project'?'Все этапы проекта':'Все '+filter.title.toLowerCase())):h('h2',null,'Практика главы «'+c.title+'»'),
       filter&&box('lp-between lp-explain',h('p',null,filter.note),h('strong',null,count(rows))),
       h('div',{className:'lp-list'},...rows.map(t=>h(Line,{key:t.id,task:t,focus:!filter&&active===t,filter}))),
       box('lp-between lp-foot',
         filter?link(url(null,c.id),'← Вернуться к главе '+pad(c.id)):
         c.id===1?link('#/courses/1','Уроки 01 и 02 проходят в тренажёре без ВМ.'):link(url(null,c.id-1),'← Глава '+(c.id-1)),
+        link('#/courses?tab=plan','Все главы'),
         !filter&&chapters[c.id]?link(url(null,c.id+1),'Глава '+(c.id+1)+' →'):link('#/courses?tab=work','Поиск по заданиям →')),
       !filter&&controls)
   }
-  return {Header,Plan,Overview,Infrastructure,Line,groups,info,kind,finished,summary,ordinal,url,total}
+  return {Header,Plan,Overview,Route,Ssh,machine,system,Infrastructure,Line,groups,info,kind,finished,summary,ordinal,url,total}
 }

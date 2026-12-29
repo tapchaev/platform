@@ -2,7 +2,15 @@ function createRecallUI(React,exercises){
   const h=React.createElement
   function Prompt({id,input,update}){
     const {task,insert,command}=exercises[id]
-    const placement=React.useRef(null)
+    const placement=React.useRef(null),here=React.useRef(null)
+    // Anywhere on an empty terminal screen the click means «I want to type».
+    React.useEffect(()=>{
+      const desk=here.current?.closest('.workbench')
+      if(!desk)return
+      const type=e=>{if(!e.target.closest('button,a,textarea,pre,p,.recall-task')&&!String(getSelection()))desk.querySelector('textarea')?.focus()}
+      desk.addEventListener('click',type)
+      return ()=>desk.removeEventListener('click',type)
+    },[])
     React.useLayoutEffect(()=>{
       if(!placement.current)return
       const {field,caret}=placement.current
@@ -22,8 +30,8 @@ function createRecallUI(React,exercises){
       placement.current={field,caret:left||pathFirst?prefix.length:0}
       update(value)
     }
-    return h('div',{className:'practicePrompt recall-task'},
-      h('small',null,'Самопроверка · симулятор Linux'),
+    return h('div',{className:'practicePrompt recall-task',ref:here},
+      h('small',null,'Попробуй по памяти'),
       h('div',{id:'recall-task'},viewSettings.address(task)),
       insert&&h('button',{className:'recall-insert',type:'button',onClick:add,
         title:insert},'＋ Вставить '+(insert.startsWith('http')||!insert.includes('/')?'адрес':'путь'),
@@ -36,7 +44,7 @@ function createRecallUI(React,exercises){
     React.useLayoutEffect(()=>{
       if(!log&&!stage)return
       const node=output.current
-      const target=passed?node.nextElementSibling:stage?node.previousElementSibling.previousElementSibling:node
+      const target=passed?node.nextElementSibling:stage?node.previousElementSibling:node
       target?.scrollIntoView({block:'nearest',inline:'nearest'})
     },[log,passed,stage])
     React.useEffect(()=>{if(passed)set(0)},[passed])
@@ -51,10 +59,9 @@ function createRecallUI(React,exercises){
       h('div',{className:'recall-panel',id:panel,hidden:!stage||passed,'aria-live':'polite'},
         stage===3?h('code',null,ex.command):stage===2?ex.more:stage===1?ex.hint:null,
         stage!==0&&!passed&&h('button',{onClick:()=>set(0),'aria-label':'Скрыть подсказку'},'×')),
-      h('div',{className:'consoleTitle'},'Консоль'),
       h('div',{className:'recall-log',ref:output,role:'status','aria-live':'polite'},
         error?h('p',{className:'recall-retry'},log):
-        h('pre',null,log||'Введи команду по памяти и нажми Enter.'),
+        log&&h('pre',null,log),
         passed&&h('p',{className:'recall-done'},h('b',null,'✓ Аслан  '),ex.success)))
   }
   return {Prompt,Feedback}

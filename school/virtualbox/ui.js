@@ -114,11 +114,11 @@ function createCourseLab(React,path,work,book){
       return ()=>{clearTimeout(timer);window.removeEventListener('message',receive)}
     },[attempt,taskNumber,mode])
     if(offline||!supportedOrigin)return h('div',{className:'vm-fallback'},
-      h('strong',null,offline?'Нет связи с лабораторией':'Для ВМ нужна локальная версия курса'),
-      h('p',null,howToLaunch),
-      !supportedOrigin&&h('p',null,'Сайт и локальный курс хранят прогресс отдельно. Результаты проверок на ВМ смотри в DAYMAYR Lab.'),
+      h('strong',null,offline?'Нет связи с DAYMAYR Lab':'Серверами управляет DAYMAYR Lab на твоём компьютере'),
+      h('p',null,offline?howToLaunch:'Сайт показывает задания, но включать серверы внутри твоего компьютера ему нельзя. Это делает DAYMAYR Lab: открывает тот же курс у тебя и рядом даёт кнопки запуска, терминал и проверку.'),
+      !supportedOrigin&&h('p',null,'Прогресс на сайте и в Lab хранится отдельно. Перенести его можно файлом в кабинете.'),
       supportedOrigin?h('button',{className:'vm-close',onClick:()=>{fail(false);retry(v=>v+1)}},'Подключиться снова'):
-      h('a',{href:course+'/'+(machine==='daymayr'?'#/lab?project=daymayr':plan.url(null,path.chapterOf(path.order[taskNumber-1]).id)),target:'_blank',rel:'noopener noreferrer'},'Открыть локально ↗'))
+      h('a',{href:course+'/'+(machine==='daymayr'?'#/lab?project=daymayr':plan.url(null,path.chapterOf(path.order[taskNumber-1]).id)),target:'_blank',rel:'noopener noreferrer'},'Открыть в DAYMAYR Lab ↗'))
     return h('iframe',{ref,key:attempt,className:'vm-'+mode,title:mode==='cabinet'?'Управление виртуальными машинами':'Терминал SSH · Урок '+taskNumber,
       style:mode==='cabinet'?{height}:undefined,src:host+'/'+mode+'/'+taskNumber+(machine?'#'+machine:''),
       referrerPolicy:'no-referrer',onLoad:()=>ref.current?.contentWindow?.postMessage({type:'daymayr.desk.open',n:taskNumber},host)})
@@ -161,6 +161,26 @@ function createCourseLab(React,path,work,book){
               h('small',{className:credit?'vm-passed':''},credit?'✓ '+format.success:format.action),
               r&&h('small',null,summary(r))),h('b',null,'→'))
         })))
+  }
+  // Before the servers answer, the bench shows how it is wired and what to do next.
+  function Bench({state,ids,href:target,again}){
+    const elsewhere=state==='elsewhere',vm=plan.machine(ids[0])
+    return h('div',{className:'vm-help',role:'status'},
+      h('div',{className:'bench-bar'},h('b',null,'student@'+ids[0]),h('span',null,state==='loading'?'проверяю связь':'твой сервер, пока не подключён')),
+      h(plan.Route,{ids}),
+      h('div',{className:'bench-body'},
+        h('h2',null,state==='loading'?'Ищу лабораторию на этом компьютере':elsewhere?'Дальше ты работаешь на своём сервере':'DAYMAYR Lab не отвечает'),
+        state==='loading'?h('p',null,'Обычно это занимает пару секунд.'):h(Fragment,null,
+          h('p',null,elsewhere?'Разбор проходил в тренажёре. Здесь задание выполняется на настоящем Linux: '+plan.system(vm)+' на '+ids.join(' и ')+' работает внутри твоего компьютера.':'Пока можно продолжить разбор с Асланом.'),
+          h('div',{className:'bench-act'},elsewhere?h('a',{className:'vm-entry',href:target,target:'_blank',rel:'noopener noreferrer'},'Открыть урок в DAYMAYR Lab'):
+            h('button',{type:'button',className:'vm-entry',onClick:again},'Подключиться снова'),
+            elsewhere&&h('p',null,'Скачать Lab с сайта пока нельзя, мы готовим установку. Если программы нет, проходи разборы: практика никуда не денется.')),
+          h('ol',{className:'bench-steps'},
+            h('li',null,h('b',null,'Открой DAYMAYR Lab'),h('span',null,howToLaunch)),
+            h('li',null,h('b',null,'Запусти '+ids.join(' и ')),h('span',null,'Кнопка запуска появится на этом месте. Первый запуск скачает диск с Linux, это около 600 МБ.')),
+            h('li',null,h('b',null,'Работай и проверяй'),h('span',null,'Терминал откроется здесь же. Когда закончишь, нажми «Проверить работу».'))))),
+      h(plan.Ssh,{ids}),
+      h('details',{className:'ssh-how'},h('summary',null,'Что нужно для практики'),h('p',null,requirements),h('p',null,'Памяти под '+(ids.length>1?'эти серверы':'этот сервер')+': '+ids.reduce((n,id)=>n+plan.machine(id).ram,0)+' ГиБ. Результаты проверок хранятся в курсе, который открывает Lab.')))
   }
   const practiceMode=params=>['lab','practice','blog'].some(key=>params.get(key)==='1')
   function Launch({id}){
@@ -255,7 +275,7 @@ function createCourseLab(React,path,work,book){
     const success=passed&&independent(id,receipt)
     return h(Fragment,null,
       h('div',{className:'vm-mentor'},
-        h('header',null,h('i',{'aria-hidden':true}),h('strong',null,exam?'Самостоятельный зачёт':'Аслан'),h('span',null,exam?'':task.kind==='train'?'Тренировка ':'Этап проекта ',plan.ordinal(task))),
+        h('header',null,h('i',{'aria-hidden':true}),h('strong',null,exam?'Решаешь сам':'Аслан ведёт по шагам'),h('span',null,task.kind==='train'?'Тренировка ':exam?'Зачёт ':'Этап проекта ',plan.ordinal(task))),
         h('div',{className:'vm-brief',tabIndex:0,role:'region','aria-label':'Условия задания'},
           h('h2',null,id===4?'Запрос Амины':ox[id].homework?.title||task.workTitle||task.title),
           id===4?h('p',{className:'lp-request'},ox[id].homework.request):h('p',null,task.goal),
@@ -266,15 +286,7 @@ function createCourseLab(React,path,work,book){
         supportedOrigin&&h('iframe',{ref:frame,key:attempt,src:host+'/embed/'+task.n+'#lesson',style:{height},title:'VirtualBox · '+task.title,
           referrerPolicy:'no-referrer',className:state==='ready'?'vm-loaded':'vm-wait','aria-hidden':state!=='ready',
           onLoad:()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.open',n:task.n,fromTerminal:!!machine,finished:path.completedLessons().has(id),independent:exam},host)}),
-        state!=='ready'&&h('div',{className:'vm-help',role:'status'},
-          h('div',null,
-            h('h2',null,state==='loading'?'Подключаюсь к VirtualBox…':elsewhere?'Открой локальную версию курса':'Нет связи с лабораторией'),
-            state==='loading'?h('p',null,'Проверяю связь с лабораторией на этом компьютере.'):
-            h(Fragment,null,elsewhere&&h('p',null,'Программа DAYMAYR Lab пока не выложена на сайт. Без неё можно пройти разбор урока прямо в браузере, а к практике вернуться позже.'),
-              h('p',null,(elsewhere?'Если Lab у тебя уже есть, урок откроется на твоём компьютере. ':'')+requirements+' '+howToLaunch),
-              elsewhere?h('a',{className:'vm-entry',href:course+'/'+href(task),target:'_blank',rel:'noopener noreferrer'},'Открыть этот урок локально ↗'):
-              h('button',{type:'button',className:'vm-entry',onClick:()=>{set('loading');retry(v=>v+1)}},'Подключиться снова'),
-              h('p',null,elsewhere?'Результаты сохраняются в локальной версии курса на этом компьютере.':'Пока можно продолжить разбор с Асланом.'))))),
+        state!=='ready'&&h(Bench,{state,ids:task.ids,href:course+'/'+href(task),again:()=>{set('loading');retry(v=>v+1)}})),
         h('div',{className:'vm-result',role:'status'},
           check&&!success&&h('div',{className:'vm-correction'},
             h('strong',null,'Аслан · Проверь пункт «'+check+'»'),
@@ -285,6 +297,7 @@ function createCourseLab(React,path,work,book){
           (added||book.labDue(id))&&h('div',{className:'vm-review'},
             h('span',null,book.saved()?'Карточка на сегодня':'Карточка доступна до перезагрузки'),
             h('a',{href:courseNavigation.review('lab-'+id)},'Повторить тему →'))),
+        state==='ready'&&!machine&&h('div',{className:'bench-way'},h(plan.Route,{ids:task.ids,live:true}),h(plan.Ssh,{ids:task.ids})),
         machine&&h(DeskFrame,{mode:'console',taskNumber:task.n,machine,onAction:()=>{}})))
   }
   function Practice({id,children}){

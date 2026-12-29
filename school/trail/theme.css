@@ -1,13 +1,13 @@
 /* One colour, one meaning. Orange: you are here, press this. Green: passed.
    A light surface is for reading, a dark one is the terminal. */
-@font-face{font-family:Sign;src:url(TRAIL_SIGN_CYR) format('woff2');font-weight:400 900;unicode-range:U+0400-04FF}
-@font-face{font-family:Sign;src:url(TRAIL_SIGN_LAT) format('woff2');font-weight:400 900}
+@font-face{font-family:Sign;src:url(TRAIL_SIGN_CYR) format('woff2');font-weight:400 800;size-adjust:78%;unicode-range:U+0400-04FF}
+@font-face{font-family:Sign;src:url(TRAIL_SIGN_LAT) format('woff2');font-weight:400 800;size-adjust:78%}
 :root{
-  --fog:#e1e9eb;--snow:#f8fbfb;--ink:#0f2a30;--soft:#48626a;--rule-2:#bccdd1;--trail:#0c6b4d;--trail-bg:#d3ece1;
+  --fog:#edf3f3;--snow:#fff;--ink:#0f2a30;--soft:#48626a;--rule-2:#d3dfe0;--trail:#0c6b4d;--trail-bg:#d3ece1;
   --jacket:#ff7430;--jacket-hi:#ff8a4f;--on-jacket:#1f0d02;--night:#0b1a20;--night-2:#142a32;--moon:#e8f3f3;--mist:#9db7bc;--mint:#86ecc4;
   --sign:Sign,"Arial Narrow",sans-serif;--edge:clamp(18px,5vw,76px);--wait:#8a4a12;--hover:#eaf1f2
 }
-:root[data-theme=dark]{--fog:#0e1d23;--snow:#162a32;--ink:#e9f2f2;--soft:#a3b9be;--rule-2:#2c454d;--trail:#79e0b6;--trail-bg:#173c33;--wait:#f0b37c;--hover:#1c343d}
+:root[data-theme=dark]{--fog:#091419;--snow:#11232a;--ink:#e9f2f2;--soft:#a3b9be;--rule-2:#233b43;--trail:#79e0b6;--trail-bg:#173c33;--wait:#f0b37c;--hover:#1c343d}
 :root body:not([data-school]):has(#root :is(.ed-home,.ed-links)){
   --ed-bg:var(--fog);--ed-panel:var(--snow);--ed-floor:var(--snow);--ed-cap:var(--hover);--ed-line:var(--rule-2);
   --ed-ink:var(--ink);--ed-muted:var(--soft);--ed-accent:var(--trail);--ed-focus:var(--trail-bg);

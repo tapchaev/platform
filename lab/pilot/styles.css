@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#141518;--panel:#1b1c21;--sub:#b2b4bf;--mint:#bcb8fd;--line:#353641;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--warn:#ffd49f}
+:root{color-scheme:dark;--bg:#091419;--panel:#11232a;--sub:#9db7bc;--mint:#86ecc4;--line:#233b43;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--warn:#ffd49f}
 *{box-sizing:border-box}
 body{margin:0;color:#f0f7f5;background:var(--bg);font:15px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 button,a{font:inherit;text-decoration:none;transition:background .15s,border-color .15s;color:inherit;cursor:pointer}
@@ -137,30 +137,30 @@ dialog{background:var(--panel);color:#f3f8f6;max-width:min(420px,95vw);padding:2
 
 .intro .vm-memory{margin:8px 0 0;font-size:14px;line-height:1.55}.vm-memory b{color:#7aebc7}.vm-memory.tight b{color:#ffd18b}
 /* Same action and status colours as the course. */
-body{color:#f1f2f5}
+body{color:#e8f3f3}
 header,.network,.vm,aside,.panel,dialog{background:var(--panel);border-color:var(--line);border-radius:8px;box-shadow:none}
-.vm,.conn,.vm .chip:not(.good,.warn),#search,.panel code{background:#111216;border-color:var(--line);border-radius:6px;color:#dddde8}
-button:not(.primary,.danger),.button:not(.primary){background:#24252c;border-color:#42434e;border-radius:6px}
-button:not(.primary,.danger):hover:not(:disabled),.button:not(.primary):hover{background:#2c2c39;border-color:var(--mint)}
+.vm,.conn,.vm .chip:not(.good,.warn),#search,.panel code{background:#111216;border-color:var(--line);border-radius:6px;color:#dbe8e8}
+button:not(.primary,.danger),.button:not(.primary){background:#142a32;border-color:#35505a;border-radius:6px}
+button:not(.primary,.danger):hover:not(:disabled),.button:not(.primary):hover{background:#17343d;border-color:var(--mint)}
 button.primary,.button.primary{color:#171627;background:var(--mint);border-radius:6px}
-.primary:hover:not(:disabled){background:#d0ceff}
+.primary:hover:not(:disabled){background:#ff8a4f}
 .vm .rack svg,.intro .vm-memory b{color:var(--mint)}
-#fleet button{color:#e0e0ec}
+#fleet button{color:#e8f3f3}
 #fleet button:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
 
 /* Embedded in the lesson. Controls and credentials remain on the agent origin. */
-body.in-lesson{background:var(--panel);overflow-x:hidden;color:#f1f2f5;font-size:14px}
+body.in-lesson{background:var(--panel);overflow-x:hidden;color:#e8f3f3;font-size:14px}
 .in-lesson>header,.in-lesson aside{display:none}
 .in-lesson .layout{display:block;padding:0;margin:0;min-height:0;width:100%}
 .in-lesson #lab{display:flow-root;padding:14px 16px;min-height:0}
 .in-lesson .intro{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-direction:row;margin:0;padding:0}
 .in-lesson .vm-name{color:var(--sub);display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.in-lesson .vm-name b{color:#f1f2f5;font:500 14px/1.4 var(--mono)}
+.in-lesson .vm-name b{color:#e8f3f3;font:500 14px/1.4 var(--mono)}
 .in-lesson .lesson-buttons,.in-lesson .lesson-info{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.in-lesson :is(button,.button){border-radius:6px;border-color:#575768;color:#dedbff;background:#23232d;min-height:37px;padding:8px 12px;font-size:13.5px}
-.in-lesson :is(button,.button):hover:not(:disabled){background:#313145;border-color:var(--mint)}
+.in-lesson :is(button,.button){border-radius:6px;border-color:#48636b;color:#c9f7e3;background:#11232a;min-height:37px;padding:8px 12px;font-size:13.5px}
+.in-lesson :is(button,.button):hover:not(:disabled){background:#17343d;border-color:var(--mint)}
 .in-lesson button.primary{background:var(--mint);border-color:var(--mint);color:#14141c}
-.in-lesson button.primary:hover:not(:disabled){background:#d2cfff}
+.in-lesson button.primary:hover:not(:disabled){background:#c9f7e3}
 .in-lesson .hint{display:block;min-height:0;padding:0;background:none;border:none;color:var(--sub);margin:10px 0 0;font-size:14px}
 .in-lesson .warn{color:var(--warn)}
 .in-lesson .lesson-info{margin-top:10px;gap:6px 19px}
@@ -169,17 +169,22 @@ body.in-lesson{background:var(--panel);overflow-x:hidden;color:#f1f2f5;font-size
 .in-lesson summary{cursor:pointer;color:var(--mint);font-size:13.5px;padding:4px 0}
 .in-lesson details[open]{flex-basis:100%;overflow-wrap:anywhere}
 .in-lesson .criteria[open]{margin-block:2px 6px}
-.in-lesson .check{font-size:14px;color:#dddde6;line-height:1.45}
-.in-lesson .check.pending svg{color:#8f90a0}
+.in-lesson .check{font-size:14px;color:#dbe8e8;line-height:1.45}
+.in-lesson .check.pending svg{color:#9db7bc}
 .in-lesson .vm-memory:not(.tight) b{color:var(--mint)}
 .in-lesson .check.fail{color:#ffd49f}
 .in-lesson .check.pass{color:#a6e2c2}
-.in-lesson .reference code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#101114;color:#eee}
+.in-lesson .reference code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#071216;color:#eee}
 .in-lesson :is(p,ol){margin:8px 0;overflow-wrap:anywhere}
-.in-lesson dialog{background:var(--panel);color:#f1f2f5;border-color:#565663}
+.in-lesson dialog{background:var(--panel);color:#e8f3f3;border-color:#48636b}
 @media(max-width:460px){
  .in-lesson #lab{padding:10px 12px}
  .in-lesson .lesson-buttons{width:100%;gap:5px}
  .in-lesson .lesson-buttons button{flex:1 auto;font-size:13px;padding:8px 6px}
  .in-lesson .lesson-info{gap:2px 10px;margin-top:6px}
 }
+
+/* The same signs as on the site: orange is the next step, green is passed. */
+.primary{background:#ff7430;color:#1f0d02;border-color:#ff7430}.primary:hover:not(:disabled){background:#ff8a4f;border-color:#ff8a4f}
+body.embedded{background:#071216;--panel:#071216;--bg:#071216}
+.embedded .primary{background:#ff7430!important;color:#1f0d02!important;border-color:#ff7430!important}.embedded .primary:hover:not(:disabled){background:#ff8a4f!important}

@@ -81,12 +81,13 @@ function createCatalog(React,path,icon,{plural,scene,place,freedom,Thought,title
   function Chapter({x,here,done,choices,heroId,tasks,lessons,owes,force}){
     const [open,toggle]=React.useState(here)
     const passed=x.ids.every(done),debt=x.ids.filter(owes).length,shown=force||open
-    return h('li',{className:'tr-ch'+(here?' here':'')+(passed?' done':'')},
-      here&&h('span',{className:'tr-man','aria-hidden':true}),
-      h('i',{'aria-hidden':true},passed?'✓':x.id),
-      h('button',{type:'button','aria-expanded':shown,onClick:()=>toggle(!open)},
-        h('span',{className:'tr-thumb',style:{backgroundImage:scene(x.id)}}),
-        h('span',{className:'tr-title'},h('strong',{role:'heading','aria-level':2},x.title),h('small',null,passed?freedom[x.id-1]:x.result),
+    // Passed places are lit. The rest lie in the night until the lamp reaches them.
+    const shine=e=>{const box=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--x',e.clientX-box.left+'px');e.currentTarget.style.setProperty('--y',e.clientY-box.top+'px')}
+    return h('li',{className:'tr-ch'+(here?' here':'')+(passed?' done':''),style:{'--scene':scene(x.id)}},
+      h('button',{type:'button','aria-expanded':shown,onClick:()=>toggle(!open),onPointerMove:passed||here?undefined:shine},
+        h('span',{className:'tr-view','aria-hidden':true}),!passed&&!here&&h('span',{className:'tr-lamp','aria-hidden':true}),
+        h('i',{'aria-hidden':true},passed?'✓':x.id),
+        h('span',{className:'tr-title'},here&&h('small',{className:'tr-spot'},'Ты здесь. ',place(x).place),h('strong',{role:'heading','aria-level':2},x.title),h('small',null,passed?freedom[x.id-1]:x.result),
           debt>0&&h('em',null,'Осталась практика: ',debt)),
         h('span',{className:'tr-time'},x.ids.length,' ',plural(x.ids.length,'урок','урока','уроков'),', ',format(time(x.ids)))),
       shown&&div('tr-inside',

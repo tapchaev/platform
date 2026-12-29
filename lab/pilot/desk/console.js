@@ -7,7 +7,12 @@ function render(){
   x.el.hidden=x!==c
   x.tab.setAttribute('aria-pressed',String(x===c))
  }
- $('#status').textContent=selected+' · '+c.vm.ip+(c.vm.area?.startsWith('demo-')?' · Пример без зачёта':'')+' · '+c.status
+ const inside=Boolean(c.token),name=(c.vm.area?c.vm.area+'-':'')+c.vm.id
+ $('#who').textContent='student@'+selected
+ $('#where').textContent=inside?'твой сервер, вход по SSH':'твой сервер'
+ $('#status').textContent=(c.vm.area?.startsWith('demo-')?'Пример без зачёта. ':'')+(inside?'Ты на '+selected+'. Команды выполняются там, а не на твоём компьютере.':c.status)
+ // The very command behind this window. Only the path of the key is shown, never the key.
+ $('#line').textContent='ssh -p '+c.vm.port+' -i ~/.cyborg-obarg/pilot/vbox/seed/'+name+'/key student@127.0.0.1'
  $('#retry').hidden=!!c.abort
  $('#disconnect').hidden=!c.abort
  if(c.opened&&!c.el.hidden&&c.el.clientWidth>55&&c.el.clientHeight>45)c.fit.fit()
@@ -82,7 +87,7 @@ async function load(){
    tab.onclick=()=>select(id)
    $('nav').append(tab);el.className='screen';el.hidden=true;$('#screens').append(el)
    const fit=new FitAddon.FitAddon()
-   const term=new Terminal({fontSize:14,fontFamily:'Menlo, Monaco, monospace',lineHeight:1.16,cursorBlink:true,scrollback:3000,allowProposedApi:false,theme:{background:'#101114',foreground:'#e9e9f1',cursor:'#bcb8fd',green:'#93f1c7',blue:'#7ebaff',brightBlue:'#94c4ff'}})
+   const term=new Terminal({fontSize:15,fontFamily:'Menlo, Monaco, monospace',lineHeight:1.16,cursorBlink:true,cursorStyle:'block',scrollback:3000,allowProposedApi:false,theme:{background:'#071216',foreground:'#e9e9f1',cursor:'#ff7430',green:'#93f1c7',blue:'#7ebaff',brightBlue:'#94c4ff'}})
    term.loadAddon(fit)
    clients.set(id,{vm:data.vms.find(m=>m.id===id),term,fit,tab,el,status:'',queue:Promise.resolve()})
   }
@@ -122,6 +127,12 @@ async function refreshShop(){
 $('#retry').onclick=()=>initial?location.reload():connect(clients.get(selected))
 $('#disconnect').onclick=()=>disconnect(clients.get(selected))
 $('#manage').hidden=true
+$('#hint').onclick=()=>{
+ const show=$('#how').hidden
+ $('#how').hidden=!show
+ $('#hint').setAttribute('aria-expanded',String(show))
+ render()
+}
 new ResizeObserver(()=>{if(clients.get(selected)?.opened)render()}).observe($('#screens'))
 window.addEventListener('hashchange',()=>select(location.hash.slice(1)))
 window.addEventListener('pagehide',()=>{for(const c of clients.values())disconnect(c)})

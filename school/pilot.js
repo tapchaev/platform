@@ -256,12 +256,11 @@ function Pilot({id,done}){
   const button=(label,onClick,className='fl-main')=>h('button',{type:'button',onClick,className,disabled:busy},label)
   const review=()=>h(PilotChat,{id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setFast})
   const test=()=>h('div',{className:'fl-desk workbench recall pilot-test'},
-    h('div',{className:'fl-bar'},h('b',null,'>_  Терминал'),h('span',null,'Симулятор Linux')),
-    h(ascentUI.Chain,{id}),
+    h('div',{className:'fl-bar'},h('b',null,'student@daymayr'),h('span',null,'тренажёр в браузере')),
     h(recallUI.Prompt,{id,input,update:change}),
     h('div',{className:'codeArea'},h('label',{htmlFor:'pilot-input'},'$'),
       h('textarea',{id:'pilot-input',value:input,rows:1,readOnly:busy,autoComplete:'off',spellCheck:false,autoCapitalize:'off',
-        'aria-label':'Команда Linux','aria-describedby':'recall-task',placeholder:'Введи команду по памяти',maxLength:8192,
+        'aria-label':'Команда Linux','aria-describedby':'recall-task',placeholder:'введи команду и нажми Enter',maxLength:8192,
         onChange:e=>change(e.target.value),onKeyDown:e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();if(!e.repeat&&!correct)submit(false)}}}),
       !correct&&button('Проверить ↵',()=>submit(false),'fl-main execute')),
     h(recallUI.Feedback,{id,passed:correct,log}),

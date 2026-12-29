@@ -8,9 +8,10 @@
 <script defer src="/common.js"></script><script defer src="/console.js"></script>
 </head>
 <body data-parents="@@PARENTS@@">
-<header><nav aria-label="Сеансы SSH"></nav><button id="manage">Управление ВМ</button></header>
+<header><div class="who"><b id="who"></b><span id="where"></span></div><nav aria-label="На каком сервере работать"></nav><button id="manage">Управление ВМ</button></header>
 <section id="shop" hidden></section>
 <div id="status" role="status">Подключаюсь к лаборатории…</div>
 <main id="screens"></main>
-<footer><span id="hint">Команды выполняются на выбранной ВМ.</span><button id="retry" hidden>Подключиться снова</button><button id="disconnect" hidden>Отключиться</button></footer>
+<div id="how" hidden><p>Терминал в уроке набрал за тебя эту команду. Вставь её в обычный терминал на своём компьютере, и попадёшь на тот же сервер.</p><code id="line"></code></div>
+<footer><button id="hint" aria-expanded="false" aria-controls="how">Как я сюда попал?</button><button id="retry" hidden>Подключиться снова</button><button id="disconnect" hidden>Отключиться</button></footer>
 </body></html>

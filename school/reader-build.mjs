@@ -25,7 +25,7 @@ export function addReader(change,file){
   change('onClick:()=>{i(""),C(!1)}','onClick:()=>{reader.history.stop();schoolPath.restart(o.id);i(""),C(!1);H.current?.focus({preventScroll:true})}')
   change('onClick:()=>C(!1),children:"Отмена"','autoFocus:true,onClick:()=>{C(!1);H.current?.closest(".chat")?.querySelector(".reader-menu summary")?.focus({preventScroll:true})},children:"Отмена"')
   change('j?"К диалогу":"Редактор и консоль"','j?"К разбору":"Самопроверка"')
-  change('children:"Редактор · Bash"','children:"Симулятор Linux"')
+  change('children:"Редактор · Bash"','children:["student@daymayr",p.jsx("i",{children:"тренажёр в браузере"},"where")]')
   change('children:"Отдельное упражнение · симулятор"','children:o.id===6||o.id===25?"Самопроверка · под student используй sudo, под root — без него":[28,29,7,19,40,32,33,14,31,26,18,38].includes(o.id)?"Самопроверка · симулятор Linux":"Самопроверка · точное совпадение"')
   change('children:"💡 Помоги"','children:"Подсказка"')
   change('children:"Что не так?"','title:"При ошибке покажем правильную команду",children:"Сравнить с ответом"')
