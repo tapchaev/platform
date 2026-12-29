@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {openPracticeGuide} from './practice-guide.mjs'
 import {chapters} from '../school/path.mjs'
 const {chromium,firefox,webkit}=createRequire(import.meta.url)('playwright')
 const [url='http://127.0.0.1:58618/',out]=process.argv.slice(2)
@@ -33,55 +34,57 @@ try{
   const profile=()=>p.evaluate(()=>JSON.parse(localStorage['cyborg.linux.path.v1']))
   const go=hash=>p.goto(url+'#/'+hash)
   const lesson=(n,suffix='')=>go('lesson/'+order[n-1]+suffix)
-  const buttons=q('.sp-rail .vm-entry,.fl-nav .vm-entry'),dialog=q('.vm-session')
+  const buttons=q('.vm-modes .vm-entry'),back=q('.vm-modes .vm-train')
   const result={width,tests:[],downloads:[],answers:[],links:[]}
   const ok=what=>{result.tests.push(what);console.log(width,what);save()}
   report.push(result)
   const snap=async name=>out&&p.screenshot({path:join(out,name+'-'+width+'.png')})
   const noOverflow=async id=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Document width '+id)
+  // The same-lesson workspace replaces the retired modal. Switching between
+  // modes must keep the current lesson and must not require a separate window.
   const opened=async n=>{
-    await dialog.waitFor()
-    assert.equal(await p.locator('dialog.vm-window[open]').count(),1)
-    assert.equal(await q('.vm-caption em').innerText(),'Урок '+String(n).padStart(2,'0'))
+    await q('.vm-room:visible .sp-practice[data-lesson="'+order[n-1]+'"]').waitFor()
+    assert.equal(await p.locator('.vm-room:visible').count(),1)
+    assert.equal(await buttons.getAttribute('aria-pressed'),'true')
+    assert.equal(await p.locator('dialog.vm-window[open]').count(),0)
+    await noOverflow('practice '+n)
   }
-  const closed=()=>dialog.waitFor({state:'detached'})
+  const closed=async()=>{
+    await q('.vm-room:visible').waitFor({state:'hidden'})
+    assert.equal(await back.getAttribute('aria-pressed'),'true')
+  }
   await lesson(5)
   await buttons.waitFor()
-  await buttons.focus()
   await lesson(5,'?lab=1')
   await opened(5)
   await p.goBack()
   await closed()
   await p.goForward()
   await opened(5)
-  await p.keyboard.press('Escape')
+  await back.click()
   await closed()
   assert.equal(new URL(p.url()).hash,'#/lesson/11')
   await buttons.focus()
   await p.keyboard.press('Enter')
   await opened(5)
-  await p.keyboard.press('Escape')
-  await closed()
-  assert.ok(await buttons.evaluate(b=>b===document.activeElement),'restore button')
-  await lesson(5,'?lab=1')
-  await opened(5)
   await p.reload()
   await opened(5)
-  await q('dialog.vm-session .vm-close').click()
+  await back.focus()
+  await p.keyboard.press('Enter')
   await closed()
+  assert.ok(await back.evaluate(b=>b===document.activeElement),'mode focus')
   await lesson(5,'?practice=1&lab=1')
   await opened(5)
-  await q('dialog.vm-session .vm-close').click()
+  await back.click()
   await closed()
-  assert.equal(new URL(p.url()).hash,'#/lesson/11?practice=1')
-  ok('P05 Back, Forward, Escape, reload and dialog focus')
+  assert.equal(new URL(p.url()).hash,'#/lesson/11')
+  ok('P05 Back, Forward, keyboard, reload and inline mode focus')
   for(let n=3;n<=49;n++){
-    await lesson(n)
-    await buttons.waitFor()
     await lesson(n,'?lab=1')
     await opened(n)
-    await q('.vm-session .vm-close').click()
+    await back.click()
     await closed()
+    assert.equal(new URL(p.url()).hash,'#/lesson/'+order[n-1])
     result.links.push(n)
   }
   ok('P05 all 47 same-lesson links')
@@ -90,7 +93,7 @@ try{
   await snap('student')
   for(const path of ['','courses','profile','admin','plans','lesson/11']){
     await go(path)
-    await q(path==='admin'||path==='plans'?'main h1':path==='profile'?'.local-profile':path==='lesson/11'?'.reader-guide':'.sp-graph').waitFor()
+    await q(path==='admin'||path==='plans'?'main h1':path==='profile'?'.local-profile':path==='lesson/11'?'.reader-guide':path==='courses'?'.sp-catalog':'.ed-progress').waitFor()
     assert.doesNotMatch(await p.locator('body').innerText(),/Администратор|Тарифы|Управление(\n|$)|тестовые платежи|Перезагрузить демо|Логин · demo/i)
     assert.equal(await p.locator('a[href*="/author"],a[href="#/admin"],a[href="#/plans"]').count(),0)
     await noOverflow(path)
@@ -109,41 +112,49 @@ try{
   const terms=[['tree',[3,5]],['PHP',[21,49]],['SSH',[24,43]],['ЗАББИХХ',[]],['№ 49',[49]],['Урок 05',[5]],['сети',[43]],['zabbix',[47,48]]]
   for(const lab of [false,true]){
     if(lab){
-      await q('.sp-heading .vm-entry').click()
+      await go('courses?tab=work')
       await q('.vm-catalog').waitFor()
     }
-    const input=lab?q('.vm-find input'):filter
+    const input=lab?q('.co-tools input[type=search]'):filter
     for(const [term,want] of terms){
       await input.fill(term)
       const hits=await p.locator(lab?'.vm-catalog a':'.sp-hit').evaluateAll(nodes=>nodes.map(a=>Number(a.hash.split('/').at(-1).split('?')[0])))
       const found=hits.map(id=>order.indexOf(id)+1)
       if(!want.length){
         assert.deepEqual(found,[])
-        if(lab)assert.match(await q('.vm-catalog').innerText(),/SSH/)
-        else{await p.getByRole('button',{name:'PHP',exact:true}).click();assert.equal(await input.inputValue(),'PHP')}
+        if(lab)assert.match(await q('.co-tools + [role=status]').innerText(),/Совпадений нет/)
+        else {
+          assert.match(await q('.sp-catalog [role=status]').innerText(),/Ничего не найдено.*SSH/)
+          await p.getByRole('button',{name:'Сбросить',exact:true}).click()
+          assert.equal(await input.inputValue(),'')
+          assert.ok(await input.evaluate(el=>el===document.activeElement))
+        }
       }
       if(term.match(/^№|^Урок/))assert.deepEqual(found,want)
       for(const n of want)assert.ok(found.includes(n),term+' missing '+n+' got '+found)
       if(term==='PHP'&&!lab)await snap('search')
       await noOverflow(term)
     }
-    if(lab)await q('.vm-picker .vm-close').click()
+    if(lab)await go('courses')
   }
   ok('U05 both searches, empty state and exact numbers')
   await lesson(4,'?practice=1')
+  await openPracticeGuide(p,order[3])
   const more=q('.hw-extra')
   assert.equal(await more.evaluate(el=>el.open),false)
   await more.locator('summary').click()
   await lesson(43,'?practice=1')
+  await openPracticeGuide(p,order[42])
   await q('a[href="#/lesson/4?blog=1"]').click()
   await q('.hw-extra[open]').waitFor()
   await q('a[href="#/lesson/16?practice=1"]').click()
-  await q('.sp-practice[open] .vm-scope').waitFor()
+  await q('.vm-room:visible .sp-practice[data-lesson="16"] .vm-scope').waitFor()
   assert.equal(new URL(p.url()).hash,'#/lesson/16?practice=1')
   ok('U07 extra work hidden at first and linked from lesson 43')
   for(const [n,words] of [[43,['Proxmox','VirtualBox']],[45,['FreePBX','15 секунд']],[46,['mail-lab','mail-01']],[47,['15 секунд','Zabbix']],[48,['фотографий','видео']],[49,['витрин','final-01']]]){
     await lesson(n,'?practice=1')
-    const scope=q('.vm-scope')
+    await openPracticeGuide(p,order[n-1])
+    const scope=q('.vm-room:visible .vm-scope')
     const text=await scope.innerText()
     for(const word of words)assert.ok(text.includes(word),n+' '+word)
     if([43,46,49].includes(n)&&out)await scope.screenshot({path:join(out,'scope-'+n+'-'+width+'.png')})
@@ -151,7 +162,8 @@ try{
   }
   for(const [n,s] of [[22,'test_download.html'],[29,'my_report.txt'],[43,'blog_backup.tar.gz']]){
     await lesson(n,'?practice=1')
-    assert.ok((await q('.vm-temporary').innerText()).includes('/tmp/'+s))
+    await openPracticeGuide(p,order[n-1])
+    assert.ok((await q('.vm-room:visible .vm-temporary').innerText()).includes('/tmp/'+s))
   }
   ok('U09 and U10 six scope labels and three temporary file notices')
   const entry=q('.workbench textarea'),pass=q('.workbench .full'),log=q('.workbench [role=status]')

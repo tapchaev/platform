@@ -283,7 +283,7 @@ function createShopUI(React,path,history,model){
         div('dm-links',button('Коллекция',scroll),button('О бутике',()=>open('about'))),
         div('dm-logo','DAYMAYR',span('','BOUTIQUE')),
         div('dm-icons',button(icon('box'),()=>open('orders'),'dm-orders-btn',{'aria-label':'Мои заказы',title:'Мои заказы'}),
-          button(span('dm-link',icon('bag'),span('dm-bag-label','Корзина'),span('dm-count',quantity)),()=>open('bag'),'dm-bag',{'aria-label':'Корзина · '+quantity}))),
+          button(span('dm-link',icon('bag'),span('dm-bag-label','Корзина'),span('dm-count',quantity)),()=>open('bag'),'dm-bag'))),
       div('dm-hero'+(featured?' dm-inside':''),div('dm-poster',
         div('dm-kicker',s.started?'Мужская одежда  /  01':'Первая коллекция'),
         h('h1',null,headline,h('br'),h('em',null,line)),

@@ -99,10 +99,14 @@ function createChapter(React,useAction,profile){
     else if(record?.passed)delete book[id]
   }
   if(book.last===2)profile.last=2
-  function save(id,commands,passed=false){
+  function save(id,commands,passed=false,restart=false){
     const recent=readBook(),other=id===1?2:1
     if(recent[other])book[other]=recent[other]
     if(recent[id]?.passed&&finished(replay(id,recent[id].passed)))book[id]=recent[id]
+    // A folder, cd and pwd can share one step. Count validated commands on ties.
+    const stored=replay(id,recent[id]?.commands),next=replay(id,commands)
+    if(!restart&&(stored.step>next.step||stored.step===next.step&&stored.commands.length>next.commands.length))
+      commands=stored.commands
     book[id]={...book[id],commands}
     if(passed&&!book[id].passed)Object.assign(book[id],{passed:commands,time:Date.now()})
     book.last=id
@@ -146,7 +150,7 @@ function createChapter(React,useAction,profile){
   function Page({id}){
     const unit=units[id-1]
     const [action]=useAction()
-    const [s,set]=React.useState(()=>replay(id,book[id]?.commands))
+    const [s,set]=React.useState(()=>replay(id,(readBook()[id]||book[id])?.commands))
     const [hint,show]=React.useState(false)
     const [xp,award]=React.useState(0)
     const [saved,persist]=React.useState(true)
@@ -173,7 +177,8 @@ function createChapter(React,useAction,profile){
       if(field.current){field.current.value='';field.current.focus()}
     }
     function repeat(){
-      set(initial(id));award(0);show(false);persist(save(id,[]))
+      schoolPath.restart(id)
+      set(initial(id));award(0);show(false);persist(save(id,[],false,true))
     }
     const link=(href,text,style)=>h('a',{href,className:style},text)
     const code=text=>h('code',null,text)
@@ -213,7 +218,7 @@ function createChapter(React,useAction,profile){
             h('input',{id:'fl-in',ref:field,placeholder:recall?'Введи команду по памяти':'Введи команду',maxLength:150,autoComplete:'off',spellCheck:false,autoCapitalize:'off','aria-label':'Команда Linux'}),
             h('button',{className:'fl-main',disabled:busy},'Выполнить ↵')),
           h('div',{className:'fl-status','data-error':!!s.error,role:'status'},
-            passed?(xp?'✓ Урок засчитан · +100 XP':'✓ Урок уже засчитан. Результат сохранён.'):s.error||s.feedback||(recall?'Попробуй по памяти. Подсказку можно открыть в любой момент.':step[5]?'✓ '+step[5]:'Набери команду и нажми Enter.')),
+            passed?(xp?'✓ Урок засчитан':'✓ Урок уже засчитан. Результат сохранён.'):s.error||s.feedback||(recall?'Попробуй по памяти. Подсказку можно открыть в любой момент.':step[5]?'✓ '+step[5]:'Набери команду и нажми Enter.')),
           id===2&&h(DirectoryTree,{s}),
           h('div',{className:'fl-foot'},saved?'Прогресс этой главы сохраняется в браузере.':'Хранилище недоступно. Прогресс сохранится только до перезагрузки.',
             id===2&&link('#/lesson/1','← К уроку 1')))))

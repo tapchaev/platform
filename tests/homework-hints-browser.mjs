@@ -51,6 +51,8 @@ try{
       if(n===33)assert.ok(lines.includes('ps aux --sort=-%cpu | head -n 6'))
       if(n===44)assert.ok(lines.includes('sudo systemctl restart asterisk'))
       const progress=()=>page.evaluate(()=>localStorage.getItem('cyborg.linux.path.v1'))
+      // Loading lesson data commits the current step after the guide appears.
+      await page.waitForFunction(id=>JSON.parse(localStorage.getItem('cyborg.linux.path.v1')||'{}').last===id,id)
       const before=await progress()
       for(const [i,commands] of groups.entries()){
         const q=questions.nth(i),response=q.locator('.hw-response')

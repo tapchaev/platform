@@ -1,0 +1,123 @@
+/* «Сети руками» */
+#root .nt-title{font-size:clamp(34px,4vw,56px)!important;margin:4px 0 10px}
+#root .nt-progress{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin:14px 0 24px;color:var(--soft)}
+#root .nt-desk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px 44px;align-items:start}
+#root .nt-side{position:sticky;top:88px;display:grid;gap:12px;min-width:0}
+#root .nt-task{display:grid;gap:16px;justify-items:start;min-width:0}
+#root .nt-task h2{margin:0;font-size:clamp(28px,2.8vw,38px);outline:none}
+#root .nt-task p{margin:0;font-size:18px;line-height:1.6;max-width:36em}
+#root :is(.nt-task,.nt-done,.nt-book,.nt-home) code{font:600 .93em var(--code);color:var(--ink);background:var(--hover);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+#root .nt-samples{list-style:none;margin:0;padding:0;display:grid;gap:8px;width:100%}
+#root .nt-samples li{position:relative;border-left:5px solid var(--jacket);padding:6px 0 6px 16px}
+#root .nt-samples li[data-done=true]{border-color:var(--trail)}
+#root .nt-samples code{background:none;padding:0;font-size:17px;line-height:1.45}
+#root .nt-samples li[data-done=true] code{color:var(--trail)}#root .nt-samples li[data-done=true] code:after{content:" ✓"}
+#root .nt-dots{list-style:none;display:flex;gap:8px;margin:0;padding:0}
+#root .nt-dots li{width:34px;height:8px;border-radius:4px;background:var(--rule-2)}#root .nt-dots li[data-done=true]{background:var(--trail)}
+#root .nt-pick{display:grid;gap:10px;width:100%}
+#root .nt-pick button{min-height:54px;padding:12px 18px;text-align:left;border:2px solid var(--rule-2);border-radius:6px;background:var(--snow);color:var(--ink);font:550 18px/1.35 var(--ed-font);cursor:pointer}
+#root .nt-pick button:hover:not(:disabled){border-color:var(--jacket)}
+#root .nt-pick button[data-right=true]{background:var(--trail-bg);border-color:var(--trail)}#root .nt-pick button[data-wrong=true]{border-color:var(--wait)}
+#root .nt-pick button:disabled{cursor:default}
+#root .nt-task .nt-miss{color:var(--wait);font-weight:550}
+#root .nt-after{border-left:5px solid var(--trail);padding:2px 0 2px 16px}
+
+#root .nt-scheme{display:flex;align-items:stretch;background:var(--snow);border:1px solid var(--rule-2);border-radius:8px;padding:20px;min-height:150px;box-sizing:border-box}
+#root .nt-node{flex:0 1 150px;min-width:0;display:grid;align-content:center;justify-items:center;gap:2px;text-align:center;border:2px dashed var(--rule-2);border-radius:8px;padding:10px 6px;color:var(--soft)}
+#root .nt-node[data-here=true]{border:2px solid var(--ink);color:var(--ink)}
+#root .nt-node b{font:750 20px/1.1 var(--sign)}#root .nt-node small{font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+#root .nt-node code{font:600 14px/1.3 var(--code);color:var(--trail)}
+#root .nt-node em{font-style:normal;font-size:14px;line-height:1.25;color:var(--wait);font-weight:600}
+#root .nt-node.router{border-radius:26px}#root .nt-node.switch{border-radius:4px;border-bottom-width:6px}
+#root .nt-wire{flex:1 1 40px;align-self:center;height:0;position:relative;border-top:4px solid transparent}
+#root .nt-wire[data-state=dry]{border-top:4px dashed var(--soft)}#root .nt-wire[data-state=ok]{border-top:4px solid var(--trail)}
+#root .nt-wire[data-state=bad]{border-top:4px dashed var(--wait)}
+#root .nt-wire[data-state=bad]:after{content:"✕";position:absolute;left:50%;top:-20px;translate:-50%;width:32px;height:32px;line-height:32px;text-align:center;border-radius:50%;background:var(--snow);color:var(--wait);font-weight:800}
+#root .nt-scheme.star{flex-direction:column;align-items:center}#root .nt-scheme.star>.nt-node{flex:none;width:44%}
+#root .nt-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%}
+#root .star .nt-wire{height:28px;width:0;justify-self:center;border-top:0!important;border-left:4px solid transparent}
+#root .star .nt-wire[data-state=dry]{border-left:4px dashed var(--soft)}#root .star .nt-wire[data-state=ok]{border-left:4px solid var(--trail)}
+
+#root .nt-term{background:var(--night);color:var(--moon);border-radius:8px;overflow:hidden;display:grid}
+#root .nt-log{height:300px;overflow:auto;padding:16px 18px;font:15px/1.55 var(--code)}
+#root .nt-log:focus-visible{outline-offset:-3px!important}
+#root .nt-idle{margin:0;color:var(--mist);font:16px/1.5 var(--ed-font)}
+#root .nt-cmd{color:var(--mint);overflow-wrap:anywhere}
+#root .nt-log pre{min-height:0;margin:0 0 10px;font:inherit;color:#e8f3f3;white-space:pre-wrap;overflow-wrap:anywhere;background:none;padding:0;border:0}
+#root .nt-log pre.slip{color:#ffc79b;font-family:var(--ed-font)}#root .nt-log pre.note{color:var(--mist);font-family:var(--ed-font)}
+#root .nt-term form{display:flex;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid #2c464e;background:var(--night-2)}
+#root .nt-term label{color:var(--mint);font:600 18px var(--code)}
+#root .nt-term input{flex:1;min-width:0;min-height:48px;border:2px solid #55717a;border-radius:6px;background:#050f13;color:#fff;padding:0 12px;font:16px var(--code)}
+#root .nt-term input:focus{border-color:var(--jacket);outline:none!important}#root .nt-term input::placeholder{color:var(--mist);opacity:1}
+#root .nt-term input:disabled{border-color:#2c464e;background:transparent}
+#root .nt-term button{min-height:48px;border:0;border-radius:6px;padding:0 18px;background:var(--moon);color:var(--night);font:750 19px/1 var(--sign);cursor:pointer}
+#root .nt-term button:disabled{background:#2c464e;color:var(--mist);cursor:default}
+#root .nt-term .nt-back{background:none;color:var(--moon);border:1px solid #55717a;padding:0 14px}
+#root .nt-honest{margin:0;font-size:16px;color:var(--soft)}
+
+#root .nt-done>.tr-act{color:inherit;margin:24px 0 48px}
+#root .nt-where{color:var(--trail);font-weight:600;margin:0 0 6px}
+#root .nt-done h1{font-size:clamp(38px,4.6vw,64px);margin:0 0 18px;outline:none}
+#root .nt-free{font:700 clamp(23px,2.2vw,30px)/1.25 var(--sign);max-width:30em;margin:0 0 22px}
+#root .nt-done h2{margin:0 0 12px}#root .nt-done .tr-works{max-width:44em;font-size:18px}
+#root .nt-book{margin:0 0 32px}#root .nt-book div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:6px 24px;padding:12px 0;border-top:1px solid var(--rule-2)}
+#root .nt-book dt{overflow-wrap:anywhere}#root .nt-book dd{margin:0;color:var(--soft)}
+#root .nt-home{background:var(--snow);border:1px solid var(--rule-2);border-radius:8px;padding:6px 22px}#root .nt-home summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font:700 21px/1.2 var(--sign)}
+#root .nt-home p{max-width:44em}
+#root .nt-code{background:var(--night);color:#e8f3f3;border-radius:6px;padding:14px 16px;overflow:auto;font:15px/1.6 var(--code);white-space:pre;margin:0 0 16px}
+
+#root .nt-need{margin-bottom:22px}
+#root .tr-chapter .tr-act{margin-top:20px;color:var(--soft)}
+#root .nt-list{list-style:none;margin:0 0 48px;padding:0;background:var(--snow);border:1px solid var(--rule-2);border-radius:8px;overflow:hidden}
+#root .nt-list li+li{border-top:1px solid var(--rule-2)}
+#root .nt-list a{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:16px 20px;color:var(--ink);text-decoration:none}
+#root .nt-list a:hover{background:var(--hover)}
+#root .nt-list i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;box-sizing:border-box;border:3px solid var(--rule-2);font:800 19px/1 var(--sign);color:var(--soft)}
+#root .nt-list .here i{background:var(--jacket);border-color:var(--jacket);color:var(--on-jacket)}#root .nt-list .done i{background:var(--trail);border-color:var(--trail);color:var(--snow)}
+#root .nt-list b{display:block;font:750 23px/1.1 var(--sign)}#root .nt-list small{display:block;font-size:16px;color:var(--soft);margin-top:3px}
+#root .nt-list em{font-style:normal;font-size:16px;color:var(--soft);white-space:nowrap}#root .nt-list .done em{color:var(--trail);font-weight:600}
+#root .nt-more{padding:0!important;grid-template-columns:1fr 1fr!important}
+/* From zero: new words, every word of a command, and the OSI ladder */
+#root{--code:"SF Mono",SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace}
+#root .nt-say{white-space:pre-line}
+#root .nt-ask{font-weight:650;font-size:19px!important}
+#root .nt-terms{margin:0;width:100%;display:grid;gap:10px;background:var(--hover);border-radius:8px;padding:14px 18px;box-sizing:border-box}
+#root .nt-terms dt{font-weight:700;color:var(--ink)}#root .nt-terms dd{margin:1px 0 0;color:var(--soft);line-height:1.45}
+#root .nt-terms code{background:none;padding:0}
+#root .nt-samples li:not([data-now=true],[data-done=true]){border-color:var(--rule-2)}#root .nt-samples li:not([data-now=true],[data-done=true])>code{color:var(--soft)}
+#root .nt-words{margin:8px 0 2px}
+#root .nt-words summary{display:inline-flex;align-items:center;min-height:36px;cursor:pointer;color:var(--trail);font:550 16px/1.3 var(--ed-font)}
+#root .nt-words dl{margin:4px 0 0}
+#root .nt-words dl div{display:grid;grid-template-columns:minmax(90px,2fr) 3fr;gap:4px 16px;padding:7px 0;border-top:1px solid var(--rule-2)}
+#root .nt-words dt{overflow-wrap:anywhere}#root .nt-words dd{margin:0;font-size:16px;line-height:1.4;color:var(--soft)}
+#root .nt-words :is(dt,dd) code{font-size:15px;color:var(--ink)}
+#root .nt-samples li[data-done=true] .nt-words code:after{content:none}
+#root .nt-term form{flex-wrap:wrap}#root .nt-term label{flex:1 1 100%}
+#root .nt-words summary{list-style:none}#root .nt-words summary::-webkit-details-marker{display:none}#root .nt-words summary:before{content:"▸";margin-right:8px}#root .nt-words[open] summary:before{content:"▾"}
+#root .nt-term label small{font:500 14px/1 var(--ed-font);color:var(--mist)}#root .nt-term label{white-space:nowrap;font-size:16px}
+#root .nt-cmd span{color:var(--mist)}
+#root .nt-layers{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 14px;color:var(--soft);font-weight:550}
+#root .nt-layers i{display:flex;gap:4px;font-style:normal}
+#root .nt-layers u{display:grid;place-items:center;width:26px;height:26px;border-radius:4px;background:var(--rule-2);color:var(--ink);text-decoration:none;font:700 15px/1 var(--sign)}
+#root .nt-layers u[data-on=true]{background:var(--ink);color:var(--snow)}
+#root .nt-osi{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+#root .nt-osi li{display:grid;grid-template-columns:52px 1fr;align-items:center;min-height:58px;border-radius:6px;background:var(--snow);border:1px solid var(--rule-2);color:var(--ink);overflow:hidden;transition:background .25s}
+#root .nt-osi li>b{align-self:stretch;display:grid;place-items:center;font:800 24px/1 var(--sign);background:var(--rule-2);color:var(--soft)}
+#root .nt-osi span{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;padding:8px 16px}#root .nt-osi strong{font:750 21px/1.15 var(--sign)}#root .nt-osi small{font-size:16px;color:var(--soft)}
+#root .nt-osi li:not([data-state=now],[data-state=met]){background:none;border-style:dashed}
+#root .nt-osi li[data-state=met]>b{background:var(--trail-bg);color:var(--trail)}
+#root .nt-osi li[data-state=now]{border-color:var(--trail);background:var(--trail-bg)}#root .nt-osi li[data-state=now]>b{background:var(--trail);color:var(--snow)}#root .nt-osi li[data-state=now] small{color:var(--ink)}
+#root .nt-home.plain{padding:18px 22px}#root .nt-home.plain h3{margin:0 0 8px;font-size:24px}
+@media(max-width:1000px){#root .nt-desk{grid-template-columns:1fr}#root .nt-side{position:static}}
+@media(max-width:760px){
+  #root .nt-scheme{padding:12px 8px;min-height:120px}#root .nt-node{flex:0 1 112px;padding:8px 3px}#root .nt-node b{font-size:17px}#root .nt-node code{font-size:12.5px}#root .nt-node small,#root .nt-node em{font-size:12.5px}
+  #root .nt-wire{flex-basis:14px}
+  #root .nt-row{gap:6px}
+  #root .nt-log{height:220px;font-size:14px;padding:12px}
+  #root .nt-osi li{min-height:48px;grid-template-columns:42px 1fr}#root .nt-osi strong{font-size:18px}#root .nt-osi small{font-size:15px}#root .nt-osi span{padding:6px 12px}
+  #root .nt-term form{flex-wrap:wrap}#root .nt-term input{flex:1 1 60%}#root .nt-term [type=submit]{flex:1 1 100%}
+  #root .nt-task .tr-go{width:100%}
+  #root .nt-book div{grid-template-columns:1fr}
+  #root .nt-list a{gap:12px;padding:14px 12px}#root .nt-list em{grid-column:2}
+  #root .nt-more{grid-template-columns:1fr!important}
+}

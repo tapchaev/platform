@@ -49,7 +49,12 @@ function notifyCourse(event='state'){
  if(event==='state'&&!waiting&&submitted&&notice?.serial>=submitted.serial){
   if(notice.serial===submitted.serial&&notice.action===(submitted.action||'check')&&notice.n===lockedLesson&&notice.ok===true&&
      result&&report.time>=submitted.at&&!result.example&&report.installing===false&&task.ids.every(id=>get(id).ready)){
-   if(notice.action==='check'||report.verified===true)result.failed=Object.keys(task.checks).filter(k=>!report.passed.includes(k))
+   // A successful restart request may still expose a broken setup. Only
+   // a confirmed full result can award credit, but a failed criterion needs feedback too.
+   const reboot=task.restartCheck&&(lockedLesson===49?notice.action==='verify-shop':notice.action==='verify-restart')
+   if(notice.action==='check'||reboot&&(report.verified===true||result.passed<result.total)){
+    result.failed=Object.keys(task.checks).filter(k=>!report.passed.includes(k))
+   }
   }
   rememberCheck(null)
  }

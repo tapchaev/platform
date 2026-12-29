@@ -10,5 +10,6 @@ sys=/sys/block/$d/md; dev=/dev/$d
 # UUID массива в mdadm.conf
 ( uuid=$(asroot mdadm --detail --export "$dev"|sed -n 's/^MD_UUID=//p') && [[ -n $uuid ]] && has "^[[:space:]]*ARRAY .*UUID=$uuid" /etc/mdadm/mdadm.conf ) >/dev/null 2>&1 && echo config
 # UUID ext4 в fstab
-( mountuuid /srv/backup "$dev" ) >/dev/null 2>&1 && echo auto
+( mountuuid /srv/backup "$dev" && findmnt --fstab -nr -o OPTIONS --mountpoint /srv/backup |
+    awk '$0~/(^|,)noauto(,|$)/{bad=1} END{exit !(NR==1&&!bad)}' ) >/dev/null 2>&1 && echo auto
 exit 0

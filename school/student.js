@@ -1,5 +1,5 @@
 function LessonHelp({children}){
-  const [shown,show]=P.useState(()=>Wn.hints!==false)
+  const [shown,show]=P.useState(()=>viewSettings.values().hints!==false)
   if(shown)return children
   return P.createElement('div',{className:'help-fold'},
     P.createElement('button',{type:'button',onClick:()=>show(true)},'Открыть подсказки'))
@@ -20,7 +20,8 @@ function StudentWelcome(){
   const [value,setValue]=P.useState(viewSettings.values().name)
   const name=viewSettings.normalize(value)
   const requested=new URLSearchParams(yn().search).get('next')
-  const target=/^(?:\/(?:courses(?:\/\d+)?|review|lab|project|profile|lesson\/\d+)?|networks(?:\/[1-6])?|linux-lab(?:\/[1-6])?)$/.test(requested)?requested:'/'
+  // Local routes only. Preserve filters without accepting an external redirect.
+  const target=/^(?:\/(?:courses(?:\/\d+)?|review|lab|project|profile|level|net(?:\/\d+)?|lesson\/\d+)?|networks(?:\/[1-6])?|linux-lab(?:\/[1-6])?)(?:\?[a-zA-Z0-9._%=&+-]{1,400})?$/.test(requested)?requested:'/'
   function proceed(){location.replace('#'+target)}
   async function submit(event){
     event.preventDefault()
@@ -48,7 +49,49 @@ function LocalProfile(){
     h('p',null,viewSettings.stored()&&schoolPath.saved()?
       'Имя, уроки и результаты проверок хранятся в этом браузере. Открывай курс по тому же адресу. В другом браузере или после очистки данных сайта ты начнёшь заново.':
       'Браузер не даёт сохранить данные. Если перезагрузить страницу, часть прогресса может пропасть.'),
+    h(MoveProgress),
     h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.'))
+}
+// One file carries the progress to another browser. Loading only adds.
+function MoveProgress(){
+  const h=P.createElement,{plural}=strictUI
+  const [found,set]=P.useState(null),[note,tell]=P.useState(()=>{
+    try{const seen=sessionStorage.getItem('cyborg.moved');sessionStorage.removeItem('cyborg.moved');return seen?'Готово. Прогресс из файла добавлен.':''}catch{return ''}
+  })
+  const amount=({lessons,net})=>lessons+' '+plural(lessons,'урок','урока','уроков')+' Linux и '+net+' '+plural(net,'урок','урока','уроков')+' по сетям'
+  function save(){
+    const url=URL.createObjectURL(new Blob([progressFile.save()],{type:'application/json'}))
+    const link=document.createElement('a')
+    link.href=url
+    link.download='cyborg-obarg-'+new Date().toLocaleDateString('sv')+'.json'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),10000)
+    set(null);tell('Файл сохранён в загрузки. Перенеси его на другое устройство и открой там этой же страницей.')
+  }
+  async function read(e){
+    const file=e.target.files[0]
+    e.target.value=''
+    if(!file)return
+    const opened=progressFile.open(file.size>2e6?'':await file.text().catch(()=>''))
+    tell(opened.error||'');set(opened.error?null:opened)
+  }
+  function add(){
+    if(!progressFile.add(found))return tell('Браузер не дал сохранить данные. То, что было здесь, на месте.')
+    try{sessionStorage.setItem('cyborg.moved','1')}catch{}
+    location.reload()
+  }
+  return h('div',{className:'tr-move'},
+    h('h3',null,'Перенести на другое устройство'),
+    h('p',null,'Сохрани файл здесь и загрузи его там. В файле твоё имя и результаты, он никуда не отправляется.'),
+    h('div',{className:'tr-move-act'},
+      h('button',{type:'button',className:'tr-calm',onClick:save},'Сохранить в файл'),
+      h('label',{className:'tr-calm'},'Загрузить из файла',h('input',{type:'file',accept:'.json,application/json',onChange:read}))),
+    found&&h('div',{className:'tr-found'},
+      h('p',null,h('b',null,'В файле: '),amount(found.file)+(found.saved?', сохранён '+new Date(found.saved).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}).replace(/\s*г\.$/,''):'')+'.'),
+      h('p',null,h('b',null,'Здесь: '),amount(found.here)+'.'),
+      h('p',null,'Файл добавит то, чего здесь не хватает. Пройденное здесь останется.'),
+      h('div',{className:'tr-move-act'},h('button',{type:'button',className:'tr-go',onClick:add},'Добавить'),h('button',{type:'button',className:'tr-quiet',onClick:()=>set(null)},'Отмена'))),
+    h('p',{role:'status',className:'tr-move-note'},note))
 }
 function AuthorPreview({courses,plans=false}){
   const h=P.createElement

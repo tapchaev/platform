@@ -1,0 +1,13 @@
+/* The incident labs are the terminal at night: same type, same orange step. */
+:host{--mint:#86ecc4;--line:#2c464e;--muted:#a9bfc4;--panel:#142a32;color:#e8f3f3;background:#0b1a20;font-family:ObargAscent,"Helvetica Neue",Arial,sans-serif}
+:host>header,header{background:#f8fbfb;color:#0f2a30;border-bottom:1px solid #bccdd1}
+:is(h1,h2,h3){font-family:var(--sign);letter-spacing:-.012em;font-weight:750}
+h1{font-weight:800;font-size:clamp(32px,3.6vw,54px);line-height:1.04}
+.brand{font:850 25px/1 var(--sign);letter-spacing:0;color:#0f2a30}.brand span{color:inherit}
+.brand svg{border:0;border-radius:0;color:#ff7430;fill:currentColor;stroke:none;width:30px;height:30px;padding:0}
+.back{font-size:17px;color:#48626a}.back:hover{color:#0f2a30}
+.panel,dialog{border-radius:8px;border-color:var(--line);background:#142a32}
+.canvas,.console{border-radius:8px}
+.primary{background:#ff7430;color:#1f0d02;border-radius:6px;font-family:var(--sign);font-weight:750;font-size:21px;border:0}
+.primary:hover{background:#ff8a4f;color:#1f0d02}
+.kicker i{color:var(--muted)}

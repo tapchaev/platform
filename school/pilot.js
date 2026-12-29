@@ -106,7 +106,7 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
           section===-1?null:h('div',{className:'pilot-divider','data-part':section},(section+1)+' · '+names[section]),
           h('div',{className:'pilot-turn '+t.role,'data-line':i},
             h('b',null,t.role==='teacher'?'Аслан':viewSettings.label()),
-            h('div',null,h(studioUI.Talk,{text:pilotText(t),lead:t.lead}))))
+            h('div',null,h(t.role==='teacher'?studioUI.Talk:studioUI.Reply,{text:pilotText(t),lead:t.lead}))))
       })),
     history.typing?h(ChatTyping):reply?
       h('div',{className:'pilot-composer'+(output?' with-output':'')},
@@ -267,7 +267,7 @@ function Pilot({id,done}){
     h(recallUI.Feedback,{id,passed:correct,log}),
     correct&&button('Завершить разбор →',()=>submit(true),'fl-main full'))
   const reward=()=>h('div',{className:'fl-desk sp-reward pilot-result'},
-    h('div',{className:'fl-label'},xp?'✓ +100 XP':'✓ Разбор уже пройден'),
+    h('div',{className:'fl-label'},xp?'✓ Разбор пройден':'✓ Разбор уже пройден'),
     h('h2',null,xp?'Разбор пройден!':'Разбор повторён!'),
     h('p',null,recallTasks[id].success),
     h(ascentUI.Open,{id,variant:'reward'}),

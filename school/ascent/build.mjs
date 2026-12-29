@@ -16,20 +16,17 @@ export function ascentBundle(file) {
     'const ascentUI=((React,path,historyOf)=>{',
     'const {chapters}=path',
     part('content.js'),
-    part('trail.js'),
     'const markup='+JSON.stringify(view).replaceAll('<','\\u003c'),
     'function mount(root,initial,advance,close,signal){',
     part('graph.js'),
     part('map.js'),
     '}',
     part('entry.js'),
-    '})(P,schoolPath,()=>Wn.history)'
+    '})(P,schoolPath,()=>schoolPath.results())'
   ].join('\n')
   return {
     code,
-    styles:fonts+'\n:root{'+textures+'}\n'+part('entry.css')+'\n'+part('trail.css'),
-    landing:part('landing.html'),
-    landingStyle:part('landing.css'),
-    landingScript:part('landing.js')
+    styles:fonts+'\n:root{'+textures+'}\n'+part('entry.css'),
+    landingStyle:part('landing.css')
   }
 }

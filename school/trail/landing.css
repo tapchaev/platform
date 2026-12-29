@@ -1,0 +1,128 @@
+/* The landing opens on the same trail as the course: same header, type and
+   colours. The tokens come from theme.css and cross the shadow boundary. */
+:host{--bar:68px;--body:ObargAscent,"Helvetica Neue",Arial,sans-serif;background:var(--fog);color:var(--ink);font:17px/1.55 var(--body);color-scheme:light}
+:host([in-lab]){background:var(--bg);color:var(--fg);color-scheme:dark}
+main,footer{font-family:var(--body)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:26px;min-height:var(--bar);padding:0 var(--edge);background:var(--snow);color:var(--ink);border-bottom:1px solid var(--rule-2);font:17px/1.4 var(--body)}
+:host(:not([in-lab]))>header{background:var(--snow);border-bottom:1px solid var(--rule-2)}
+.brand{font:850 25px/1 var(--sign);letter-spacing:0;gap:10px;min-height:44px;white-space:nowrap}
+.brand span{color:inherit;margin:0}
+.brand svg{width:30px;height:30px;border:0;border-radius:0;padding:0;margin:0;color:var(--jacket);fill:currentColor;stroke:none}
+header #back-tree{display:flex;gap:7px;color:var(--soft);font-weight:550;min-height:44px}
+#back-tree svg{color:var(--trail);width:20px;height:20px}
+nav{gap:4px;align-self:stretch;letter-spacing:0;font-size:17px;color:var(--soft)}
+#links svg{display:none}
+#start-won{scroll-margin-bottom:40px}
+nav>*{padding:0 16px;font-weight:550;color:var(--soft)}
+.account{margin-left:auto;border:0;padding:0;gap:10px;min-height:52px;font-size:17px}
+.account i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--trail);color:var(--snow);font:800 21px/1 var(--sign)}
+.account span{max-width:12ch}
+:host :is(a,button):focus-visible{outline:3px solid var(--jacket);outline-offset:3px}
+
+.start-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:var(--moon);min-height:min(760px,calc(100svh - var(--bar)));display:grid;align-content:center;padding:44px var(--edge)}
+.start-hero:before{content:"";position:absolute;inset:0;z-index:-2;background:var(--ridge-trailhead) 72% 45%/cover}
+.start-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071419f2 0,#071419d9 42%,#07141900 78%)}
+.start-in{max-width:760px;display:grid;gap:18px;justify-items:start}
+.start-in h1{font:850 clamp(40px,5vw,74px)/1 var(--sign);letter-spacing:-.012em;color:#fff;margin:0;white-space:normal;text-wrap:balance}
+.start-lead{font-size:20px;max-width:34em;color:#dfeaea}
+.start-term{width:min(100%,640px);background:#0b1a20ee;border:1px solid #47646c;border-radius:8px;padding:20px 22px 22px;font-size:17px}
+.start-term>p{color:#dfeaea}
+.start-term code{font:650 1em var(--mono);color:var(--mint)}
+#history{font:17px/1.6 var(--mono);margin:12px 0 0;color:#e8f3f3}
+#history:empty{display:none}
+#history div+div{color:var(--mint)}#history .slip{color:#ffc79b;font-family:var(--body);white-space:normal}
+#exercise{gap:12px;margin-top:14px;font:20px/1 var(--mono);flex-wrap:wrap}
+#exercise label{color:var(--mint)}
+#exercise input{flex:1 1 9em;min-height:54px;padding:0 14px;border:2px solid #6b8890;border-radius:6px;background:#050f13;color:#fff;font:inherit;caret-color:var(--jacket)}
+#exercise input::placeholder{color:#8ba4a9;opacity:1}
+#exercise input:focus{border-color:var(--jacket)}
+#exercise:focus-within{border:0}
+#exercise button,.start-go{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:10px 26px;border-radius:6px;background:var(--jacket);color:var(--on-jacket);font:750 22px/1.15 var(--sign)}
+#exercise button:hover,.start-go:hover{background:var(--jacket-hi);color:var(--on-jacket)}
+#start-won{margin-top:14px;display:grid;gap:10px;justify-items:start}
+#start-won h2{font:800 30px/1.05 var(--sign);letter-spacing:0;color:#fff;margin:0;outline:none}
+#start-won p{color:#dfeaea}#start-won .start-go{margin-top:6px}
+.start-back{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+.start-quiet{min-height:44px;color:#e8f3f3;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.start-quiet:hover{text-decoration-thickness:2px}
+
+/* The tree keeps its night. */
+.hero{color:#f5f8f7;background:#040d0c;scroll-margin-top:var(--bar)}
+.hero .canvas{padding-top:34px}
+.ridge-motto{display:block;text-align:center;pointer-events:none}
+.ridge-motto h2{font:800 clamp(40px,4.4vw,70px)/1 var(--sign);letter-spacing:-.012em;margin:0;color:#fff}
+.ridge-motto em{font:italic 600 1.24em/.93 ObargScript,Georgia,serif;letter-spacing:-.035em;color:#86ecc4}
+.ridge-motto p{margin-top:10px;color:#c7d9d4;font-size:19px}
+.hero .node{font-family:var(--body);letter-spacing:0}
+.hero .legend{letter-spacing:0;font-size:16px}
+
+/* Lamps in the crown. They share the box of .tree at every size. */
+.fires{position:absolute;width:107%;height:107%;left:-3.5%;top:-2%;pointer-events:none;transition:opacity .2s}
+.fires>*{position:absolute;translate:-50% -50%;border-radius:50%}
+.fires i{width:5px;height:5px;background:#ffe9b8;opacity:.3}
+.fires button{width:32px;height:32px;padding:0;pointer-events:auto;cursor:pointer;background:radial-gradient(circle,#fff8e2 0 9%,#ffd98a 17%,#ffc55a66 32%,#ffb53f1f 52%,transparent 70%);animation:lamp 5.5s calc(var(--n)*-1.37s) ease-in-out infinite}
+.fires button:is(:hover,:focus-visible){scale:1.45}
+@keyframes lamp{50%{opacity:.72}}
+.zoomed .fires{opacity:0}
+.marker.lamp{color:#ffd98a;background:radial-gradient(circle,#fff8e2,#ffd98a 34%,#ffc55a55 70%,transparent)}
+.hero .base{flex-direction:column;gap:6px;position:relative;z-index:1}
+#fire-count{margin:0;color:#ffe3a6;font-size:17px;text-align:center}
+.thought-art{height:190px;border-radius:10px;background-size:cover;background-position:75% 45%}
+dialog .thought-from{color:#ffe3a6;font-size:16px;margin-top:18px}
+dialog .thought{font-size:20px;line-height:1.55;color:#e8f3f3;margin-top:14px}
+@media(prefers-reduced-motion:reduce){.fires button{animation:none}}
+@media(min-width:1000px){.fires{inset:0 0 -7%;width:100%;height:107%}}
+
+.band{background:var(--fog);color:var(--ink);padding:64px var(--edge)}
+.band.up{background:var(--snow);border-block:1px solid var(--rule-2);scroll-margin-top:var(--bar)}
+.band h2{font:800 clamp(32px,3.6vw,50px)/1.03 var(--sign);letter-spacing:-.012em;margin:0 0 26px;text-wrap:balance;max-width:20em}
+.trio{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:20px 44px}
+.trio li{border-top:4px solid var(--ink);padding-top:16px}
+.trio h3{font:750 28px/1.08 var(--sign);margin:0 0 8px}
+.trio p,.free p{color:var(--soft)}
+.free{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,7fr);gap:30px 56px;align-items:center}
+.free h2{margin-bottom:16px}.free p{font-size:19px;max-width:32em}
+.free-pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.free-pics i{height:clamp(200px,24vw,340px);border-radius:6px;background:var(--ridge-trailhead) 76% 50%/cover}
+.free-pics i:nth-child(2){background-image:var(--ridge-chapter-7)}
+.free-pics i:nth-child(3){background-image:var(--ridge-chapter-15)}
+.free+.band{background:var(--snow);border-top:1px solid var(--rule-2)}
+.need{margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:0 56px}
+.need div{border-top:1px solid var(--rule-2);padding:16px 0 20px}
+.need dt{font:750 23px/1.1 var(--sign)}.need dd{margin:5px 0 0;color:var(--soft)}
+footer{display:flex;justify-content:space-between;align-items:center;padding:20px var(--edge);background:var(--snow);color:var(--soft);border-top:1px solid var(--rule-2);font-size:17px}
+footer a{min-height:44px;text-decoration:underline;text-underline-offset:5px}
+
+/* The course card opens above the night tree. */
+dialog{font-family:var(--body);letter-spacing:0}
+dialog h2{font:800 clamp(34px,3.6vw,44px)/1.03 var(--sign);letter-spacing:0}
+dialog h3{font:750 23px/1.1 var(--sign);letter-spacing:0}
+dialog :is(p,.program li){font-size:17px}
+dialog :is(.state,.program small,.program-title span,.net-plan,#all){font-size:16px}
+dialog .primary{background:var(--jacket);color:var(--on-jacket);border-radius:6px;font:750 21px/1.1 var(--sign);letter-spacing:0}
+dialog .primary:hover{background:var(--jacket-hi)}
+dialog .lab-link{border-radius:6px;font-size:17px;color:var(--fg);border-color:#47646c}
+
+@media(max-width:1000px){header{gap:16px}nav>*{padding:0 9px}.account span{display:none}.free{grid-template-columns:1fr}}
+@media(max-width:760px){
+  :host{--bar:58px;font-size:16px}
+  :host(:not([in-lab])){padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  header{gap:14px}.brand{font-size:22px}.brand svg{width:26px;height:26px}
+  header #back-tree{margin-left:auto;padding:0!important;font-size:16px!important}
+  .account{margin-left:0}.account i{width:36px;height:36px;font-size:19px}
+  #links{position:fixed;z-index:40;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:var(--snow);border-top:1px solid var(--rule-2);padding:0 0 env(safe-area-inset-bottom);box-shadow:none}
+  #links a{display:grid;justify-items:center;align-content:center;gap:3px;padding:4px 2px 0;min-height:62px;border:0;font-size:13px;line-height:1.2;width:auto}
+  #links svg{display:block}
+  #start-won{scroll-margin-bottom:96px}
+  .start-hero{min-height:0;padding-block:28px 32px;align-content:end}
+  .start-hero:before{background-position:80% 30%}
+  .start-hero:after{background:linear-gradient(0deg,#071419f7 0,#071419e0 62%,#07141970 100%)}
+  .start-in h1{font-size:clamp(36px,10.4vw,52px)}.start-lead{font-size:17px}
+  .start-term{padding:16px}
+  #exercise button,.start-back .start-go,#start-won .start-go{width:100%}
+  .band{padding:42px var(--edge)}
+  .trio,.need{grid-template-columns:1fr}
+  .hero .canvas{padding-top:30px}
+  .hero .node{font-size:15px;min-height:44px}
+}
+@media(max-width:380px){#back-tree span{display:none}}

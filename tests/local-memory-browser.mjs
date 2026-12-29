@@ -19,7 +19,8 @@ try{
   ['linux',8,45,[],1366,5,'Закрой тяжёлые приложения'],
   ['darwin',16,48,[],1366,5,null],
   ['win32',8,3,['pbx-01'],1366,2,'Сохрани файлы'],
-  ['win32',8,20,['pbx-01'],1366,4,null]
+  ['win32',8,20,['pbx-01'],1366,4,'Сохрани файлы'],
+  ['win32',8,20,['client-01'],1366,4,null]
  ]){
   const p=await b.newPage({viewport:{width,height:width>600?885:812}})
   p.setDefaultTimeout(7500)
@@ -38,12 +39,13 @@ try{
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   assert.equal(await p.locator('button[data-action="terminal"]').count(),0)
   if(running.length&&n===3)assert.ok(note.includes('получится 7 ГиБ'))
-  if(running.length&&n===20)assert.ok(!note.includes('уже запущенной'))
+  if(n===20&&running.includes('pbx-01'))assert.ok(note.includes('получится 9 ГиБ'))
+  if(n===20&&running.includes('client-01'))assert.ok(!note.includes('уже запущенной'))
   if(out&&!running.length)await p.screenshot({path:join(out,'ram-'+n+'.png')})
   result.push({platform,ram,n,running,width,note})
   await p.close()
  }
  assert.deepEqual(errors,[])
  if(out)writeFileSync(join(out,'memory.json'),JSON.stringify(result,null,2))
- console.log('7 memory scenarios · isolated profiles · Windows, Linux, Mac responses · no action submitted')
+ console.log('8 memory scenarios · isolated profiles · Windows, Linux, Mac responses · no action submitted')
 }finally{await b.close()}

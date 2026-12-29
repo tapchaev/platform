@@ -5,25 +5,25 @@
 .recall .recall-task,.recall .recall-panel{flex-shrink:0}
 .recall .editorHead,.recall .tips,.recall .consoleTitle,.recall .full{flex-shrink:0}
 .recall .recall-task{line-height:1.45;overflow-wrap:anywhere}
-.recall-task small{display:block;color:#78edc6;font-weight:600;margin-bottom:6px}
-.studyDesk .recall-insert{margin-top:8px;display:flex;flex-wrap:wrap;justify-content:flex-start;max-width:100%;text-align:left;background:#1a2b29;border:1px solid #33564c;color:#87e8cb;font-size:13px;padding:7px 10px}
-.recall-insert code{font-size:12px;color:#dcf7ee;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.recall-task small{display:block;color:var(--ed-accent,#78edc6);font-weight:600;margin-bottom:6px}
+.studyDesk .recall-insert{margin-top:8px;display:flex;flex-wrap:wrap;justify-content:flex-start;max-width:100%;text-align:left;background:var(--ed-panel,#1a2b29);border:1px solid var(--ed-line,#33564c);color:var(--ed-accent,#87e8cb);font-size:13px;padding:7px 10px}
+.recall-insert code{font-size:12px;color:var(--ed-ink,#dcf7ee);white-space:normal;overflow-wrap:anywhere;min-width:0}
 .recall .codeArea{min-height:84px;flex:1 0 84px}
 .recall .codeArea textarea{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4;font-family:ui-monospace,Menlo,Consolas,monospace}
-.recall .recall-tips{display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid #344448;background:#182125;padding:10px 12px}
+.recall .recall-tips{display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--ed-line,#344448);background:var(--ed-panel,#182125);padding:10px 12px}
 .studyDesk .recall-tips button{font-size:13px;padding:8px 10px;line-height:1.2}
-.recall-tips button[aria-expanded=true]{background:#183c34;border-color:#76edc8;color:#87f4d0}
-.recall-tips button:last-child{margin-left:auto;color:#c1d5d3}
-.recall-panel:not([hidden]){display:flex;align-items:flex-start;justify-content:space-between;gap:10px;line-height:1.5;padding:12px 16px;font-size:14px;color:#def6f0;background:#16332d;overflow-wrap:anywhere}
-.recall-panel code{white-space:pre-wrap;overflow-wrap:anywhere;color:#90f7d3;font-size:14px;min-width:0}
-.studyDesk .recall-panel button{flex:none;padding:0;background:transparent;color:#87efcf;font-size:20px;min-height:24px;min-width:24px;border:0}
-.recall .consoleTitle{color:#bdd1d0;font-size:13px;padding:8px 16px}
-.recall .recall-log{flex:0 0 auto;min-height:84px;background:#0c1115;overflow-wrap:anywhere}
+.recall-tips button[aria-expanded=true]{background:var(--ed-panel,#183c34);border-color:var(--ed-accent,#76edc8);color:var(--ed-accent,#87f4d0)}
+.recall-tips button:last-child{margin-left:auto;color:var(--ed-ink,#c1d5d3)}
+.recall-panel:not([hidden]){display:flex;align-items:flex-start;justify-content:space-between;gap:10px;line-height:1.5;padding:12px 16px;font-size:14px;color:var(--ed-ink,#def6f0);background:var(--ed-panel,#16332d);overflow-wrap:anywhere}
+.recall-panel code{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ed-accent,#90f7d3);font-size:14px;min-width:0}
+.studyDesk .recall-panel button{flex:none;padding:0;background:transparent;color:var(--ed-accent,#87efcf);font-size:20px;min-height:24px;min-width:24px;border:0}
+.recall .consoleTitle{color:var(--ed-muted,#bdd1d0);font-size:13px;padding:8px 16px}
+.recall .recall-log{flex:0 0 auto;min-height:84px;background:var(--ed-panel,#0c1115);overflow-wrap:anywhere}
 .recall .recall-log pre{max-height:160px;padding:14px 16px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
 .recall-log p{font-size:15px;line-height:1.5;margin:0;padding:14px 16px}
-.recall-retry{color:#ffdc9b;white-space:pre-wrap}
-.recall-done{background:#102e27;color:#d9f6ec}
-.recall-done b{color:#72f1c8;padding-right:6px}
+.recall-retry{color:var(--ed-accent,#ffdc9b);white-space:pre-wrap}
+.recall-done{background:var(--ed-panel,#102e27);color:var(--ed-ink,#d9f6ec)}
+.recall-done b{color:var(--ed-accent,#72f1c8);padding-right:6px}
 .recall .full{margin-top:0}
 @media(max-width:600px){
   .recall .recall-task{padding:10px 12px;font-size:14px}

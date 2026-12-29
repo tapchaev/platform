@@ -96,21 +96,23 @@ function useChatHistory(log, revision, whole=false) {
       }
     }
   },[revision,whole,delivery])
+  // Clearing the unread label can change the toolbar height on a narrow device.
+  // Read the new scroll boundary after React has committed that change.
+  const pendingJump=P.useRef(false)
+  P.useLayoutEffect(()=>{
+    if(!pendingJump.current||nav.unread||!log.current)return
+    pendingJump.current=false
+    scroll(log.current.scrollHeight,true)
+  },[nav.unread])
   const jump=()=>{
     follow.current=nav.down
-    setNav(n=>({...n,unread:false}))
-    scroll(nav.down?log.current.scrollHeight:0,true)
+    if(nav.down&&nav.unread){
+      pendingJump.current=true
+      setNav(n=>({...n,unread:false}))
+    }else scroll(nav.down?log.current.scrollHeight:0,true)
     log.current.focus({preventScroll:true})
   }
-  function previous(){
-    const node=log.current
-    const turns=Array.from(node.querySelectorAll('.turn'))
-    const prior=turns.findLast(t=>t.offsetTop<node.scrollTop+8)
-    follow.current=false
-    scroll(prior?prior.offsetTop-12:0,true)
-    node.focus({preventScroll:true})
-  }
-  return {typing,cut:delivery?.cut,send,stop,nav,jump,previous,
+  return {typing,cut:delivery?.cut,send,stop,nav,jump,
     remember:()=>{saved.current=log.current?.scrollTop||0},
     section:element=>{
       if(!element)return

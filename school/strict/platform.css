@@ -29,7 +29,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & :is(.co-notes,.evolution)[open] summary:after{content:'−'}
   & .co-tools label{display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px;cursor:pointer}
   & .co-tools input[type=checkbox]{width:18px;height:18px;accent-color:var(--a)}
-  & :is(input[type=search],input[name=name],textarea){min-width:0;max-width:100%;min-height:46px;padding:11px 14px;font:400 16px/1.4 var(--ed-font);background:var(--ed-floor);color:var(--ed-ink);border:1px solid #52545f;border-radius:7px}
+  & :is(input[type=search],input[name=name],textarea){min-width:0;max-width:100%;min-height:46px;padding:11px 14px;font:400 16px/1.4 var(--ed-font);background:var(--ed-floor);color:var(--ed-ink);border:1px solid var(--ed-line,#52545f);border-radius:7px}
   & input[type=search]{flex:1 1 270px;width:100%}
   & :is(input,textarea)::placeholder{color:var(--quiet)}
   & [role=status],& .co-project>p,& .co-notes p{font-size:15px;color:var(--quiet);line-height:1.5;margin:0 0 18px}
@@ -45,7 +45,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & .co-topic small{display:block;color:var(--quiet);font:400 14px/1.42 var(--ed-font);margin-top:5px;font-variant-numeric:tabular-nums}
   & .co-status{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:10px 12px;font-size:14px;min-height:44px;color:var(--co-wait);border-radius:6px}
   & .co-status[data-complete=true]{color:var(--co-pass)}
-  & .co-status:hover{background:#303139;color:var(--ed-ink)}
+  & .co-status:hover{background:var(--ed-panel,#303139);color:var(--ed-ink)}
   & .sp-group .sp-row>svg,& .co-project>.sp-row>svg{color:var(--quiet)}
   & :is(.sp-row,.sp-hit,.sp-case):is(:hover,:focus-visible){background:var(--ed-cap)}
   & :is(.sp-hit,.sp-row):hover strong,& [data-current=true] :is(.co-number,.co-topic strong){color:var(--a)}
@@ -75,7 +75,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & .rv-heading{display:flex;justify-content:flex-start}
   & :is(.rv-sheet,.rv-choices,.rv-modes button,.panel,.student-welcome form,.vm-fallback,.lp-entry){border-radius:9px;background:var(--ed-panel);border-color:var(--line);box-shadow:none;color:var(--ed-ink)}
   & .rv-modes button:hover,& .rv-choices a:hover,& .rv-choices [aria-current],& .rv-mode-count{background:var(--ed-focus);color:var(--a)}
-  & .rv-grades button{border-radius:7px;border-color:#494956}
+  & .rv-grades button{border-radius:7px;border-color:var(--ed-line,#494956)}
   & :is(.rv,.co-profile,.student-welcome) :is(.sp-cta,.primary),& .primary{background:var(--a);border:0;border-radius:6px;color:#141324;box-shadow:none}
   & :is(.primary,.sp-cta):hover{background:#d2ceff}
   & .student-welcome{min-height:min(78dvh,740px)}
@@ -178,10 +178,10 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 #root main.wrap:has(.ed-links) .dm-story-heading h1:focus{outline:none}
 #root main.wrap:has(.ed-links) .dm-story-heading h1:focus-visible{text-decoration:underline;text-decoration-color:var(--ed-accent);text-underline-offset:.2em}
 #root main.wrap:has(.ed-links) .fl-nav>span{font-variant-numeric:tabular-nums}
-#root .ed-home .rv :is(.rv-answer,.rv-draft,.lp-options label,#lp-answer){border-color:#464854;background:var(--ed-floor);color:var(--ed-ink)}
+#root .ed-home .rv :is(.rv-answer,.rv-draft,.lp-options label,#lp-answer){border-color:var(--ed-line,#464854);background:var(--ed-floor);color:var(--ed-ink)}
 #root .ed-home .rv .lp-options label:has(:checked){background:var(--ed-focus);color:var(--a);border-color:var(--a)}
 #root .ed-home .rv .lp-options label:hover{border-color:var(--ed-accent)}
-#root .ed-home .rv :is(.rv-grades button,.lp-card .sp-cta:disabled){background:#262731;border-color:#4f505b;color:var(--ed-ink)}
+#root .ed-home .rv :is(.rv-grades button,.lp-card .sp-cta:disabled){background:var(--ed-panel,#262731);border-color:var(--ed-line,#4f505b);color:var(--ed-ink)}
 #root .ed-home .rv .rv-grades button:hover{border-color:var(--ed-accent)}
 #root .ed-home .rv .lp-card .sp-cta:disabled{color:var(--quiet);cursor:default}
 #root .ed-home .rv .rv-grades small{color:var(--quiet)}

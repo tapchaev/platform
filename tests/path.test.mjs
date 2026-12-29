@@ -73,3 +73,38 @@ test('the PHP socket, SQL and privileged file writes in 49 are correct throughou
   assert.equal(task.match(/php8\.3-fpm/g)?.length,3)
   assert.equal(task.match(/COUNT\(\*\)/g)?.length,2)
 })
+test('карта до загрузки кабинета учитывает личный результат, исключает пример и неполные отчёты',()=>{
+ const storage={'cyborg.linux.path.v1':JSON.stringify({history:[{id:1,time:1},{id:2,time:2}]})}
+ const path=newPath(chapters,minutes,{getItem:k=>storage[k]},{3:6,4:5})
+ const save=(part,id,p,t,overrides={})=>{
+   storage['cyborg.linux.vbox.'+part+'.v1.'+id]=JSON.stringify({passed:p,total:t,time:100+id,example:false,...overrides})
+ }
+ for(const overrides of [{time:-1},{time:0},{time:1.5},{time:8640000000000000},{example:true},{example:null},{passed:5},{total:5,passed:5}]){
+   save('last',3,6,6,overrides)
+   assert.equal(path.start().href,'#/lesson/3')
+ }
+ save('last',3,6,6)
+ assert.equal(path.start().href,'#/lesson/4')
+ save('earned',3,6,6)
+ save('last',3,2,6)
+ save('last',4,5,5)
+ assert.equal(path.start().href,'#/lesson/11')
+ assert.equal(path.completedLessons().size,4)
+ assert.equal(JSON.parse(storage['cyborg.linux.path.v1']).history.length,2)
+})
+
+test('a slower tab cannot shorten the same lesson, an explicit restart can',()=>{
+  const storage={}
+  const a=fresh(storage),b=fresh(storage)
+  for(const [tab,n] of [[a,3],[b,1]]){
+    tab.user.last=11
+    tab.user.steps[11]=2*n
+    tab.user.choices[11]='n'.repeat(n)
+    tab.path.sync(11)
+  }
+  assert.equal(fresh(storage).user.choices[11],'nnn')
+  assert.equal(fresh(storage).user.steps[11],6)
+  b.path.restart(11)
+  assert.equal(fresh(storage).user.choices[11],'')
+  assert.equal(fresh(storage).user.steps[11],0)
+})

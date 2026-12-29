@@ -44,8 +44,7 @@ function createStudio(React,path){
     const pending=practices.filter(id=>!courseLab.finished(id))
     const partial=pending.filter(done)
     const left=time(order.filter(id=>!done(id)||pending.includes(id)))+
-      chapters.filter(c=>c.ticket&&!path.solved(c.ticket)).length*25+
-      (path.checked(21)?0:15)
+      chapters.filter(c=>c.ticket&&!path.solved(c.ticket)).length*25
     const weekly=daily*days
     function choice(label,key,values){
       return h('label',null,small(label),h('select',{value:mode[key],onChange:e=>{
@@ -64,27 +63,13 @@ function createStudio(React,path){
       pending.includes(9)&&small('Отдельно оставь время на установку FreePBX в уроке 45. На тестовом Mac она заняла 2 ч 32 мин.'))
   }
   const practices=order.filter(courseLab.supports)
-  function Progress({n,solved,store,trail=false}){
-    function row(name,value,max){
-      return box('sp-meter',box('sp-line',h('span',null,name),h('strong',null,value+' из '+max)),
-        h('progress',{value,max,'aria-label':name}))
-    }
-    return box('sp-stat',title(2,'Твой путь в Linux'),
-      trail&&h(ascentUI.Trail,{count:n}),
-      row('Пройдено уроков',n,order.length),
-      ...courseLab.groups.map(g=>h('a',{className:'lp-meter',key:g.kind,href:courseLab.url(g.kind)},
-        row(g.kind==='project'?'Этапы проекта':g.title,courseLab.total(g.tasks),g.tasks.length))),
-      row('Заявки Амины',solved,tasks.length),
-      row('Магазин DAYMAYR',store.count,store.steps.length),
-      small('Тренировки входят в уроки. Зачёты и этапы проекта засчитываются после проверки на ВМ.'))
-  }
   function Board({courses,mode}){
     const params=$x(), {choices}=Ea(courses)
     shopUI.useRefresh()
     courseLab.useReceipt()
     const completed=path.completedLessons(),done=id=>completed.has(id),n=completed.size
     const all=courses.flatMap(c=>c.lessons)
-    const next=all.find(item=>item.id===Wn.last&&!done(item.id))||all.find(item=>!done(item.id))
+    const next=all.find(item=>item.id===path.nextId())
     const store=shopUI.current()
     const remaining=practices.filter(i=>!courseLab.finished(i))
     const pending=chapters.find(x=>x.ticket&&!path.solved(x.ticket))?.ticket
@@ -101,8 +86,7 @@ function createStudio(React,path){
     const solved=chapters.filter(x=>x.ticket&&path.solved(x.ticket)).length
     const resume=lessons.find(l=>l.id===next?.id)||lessons.find(l=>!done(l.id))
     const heroId=next?.id??remaining[0]??order.at(-1)
-    if(mode==='home')return h(strictUI.Home,{lessons,c,heroId,resume,choices,done,n,extra,
-      progress:h(Progress,{n,solved,store,trail:true}),pace:h(Pace,{done})})
+    if(mode==='home')return h(strictUI.Home,{lessons,c,heroId,choices,done,n,extra})
     if(mode==='project')return h(strictUI.Frame,{section:'project'},h(strictUI.Project,{store,tasks,heroId,solved}))
     return h(strictUI.Frame,{section:'courses'},h(strictUI.Catalog,{courses,done,choices,active,c,mode,tasks,heroId}))
   }
@@ -126,6 +110,14 @@ function createStudio(React,path){
     if(!lead)return h(SourceText,{text:text.startsWith('Саид, ')?viewSettings.address(text):text})
     return h(React.Fragment,null,h(jv,{text:viewSettings.address(lead)}),
       h('details',cls('mentor-brief'),h('summary',null,'Что нужно сделать'),h(SourceText,{text})))
+  }
+  // The student pastes terminal output into a reply. Show it as a terminal, not as speech.
+  function Reply({text}){
+    const at=text.indexOf('\n')
+    const lead=/^Вывод: /.test(text)&&at>0?'Вывод:':text.slice(0,at)
+    if(at<0||!/[:.]$/.test(lead)||lead.length>90||/`|заявк|задани/i.test(lead)||/^[^\n]*Вывод:\n\.\n├/.test(text))return h(Talk,{text})
+    return h('div',cls('rich'),h('div',null,lead),
+      h('pre',{className:'reply-out',tabIndex:0,'aria-label':'Вывод терминала'},text.slice(lead.length).trim()))
   }
   function related(id){
     if(id===27)return link(lesson(38)+'?practice=1','Связанная практика · пакеты и обновления →','sp-text')
@@ -175,6 +167,23 @@ function createStudio(React,path){
         step>0&&button('Назад',step-1),
         step<steps&&button(step===steps-1?'Как проверить':'Дальше →',step+1)))
   }
+  function OutputSample({text}){
+    const ref=React.useRef(null)
+    React.useLayoutEffect(()=>{
+      const sample=ref.current
+      const update=()=>{
+        // Only overflowing samples should add a stop to keyboard navigation.
+        if(sample.scrollWidth>sample.clientWidth||sample.scrollHeight>sample.clientHeight)sample.tabIndex=0
+        else sample.removeAttribute('tabindex')
+      }
+      update()
+      if(typeof ResizeObserver==='undefined')return
+      const resize=new ResizeObserver(update)
+      resize.observe(sample)
+      return ()=>resize.disconnect()
+    },[text])
+    return h('pre',{className:'hw-sample',ref},text)
+  }
   function LabHomework({id,source,work,stepIndex}){
     const lines=source.split('\n')
     const range=ref=>Array.isArray(ref)?lines.slice(ref[0],ref[1]+1).join('\n'):lines[ref].trim()
@@ -182,7 +191,7 @@ function createStudio(React,path){
       if(typeof value==='string')return h('p',null,BE(value))
       if(value.ask)return h(HomeworkQuestion,{task:value,range})
       if(value.code)return h(bx,{value:value.code})
-      if(value.sample||value.lines)return h('pre',cls('hw-sample'),value.sample||range(value.lines))
+      if(value.sample||value.lines)return h(OutputSample,{text:value.sample||range(value.lines)})
       const code=h(bx,{value:range(value)})
       return lines[(Array.isArray(value)?value[0]:value)-1]==='BASH'?code:box('sp-source',code)
     }
@@ -300,5 +309,5 @@ function createStudio(React,path){
       ready&&link('#/shop','Открыть собранную витрину →','sp-text'),
       ready&&box('sp-photo',small('DAYMAYR   /   BOUTIQUE'),title(2,'Новая коллекция'),h('span',null,'✓ Амина видит обложку')))
   }
-  return {Board,Lab,Practice,Archive,LessonHeader,Reward,Brief,Talk,showPractice}
+  return {Board,Pace,Lab,Practice,Archive,LessonHeader,Reward,Brief,Talk,Reply,showPractice}
 }

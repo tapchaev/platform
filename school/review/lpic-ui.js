@@ -126,7 +126,7 @@ function createLpicUI(React,path,story,practice,firstLesson){
           next:ok=>start({...session,results:results.concat(ok)})}):summary),
       div('rv-foot',
         offerRetry?button('sp-text lp-retry','Повторить ошибки · '+Math.min(5,errors.length),()=>start(begin(errors))):
-          h('small',null,'Тренировка без начисления XP.'),
+          h('small',null,'Тренировка. На зачёт уроков не влияет.'),
         item?.lesson?h('a',{className:'sp-text',href:'#/lesson/'+item.lesson},'Разобрать тему в уроке '+path.number(item.lesson)+' →'):item&&h('small',null,item.topic)),
       graduate&&div('lp-return',h('a',{href:courseNavigation.review(),className:'sp-text'},'К карточкам Linux →')),
       !practice.saved()&&h('p',{role:'alert'},'Результаты LPIC-1 сохранятся только до перезагрузки.'))

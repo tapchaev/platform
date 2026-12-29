@@ -124,11 +124,11 @@ export const changes={
     'Нужен прямой запрос по имени. Обрати внимание на адрес в ответе, а не на адрес сервера DNS.',
     'После nslookup укажи полное имя Git-сервера, затем адрес учебного DNS.',
     'Для git.office.local получили 10.0.1.21. Теперь знаем, куда ведёт имя.',
-    {insert:'git.office.local',also:['nslookup git.office.local'],other:{
-      'dig +short git.office.local':'10.0.1.21',
+    {insert:'git.office.local',other:{
+      'dig @10.0.1.10 git.office.local +short':'10.0.1.21',
       'dig @10.0.1.10 +short git.office.local':'10.0.1.21',
       'dig +short @10.0.1.10 git.office.local':'10.0.1.21',
-      'host git.office.local':'git.office.local has address 10.0.1.21'}}),
+      'host git.office.local 10.0.1.10':'Using domain server:\nName: 10.0.1.10\nAddress: 10.0.1.10#53\nAliases:\n\ngit.office.local has address 10.0.1.21'}}),
   45:exercise(
     'Сервер перестал выходить в интернет. Покажи таблицу маршрутизации. Может, маршрут по умолчанию куда-то делся?',
     'ip route show','default via 10.10.10.1 dev eth0\n10.10.10.0/24 dev eth0 proto kernel scope link src 10.10.10.2',
@@ -185,7 +185,7 @@ export const changes={
     'Вспомни список смонтированных файловых систем и фильтр по имени устройства.',
     'Передай вывод df -h через вертикальную черту в grep и укажи устройство.',
     'В конце строки виден /var/log/nginx. После перезагрузки диск снова на месте.',
-    {also:['df -h | grep sdb1'],other:{'findmnt -no TARGET /dev/sdb1':'/var/log/nginx','lsblk -no MOUNTPOINT /dev/sdb1':'/var/log/nginx'}}),
+    {also:['df -h | grep sdb1'],other:{'findmnt /dev/sdb1':'TARGET         SOURCE    FSTYPE OPTIONS\n/var/log/nginx /dev/sdb1 ext4   rw,relatime','findmnt -no TARGET /dev/sdb1':'/var/log/nginx','lsblk -no MOUNTPOINT /dev/sdb1':'/var/log/nginx'}}),
   46:exercise(
     'Логический том подключили. Посмотри, сколько места теперь доступно в /mnt/lvm_data. Размеры покажи в удобном виде.',
     'df -h /mnt/lvm_data','Filesystem                     Size Used Avail Use% Mounted on\n/dev/mapper/vg_storage-lv_data  93M  24K   86M   1% /mnt/lvm_data',
@@ -248,21 +248,31 @@ tmpfs       990M     0  990M   0% /dev/shm
 // syntax. In particular $(date +%F) is only a literal piece of a file name.
 // Export IDs stay stable. Match only equivalent forms checked on the course VM.
 export function matchesPractice(id,line,expected){
+  return practiceResponse(id,line,expected)!==null
+}
+
+// Only the requested command and explicitly verified alternatives have a response.
+// Most share the example output. A symbolic mask must be displayed symbolically.
+export function practiceResponse(id,line,expected,output=''){
   const command=line.trim().replace(/\s+/g,' ')
-  if(/[\r\n\x00]/.test(line.trim()))return false
-  if(command===expected||((id===6||id===25)&&command==='sudo '+expected))return true
+  if(/[\r\n\x00]/.test(line.trim()))return null
+  if(command===expected||((id===6||id===25)&&command==='sudo '+expected))return output
+  if(id===31&&expected==='umask'&&command==='umask -S')return 'u=rwx,g=rx,o=rx'
   const equivalents={
     28:['groups','id -Gn'],
     29:['ls -l index.html','ls -l ./index.html'],
     7:['systemctl is-active smbd','systemctl is-active smbd.service'],
     19:['ps -p 42 -o pid,ni,comm','ps -o pid,ni,comm -p 42'],
     40:['ldconfig -p','/sbin/ldconfig -p'],
-    32:['lsblk','lsblk --tree'],
+    32:['lsblk','lsblk --tree','lsblk -o NAME,SIZE,TYPE','lsblk --output NAME,SIZE,TYPE'],
+    26:['apt show nginx','apt show "nginx"',"apt show 'nginx'"],
+    18:['nice','/usr/bin/nice'],
+    38:['df -h /var/log','df -h /var/log/'],
     33:['lsblk -f','lsblk --fs'],
     14:['systemctl is-active zabbix-agent','systemctl is-active zabbix-agent.service']
   }
   const pair=equivalents[id]
-  return Boolean(pair&&pair[0]===expected&&pair[1]===command)
+  return pair&&pair[0]===expected&&pair.includes(command)?output:null
 }
 export function createChecker(exercises){
   function tokens(line,exercise){
@@ -295,8 +305,12 @@ export function createChecker(exercises){
     end()
     if(!exercise.protectedLog&&args[0]==='sudo' && ['systemctl','dpkg','df','ls','ping','ip','groups','id','ps','chmod','nginx','wc'].includes(args[1]))args.shift()
     return args.map((arg,i)=>{
-      if(i && arg.startsWith('./')&&arg.length>2)arg=arg.slice(2)
-      if(i && arg==='./')return '.'
+      // A relative path is equivalent to a filename only in a file operand.
+      // ./-c must never turn into grep's count option or ./ERROR into a pattern.
+      if(i&&arg.startsWith('./')&&!arg.startsWith('./-')&&
+        (args[0]==='ls'||(args[0]==='grep'&&i>=2&&i===args.length-1)||args.slice(0,i).includes('wc'))){
+        arg=arg.slice(2)||'.'
+      }
       if(arg.startsWith('/home/student/'))arg='~/'+arg.slice('/home/student/'.length)
       if(exercise.directory && arg.endsWith('/') && arg.slice(0,-1).endsWith(exercise.directory))arg=arg.slice(0,-1)
       return arg
@@ -327,6 +341,7 @@ export function createChecker(exercises){
         return 'cat: '+file+': Permission denied\n0\nАслан · Видишь ноль? Не спеши говорить Амине, что журнал пустой. Глянь на строку выше. У cat нет доступа, вот и считать дальше нечего. Права нужны команде, которая читает файл.'
       if(file&&args[0]==='wc')return 'wc: '+file+': Permission denied\nАслан · С файлом ты угадал. А как дать команде права на чтение журнала?'
     }
+    if(id===23&&/\b(?:dig|host|nslookup)\b/.test(cmd)&&cmd.includes('git.office.local')&&!cmd.includes('10.0.1.10'))return 'Здесь нужен ответ именно от учебного DNS. Укажи адрес сервера из задания в самой команде.'
     if(id===30&&/^dig\s+mail\.daymayr\.test\s*$/i.test(cmd))return 'Так ты получишь полный ответ DNS. Попробуй запросить у dig только адрес. Если не помнишь короткий вариант, открой подсказку.'
     if(id===12){
       if(/^systemctl\s+status\b/.test(cmd))return 'Близко! В общем статусе тоже видно автозапуск. А помнишь, как спросить именно о нём?'

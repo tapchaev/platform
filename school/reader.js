@@ -18,21 +18,24 @@ function useLessonReader(turns,path,log,change,id){
   const current=P.useMemo(()=>Cv(turns,path),[turns,path])
   // Put the teacher's question and the learner's reply in the same section.
   // Compute boundaries on the complete conversation once, then reveal a prefix.
-  const content=P.useMemo(()=>whole?Cv(turns,'n'.repeat(turns.length)):current,[whole,turns,current])
+  const full=P.useMemo(()=>Cv(turns,'n'.repeat(turns.length)),[turns])
+  const content=whole?full:current
   const marks=P.useMemo(()=>{
     const map=new Map()
-    if(!guide)return map
     const starts=new Map(stops.map(([start],i)=>[start,i]))
     map.set(0,0)
     let reply=0,firstTeacher=0
-    content.messages.forEach((message,index)=>{
+    full.messages.forEach((message,index)=>{
       if(message.role!=='student')return
       reply++
       if(starts.has(reply))map.set(firstTeacher,starts.get(reply))
       firstTeacher=index+1
     })
     return map
-  },[guide,content,stops])
+  },[full,stops])
+  // The stage the student has reached, and whether its first question is still open.
+  const reached=[...marks].findLast(([index])=>index<current.messages.length)||[0,0]
+  const place=reached[1],rest=!!place&&!current.messages.slice(reached[0]).some(m=>m.role==='student')
   const next=guide?[...marks.keys()][stage+1]:undefined
   P.useLayoutEffect(()=>{
     if(guide)history.section(log.current?.querySelector('[data-stage="'+stage+'"]'))
@@ -75,7 +78,7 @@ function useLessonReader(turns,path,log,change,id){
   function toggle(){navigate(mode==='all'?'chat':'all')}
   function stages(){
     if(guide)navigate('chat')
-    else visit(stage??stops.findLastIndex(([start])=>start<=path.length))
+    else visit(stage??place)
   }
   function send(){
     if(!whole&&current.reply&&history.send(current.messages.length+1))change(path+'n')
@@ -89,23 +92,41 @@ function useLessonReader(turns,path,log,change,id){
     })
   }
   const messages=history.typing?current.messages.slice(0,history.cut):next!==undefined?content.messages.slice(0,next):content.messages
-  return {whole,guide,stage,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
+  return {whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
 }
 // Inline filenames should look the same before and after sending. Keep raw terminal output literal.
 function readerAnswer(text){
   return !text.includes('\n')&&text.includes('`')?BE(text):text
 }
-function ReaderControl({reader}){
-  const h=P.createElement
+function ReaderControl({reader,restart}){
+  const h=P.createElement,menu=P.useRef(null)
+  const {guide,whole,stops,reply}=reader,at=guide?reader.stage:reader.place,over=!whole&&!reply
+  P.useEffect(()=>{
+    const away=e=>{if(menu.current?.open&&!menu.current.contains(e.target))menu.current.open=false}
+    const esc=e=>{if(e.key==='Escape'&&menu.current?.open){menu.current.open=false;menu.current.firstChild.focus()}}
+    document.addEventListener('pointerdown',away);document.addEventListener('keydown',esc)
+    return ()=>{document.removeEventListener('pointerdown',away);document.removeEventListener('keydown',esc)}
+  },[])
+  const pick=run=>()=>{menu.current.open=false;run()}
   return h('div',{className:'reader-control'},
-    h('b',{'data-progress':reader.whole?'Всё':reader.step+' / '+reader.total},
-      reader.guide?'Этап '+(reader.stage+1)+' / '+reader.stops.length:reader.whole?'Весь диалог':'Разбор · шаг '+reader.step+' из '+reader.total),
-    h('button',{type:'button',className:'reader-guide','aria-pressed':reader.guide,disabled:reader.history.typing,
-      onClick:reader.stages,title:reader.guide?'К своей реплике':'Перейти к нужному месту в разборе'},
-      reader.guide?'К чату':'По этапам'),
-    h('button',{type:'button',className:'reader-toggle','aria-pressed':reader.whole&&!reader.guide,
-      onClick:reader.toggle,title:reader.whole&&!reader.guide?'Вернуться к своей реплике':'Все реплики без изменения закладки'},
-      reader.whole&&!reader.guide?'К чату':'Читать целиком'),h(ChatJump,{history:reader.history}))
+    h('div',{className:'reader-place'},
+      h('b',null,whole&&!guide?'Весь разбор':over?'Разбор пройден':stops[at][1]),
+      h('small',null,whole&&!guide?'Твоё место сохранено':'Этап '+(at+1)+' из '+stops.length),
+      h('span',{className:'reader-road','aria-hidden':true},stops.map((_,i)=>h('i',{key:i,'data-state':over||i<reader.place?'done':i===reader.place?'now':''})))),
+    h(ChatJump,{history:reader.history}),
+    whole&&h('button',{type:'button',className:'reader-return',onClick:guide?reader.stages:reader.toggle},'К своему месту'),
+    h('details',{className:'reader-menu',ref:menu},
+      h('summary',{'aria-label':'Ещё о разборе',title:'Ещё'},h('i'),h('i'),h('i')),
+      h('div',null,
+        !guide&&h('button',{type:'button',className:'reader-guide',disabled:reader.history.typing,onClick:pick(reader.stages)},'Перейти к этапу'),
+        (!whole||guide)&&h('button',{type:'button',className:'reader-toggle',onClick:pick(reader.toggle)},'Прочитать целиком'),
+        h('span',{onClick:()=>{menu.current.open=false}},restart))))
+}
+// Every stage is a safe place to stop: the bookmark is already stored.
+function ReaderStop({reader,stage}){
+  const h=P.createElement
+  return h('div',{className:'reader-stop','data-stage':stage},h('b',null,reader.stops[stage][1]),
+    reader.rest&&!reader.whole&&stage===reader.place&&h('small',null,'Привал. Этап «'+reader.stops[stage-1][1]+'» позади, место сохранено. Можно сделать перерыв.'))
 }
 function ReaderStages({reader,openCode}){
   const h=P.createElement,{stage,stops,visit}=reader

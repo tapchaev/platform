@@ -196,7 +196,12 @@ function createCourseLab(React,path,work,book){
           extra.open=true
           extra.querySelector('summary')?.focus({preventScroll:true})
           extra.scrollIntoView({block:'start'})
-        }else document.querySelector('#root .vm-modes')?.scrollIntoView({block:'nearest'})
+        }else{
+          const modes=document.querySelector('#root .vm-modes')
+          if(document.activeElement===document.body)
+            modes?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+          modes?.scrollIntoView({block:'nearest'})
+        }
       })
       return ()=>cancelAnimationFrame(frame)
     },[active,blog,sample])
@@ -265,7 +270,8 @@ function createCourseLab(React,path,work,book){
           h('div',null,
             h('h2',null,state==='loading'?'Подключаюсь к VirtualBox…':elsewhere?'Открой локальную версию курса':'Нет связи с лабораторией'),
             state==='loading'?h('p',null,'Проверяю связь с лабораторией на этом компьютере.'):
-            h(Fragment,null,h('p',null,requirements+' '+howToLaunch),
+            h(Fragment,null,elsewhere&&h('p',null,'Программа DAYMAYR Lab пока не выложена на сайт. Без неё можно пройти разбор урока прямо в браузере, а к практике вернуться позже.'),
+              h('p',null,(elsewhere?'Если Lab у тебя уже есть, урок откроется на твоём компьютере. ':'')+requirements+' '+howToLaunch),
               elsewhere?h('a',{className:'vm-entry',href:course+'/'+href(task),target:'_blank',rel:'noopener noreferrer'},'Открыть этот урок локально ↗'):
               h('button',{type:'button',className:'vm-entry',onClick:()=>{set('loading');retry(v=>v+1)}},'Подключиться снова'),
               h('p',null,elsewhere?'Результаты сохраняются в локальной версии курса на этом компьютере.':'Пока можно продолжить разбор с Асланом.'))))),

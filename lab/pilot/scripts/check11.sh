@@ -1,9 +1,17 @@
 # Оба агента в secret_agents
 ( member agent001 secret_agents && member agent002 secret_agents ) >/dev/null 2>&1 && echo team
 # У root и secret_agents есть общая папка с SGID
-( [[ $(perms /srv/secret_chat) =~ ^root:secret_agents:[2367]77[0-7]$ ]] ) >/dev/null 2>&1 && echo sgid
+( [[ $(perms /srv/secret_chat) == root:secret_agents:2770 ]] ) >/dev/null 2>&1 && echo sgid
 # В профиле группы задана маска 0027
-( has '^[[:space:]]*umask[[:space:]]+0?027' /etc/profile.d/secret_agents_umask.sh ) >/dev/null 2>&1 && echo mask
+mask=/etc/profile.d/secret_agents_umask.sh
+# Read the last explicit setting in the lesson's profile. Never run a submitted file.
+( test -f "$mask" && test -x "$mask" && bash -n "$mask" &&
+  awk '
+    /^[[:space:]]*umask[[:space:]]+/ {
+      ok=($0~/^[[:space:]]*umask[[:space:]]+0?027[[:space:]]*;?[[:space:]]*($|[[:space:]]#)/)
+    }
+    END{exit !ok}
+  ' "$mask" ) >/dev/null 2>&1 && echo mask
 # Сообщение принадлежит agent001 и группе, режим 640
 ( [[ $(perms /srv/secret_chat/message_1.txt) == agent001:secret_agents:640 ]] ) >/dev/null 2>&1 && echo message
 # agent002 может читать, но не изменять файл

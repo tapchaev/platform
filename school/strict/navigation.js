@@ -1,7 +1,7 @@
 // State belongs to this tab. The URL holds the filter, not a second copy of progress.
 function createCourseNavigation(React,path,titles){
   const h=React.createElement
-  const pages={'/':'Обзор','/courses':'Программа','/project':'Мой проект','/lab':'Лаборатория','/profile':'Профиль','/register':'Имя ученика','/review':'Повторение','/shop':'Витрина DAYMAYR'}
+  const pages={'/':'Учиться','/courses':'Путь','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Карточки','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками'}
   const positions=new Map(),origins=new Map()
   const section=hash=>hash.slice(1).split('?')[0]
   const lesson=hash=>Number(section(hash).match(/^\/lesson\/(\d+)$/)?.[1])
@@ -10,15 +10,32 @@ function createCourseNavigation(React,path,titles){
     const id=lesson('#'+route),c=path.chapters.find(c=>route==='/courses/'+c.id)
     if(titles[id])return path.number(id)+'. '+titles[id]
     if(c)return 'Глава '+c.id+' · '+c.title
-    if(route==='/review')return new URLSearchParams(search).get('mode')==='lpic1'?'LPIC-1':'Карточки · Повторение'
+    if(route==='/review')return new URLSearchParams(search).get('mode')==='lpic1'?'LPIC-1':'Карточки'
+    const net=route.match(/^\/net\/(\d+)$/)
+    if(net)return 'Сети руками. Урок '+net[1]
     return pages[route]||'Cyborg Obarg'
   }
   path.screenTitle=screenTitle
+  function observeRoute(notify){
+    window.addEventListener('linux-query',notify)
+    window.addEventListener('hashchange',notify)
+    return ()=>{
+      window.removeEventListener('linux-query',notify)
+      window.removeEventListener('hashchange',notify)
+    }
+  }
+  function useRoute(){
+    return React.useSyncExternalStore(observeRoute,()=>location.hash.slice(1))
+  }
   function save(key,value){
     const q=params()
     if(value)q.set(key,value);else q.delete(key)
     const suffix=q.toString()
-    window.history.replaceState(window.history.state,'',location.hash.split('?')[0]+(suffix?'?'+suffix:''))
+    const next=location.hash.split('?')[0]+(suffix?'?'+suffix:'')
+    if(location.hash===next)return
+    window.history.replaceState(window.history.state,'',next)
+    // replaceState does not issue hashchange. Keep the profile return URL up to date.
+    window.dispatchEvent(new Event('linux-query'))
   }
   function capture(event){
     if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return
@@ -63,6 +80,9 @@ function createCourseNavigation(React,path,titles){
         const heading=document.querySelector('#root main h1')
         if(!heading&&tries++<90){frame=requestAnimationFrame(land);return}
         if(document.querySelector('dialog[open]')||params().has('practice')||params().has('lab'))return
+        // The lesson bundle may arrive after the student has started typing.
+        // Never move the caret (or scroll away) from a live editor on that route.
+        if(document.activeElement?.matches('#root main :is(input,textarea,[contenteditable=true])'))return
         const link=restore&&Array.from(document.querySelectorAll('#root main a')).find(a=>a.hash===pos.dest)
         if(restore){
           window.scrollTo({top:pos.y,behavior:'instant'})
@@ -79,7 +99,7 @@ function createCourseNavigation(React,path,titles){
   }
   function Back(){
     const id=Number($x().id),href=origins.get(id)||'#/'
-    const label=href.startsWith('#/courses/')?'К главе':pages[section(href)]||'Обзор'
+    const label=href.startsWith('#/courses/')?'К главе':pages[section(href)]||'Учиться'
     return h('a',{className:'sp-text',href},'← '+label)
   }
   function program(){
@@ -97,5 +117,5 @@ function createCourseNavigation(React,path,titles){
     if(id)q.set('from',id)
     return '#/review'+(q.size?'?'+q:'')
   }
-  return {Keeper,Back,program,review,fromLesson,params,save}
+  return {Keeper,Back,program,review,fromLesson,params,save,useRoute}
 }

@@ -107,7 +107,7 @@ h1 span, .text-link, code, .shell label { color: var(--mint) }
   62% { transform: perspective(1000px) rotateY(.18deg) rotateZ(.08deg) }
   75% { transform: perspective(1000px) rotateY(.38deg) rotateZ(.24deg) }
 }
-.wires,.lights,#nodes { position:absolute; inset:0; height:100%; width:100%; pointer-events:none }
+.wires,#nodes { position:absolute; inset:0; height:100%; width:100%; pointer-events:none }
 .wires { stroke: none; overflow: visible }
 .wire { stroke: var(--tone); stroke-width: 1; opacity:.76; vector-effect:non-scaling-stroke }
 .wires circle { fill: var(--tone); filter: drop-shadow(0 0 6px var(--tone)) }
@@ -134,7 +134,6 @@ h1 span, .text-link, code, .shell label { color: var(--mint) }
   74%,100% { opacity:0; stroke-dashoffset:-100 }
 }
 .map.tracing .node:not(.selected) { opacity:.76 }
-.lights i { position:absolute; width:3px; height:3px; background:#94fdd7; box-shadow:0 0 7px 1px #43f697a8; border-radius:50%; animation: drift 6s infinite alternate ease-in-out; opacity:.45 }
 @keyframes drift { 0% { opacity:.12; transform:translateY(8px) } 55% {opacity:.85} 100% {opacity:.2; transform:translate(8px,-15px)} }
 .node { position:absolute; translate:-50% -50%; pointer-events:auto; border:1px solid #6b7d7b9c; background:#0a1315f5; padding: 0 clamp(13px,1.14vw,19px); height:clamp(44px,3.65vw,60px); border-radius:13px; font-size:clamp(15px,1.18vw,20px); line-height:1; font-weight:500; letter-spacing:-.25px; gap:11px; color:#f4fcfa; box-shadow: 0 5px 18px #0008,inset 0 1px #fff1; white-space: nowrap }
 .node.open { background:#071d19f7; border-color:#59eab2c4; box-shadow:0 4px 20px #0007,0 0 18px #3effb314 }

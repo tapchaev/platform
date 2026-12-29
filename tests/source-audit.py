@@ -1,5 +1,6 @@
 """Read local learning exports as data. No external connection or student command execution.
 Usage: python3 tests/source-audit.py [directory of bootcamp] [path to saved pre-edit build].
+Use --linux-only for the source checks that require only the built local course.
 The author's report includes changes to fictional dialogue. Never collect student/user data.
 """
 import sys, subprocess, functools, operator, json, re, hashlib, ast
@@ -144,8 +145,12 @@ def check_linux():
         counts[i]={'renderedBlocks':len(samples),'review':notes}
     obj={'checks':counts,'practiceCount':len(counts),'blockCount':sum(t['renderedBlocks'] for t in counts.values()),
          'syntaxNotes':sum(len(t['review']) for t in counts.values()),'commandsExecuted':0}
-    assert (obj['practiceCount'],obj['blockCount'])==(47,255)
-    assert all(t['reason']=='<PID>' for x in counts.values() for t in x['review'])
+    # Keep both the size and the exact list of known placeholders visible.
+    sizes=(obj['practiceCount'],obj['blockCount'])
+    assert sizes==(47,267),('unexpected Linux exercise/block count',sizes)
+    placeholders=[(str(i),t['block'],t['reason']) for i,x in counts.items() for t in x['review']]
+    assert placeholders==[('19',b,'<PID>') for b in (4,5,6,7,8,9,11)],placeholders
+    print('Linux:',sizes[0],'assignments,',sizes[1],'shell blocks,',len(placeholders),'PID placeholders, 0 commands executed')
     write('linux-blocks.json',obj)
     if len(sys.argv)<3:return
     before=Path(sys.argv[2])
@@ -308,6 +313,7 @@ def check_network():
     write('network-source.json',{'totals':totals,'entries':data,'addressReview':address_review()})
     print(totals,data[84]['scenario'])
 if __name__=='__main__':
-    check_network()
+    if sys.argv[1:]!=['--linux-only']:
+        check_network()
     check_linux()
 

@@ -1,4 +1,4 @@
-function createLinuxPath(chapters,minutes,store){
+function createLinuxPath(chapters,minutes,store,criteria={}){
   const key='cyborg.linux.path.v1'
   const order=chapters.flatMap(c=>c.ids)
   const time=ids=>ids.reduce((n,id)=>n+minutes[id],0)
@@ -28,12 +28,22 @@ function createLinuxPath(chapters,minutes,store){
     }
     profile.history.sort((a,b)=>a.time-b.time)
     for(const id of order){
-      if(id===editing)continue
       const value=saved.choices?.[id]
+      // A completed lesson can be freely replayed at a shorter position.
+      if(id===editing&&earned.has(id))continue
+      if(id===editing){
+        // A slower open tab may answer the same lesson. Preserve the furthest
+        // linear answer, unless the learner explicitly starts another attempt.
+        const current=profile.choices[id]||''
+        if(id<=2&&Number.isInteger(saved.steps?.[id])&&saved.steps[id]>profile.steps[id])
+          profile.steps[id]=saved.steps[id]
+        if(typeof value!=='string'||!/^n{1,500}$/.test(value)||value.length<=current.length)continue
+      }
       if(typeof value==='string'&&/^n{0,500}$/.test(value))profile.choices[id]=value
       if(Number.isInteger(saved.steps?.[id]))profile.steps[id]=saved.steps[id]
     }
     if(!editing&&order.includes(saved.last))profile.last=saved.last
+    if(order.includes(saved.place))progress.place=saved.place
     if(Array.isArray(saved.checked))progress.checked=order.slice(2).filter(id=>saved.checked.includes(id))
   }
   function initialize(courses,user){
@@ -53,6 +63,15 @@ function createLinuxPath(chapters,minutes,store){
     })
     sync()
   }
+  function restart(id){
+    if(!profile||!order.includes(id))return
+    merge(read(key))
+    profile.steps[id]=0
+    profile.choices[id]=''
+    profile.last=id
+    Object.assign(progress,{steps:profile.steps,choices:profile.choices,last:id,history:profile.history})
+    persist()
+  }
   function sync(editing=profile?.last){
     if(!profile)return
     merge(read(key),editing)
@@ -61,7 +80,18 @@ function createLinuxPath(chapters,minutes,store){
     persist()
   }
   // Real VM passes count towards the route without forging simulator XP or dialogue history.
-  let passedAt=()=>0
+  // Landing may render before the course. Use the same receipt boundaries as the
+  // VM UI, including pre-upgrade passes, without synthesising dialogue history.
+  let passedAt=id=>{
+    const total=criteria[id]
+    if(!Number.isInteger(total)||total<=0)return 0
+    for(const source of ['earned','last']){
+      const r=read('cyborg.linux.vbox.'+source+'.v1.'+id)
+      if(r.example===false&&r.total===total&&r.passed===total&&
+         Number.isSafeInteger(r.time)&&r.time>0&&r.time<8640000000000000)return r.time
+    }
+    return 0
+  }
   function results(){
     const history=profile?.history??read(key).history
     const entries=(Array.isArray(history)?history:[]).filter(e=>order.includes(e?.id))
@@ -72,24 +102,41 @@ function createLinuxPath(chapters,minutes,store){
     }
     return Array.from(times,([id,time])=>({id,time})).sort((a,b)=>a.time-b.time)
   }
+  // Looking at a lesson is not a bookmark. Only an answer, a command or an
+  // explicit choice of the starting lesson moves the student's place.
+  const answered=(id,saved)=>!!(saved.choices?.[id]||id<=2&&saved.steps?.[id])
+  function nextFrom(done,saved){
+    const {last}=saved
+    const chosen=order.includes(saved.place)?saved.place:0
+    const from=order.includes(last)&&(answered(last,saved)||done.has(last))?last:chosen
+    if(!from)return order.find(i=>!done.has(i))
+    return order.slice(order.indexOf(from)).find(i=>!done.has(i))??order.find(i=>!done.has(i))
+  }
   function nextId(){
-    const done=completedLessons()
-    const remaining=order.filter(i=>!done.has(i))
-    if(remaining.includes(profile?.last))return profile.last
-    return remaining[0]
+    return nextFrom(completedLessons(),profile?{...profile,place:progress.place}:read(key))
+  }
+  function setPlace(id){
+    if(!order.includes(id))return
+    if(profile)merge(read(key))
+    else progress=read(key)
+    // An explicit choice also replaces an older bookmark.
+    progress.place=progress.last=id
+    if(profile)profile.last=id
+    persist()
   }
   function start(){
     if(profile){
       const id=nextId()
-      return {href:id?'#/lesson/'+id:'#/courses',continue:!!(profile.history.length||Object.keys(profile.steps).length),finished:!id}
+      return {href:id?'#/lesson/'+id:'#/courses',continue:!!(completedLessons().size||order.some(id=>answered(id,profile))),finished:!id}
     }
     // Landing script may run before the deferred React bundle.
     const book=read('cyborg.linux.first.v1'),saved=read(key)
-    const done=new Set(Array.isArray(saved.history)?saved.history.map(x=>x?.id):[])
+    const done=completedLessons()
     for(const i of [1,2])if(book[i]?.passed)done.add(i)
-    const last=saved.last||book.last
-    const id=order.includes(last)&&!done.has(last)?last:order.find(i=>!done.has(i))
-    return {href:id?'#/lesson/'+id:'#/courses',continue:!!(done.size||book[1]?.commands?.length||book[2]?.commands?.length||Object.keys(saved.steps||{}).length),finished:!id}
+    const steps={...saved.steps}
+    for(const i of [1,2])if(book[i]?.commands?.length)steps[i]=steps[i]||1
+    const id=nextFrom(done,{...saved,steps,last:saved.last||book.last})
+    return {href:id?'#/lesson/'+id:'#/courses',continue:!!(done.size||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
   }
   function toggle(id){
     if(!order.includes(id))return
@@ -102,6 +149,6 @@ function createLinuxPath(chapters,minutes,store){
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,chapters,order,minutes,number,pad,time,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,setPlace,chapters,order,minutes,number,pad,time,format,chapterOf,forTicket,start,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }

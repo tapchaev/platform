@@ -80,9 +80,9 @@ try{
   await field.press('Enter')
   await finish.click()
   await page.getByText('Разбор повторён!').waitFor()
-  await page.goto(base+'#/courses')
-  await el('.sp-group').first().waitFor()
-  assert.match(await el('.sp-stat').first().innerText(),/29 из 49/)
+  await page.goto(base+'#/')
+  await el('.ed-progress').waitFor()
+  assert.match(await el('.ed-progress').innerText(),/29 из 49/)
   await page.setViewportSize({width:375,height:812})
   for(const id of Object.keys(changes)){
     await go(id)

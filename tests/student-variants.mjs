@@ -35,6 +35,7 @@ try{
     const answer=variants[id]
     const row={position:k+1,id,answer}
     await p.goto(url+'#/lesson/'+id)
+    if(id>=3)await p.waitForFunction(id=>JSON.parse(localStorage.getItem('cyborg.linux.path.v1')||'{}').last===id,id)
     if(id<=2){
       for(const line of answer){await p.fill('#fl-in',line);await p.press('#fl-in','Enter')}
       await find('.fl-actions').waitFor()
@@ -54,6 +55,7 @@ try{
       const msg=find('.workbench [role=status]')
       const before=await msg.innerText()
       await edit.fill(answer)
+      assert.equal(await edit.inputValue(), answer)
       await edit.press('Enter')
       await p.waitForFunction(old=>document.querySelector('.workbench [role=status]')?.innerText!==old,before)
       row.matched=!!(await find('.workbench .full').count())

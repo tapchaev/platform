@@ -71,9 +71,9 @@ export function createReviewBook(cards,store,labCards=[]){
   function choices(card){
     const days=delays[card.record?.stage||0]
     return [
-      {grade:'again',label:'Не вспомнил',after:'через 10 мин'},
+      {grade:'again',label:'Пока не помню',after:'через 10 мин'},
       {grade:'hard',label:'С трудом',after:'завтра'},
-      {grade:'good',label:'Вспомнил',after:'через '+days+(days===3?' дня':' дней')}
+      {grade:'good',label:'Помню',after:'через '+days+(days===3?' дня':' дней')}
     ]
   }
   function rate(card,grade,now=Date.now()){

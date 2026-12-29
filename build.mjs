@@ -8,7 +8,7 @@ import {courseTitles} from './school/lesson-titles.mjs'
 import {chapters,minutes} from './school/path.mjs'
 import {buildWeb} from './school/web-build.mjs'
 import {editCourse} from './school/course-copy.mjs'
-import {changes,createChecker,matchesPractice} from './school/recall.mjs'
+import {changes,createChecker,matchesPractice,practiceResponse} from './school/recall.mjs'
 import {addReader} from './school/reader-build.mjs'
 import {createShopModel} from './school/shop/model.mjs'
 import {storyAssets} from './school/story/art.mjs'
@@ -17,6 +17,12 @@ import {cards} from './school/review/cards.mjs'
 import {createReviewBook} from './school/review/book.mjs'
 import {fullLpicBank,createLpicPractice} from './school/review/lpic.mjs'
 import {lessons as vmLessons} from './lab/pilot/lessons.mjs'
+import {freedom} from './school/trail/freedom.mjs'
+import {thoughts} from './school/trail/thoughts.mjs'
+import {netCards} from './school/net/cards.mjs'
+import {createBackup} from './school/backup.mjs'
+import {netModule} from './school/net/build.mjs'
+import {lessons as netLessons} from './school/net/lessons.mjs'
 import {practiceTask} from './school/virtualbox/formats.mjs'
 import {machines,company} from './lab/pilot/machines.mjs'
 
@@ -52,11 +58,12 @@ html=html.replace(/(\{id:(\d+),title:"[^"]*",task:)"[^"]*",command:"[^"]*"\}/g,(
 if(edited.size!==Object.keys(changes).length)throw Error('Missing simulator exercise')
 change('Готово к проверке · Ctrl + Enter','Введи команду и нажми Enter.')
 const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString('base64')
-const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+'</style>'+file('school/network.html')+'</template></div>'+
-  '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
-const landing = file('school/landing.html').replace('TREE_SOURCE','data:image/png;base64,' + art).replace('ASCENT_VIEWS',()=>ascent.landing) + lab
-const styles = file('school/landing.css') + '\n' + ascent.landingStyle
-const logic = ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('/* ASCENT_NAV */',()=>ascent.landingScript)
+const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
+  '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
+const landing = file('school/landing.html').replace('TREE_SOURCE','data:image/png;base64,' + art)
+  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html')) + lab
+const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/trail/landing.css')
+const logic = ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>l.title)))
 // Integrate with the preview's React router, user history and XP accounting.
 // The original Wolf-Emerald file remains the source for every rebuild.
 const lessonView = file('school/first-login.js')
@@ -69,6 +76,7 @@ ${file('school/student.js')}
 ${file('school/recall-ui.js')}
 const recallTasks=${JSON.stringify(changes).replaceAll('<','\\u003c')}
 const checkRecall=(${createChecker.toString()})(recallTasks)
+${practiceResponse.toString()}
 ${matchesPractice.toString()}
 const recallUI=createRecallUI(P,recallTasks)
 const draftKey=id=>(recallTasks[id]?'cyborg.recall.v1.':'borz-code-')+id
@@ -94,7 +102,7 @@ ${file('school/story/ui.js')}
 const boutiqueStory=createBoutiqueStory(P,schoolPath,${JSON.stringify(storyArt).replaceAll('<','\\u003c')})
 ${file('school/review/lpic-ui.js')}
 ${file('school/review/ui.js')}
-const reviewCards=${JSON.stringify(cards).replaceAll('<','\\u003c')}
+const reviewCards=${JSON.stringify([...cards,...netCards]).replaceAll('<','\\u003c')}
 const reviewStore={
   getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
 }
@@ -105,6 +113,7 @@ const labInventory=${JSON.stringify({
 const labCards=${JSON.stringify(createLabCards(vmLessons)).replaceAll('<','\\u003c')}
 const reviewBook=(${createReviewBook.toString()})(reviewCards,reviewStore,labCards)
 const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(vmLessons.map(practiceTask)).replaceAll('<','\\u003c')},reviewBook)
+const progressFile=(${createBackup.toString()})(localStorage,schoolPath.order)
 schoolPath.usePractice(courseLab.passedAt)
 const lpicBank=${JSON.stringify(fullLpicBank).replaceAll('<','\\u003c')}
 const lpicPractice=(${createLpicPractice.toString()})(lpicBank,reviewStore)
@@ -116,7 +125,9 @@ ${ascent.code}
 ${file('school/strict/navigation.js')}
 ${file('school/strict/catalog.js')}
 ${file('school/strict/ui.js')}
-const strictUI=createStrictUI(P,schoolPath)
+${netModule(file)}
+const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,localStorage))
+const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)
 Tc[0].completed = Wn.history.length
@@ -131,7 +142,7 @@ function UE({courses:o}){`)
 change('p.jsx(UE,{courses:c},d)', 'p.jsxs(P.Fragment,{children:[p.jsx(LinuxRoute,{courses:c},d),p.jsx(strictUI.LessonLinks,{})]})')
 // Run and complete share one validator. A solution or a hint cannot award XP.
 change('if(c.command.trim().replace(/\\s+/g," ")!==d.command)return{error:{status:422,data:{error:"Проверь команду и аргументы."}}};u.output=ox[i].output',
-  'if(l==="complete"&&(i===3||i===4)&&!pilotReady(i))return{error:{status:422,data:{error:"Закончи разбор с Асланом."}}};const result=checkRecall(i,c.command);if(i===1||i===2 ? !introChapter.passed(i,c.attempts) : result?!result.ok:!matchesPractice(i,c.command,d.command))return{error:{status:422,data:{error:result?.error||(i===26&&/^apt-cache\\s+show\\s+nginx$/.test(c.command.trim())?"Через apt-cache тоже можно посмотреть описание. Здесь тренируем именно apt. Попробуй запросить тот же пакет через неё.":"Проверь команду и аргументы.")}}};u.output=result?.output??ox[i].output')
+  'if(l==="complete"&&(i===3||i===4)&&!pilotReady(i))return{error:{status:422,data:{error:"Закончи разбор с Асланом."}}};const result=checkRecall(i,c.command);if(i===1||i===2 ? !introChapter.passed(i,c.attempts) : result?!result.ok:!matchesPractice(i,c.command,d.command))return{error:{status:422,data:{error:result?.error||(i===26&&/^apt-cache\\s+show\\s+nginx$/.test(c.command.trim())?"Через apt-cache тоже можно посмотреть описание. Здесь тренируем именно apt. Попробуй запросить тот же пакет через неё.":"Проверь команду и аргументы.")}}};u.output=i===1||i===2?ox[i].output:result?.output??practiceResponse(i,c.command,d.command,ox[i].output)')
 change('f.trim().replace(/\\s+/g," ")===o.command','matchesPractice(o.id,f,o.command)')
 change('B.download="lesson-"+o.id+".sh"','B.download="lesson-"+schoolPath.number(o.id)+".sh"')
 change('"borz-code-"+o.id','draftKey(o.id)')
@@ -156,27 +167,31 @@ change('login:String(S.get("login")),password:', '...(d?{name:viewSettings.norma
 change('children:d?"Регистрация":"Вход в кабинет"}),','children:d?"Регистрация":"Вход в кабинет"}),d&&p.jsxs("label",{className:"field",children:["Имя",p.jsx("input",studentNameField)]}),')
 change('49 уроков · 5 курсов','49 уроков · 15 глав')
 change('name:"name",required:!0,pattern:".*\\\\S.*",maxLength:32,defaultValue:l','...studentNameField,defaultValue:l')
+// A long log of finished lessons must not push the settings off the page.
+change('p.jsx("h2",{className:"sub",children:"История обучения"}),!d&&','p.jsxs("details",{className:"co-notes tr-history",children:[p.jsx("summary",{children:"История обучения"}),!d&&')
+change('p.jsx(ah,{})]},T.id))]})','p.jsx(ah,{})]},T.id))]})]})')
 change('p.jsx(ME,{})','p.jsx(courseNavigation.Keeper,{})')
-change('path:"/profile",element:p.jsx(YE,{courses:c})','path:"/profile",element:p.jsx(strictUI.Frame,{section:"profile",children:p.jsx(YE,{courses:c})})')
+change('path:"/profile",element:p.jsx(YE,{courses:c})','path:"/profile",element:p.jsx(strictUI.Frame,{section:"profile",children:p.jsx(strictUI.Cabinet,{children:p.jsx(YE,{courses:c})})})')
 change('p.jsx(Jn,{path:"/profile",','p.jsx(Jn,{path:"/register",element:p.jsx(strictUI.Frame,{section:"register",children:p.jsx(StudentWelcome,{})})}),p.jsx(Jn,{path:"/profile",')
-change('p.jsx(Jn,{path:"/register",','p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",')
-change('p.jsxs("section",{className:"panel pad evolution",children:[','p.jsxs("details",{className:"panel pad evolution",children:[p.jsx("summary",{children:"Достижения и XP"}),')
+change('p.jsx(Jn,{path:"/register",','p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",')
 // The local export simulates an administrator to unlock all lessons.
 // Keep the demo accounts and test payments in an explicit author preview.
 change(',p.jsx(ca,{to:"/plans",children:"Тарифы"}),c&&p.jsx(ca,{to:"/admin",children:"Управление"})','')
 change('p.jsx(Jn,{path:"/plans",element:p.jsx(DE,{})}),p.jsx(Jn,{path:"/admin",element:p.jsx(HE,{courses:c})})',
   'p.jsx(Jn,{path:"/author",element:p.jsx(AuthorPreview,{courses:c})}),p.jsx(Jn,{path:"/author/plans",element:p.jsx(AuthorPreview,{courses:c,plans:true})})')
-// Keep XP and the original wolf artwork together, after settings and history.
+// The road with fifteen paintings replaces points, medals and wolf levels.
 change('p.jsx(mi,{courses:o})]})]})}function FE()', 'null]})]})}function FE()')
 change('p.jsx("h2",{className:"sub",children:"Достижения"}),p.jsx("div",{className:"medals",', 'p.jsx("div",{className:"medals",')
 change('p.jsxs("div",{className:"columns",children:[p.jsxs("div",{children:[p.jsx(NE,{})', 'p.jsxs("div",{className:"co-settings",children:[p.jsxs("div",{children:[p.jsx(NE,{})')
-change('p.jsx("summary",{children:"Достижения и XP"}),','p.jsx("summary",{children:"Достижения и XP"}),p.jsx(mi,{courses:o}),')
 const awards=html.match(/p\.jsx\("div",\{className:"medals",children:S\.map\(.*?\},T\)\)\}\)/)?.[0]
 if(!awards)throw Error('Missing profile awards')
 change(awards+',','')
-change('p.jsx("summary",{children:"Достижения и XP"}),','p.jsx("summary",{children:"Достижения и XP"}),'+awards+',')
+const levels=html.match(/p\.jsxs\("section",\{className:"panel pad evolution",.*?\},T\)\)\}\)\]\}\),(?=p\.jsxs\("div",\{className:"co-settings")/)?.[0]
+if(!levels)throw Error('Missing profile levels')
+change(levels,'')
+change('children:[p.jsx("h2",{children:"Настройки"}),v.isError','children:[p.jsx("h3",{children:"Имя и подсказки"}),v.isError')
 change('p.jsx(NE,{})','p.jsx(LocalProfile,{}),p.jsx(reviewUI.GraduateEntry,{})')
-change('p.jsx("h1",{children:"Профиль"}),p.jsx(jE,{})','p.jsx("h1",{children:"Профиль"})')
+change('p.jsx("h1",{children:"Профиль"}),p.jsx(jE,{})','p.jsx("h2",{children:"Настройки"})')
 change('children:"Сбросить демо"','title:"Локальный прогресс сохранится",children:"Перезагрузить демо"')
 change('defaultChecked:c}),"Подсказки в терминале"', 'defaultChecked:c}),"Сразу показывать кнопки подсказок в уроках 3–49"')
 change('children:b?"Сохранено ✓":"Сохранить"', 'children:b?(viewSettings.stored()?"Сохранено в этом браузере ✓":"До перезагрузки · хранилище недоступно"):"Сохранить"')
@@ -192,7 +207,11 @@ for (const [component,mode] of [['qE','home'],['$E','all'],['VE','chapter']]){
 }
 change('p.jsx(jv,{text:OE(d)})','p.jsx(studioUI.Brief,{text:OE(d)})')
 change('const h=ih[d];','const h=ih[d%ih.length];')
-change('Wn.choices[i]=c.choices;break;', 'Wn.choices[i]=c.choices;schoolPath.sync(i);break;')
+// Opening a lesson does not move the bookmark. The first answer or command does.
+// Many dialogues open on step 1, so only answers count there. Lessons 1 and 2
+// have no answers, their steps are accepted commands.
+change('case"open":Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;break;',
+  'case"open":if(i>2?(c.choices||"")===(Wn.choices[i]||""):(c.step||0)===(Wn.steps[i]||0))break;Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;schoolPath.sync(i);break;')
 change('Tc[0].completed=Wn.history.length);break}', 'Tc[0].completed=Wn.history.length,schoolPath.sync());break}')
 change('p.jsx(rv,{}),"Курсы"]','p.jsx(rv,{}),"Главы"]')
 change('J=p.jsxs(st,{className:"back",to:"/courses/"+v.id,children:[p.jsx(ev,{}),v.title]})','J=p.jsx(studioUI.LessonHeader,{id:l})')
@@ -231,6 +250,8 @@ change('  </head>\n  <body>', `<style>
   ${file('school/strict/platform.css').replace('CO_STORE_IMAGE','data:image/webp;base64,'+photo)}
   ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
+  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/ssc-'+name.toLowerCase()+'.woff2')).toString('base64'))
+    .replace('TRAIL_WALKER','data:image/svg+xml;base64,'+readFileSync(join(dir,'assets/ascent/walker.svg')).toString('base64'))}
 </style></head>\n  <body>`)
 change('<body><div style="background:#173932;', `<body data-school>
   <script>
@@ -241,7 +262,7 @@ change('<body><div style="background:#173932;', `<body data-school>
     ${file('school/progress.js')}
     window.linuxPath=createLinuxPath(${JSON.stringify(chapters)},${JSON.stringify(minutes)},{
       getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
-    })
+    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))})
   </script>
   <div id="school"><template shadowrootmode="open"><style>${styles}</style>${landing}</template></div>
   <div id="lesson-banner" role="navigation" aria-label="Школа инженеров" style="background:#173932;`)

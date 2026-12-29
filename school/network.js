@@ -140,7 +140,7 @@ function createInvestigationLab(host,linux=false) {
     const s=active(), [title,quote,author]=tickets[index]
     if(linux){
       $('.back').href='#/project'
-      $('.back').lastChild.textContent='Мой проект'
+      $('.back').lastChild.textContent='Магазин'
       $('.brand').href='#/'
     }
     $('h1').textContent=title

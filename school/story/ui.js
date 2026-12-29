@@ -72,7 +72,7 @@ function createBoutiqueStory(React,path,art){
       opened&&h(Album,{start:opened,close}))
   }
   function Heading({id,title,intro=false}){
-    return h('div',{className:'dm-story-heading'},
+    return h('div',{className:'dm-story-heading',style:{'--scene':'var(--ridge-'+(['','trailhead','bridge'][chapterOf(id).id]||'chapter-'+chapterOf(id).id)+')'}},
       h(Open,{id}),h('div',null,
         intro?h('div',{className:'fl-label'},'Глава '+chapterOf(id).id+' · Урок '+number(id)+' из '+order.length):
           h('div',{className:'dm-story-caption'},'DAYMAYR',h('span',null,' / ',scene(id).name)),

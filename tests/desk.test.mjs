@@ -69,3 +69,13 @@ curl(){
    assert.deepEqual(check,{code:200,collection:true,domain})
  }
 })
+
+test('the first snapshot shows an empty list without hiding real VBox errors',async()=>{
+ const vm={state:'poweroff',rec:{uuid}}
+ const fail=(message,code=1)=>async()=>{throw Object.assign(Error(message),{code})}
+ const empty='This machine does not have any snapshots'
+ assert.deepEqual(await checkpoint(vm,'list',null,fail(empty)),[])
+ await assert.rejects(checkpoint(vm,'restore',uuid,fail(empty)),/не найден/)
+ await assert.rejects(checkpoint(vm,'list',null,fail('machine unavailable')),/unavailable/)
+ await assert.rejects(checkpoint(vm,'list',null,fail(empty,2)),/snapshots/)
+})

@@ -1,15 +1,15 @@
 #root:has(.student-welcome)>header,body:has(.student-welcome) #lesson-banner a[href="#linux-lab"] {display:none}
 main:has(.student-welcome) {padding:0}
 .student-welcome {display:grid;place-items:center;min-height:calc(100dvh - 44px);padding:clamp(16px,4dvh,40px) 0}
-.student-welcome form {width:min(100%,480px);min-width:0;padding:clamp(22px,4vw,36px);border:1px solid #33514e;border-radius:22px;background:linear-gradient(145deg,#172e2b,#141c22 60%)}
-.student-tag {font:600 .77rem/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:#77edc5}
+.student-welcome form {width:min(100%,480px);min-width:0;padding:clamp(22px,4vw,36px);border:1px solid var(--ed-line,#33514e);border-radius:22px;background:linear-gradient(145deg,#172e2b,#141c22 60%)}
+.student-tag {font:600 .77rem/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--ed-accent,#77edc5)}
 .student-welcome h1 {margin:12px 0;font-size:clamp(1.7rem,4vw,2.1rem);letter-spacing:-.04em;line-height:1.12}
-.student-welcome p {line-height:1.5;margin:0 0 24px;color:#c3d6d3}
+.student-welcome p {line-height:1.5;margin:0 0 24px;color:var(--ed-ink,#c3d6d3)}
 .student-welcome input {font-size:1.02rem;width:100%}
 .student-welcome .field {margin:0}
-.student-example {font-size:.92rem;color:#a6e2d4;margin:12px 0 24px;line-height:1.45;overflow-wrap:anywhere}
+.student-example {font-size:.92rem;color:var(--ed-ink,#a6e2d4);margin:12px 0 24px;line-height:1.45;overflow-wrap:anywhere}
 .student-welcome button {min-height:44px;width:100%}
-.student-welcome small {display:block;text-align:center;line-height:1.5;color:#aabac0;margin-top:12px}
+.student-welcome small {display:block;text-align:center;line-height:1.5;color:var(--ed-muted,#aabac0);margin-top:12px}
 @media(max-height:700px) {
   .student-welcome form {padding:20px}
   .student-welcome p,.student-example {margin-bottom:14px}

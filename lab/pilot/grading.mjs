@@ -7,8 +7,16 @@ export async function checkResult(lesson,exec=guest,request=fetch){
  const results=await Promise.all(lesson.scripts.map(async (f,i)=>exec(byID(lesson.ids[i]),common+'\n'+await script(f),lesson.n===45?85000:45000)))
  const passed=new Set(results.join('\n').split(/\r?\n/))
  const details={}
+ if(lesson.n===3){
+  if(passed.has('linked-config'))details.copy='Проверь, что config.prod — отдельная копия config.example. У двух имён одного файла изменения будут общими.'
+  if(passed.has('linked-logs'))details.logs='В logs нужна отдельная копия папки config. По ссылке изменение исходного файла затронет и запасной.'
+ }
  if(lesson.n===29&&passed.has('ssh-false-alarm'))details.report='Сейчас ssh работает, а в отчёте тревога. Сверь имя службы ssh, затем заново сохрани /tmp/my_report.txt.'
  if(lesson.n===47&&passed.has('wrong-interval')&&!passed.has('item'))details.item='Метрика есть. Открой её настройки, поставь интервал опроса 15 секунд и сохрани изменения.'
+ if(lesson.n===24&&passed.has('client')&&!passed.has('login-confirmed')){
+  passed.delete('client')
+  details.client='Порты настроены. В журнале guard-01 пока нет подтверждения входа с client-01 по текущему ключу secadmin. Оставь первый сеанс открытым и повтори вход через 2222.'
+ }
  if(lesson.n===43){
   const issues=[]
   for(const name of ['index','about','contact']){

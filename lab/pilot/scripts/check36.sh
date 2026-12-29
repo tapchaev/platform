@@ -7,6 +7,7 @@ p=/var/log/apache2
 ( [[ $(findmnt -rn -o FSTYPE --mountpoint "$p") == ext4 ]] ) >/dev/null 2>&1 && echo type
 # В fstab указан UUID первого раздела
 ( mountuuid "$p" "$d" ) >/dev/null 2>&1 && echo persist
-# Автоматическое монтирование включено
-( mountuuid "$p" "$d" && findmnt --fstab -nr -o OPTIONS --mountpoint "$p" | grep -Ev '(^|,)noauto(,|$)' | grep -q . ) >/dev/null 2>&1 && echo auto
+# Check nofail on the same unique entry that will mount the disk.
+( mountuuid "$p" "$d" && findmnt --fstab -nr -o OPTIONS --mountpoint "$p" |
+    awk '$0~/(^|,)nofail(,|$)/&&$0!~/(^|,)noauto(,|$)/{ok=1} END{exit !(NR==1&&ok)}' ) >/dev/null 2>&1 && echo auto
 exit 0

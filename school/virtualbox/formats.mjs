@@ -9,7 +9,7 @@ const exams=new Map([
     'В /home/testuser/checklist.txt оставь четыре строки с подписями «Шаг 1» – «Шаг 4». Укажи путь к ping, пути Nginx, число файлов .conf в индексе и число файлов в /var/log, изменённых за последние три дня. В последней строке укажи /var/log после числа.'
   ]],
   [43,[
-    'В developers входят dev_anna и dev_boris. В designers входят design_vera и dev_anna. Для intern_max нужна постоянная маска 027.',
+    'В developers входят dev_anna и dev_boris. В designers входят design_vera, dev_anna и intern_max. Проверь, что стажёр может сохранять файлы в design. Для intern_max нужна постоянная маска 027.',
     'В /srv/daymayr создай папки code, shared и docs с владельцем root и группой developers. Права по порядку — 770, 775, 755. Для design нужны root, designers и 775.',
     'Проверь доступ от имени сотрудников. В code должны остаться app.py и main.py, в design — mockup.psd и review.txt. Вера не должна иметь права записи в code.'
   ]],
@@ -28,7 +28,7 @@ const exams=new Map([
   ]],
   [48,[
     'Работай только на учебной guard-01. До изменений сделай снимок выключенной ВМ. Сохрани ключ и текущий сеанс student. Проверь новый вход с client-01 на 192.168.56.24 до закрытия порта 22.',
-    'У secadmin нужны права sudo и вход по ключу. Запрети вход root. Ограничь число попыток SSH до трёх. Настрой UFW и защиту sshd в Fail2ban по критериям ниже.'
+    'У secadmin нужны права sudo и вход по ключу. Запрети вход root. Ограничь число попыток SSH до трёх. В Fail2ban для sshd должно действовать правило ufw. Перед проверкой войди с client-01 по ключу под secadmin через 2222 и проверь sudo. Лаборатория сверит факт входа в журнале guard-01.'
   ]],
   [10,[
     'Сохрани работу из урока 26 в ~/backup26.sh. Для нового скрипта используй ~/backup.sh или ~/blog_backup.sh.',

@@ -62,3 +62,6 @@ if(id==='db'){info[1]='MySQL';info[2]='daymayr_db';info[4]='База daymayr_db 
 }
 return info
 }
+function landscape(id){
+ return 'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
+}

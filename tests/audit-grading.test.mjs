@@ -43,9 +43,9 @@ test('16 · кодировка HTTP имеет приоритет над meta, �
 })
 test('29 · не запускаем чужой файл и замечаем ложное предупреждение при работающем SSH',t=>{
  const report=msg=>run(t,`
- asroot(){ return 1; }; active(){ [[ $1 == ssh ]]; }
+ asroot(){ [[ $1 == awk ]] && "$@"; }; active(){ [[ $1 == ssh ]]; }
  has(){ grep -E -- "$1" "$2" >/dev/null; }
- `+read(29).replaceAll('/tmp/my_report.txt','my_report.txt'),cwd=>writeFileSync(join(cwd,'my_report.txt'),'дисков памяти CPU сервисов Топ-5\n'+msg+'\n')).includes('report')
+ `+read(29).replaceAll('/tmp/my_report.txt','my_report.txt'),cwd=>writeFileSync(join(cwd,'my_report.txt'),'Проверка дисков\n/: 20%\nПроверка памяти\nRAM: 30%\nCPU\nLoad average: 0.01\nПроверка сервисов\n'+msg+'\nТоп-5\nuser 24 bash 1.2%\n')).includes('report')
  assert.ok(!report('[ВНИМАНИЕ] sshd — НЕ активен'))
  assert.ok(!report('[ВНИМАНИЕ] ssh — остановлен (inactive)'))
  assert.ok(report('[OK] ssh — активен (active)'))

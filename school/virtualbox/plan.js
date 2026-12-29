@@ -42,12 +42,12 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
         h('span',{'aria-hidden':true},...exams.map(t=>h('i',{key:t.id,className:credited(t.id)?'done':''})))))
   }
   function Plan(){
-    const current=chapterOf(Wn.last)||chapters[0]
+    const current=chapterOf(path.nextId()??path.order.at(-1))||chapters[0]
     return h('section',{className:'lp-plan'},
       heading('Практика по главам',link('#/lab','Моя лаборатория →')),
       box('lp-between',h('p',null,'Выбери номер урока, чтобы открыть задание и критерии проверки.'),link('#/courses?tab=work','Поиск по заданиям')),
       h('table',{'aria-label':'Распределение практики по главам Linux'},
-        h('thead',null,h('tr',null,h('th',{scope:'col'},'Глава'),...groups.map(g=>h('th',{scope:'col',key:g.kind},link(url(g.kind),g.title+' · '+g.tasks.length))))),
+        h('thead',null,h('tr',null,h('th',{scope:'col'},'Глава'),...groups.map(g=>h('th',{scope:'col',key:g.kind},link(url(g.kind),g.title+' · '+g.tasks.length),h('span',{className:'lp-cell-name'},g.title+' · '+g.tasks.length))))),
         h('tbody',null,...chapters.map(c=>h('tr',{key:c.id,'data-current':current===c},
           h('th',{scope:'row'},h('a',{href:url(null,c.id)},h('span',null,pad(c.id)),c.title)),
           ...groups.map(g=>{
@@ -55,7 +55,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
             return h('td',{key:g.kind,'data-kind':g.kind,'data-empty':!tasks.length},
               h('span',{className:'lp-cell-name','aria-hidden':true},g.title),
               h('div',null,tasks.length?tasks.map(t=>{
-                const done=finished(t.id),label='Урок '+t.n+' · '+t.title+' · '+g.name+(done?' · '+g.success:'')
+                const done=finished(t.id),label='Урок '+pad(t.n)+' · '+t.title+' · '+g.name+(done?' · '+g.success:'')
                 return h('a',{href:href(t),key:t.id,title:label,'aria-label':label,'data-done':done},pad(t.n))
               }):'—'))
           }))))),
@@ -114,16 +114,16 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     useReceipt()
     const top=useRef(null),desk=useRef(null)
     const [requested,chooseTask]=React.useState(false)
-    const c=chapters.find(c=>c.id===Number(params.get('chapter')))||chapterOf(Wn.last)||chapters[0]
+    const c=chapters.find(c=>c.id===Number(params.get('chapter')))||chapterOf(path.nextId()??path.order.at(-1))||chapters[0]
     const filter=groups.find(g=>g.kind===params.get('kind'))
     const list=forChapter(c)
-    const active=list.find(t=>t.id===Wn.last&&!finished(t.id))||list.find(t=>!finished(t.id))||list.at(-1)
+    const active=list.find(t=>t.id===path.nextId()&&!finished(t.id))||list.find(t=>!finished(t.id))||list.at(-1)
     const rows=filter?filter.tasks:list
     const single=list.length>1&&list.every(t=>t.ids.length===1&&t.ids[0]===active.ids[0])
     function move(ref){ref.current.focus({preventScroll:true});ref.current.scrollIntoView({block:'start'})}
     const project=params.get('project')==='daymayr'
-    const intro=!requested&&!params.has('chapter')&&[1,2].includes(Wn.last)&&!path.completedLessons().has(Wn.last)
-    const taskNumber=project?49:intro?Wn.last:active.n
+    const intro=!requested&&!params.has('chapter')&&[1,2].includes(path.nextId())
+    const taskNumber=project?49:intro?path.nextId():active.n
     const controls=h('section',{className:'lp-controls',ref:desk,tabIndex:-1,'aria-label':'Управление ВМ'},
       box('lp-between',h('h2',null,'Управление ВМ'),!project&&h('button',{type:'button',className:'lp-link',onClick:()=>move(top)},'К заданиям ↑')),
       !local&&h(MachineInfo,{ids:project?work.at(-1).projectIds:active.ids}),

@@ -116,3 +116,30 @@ test('a practice card names the target of the failed check',()=>{
   assert.match(topic(23,'dir').answer,/test_daymayr/)
   assert.match(topic(34,'export').answer,/installed_packages\.txt/)
 })
+
+test('the first failed criterion selects a relevant recovery prompt and preserves its lesson key',()=>{
+  const examples=[
+    [4,'copy',/отдельным файлом/,/-ef/],
+    [12,'files',/участниками/,/review\.txt/],
+    [12,'mask',/стажёра/,/027/],
+    [15,'report',/отчёте/,/uptime/],
+    [15,'http',/страницу/,/index\.html/],
+    [19,'structure',/структуры/,/config\.env/],
+    [19,'raw',/metrics\.txt/,/cpu, mem и disk/],
+    [24,'client',/вход/,/журнале/],
+    [24,'admin',/secadmin/,/600/],
+    [27,'site',/исходники/,/app\.js/],
+    [27,'script',/сценарий/,/bash -n/],
+    [36,'auto',/недоступен/,/nofail/],
+    [47,'trigger',/тревога/,/на тот же элемент/]
+  ]
+  for(const [n,key,question,answer] of examples){
+    const l=lessons.find(l=>l.n===n)
+    const {book,load}=fixture()
+    assert.equal(book.fromLab(l.id,report(l,[key])),true)
+    const [card]=load().plan([],now).due
+    assert.equal(card.id,'lab-'+l.id)
+    assert.match(card.question,question)
+    assert.match(card.answer,answer)
+  }
+})

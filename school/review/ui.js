@@ -6,7 +6,9 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
   const small=text=>h('small',null,text)
   const link=(href,text,className='sp-text')=>h('a',{href,className},text)
   const route=mode=>courseNavigation.review(mode)
-  const lesson=id=>'#/lesson/'+id
+  // Networking cards name their lesson 'net-3', Linux cards use a numeric ID.
+  const lesson=id=>typeof id==='string'?'#/net/'+id.slice(4):'#/lesson/'+id
+  const lessonName=card=>card.net?'Сети, урок '+card.net:'Урок '+path.number(card.lesson)
   const artwork=card=>card.art?{id:card.art}:card
   const sample=['cmd-1','case-12','cmd-38'].map(id=>cards.find(c=>c.id===id))
   const date=time=>new Date(time).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
@@ -34,7 +36,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
     }
     return {id:'',title:'Сегодня',count:'Всё повторено'}
   }
-  function Modes({mode,options}){
+  function Modes({mode,options,onChoose}){
     const [open,setOpen]=React.useState(false)
     const root=React.useRef(null),trigger=React.useRef(null)
     const active=options.find(o=>o.id===mode)
@@ -68,7 +70,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
     }
     if(options.length===1)return div('rv-demo-label',active.title+' · '+active.count)
     function row(o){
-      return h('a',{key:o.id,href:route(o.id),'aria-current':o===active?'page':undefined,onClick:close},
+      return h('a',{key:o.id,href:route(o.id),'aria-current':o===active?'page':undefined,onClick:()=>{close();onChoose()}},
         label(o),o===active&&icon('check'))
     }
     const daily=options.filter(o=>!o.id||o.lesson)
@@ -82,20 +84,22 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
   function useRefresh(next){
     const [revision,update]=React.useReducer(n=>n+1,0)
     React.useEffect(()=>{
-      const refresh=e=>{if(!e.key||e.key.startsWith(book.prefix)||e.key.startsWith(lpic.prefix)||e.key==='cyborg.linux.path.v1')update()}
+      const refresh=e=>{if(!e.key||e.key.startsWith(book.prefix)||e.key.startsWith(lpic.prefix)||e.key==='cyborg.linux.path.v1'||e.key===netUI.key||e.key==='cyborg.linux.display.v1')update()}
       const timer=next&&setTimeout(update,Math.min(next-Date.now()+100,2147483647))
       window.addEventListener('storage',refresh)
+      window.addEventListener('cyborg:review-rate',refresh)
       window.addEventListener('focus',refresh)
       return ()=>{
         clearTimeout(timer)
         window.removeEventListener('storage',refresh)
+        window.removeEventListener('cyborg:review-rate',refresh)
         window.removeEventListener('focus',refresh)
       }
     },[next,revision])
     return update
   }
   function usePlan(){
-    const plan=book.plan(history())
+    const plan=book.plan(history().concat(netUI.learned()))
     return {...plan,refresh:useRefresh(plan.next)}
   }
   function GraduateEntry(){
@@ -122,7 +126,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
       'Повторить сегодня · '+cardCount(due.length):'Следующее повторение — '+date(next)
     return h('a',{className:'rv-entry',href:route()},
       story.cardImage(artwork(due[0]||unlocked[0]||sample[0])),
-      div('',h('strong',null,'Карточки Linux'),small(hint)),
+      div('',h('strong',null,'Карточки'),small(hint)),
       h('span',null,!unlocked.length?'Попробовать →':due.length?'Начать →':'Открыть →'))
   }
   function LessonLink({id}){
@@ -132,33 +136,39 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
     const plan=usePlan()
     const {unlocked,due}=plan
     const params=new URLSearchParams(yn().search),requested=params.get('mode')
-    const scope=unlocked.filter(c=>c.lesson===Number(requested)||c.lab&&c.id===requested)
+    const scope=unlocked.filter(c=>c.lesson===Number(requested)||c.lesson===requested||c.lab&&c.id===requested)
     const cases=unlocked.filter(c=>c.kind==='Собеседование')
     const exam=lpic.available(history(),path.order)
     const graduate=exam.some(q=>q.graduateOnly)
     const options=[]
     if(unlocked.length){
       options.push(todayOption(plan))
-      if(scope.length)options.push({id:requested,lesson:true,title:(scope[0].id===requested?'Практика · Урок ':'Урок ')+path.number(scope[0].lesson),count:cardCount(scope.length)})
+      if(scope.length)options.push({id:requested,lesson:true,title:(scope[0].id===requested?'Практика. ':'')+lessonName(scope[0]),count:cardCount(scope.length)})
       options.push({id:'all',title:'Все темы',count:cardCount(unlocked.length)})
       if(cases.length)options.push({id:'interview',title:'Собеседование',count:cases.length+' из '+amount(unlocked.length,'карточки','карточек','карточек')})
     }
     options.push({id:'demo',title:'Демо',count:'3 примера'})
-    const mode=requested==='lpic1'||options.some(o=>o.id===requested)?requested:options[0].id
+    // A first lesson in another tab unlocks the real queue. Don't discard an
+    // answer in the active sample round when the default mode changes.
+    const [sampleDraft,holdSample]=React.useState(false)
+    React.useEffect(()=>{if(requested)holdSample(false)},[requested])
+    const mode=requested==='lpic1'||options.some(o=>o.id===requested)?requested:
+      sampleDraft&&!requested?'demo':options[0].id
     const ready=scope.length?due.filter(c=>scope.includes(c)):due
     const queue=mode==='demo'?sample:mode==='interview'?cases:mode==='all'?unlocked:
       scope.length&&!ready.length?scope:ready.slice(0,5)
     const scheduled=!mode||!!(scope.length&&ready.length)
     const source=courseNavigation.fromLesson()
     const fullExam=graduate&&mode==='lpic1'
-    return h('section',cls(fullExam?'sp rv lp-full':'sp rv'),
+    return h('section',{...cls(fullExam?'sp rv lp-full':'sp rv'),
+      onInput:e=>{if(mode==='demo'&&!requested&&e.target.id==='rv-input')holdSample(!!e.target.value)}},
       source&&link(lesson(source),'← Вернуться к уроку '+path.number(source),'co-back'),
-      div('co-heading',h('h1',null,'Повторение')),
+      div('co-heading',h('h1',null,'Карточки')),
       div('co-tabs',
         h('a',{href:route(),'aria-current':mode!=='lpic1'?'page':undefined},'Карточки'),
         h('a',{href:route('lpic1'),'aria-current':mode==='lpic1'?'page':undefined},'LPIC-1',
           small(exam.length?' · '+exam.length:' · после урока '+path.number(firstExamLesson)))),
-      mode!=='lpic1'&&options.length>1&&div('rv-heading',h(Modes,{mode,options})),
+      mode!=='lpic1'&&options.length>1&&div('rv-heading',h(Modes,{mode,options,onChoose:()=>holdSample(false)})),
       mode==='lpic1'?h(LpicSession,{items:exam,refresh:plan.refresh,graduate,exam:params.get('exam'),retryOnly:graduate&&params.get('retry')==='1'}):h(Session,{key:mode,queue,scheduled,mode,plan,newQuestions:exam.some(q=>!q.record)}),
       mode!=='lpic1'&&!book.saved()&&h('p',{role:'alert'},'Хранилище недоступно. Расписание сохранится только до перезагрузки.'))
   }
@@ -177,7 +187,8 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
     function mark(grade){
       const accepted=!round.scheduled||book.rate(card,grade)
       start({...round,results:results.concat(accepted?grade:'other')})
-      plan.refresh()
+      // A storage event only reaches other tabs. Update the sidebar in this tab too.
+      window.dispatchEvent(new Event('cyborg:review-rate'))
     }
     const retry=deck.filter((_,i)=>['again','hard'].includes(results[i]))
     const reset=(items,scheduled=false)=>start({deck:items,scheduled,results:[]})
@@ -186,9 +197,9 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
     const more=plan.due.length>0&&mode!=='demo'
     const title=results.length?'Раунд завершён':more?'Пора повторить':'Всё повторено'
     const summary=!card&&div('rv-summary',
-      div('sp-tag','Linux  /  Повторение'),
+      div('sp-tag','Карточки'),
       h('h2',{ref:focus,tabIndex:-1},title),
-      results.length>0&&h('p',null,'Карточек пройдено — '+results.length+'. Вспомнил уверенно — '+results.filter(x=>x==='good').length+'.'),
+      results.length>0&&h('p',null,'Карточек пройдено — '+results.length+'. Помнишь уверенно — '+results.filter(x=>x==='good').length+'.'),
       results.includes('other')&&small('Часть ответов уже сохранена в другой вкладке. Расписание для них осталось прежним.'),
       mode==='demo'?h('p',null,'Это были примеры. После каждого урока в расписании появятся карточки по его теме.'):
         h('p',{role:'status'},more?'Повторить сегодня — ещё '+cardCount(plan.due.length)+'.':plan.next?'Следующее повторение — '+date(plan.next)+'.':''),
@@ -206,7 +217,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
       (card||mode!=='demo'&&newQuestions)&&div('rv-foot',
         card&&small(mode==='demo'?'Демо без записи в расписание.':round.scheduled?'Оцени себя после ответа. От оценки зависит дата повторения.':'Свободная тренировка. Расписание не изменится.'),
         card?.lab?link(lesson(card.lesson)+'?lab=1','К заданию '+path.number(card.lesson)+' →'):
-        card?link(lesson(card.lesson),'Разобрать тему в уроке '+path.number(card.lesson)+' →'):
+        card?link(lesson(card.lesson),card.net?'Открыть урок '+card.net+' о сетях →':'Разобрать тему в уроке '+path.number(card.lesson)+' →'):
           link(route('lpic1'),'Попробовать LPIC-1 →')))
   }
   function Question({card,focus,index,total,mark,scheduled}){
@@ -221,20 +232,20 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
     },[shown])
     const grades=book.choices(card).filter(choice=>scheduled||choice.grade!=='hard')
     return div('rv-content',
-      div('sp-line',div('sp-tag',card.kind+'  /  Урок '+path.pad(path.number(card.lesson))),small('В раунде '+(index+1)+' из '+total)),
+      div('sp-line',div('sp-tag',card.net?lessonName(card):card.kind+' из урока '+path.number(card.lesson)),small('В раунде '+(index+1)+' из '+total)),
       h('progress',{value:index+1,max:total,'aria-label':'Номер карточки в раунде'}),
       h('h2',{id:'rv-question',tabIndex:-1,ref:focus},card.question),
       !shown?h('form',{onSubmit:e=>{e.preventDefault();show(true)}},
         h('label',{htmlFor:'rv-input'},'Ответь вслух или запиши свой вариант'),
         h('textarea',{id:'rv-input',value:draft,onChange:e=>write(e.target.value),maxLength:600,rows:3,
           autoComplete:'off',spellCheck:false,autoCorrect:'off',autoCapitalize:'off','aria-describedby':'rv-question',
-          placeholder:card.kind==='Команда'?'$  Команда по памяти':'Как ты это объяснишь?',
+          placeholder:card.kind==='Команда'||card.typed?'$  Команда по памяти':'Как ты это объяснишь?',
           onKeyDown:e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&!e.nativeEvent.isComposing){e.preventDefault();show(true)}}}),
         h('button',{type:'submit',className:'sp-cta'},'Сверить ответ →')):
         div('rv-reveal',
           draft.trim()&&div('rv-draft',small('Твой ответ'),h('pre',null,draft)),
           h('div',{ref:answer,tabIndex:-1,className:'rv-answer'},
-            small('Пример ответа'),h(card.kind==='Команда'||card.lab?'pre':'strong',null,card.answer),
+            small('Пример ответа'),h(card.kind==='Команда'||card.typed||card.lab?'pre':'strong',null,card.answer),
             h('p',null,card.lab?'Проверка на ВМ · '+card.why:card.why)),
           div('rv-grades',...grades.map(({grade,label,after})=>h('button',{type:'button',key:grade,'data-rating':grade,onClick:()=>mark(grade)},
             label,scheduled&&small(after))))))

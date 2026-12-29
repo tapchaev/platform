@@ -10,8 +10,7 @@ const status = { open:'Доступно', soon:'Скоро' }
 const state = key => '<span class="state ' + key + '">' + status[key] + '</span>'
 const courses = [
   {name:'Сети', id:'network', level:'open', at:[27,74],
-    about:'Шесть заявок от DAYMAYR Boutique. Проверь сеть, найди причину сбоя и убедись, что покупатели видят новую коллекцию.',
-    topics:['IP-адреса и маски подсетей','Маршруты и шлюзы','DNS, TCP и HTTP','Диагностика сетевых сбоев'],
+    about:'Собери сеть своими руками: провод, свитч, роутер, фаервол. Потом закрепи на шести заявках от магазина DAYMAYR Boutique.',
     lab:true},
   {name:'Linux', id:'terminal', level:'open', at:[73,74],
     about:'Подготовь сервер магазина мужской одежды DAYMAYR Boutique к запуску коллекции. Дальше освой Bash, Nginx и мониторинг. Первые три урока доступны бесплатно.',
@@ -80,8 +79,7 @@ function positionNodes() {
   wires.innerHTML = courses.map((course,i) => {
     const [x,y] = spot(i)
     const node = nodes.children[i]
-    if (desktop.matches && course.modules) node.removeAttribute('aria-haspopup')
-    else node.setAttribute('aria-haspopup','dialog')
+    node.setAttribute('aria-haspopup','dialog')
     node.style.left = x + '%'
     node.style.top = y + '%'
     const strokes = ['aura','vein','core','spark'].map(name =>
@@ -139,19 +137,47 @@ for (const [i,node] of [...nodes.children].entries()) {
   }
   node.onpointercancel = restoreLight
 }
-for (let n=0; n<39; n++) {
-  const star = document.createElement('i')
-  star.style.cssText = 'left:' + ((n*71+14)%103) + '%;top:' + (8+(n*n*13+7*n)%81) + '%;animation-delay:-' + (n*.71) + 's;scale:' + (.35+(n%7)/10)
-  $('.lights').append(star)
+// Every passed chapter lights one lamp in the crown, from the lower branches to
+// the top. Coordinates belong to the same 1254 × 1254 artwork as the branches.
+const thoughts = CHAPTER_THOUGHTS
+const lamps = [[480,520],[790,475],[968,590],[1108,636],[1060,500],[900,505],[625,325],[490,385],[250,400],[160,330],[330,240],[1090,370],[920,300],[560,215],[715,118]]
+const fires = $('.fires')
+function lightLamps() {
+  const done = window.linuxPath.completedLessons()
+  const chapters = window.linuxPath.chapters
+  const lit = chapters.filter(c=>c.ids.every(id=>done.has(id)))
+  fires.innerHTML = lamps.map(([x,y],i) => {
+    const at = 'style="left:'+x/12.54+'%;top:'+y/12.54+'%;--n:'+i+'"'
+    return lit.includes(chapters[i])
+      ? '<button '+at+' data-lamp="'+i+'" aria-haspopup="dialog" aria-label="Мысль «'+thoughts[i][0]+'», глава '+(i+1)+'"></button>'
+      : '<i '+at+'></i>'
+  }).join('')
+  const n = lit.length, few = n%10>1 && n%10<5 && (n<10||n>20)
+  $('#fire-count').textContent = !n ? 'В кроне 15 огней. Каждая пройденная глава зажигает один.' :
+    n===15 ? 'Горят все 15 огней. В каждом своя мысль, нажми на любой.' :
+    (n===1?'Горит 1 огонь':few?'Горят '+n+' огня':'Горит '+n+' огней')+' из 15. В каждом мысль, нажми на огонь.'
+}
+function showThought(i,source) {
+  returnTo = source
+  const c = window.linuxPath.chapters[i]
+  $('#all').hidden = true
+  info.innerHTML = '<div class="thought-art" style="background-image:var(--ridge-'+(i===0?'foot':i===1?'bridge':'chapter-'+(i+1))+')"></div>'+
+    '<p class="thought-from">Глава «'+c.title+'»</p><h2 id="heading">'+thoughts[i][0]+'</h2><p class="thought">'+thoughts[i][1]+'</p>'
+  const lamp = source.getBoundingClientRect(), box = map.getBoundingClientRect()
+  document.documentElement.style.overflow='hidden'
+  dialog.showModal()
+  focusTip({x:(lamp.left+lamp.width/2-box.left)/box.width,y:(lamp.top+lamp.height/2-box.top)/box.height})
+  dialog.scrollTop=0
+  $('#exit').focus({preventScroll:true})
 }
 const dialog = $('dialog'), info = $('#info')
-let returnTo
+let returnTo, focusPoint
 
 // Keep the branch tip in the space beside the card, or above the mobile sheet.
 // The untransformed map stays in the page so it also gives us the return frame.
 function frameBranch() {
-  if (selected<0 || !dialog.open) return
-  const {x,y} = tips[selected]
+  if (!focusPoint || !dialog.open) return
+  const {x,y} = focusPoint
   const bounds = map.getBoundingClientRect()
   if (!bounds.width) return
   const stacked = getComputedStyle(dialog).getPropertyValue('--stacked').trim()==='1'
@@ -176,35 +202,42 @@ function focusBranch(index) {
   selected = index
   hovered = -1
   restoreLight()
-  const course = courses[index]
-  dialog.dataset.side = tips[index].x<.43 ? 'right' : 'left'
-  marker.innerHTML = icon(course.id)
-  marker.className = 'marker '+course.level
+  marker.innerHTML = icon(courses[index].id)
+  marker.className = 'marker '+courses[index].level
+  focusTip(tips[index])
+}
+function focusTip(point) {
+  focusPoint = point
+  if (selected<0) {
+    marker.innerHTML = ''
+    marker.className = 'marker lamp'
+  }
+  dialog.dataset.side = point.x<.43 ? 'right' : 'left'
   hero.classList.add('framing')
   frameBranch()
   hero.classList.add('zoomed')
 }
 function releaseBranch() {
-  if (selected<0) return
+  if (!focusPoint) return
   selected = -1
+  focusPoint = undefined
   hero.classList.remove('zoomed')
   restoreLight()
   // An interrupted return must never reset a newly opened course.
   Promise.allSettled(camera.getAnimations().map(anim=>anim.finished)).then(()=>{
-    if (selected<0) hero.classList.remove('framing')
+    if (!focusPoint) hero.classList.remove('framing')
   })
 }
-function toggleMenu(open) {
-  $('#links').classList.toggle('visible',open)
-  $('#menu').setAttribute('aria-expanded',String(open))
-  $('#menu use').setAttribute('href',open?'#close':'#burger')
+function netDone(){
+  try{return Object.keys(JSON.parse(localStorage.getItem('cyborg.linux.net.v1'))?.done||{}).map(Number)}catch{return []}
 }
-$('#menu').onclick = () => toggleMenu(!$('#links').classList.contains('visible'))
 function program(c) {
   if(c.lab){
+    const passed=netDone()
+    const lessons=NET_LESSONS.map((title,i)=>'<li><a class="link" href="#/net/'+(i+1)+'">'+title+'<small>'+(passed.includes(i+1)?'✓ Пройден':'Открыть')+'</small>'+icon('arrow')+'</a></li>')
     const rows=network.links().map(({title,done,started},i)=>'<li><a class="link" href="#networks/'+(i+1)+'">'+title+'<small>'+(done?'✓ Решена':started?'В работе':'Открыть')+'</small>'+icon('arrow')+'</a></li>')
-    return '<div class="program-title"><h3>Заявки в тренажёре</h3><span>6 заявок</span></div><ol class="program">'+rows.join('')+'</ol>'+
-      '<details class="net-plan"><summary>Темы полного курса · в планах</summary><ul>'+c.topics.map(topic=>'<li>'+topic+'</li>').join('')+'</ul></details>'
+    return '<div class="program-title"><h3>Курс «Сети руками»</h3><span>'+lessons.length+' уроков</span></div><ol class="program">'+lessons.join('')+'</ol>'+
+      '<div class="program-title"><h3>Заявки в тренажёре</h3><span>6 заявок</span></div><ol class="program">'+rows.join('')+'</ol>'
   }
   const details = c.modules
     ? c.modules.reduce((total,m)=>total+m.lessons,0)+' уроков'
@@ -231,7 +264,8 @@ function showCourse(index,source) {
       info.innerHTML += '<a class="primary" href="'+start.href+'">'+(start.finished?'К программе':start.continue?'Продолжить обучение':'Начать первый урок')+' '+icon('arrow')+'</a>'
       info.innerHTML += '<a class="lab-link" href="#linux-lab">'+icon('terminal')+'Заявки Амины · тренажёр '+icon('arrow')+'</a>'
     } else if (c.lab) {
-      info.innerHTML += '<a class="primary" href="#networks">'+network.label()+' '+icon('arrow')+'</a>'
+      info.innerHTML += '<a class="primary" href="#/net">'+(netDone().length?'Продолжить курс':'Начать с первого урока')+' '+icon('arrow')+'</a>'
+      info.innerHTML += '<a class="lab-link" href="#networks">Сразу к заявкам '+icon('arrow')+'</a>'
     } else if (c.quiz) {
       const [question,answers,right,yes,no] = c.quiz
       info.innerHTML += '<h3>Пробная задача</h3><p>'+question+'</p>' + answers.map(label=>'<button class="choice" aria-pressed="false">'+label+'</button>').join('') + '<p id="answer" role="status"></p>'
@@ -249,48 +283,27 @@ function showCourse(index,source) {
     document.documentElement.style.overflow='hidden'
     dialog.showModal()
   }
-  if (c && !desktop.matches && !host.dataset.land) focusBranch(index)
+  if (c && !desktop.matches) focusBranch(index)
   dialog.scrollTop=0
   $('#exit').focus({preventScroll:true})
 }
 
 root.addEventListener('click', event => {
   const target = event.target.closest('button,a')
-  if (event.composedPath().includes($('#menu'))) return
-  if (target?.dataset.act==='catalog' && (desktop.matches || host.dataset.land)) {
-    if (dialog.open) dialog.close()
-    location.hash='tracks'
-    return
-  }
   if (target?.dataset.act === 'catalog') {
     showCourse(undefined,target)
-    if (target.closest('nav') && $('#links').classList.contains('visible')) returnTo = $('#menu')
   }
+  if (target?.hasAttribute('data-lamp')) showThought(Number(target.dataset.lamp),target)
   if (target?.hasAttribute('data-index')) {
     const index = Number(target.dataset.index)
-    if ((desktop.matches || host.dataset.land) && courses[index]?.modules) {
-      if (dialog.open) dialog.close()
-      location.hash='ridge'
-      return
-    }
     touched = event.pointerType==='touch' && target.classList.contains('node') ? index : -1
     showCourse(index,target)
   }
-  toggleMenu(false)
-  // Deep links stay usable. Offer a name once when entering from the course tree.
-  if(target?.matches('a') && /^#(?:\/(?:courses|lesson\/|$)|networks|linux-lab)/.test(target.hash)
-    && window.studentDisplay.needsName() && !(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)){
-    event.preventDefault()
-    if(dialog.open)dialog.close()
-    location.hash='/register?next='+encodeURIComponent(target.hash.slice(1))
-    return
-  }
   if (target?.matches('a[href^="#/"]') && dialog.open) dialog.close()
-  if (target?.matches('a[href="#method"],a[href="#map"]')) {
+  // A repeated click on the same anchor fires no hashchange.
+  if (target?.matches('a[href="#map"],a[href="#start"]') && location.hash===target.hash) {
     event.preventDefault()
-    if(host.dataset.land){location.hash=target.hash;return}
-    const dest = target.hash==='#method' ? $('#method') : $('header')
-    dest.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+    scrollToSection(target.hash)
   }
 })
 $('#exit').onclick = () => dialog.close()
@@ -315,37 +328,83 @@ dialog.addEventListener('touchend',e=>{
   if(touchY!=null && e.changedTouches[0].clientY-touchY>72) dialog.close()
   touchY=null
 })
-document.addEventListener('keydown', e => {
-  if(e.key==='Escape' && $('#links').classList.contains('visible')) {
-    toggleMenu(false)
-    $('#menu').focus()
-  }
-})
+// The first command is not a demo. It is step one of lesson one and is saved
+// in the lesson's own book, so the lesson continues from the second step.
 $('#exercise').onsubmit = e => {
   e.preventDefault()
-  const field = $('#command')
-  const command=field.value.trim()
-  const ok = ['hostname','uname -n','cat /etc/hostname'].includes(command)
-  $('#history').textContent = '$ ' + command + '\n' + (ok?'photo-server\nВерно! Сервер называется photo-server.': 'Попробуй команду hostname.')
-  field.value=''
-  field.focus()
+  const field = $('#command'), history = $('#history')
+  const command = field.value.trim().replace(/\s+/g,' ')
+  if (!command) return field.focus()
+  const right = ['hostname','uname -n','cat /etc/hostname'].includes(command)
+  const line = document.createElement('div'), out = document.createElement('div')
+  line.textContent = '~ $ ' + command
+  if (right) out.textContent = 'photo-server'
+  else {
+    out.className = 'slip'
+    out.textContent = command.toLowerCase()==='hostname' ? 'Почти. Linux различает большие и маленькие буквы: набери hostname маленькими.' :
+      'Такой команды в этом шаге нет. Набери hostname, одним словом.'
+  }
+  history.replaceChildren(line,out)
+  field.value = ''
+  if (!right) return field.focus()
+  const key = 'cyborg.linux.first.v1'
+  try {
+    let book
+    try { book = JSON.parse(localStorage.getItem(key)) } catch {}
+    if (!book || typeof book!=='object' || Array.isArray(book)) book = {}
+    if (!book[1]?.commands?.length) book[1] = {...book[1],commands:[command]}
+    book.last = 1
+    localStorage.setItem(key,JSON.stringify(book))
+  } catch {}
+  $('#exercise').hidden = true
+  $('#start-won').hidden = false
+  $('#start-won h2').focus({preventScroll:true})
+  $('#start-won').scrollIntoView({block:'nearest'})
 }
-$('#reset').onclick = ()=>{
-  $('#history').textContent=''
-  $('#command').value=''
-  $('#command').focus()
-}
-/* ASCENT_NAV */
 function linuxStart(){return window.linuxPath.start()}
 prepareLinuxFrame($('#netlab'),$('#linuxlab'))
 const network = createInvestigationLab($('#netlab'))
 const linuxLab = createInvestigationLab($('#linuxlab'),true)
+function updateAccount(){
+  const name=window.studentDisplay.values().name
+  $('.account i').textContent=(name||'Я').charAt(0).toUpperCase()
+  $('.account span').textContent=name||'Кабинет'
+  $('.account').setAttribute('aria-label',name?name+', личный кабинет':'Личный кабинет')
+}
+window.addEventListener('storage',e=>{if(e.key==='cyborg.linux.display.v1')updateAccount()})
+// A newcomer types the first command. Someone who has already begun sees one
+// button that leads to their own next lesson.
 function updateStart() {
+  lightLamps()
   const start = linuxStart()
-  $('#start-linux').href = desktop.matches && !start.finished ? '#ridge' : start.href
-  $('#start-linux').innerHTML = (start.finished?'Программа Linux':start.continue?'Продолжить Linux':'Начать с Linux')+icon('arrow')
+  const back = start.continue || start.finished
+  $('#start').toggleAttribute('data-back',back)
+  // The command typed a moment ago stays on screen with its answer.
+  if (!$('#start-won').hidden) return
+  $('#start-term').hidden = $('#start-level').hidden = back
+  $('#start-back').hidden = !back
+  if (!back) return
+  const done = window.linuxPath.completedLessons()
+  const c = window.linuxPath.chapterOf(Number(start.href.split('/').at(-1)))
+  $('#start-title').textContent = start.finished ? 'Ты на вершине' : 'С возвращением'+(window.studentDisplay.values().name?', '+window.studentDisplay.values().name:'')
+  $('.start-lead').textContent = start.finished ? 'Все 49 уроков пройдены. Магазин Амины работает на сервере, который ты понимаешь.' :
+    'Глава «'+c.title+'». '+(done.size?'Пройдено '+done.size+' из 49 уроков.':'Первый урок уже начат.')
+  $('#start-linux').href = start.href
+  $('#start-linux').textContent = start.finished ? 'Открыть весь путь' : 'Продолжить урок '+window.linuxPath.number(Number(start.href.split('/').at(-1)))
+}
+function scrollToSection(hash) {
+  const target = {'#map':'#map','#method':'#method'}[hash]
+  if (!target) return window.scrollTo(0,0)
+  $(target).scrollIntoView()
+}
+// Two retired screens lead to the pages that replaced them.
+function retired(hash) {
+  const chapter = hash.match(/^#ridge(?:\/([1-9]|1[0-5]))?$/)
+  return chapter ? '#/courses'+(chapter[1]?'/'+chapter[1]:'') : hash==='#tracks' ? '#map' : ''
 }
 function route() {
+  const moved = retired(location.hash)
+  if (moved) return location.replace(moved)
   const netMatch=location.hash.match(/^#networks(?:\/([1-6]))?$/)
   const lab = !!netMatch
   const match=location.hash.match(/^#linux-lab(?:\/([1-6]))?$/)
@@ -355,16 +414,18 @@ function route() {
   linuxLab.show(linux,Number(match?.[1]))
   const school = !location.hash.startsWith('#/')
   if (school) {
-    $('.account span').textContent=window.studentDisplay.values().name||'Личный кабинет'
+    updateAccount()
     updateStart()
   }
   document.body.toggleAttribute('data-school',school)
-  renderJourney()
   document.title = !school&&window.linuxPath?.screenTitle?window.linuxPath.screenTitle(...location.hash.slice(1).split('?'))+' — Linux':location.hash.startsWith('#/shop')?'DAYMAYR Boutique · Учебный магазин':linux?'Заявки Амины — Linux':lab?'Сети · DAYMAYR Boutique — Cyborg Obarg':school?'Cyborg Obarg — школа инженеров':'Cyborg Obarg Linux'
   if (dialog.open) dialog.close()
-  if(location.hash==='#method')$('#method').scrollIntoView();else window.scrollTo(0,0)
+  scrollToSection(location.hash)
 }
 route()
 window.addEventListener('hashchange',route)
-desktop.addEventListener('change',updateStart)
-
+// The path merges another tab's progress first; the page must not lose focus.
+window.addEventListener('storage',e=>{
+  if(e.key&&!/^cyborg\.linux\.(?:path\.|first\.|vbox\.(?:last|earned)\.)/.test(e.key))return
+  setTimeout(()=>{if(!location.hash.startsWith('#/')&&!fires.contains(root.activeElement))updateStart()})
+})

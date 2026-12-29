@@ -51,19 +51,24 @@ function LinuxRoute({courses}){
 }
 
 function startWeb(course){
-  let started=false
+  let started=false,failures=0
   const open=()=>{
     if(started||!location.hash.startsWith('#/'))return
     started=true
     const script=document.createElement('script')
     script.type='module'
-    script.src=course
+    // WebKit can cache a failed module request for the life of this page.
+    script.src=failures?course+"#retry-"+failures:course
     script.onerror=()=>{
+      failures++
+      started=false
+      script.remove()
       const note=document.getElementById('web-note')
-      if(!note)return
+      if(!note||document.getElementById('web-retry'))return
       note.textContent='Не удалось открыть курс. Проверь соединение.'
       const button=document.createElement('button')
       button.textContent='Загрузить ещё раз'
+      button.id='web-retry'
       button.onclick=()=>location.reload()
       note.after(button)
     }
@@ -72,6 +77,28 @@ function startWeb(course){
   window.addEventListener('hashchange',open)
   open()
 }
+
+// Top-level CSS rules, with comments, strings and nested blocks respected.
+export function cssRules(css){
+  const rules=[];let from=0,depth=0
+  for(let i=0;i<css.length;i++){
+    const c=css[i]
+    if(c==='/'&&css[i+1]==='*'){
+      const end=css.indexOf('*/',i+2)+1
+      if(!end)throw Error('Open CSS comment')
+      if(!depth&&!css.slice(from,i).trim())from=end+1
+      i=end
+    }else if(c==='"'||c==="'"){
+      while(css[++i]!==c){if(css[i]==='\\')i++;if(i>=css.length)throw Error('Open CSS string')}
+    }else if(c==='{')depth++
+    else if(c==='}'&&!--depth){rules.push(css.slice(from,i+1).trim());from=i+1}
+  }
+  if(depth||css.slice(from).trim())throw Error('Unbalanced CSS')
+  return rules
+}
+// The landing needs only the tokens, fonts and page switch. Everything else
+// styles React screens and travels with their script.
+const shared=/^(?:@font-face|:root(?:\[[^\]]*\])?\s*\{|(?:html|body)(?:\[data-school\]|:not\(\[data-school\]\) #school|\s*\{))/
 
 export function buildWeb(html,dir){
   const base=join(dir,'web'),folder=join(base,'assets'),generated=new Set()
@@ -131,15 +158,14 @@ export function buildWeb(html,dir){
   // The tree is in a declarative shadow root. An unconditional src would
   // download it on direct links to lessons and both incident simulators.
   html=once(html,'<img src="'+tree+'"','<img width="1254" height="1254" data-tree="'+tree+'" data-small="'+small+'"')
-  html=once(html,'  renderJourney()\n  document.title',`  renderJourney()
-  if(school&&!lab&&!linux&&!host.dataset.land){
+  html=once(html,'  document.title = !school',`  if(school&&!lab&&!linux){
     for(const layer of tree.querySelectorAll('img[data-tree]:not([src])')){
       layer.srcset=layer.dataset.small+' 720w, '+layer.dataset.tree+' 1254w'
       layer.sizes='(max-width: 730px) 100vw, 85vw'
       layer.src=layer.dataset.tree
     }
   }
-  document.title`)
+  document.title = !school`)
   html=once(html,'<body data-school>','<body data-school><script>document.body.toggleAttribute("data-school",!location.hash.startsWith("#/"))</script>')
 
   const module=html.match(/<script type="module" crossorigin>([\s\S]*?)<\/script>/)
@@ -157,6 +183,11 @@ export function buildWeb(html,dir){
   js=once(js,'function LinuxRoute({courses}) {',LinuxRoute.toString()+'\nfunction LoadedLesson({courses}) {')
   js=once(js,'function thumb(id){','const previews='+JSON.stringify(previews)+';function thumb(id){')
   js=once(js,"'data-story-thumb':id,src:scene(id).src","'data-story-thumb':id,src:previews[scene(id).src]||scene(id).src")
+  const sheet=html.match(/<style>(\s*body\[data-school\] \{margin:0[\s\S]*?)<\/style>/)
+  if(!sheet)throw Error('Missing course styles')
+  const rules=cssRules(sheet[1])
+  js='document.getElementById("course-tokens").insertAdjacentHTML("afterend","<style>"+'+JSON.stringify(rules.filter(x=>!shared.test(x)).join('\n'))+'+"</style>");\n'+js
+  html=html.replace(sheet[0],()=>'<style id="course-tokens">'+rules.filter(x=>shared.test(x)).join('\n')+'</style>')
   const course=asset('course','js',js)
   html=once(html,module[0],`<script>if(location.hash.startsWith('#/')){
     const link=document.createElement('link')
@@ -165,7 +196,7 @@ export function buildWeb(html,dir){
     document.head.appendChild(link)
   }</script>`)
   html=once(html,'<div id="root"></div>',`<div id="root"><div class="sp web-opening"><h2 role="status" id="web-note">Открываю курс Linux…</h2><a href="#map" class="sp-text">К дереву курсов →</a></div></div>`)
-  html=once(html,'</head>',`<style>body{background:#141518}.web-opening{color:#f1f2f5;--a:#bcb8fd;padding:9vh 6vw;display:grid;justify-items:start;gap:18px}.web-opening>button{color:#7aebc4;font-weight:600;cursor:pointer}</style></head>`)
+  html=once(html,'</head>',`<style>body:not([data-school]){background:var(--fog)}.web-opening{color:var(--ink);--a:var(--trail);font-family:ObargAscent,Arial,sans-serif;padding:9vh 6vw;display:grid;justify-items:start;gap:18px}.web-opening h2{font-family:var(--sign)}.web-opening a{color:inherit}.web-opening>button{color:var(--ink);font-weight:600;cursor:pointer}</style></head>`)
   html=once(html,'</body>','<script>('+startWeb.toString()+')('+JSON.stringify(course)+')</script></body>')
   const prior=join(base,'.generated.json')
   const previous=existsSync(prior)?JSON.parse(readFileSync(prior,'utf8')):[]

@@ -142,7 +142,7 @@ html:has(.dm-drawer[open]){overflow:hidden}
  .dm-price{justify-content:flex-start;margin-top:5px}
  .dm-cover{min-height:260px}
  .dm .dm-poster h1{font-size:64px}
- .dm-nav .dm-bag-label{display:none}
+ .dm-nav .dm-bag-label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 }
 @media(max-width:680px){
  .dm .dm-bar{font-size:12px;gap:5px}

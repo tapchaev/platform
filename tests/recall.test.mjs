@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {chapters} from '../school/path.mjs'
-import {changes,createChecker} from '../school/recall.mjs'
+import {changes,createChecker,practiceResponse,matchesPractice} from '../school/recall.mjs'
 const check=createChecker(changes)
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
@@ -36,13 +36,16 @@ test('all examples and alternate answers produce their own output',()=>{
     assert.ok(!result.ok&&result.error&&!result.error.includes(ex.command))
   }
 })
-test('log requires access, DNS accepts the earlier answer',()=>{
+test('log requires access, targeted DNS requires the specified server',()=>{
   assert.equal(check(17,'wc -l access.log').ok,false)
   for(const cmd of ['sudo wc -l access.log','sudo wc --lines access.log']){
     assert.deepEqual(check(17,cmd),{ok:true,output:'150425 access.log'})
   }
-  for(const cmd of ['nslookup git.office.local 10.0.1.10','nslookup git.office.local']){
+  for(const cmd of ['nslookup git.office.local 10.0.1.10','dig @10.0.1.10 git.office.local +short','host git.office.local 10.0.1.10']){
     assert.equal(check(23,cmd).ok,true)
+  }
+  for(const cmd of ['nslookup git.office.local','dig +short git.office.local','host git.office.local']){
+    assert.match(check(23,cmd).error,/адрес сервера/)
   }
   assert.equal(check(23,'nslookup git.office.local 10.0.1.21').ok,false)
   assert.equal(check(17,'sudo wc -l error.log').ok,false)
@@ -51,10 +54,35 @@ test('paths, spacing, quotes and pipe syntax, including the literal archive date
   for(const [id,line] of [[3,'ls   ./assets/'],[4,'ls "images"'],[11,'ls --all'],[24,'grep " 40[34] " ~/project/access.log'],[15,'ls /var/photostock/queue/|wc -l'],[42,"grep -c 'ERROR' data/raw/events.log"],[49,'curl -I http://daymayr.test/'],[12,'sudo systemctl is-enabled nginx.service']]){
     assert.equal(check(id,line).ok,true,line)
   }
-  for(const [id,line] of [[3,'ls warehouse'],[4,'ls -a project_catalog'],[3,"ls 'assets"],[42,'grep -c ERROR'],[12,'systemctl is-active nginx'],[21,"tar -tzf '"+changes[21].insert+"'"],[15,"ls /var/photostock/queue '|' wc -l"],[16,'ping 10.10.10.3'],[49,'curl -I https://daymayr.test']]){
+  for(const [id,line] of [[42,'grep -c ./ERROR data/raw/events.log'],[42,'grep ./-c ERROR data/raw/events.log'],[49,'curl ./-I http://daymayr.test'],[23,'nslookup ./git.office.local 10.0.1.10'],[3,'ls warehouse'],[4,'ls -a project_catalog'],[3,"ls 'assets"],[42,'grep -c ERROR'],[12,'systemctl is-active nginx'],[21,"tar -tzf '"+changes[21].insert+"'"],[15,"ls /var/photostock/queue '|' wc -l"],[16,'ping 10.10.10.3'],[49,'curl -I https://daymayr.test']]){
     assert.equal(check(id,line).ok,false,line)
   }
   assert.match(check(12,'systemctl status nginx').error,/автозапуск/)
   assert.equal(check(12,'systemctl status nginx').error.includes('is-enabled'),false)
   assert.equal(check(27,'dpkg -l | grep exim4').output,'')
+})
+
+test('alternate inputs preserve the requested command and show the corresponding output',()=>{
+  const alternatives=[
+    [31,'umask -S','u=rwx,g=rx,o=rx'],
+    [26,'apt show "nginx"'],[26,"apt show 'nginx'"],
+    [18,'  /usr/bin/nice '],[38,'df -h /var/log/'],
+    [32,'lsblk -o NAME,SIZE,TYPE'],[32,'lsblk --output NAME,SIZE,TYPE']
+  ]
+  for(const [id,line,out] of alternatives){
+    const command=published.get(id)[1]
+    assert.equal(matchesPractice(id,line,command),true,line)
+    assert.equal(practiceResponse(id,line,command,data[id].output),out??data[id].output)
+    assert.equal(matchesPractice(id,line,'another lesson'),false)
+    for(const suffix of [' && pwd','; true',' | cat','\nls','x','\0']){
+      assert.equal(matchesPractice(id,line+suffix,command),false,line+suffix)
+    }
+  }
+  for(const [id,line] of [[31,'umask 0022'],[26,'apt show nginx2'],[18,'nice -n 4'],[32,'lsblk -o SIZE'],[38,'df -h /var/logs']]){
+    assert.equal(matchesPractice(id,line,published.get(id)[1]),false,line)
+  }
+  assert.match(check(34,'findmnt /dev/sdb1').output,/\/var\/log\/nginx\s+\/dev\/sdb1/)
+  assert.equal(check(34,'findmnt /dev/sdb2').ok,false)
+  assert.equal(check(17,'wc -l < access.log').ok,false)
+  assert.equal(check(23,'dig +short git.office.local').ok,false)
 })

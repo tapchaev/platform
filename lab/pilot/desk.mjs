@@ -20,7 +20,15 @@ export async function checkpoint(vm,action,uuid,run=vb){
  if(action!=='list'&&vm.state!=='poweroff')throw Error('Сначала штатно выключи машину в лаборатории.')
  const command=(...args)=>run('snapshot',vm.rec.uuid,...args)
  if(action==='snapshot')return command('take','DAYMAYR-'+new Date().toISOString().replace(/[:.]/g,'-'))
- const items=snapshotEntries(await command('list','--machinereadable'))
+ // VirtualBox 7.2 on macOS reports a missing first snapshot as exit 1.
+ // Never suppress an access failure or an unavailable machine.
+ let listing
+ try{listing=await command('list','--machinereadable')}
+ catch(err){
+  if(err.code!==1||err.message.trim()!=='This machine does not have any snapshots')throw err
+  listing=''
+ }
+ const items=snapshotEntries(listing)
  if(action==='list')return items
  if(action!=='restore'||!items.some(item=>item.uuid===uuid))throw Error('Снимок этой машины не найден.')
  return command('restore',uuid)

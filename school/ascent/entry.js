@@ -44,7 +44,7 @@ function Open({id,chapter,variant='lesson'}){
     'Маршрут курса'
   return h('button',{style:variant==='board'?{'--chapter-art':landscape(c.id)}:undefined,
     className:'ridge-link ridge-'+variant,type:'button','aria-haspopup':'dialog',
-    onClick:()=>present(c.id,climb)},
+    onClick:event=>{event.currentTarget.focus({preventScroll:true});present(c.id,climb)}},
     h('svg',{viewBox:'0 0 24 24',width:19,height:19,fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinejoin:'round','aria-hidden':true},
       h('path',{d:'M1 19 9 5l5 8 3-5 6 11ZM7 9l2 2 2-1 2 1'})),
     label)
@@ -75,4 +75,4 @@ function Chain({id}){
    title:'Развернуть схему главы '+c.id,'aria-haspopup':'dialog'},
    ...ids.map(n=>h('span',{key:n},nodeInfo(n,c.id)[1])))
 }
-return {Open,Signal,Chain,Trail}
+return {Open,Signal,Chain,places:stages}

@@ -1,13 +1,59 @@
 p=/var/backups/saad_store
-a=$(asroot find "$p" -maxdepth 1 -type f -name 'saad_store-backup-????-??-??.tar.gz' | sort | tail -1)
+a="$p/saad_store-backup-$(date +%F).tar.gz"
 # MySQL отвечает, база saad_store_db содержит таблицу
-( active mysql && sql saad_store_db 'SHOW TABLES' | grep -q . ) >/dev/null 2>&1 && echo mysql
-# В сценарии есть дамп и правило ротации старше семи дней
-( bash -n backup.sh && grep -q 'mysqldump' backup.sh && grep -Eq '\-mtime[ =]+\+7' backup.sh ) >/dev/null 2>&1 && echo script
-# В датированном архиве есть index.html и config.php
-( test -n "$a" && archive_has "$a" 'index\.html' 'config\.php' ) >/dev/null 2>&1 && echo files
-# Внутри архива есть SQL с определением таблицы
-( f=$(asroot tar -tzf "$a" | grep -E '\.sql$' | head -1);[[ -n $f && $f != -* ]] && asroot tar -xOzf "$a" -- "$f" | grep -Eiq 'CREATE TABLE' ) >/dev/null 2>&1 && echo dump
-# Нет просроченных копий в каталоге учебного сайта
-( test -n "$a" && [[ -z $(asroot find "$p" -name 'saad_store-backup-*.tar.gz' -mtime +7 -print -quit) ]] ) >/dev/null 2>&1 && echo age
+tables=$(sql saad_store_db 'SHOW TABLES') || tables=
+( active mysql && [[ -n $tables ]] ) >/dev/null 2>&1 && echo mysql
+# Read the student's script without running it. Ignore examples in comment lines.
+if [[ -f backup.sh ]] && bash -n backup.sh &&
+   awk '!/^[[:space:]]*#/ {
+     sub(/[[:space:]]+#.*/, "")
+     if ($0 ~ /(^|[[:space:]\/;&|])mysqldump([[:space:]]|$)/) dump=1
+     gsub(/["\047]/,"")
+     if ($0 ~ /-mtime[ =]+[+]7([[:space:];]|$)/) age=1
+     if ($0 ~ /-delete([[:space:];]|$)|(-exec(dir)?|xargs)[[:space:]]+([^;]*[ \/])?rm[[:space:]]/) rotation=1
+   } END {exit !(dump && age && rotation)}' backup.sh; then
+  echo script
+fi
+# Accept both a flat archive and a nested site, but read only today's regular file.
+current(){
+  asroot test -f "$a" && ! asroot test -L "$a"
+}
+files_match(){
+  local name member
+  for name in index.html config.php; do
+    member=$(printf '%s\n' "$list" | awk -F/ -v n="$name" '$NF==n {print}')
+    [[ -n $member && $member != *$'\n'* && /$member != */../* ]] || return 1
+    asroot timeout 6 tar -xOzf "$a" -- "$member" | asroot cmp -s - "/var/www/saad_store/$name" || return 1
+  done
+}
+# No archiving, unpacking to disk or SQL import is performed by this probe.
+if current && list=$(set -o pipefail; asroot timeout 6 tar -tzf "$a" | head -n 501) &&
+   [[ $(printf '%s\n' "$list" | wc -l) -le 500 ]]; then
+  ( set -o pipefail; files_match ) >/dev/null 2>&1 && echo files
+  # Compare table names with this live database, without executing SQL from the archive.
+  schema_matches(){
+    awk -v expected="$tables" '
+      BEGIN {n=split(expected,names,"\n")}
+      toupper($0) ~ /^[[:space:]]*CREATE[[:space:]]+TABLE[[:space:]]+/ {
+        line=$0
+        sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+/,"",line)
+        if(toupper(line)~/^IF[[:space:]]+NOT[[:space:]]+EXISTS[[:space:]]+/)
+          sub(/^[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+/,"",line)
+        sub(/[[:space:](].*$/,"",line)
+        gsub(/`/,"",line)
+        sub(/^saad_store_db[.]/,"",line)
+        if(line!="")seen[line]=1
+      }
+      END {if(!n)exit 1;for(k=1;k<=n;k++)if(!seen[names[k]])exit 1}
+    '
+  }
+  while IFS= read -r f; do
+    [[ $f == *.sql && $f != /* && /$f != */../* ]] || continue
+    if ( set -o pipefail; asroot timeout 6 tar -xOzf "$a" -- "$f" | schema_matches ); then
+      echo dump
+      break
+    fi
+  done <<< "$list"
+  old=$(asroot find "$p" -maxdepth 1 -type f -name 'saad_store-backup-*.tar.gz' -mtime +7 -print -quit) && [[ -z $old ]] && echo age
+fi
 exit 0
