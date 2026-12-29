@@ -85,7 +85,7 @@ export function createReviewBook(cards,store,labCards=[]){
     const date=new Date(now)
     if(grade==='again')date.setTime(now+600000)
     else date.setDate(date.getDate()+(grade==='good'?delays[stage]:1))
-    const entry={due:+date,stage:grade==='good'?Math.min(stage+1,delays.length-1):0}
+    const entry={seen:now,due:+date,stage:grade==='good'?Math.min(stage+1,delays.length-1):0}
     if(card.lab)Object.assign(entry,{at:record.at,check:record.check})
     write(id,entry)
     return true

@@ -58,3 +58,21 @@ test('a full storage is reported',()=>{
   const backup=createBackup(store,order)
   assert.equal(backup.add(backup.open(file({[net]:{done:{1:1}}}))),false)
 })
+test('на двух устройствах остаётся последнее повторение, а не своё',()=>{
+  const day=864e5,now=Date.UTC(2026,11,29),card='cyborg.linux.review.v1.x',lpic='cyborg.linux.lpic1.v1.x',last='cyborg.linux.vbox.last.v1.5'
+  const meet=(key,mine,theirs)=>{
+    const a=memory({[key]:mine}),b=memory({[key]:theirs}),A=createBackup(a,order),B=createBackup(b,order)
+    A.add(A.open(B.save()));return a.read(key)
+  }
+  const old={seen:now-5*day,due:now-2*day,stage:1},fresh={seen:now,due:now+7*day,stage:2}
+  assert.deepEqual(meet(card,old,fresh),fresh);assert.deepEqual(meet(card,fresh,old),fresh)
+  // «Не помню» сегодня важнее, чем «помню» на прошлой неделе, хотя срок у неё ближе.
+  const forgot={seen:now,due:now+6e5,stage:0},knew={seen:now-7*day,due:now+23*day,stage:3}
+  assert.deepEqual(meet(card,knew,forgot),forgot)
+  // Записи без отметки времени сравниваются по сроку.
+  assert.deepEqual(meet(card,{due:now-2*day,stage:1},{due:now+7*day,stage:2}),{due:now+7*day,stage:2})
+  assert.deepEqual(meet(lpic,{at:now-day,ok:true},{at:now,ok:false}),{at:now,ok:false})
+  assert.deepEqual(meet(last,{passed:3,total:3,time:now,example:false},{passed:1,total:3,time:now-day,example:false}).passed,3)
+  // Негодная запись не вытесняет хорошую, даже если называет себя самой новой.
+  for(const bad of [{seen:now+day,due:'x',stage:1},{seen:now+day,due:now,stage:9},[],'x'])assert.deepEqual(meet(card,old,bad),old)
+})

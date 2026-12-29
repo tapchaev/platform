@@ -1,16 +1,28 @@
 // Moves progress to another browser as one file. Embedded verbatim in the course.
-// Loading only ever adds: nothing already earned here is replaced or removed.
+// Loading only ever adds: no lesson or credit earned here is replaced or removed.
+// For cards, exam questions and the last try on a server the most recent answer wins.
 // The file is untrusted, so only known keys pass, and free text from the
 // incident simulators (which build HTML from it) is never taken from a file.
 export function createBackup(store,order){
   const app='cyborg-obarg-progress',version=1,limit=2e6
   const path='cyborg.linux.path.v1',net='cyborg.linux.net.v1',first='cyborg.linux.first.v1'
   const cases=['cyborg.linux.investigations.v1','cyborg.network.investigations.v2']
-  // These records are copied whole, and only where this browser has none.
+  // These records are copied whole: where this browser has none, or by the time of the answer.
   const single=/^cyborg\.(?:linux\.(?:display\.v1|pace\.v1|preview\.v1|guide\.v1\.\d{1,2}|review\.v1\.[\w-]{1,80}|lpic1\.v1\.[\w-]{1,80}|vbox\.(?:last|earned)\.v1\.[\w-]{1,20})|recall\.v1\.\d{1,2})$/
   const known=key=>[path,net,first,...cases].includes(key)||single.test(key)
   const plain=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{}
   const time=v=>Number.isSafeInteger(v)&&v>0&&v<864e13
+  const card=/^cyborg\.linux\.review\.v1\./,question=/^cyborg\.linux\.lpic1\.v1\./,attempt=/^cyborg\.linux\.vbox\.last\.v1\./
+  // When the answer was given, or 0 for a record we cannot trust.
+  function answered(key,value){
+    const v=plain(value)
+    if(question.test(key))return time(v.at)&&typeof v.ok==='boolean'?v.at:0
+    if(attempt.test(key))return time(v.time)&&Number.isInteger(v.passed)&&Number.isInteger(v.total)?v.time:0
+    if(!time(v.due)||![0,1,2,3].includes(v.stage))return 0
+    // Cards rated before the mark existed: count back from the appointment.
+    const seen=time(v.seen)?v.seen:v.due-[1,3,7,30][v.stage]*864e5
+    return Math.max(time(v.at)?v.at:0,seen,1)
+  }
   function parse(raw){try{return JSON.parse(raw)}catch{return undefined}}
   const here=key=>parse(store.getItem(key))??undefined
   function keys(){
@@ -86,6 +98,7 @@ export function createBackup(store,order){
       const own=medals(mine),all=own.map((v,i)=>v||theirs.medals[i])
       return Array.isArray(mine?.cases)?{...mine,medals:all}:{...theirs,medals:all}
     }
+    if([card,question,attempt].some(kind=>kind.test(key)))return answered(key,theirs)>answered(key,mine)?theirs:mine===undefined?theirs:mine
     return mine===undefined?theirs:mine
   }
   // Whether loading would change anything at all.

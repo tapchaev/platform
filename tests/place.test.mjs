@@ -18,10 +18,10 @@ test('просмотр дальнего урока не переносит ме�
 })
 test('новичок после просмотра остаётся на первом уроке, выбор старта переносит',()=>{
   const p=path({history:[],last:49,steps:{49:1},choices:{}})
-  assert.deepEqual(p.start(),{href:'#/lesson/1',continue:false,finished:false})
+  assert.deepEqual(p.start(),{href:'#/lesson/1',begun:false,continue:false,finished:false})
   p.setPlace(order[12])
   assert.equal(p.start().href,'#/lesson/'+order[12])
 })
 test('команда с главной продолжает урок 1',()=>{
-  assert.deepEqual(path({},{1:{commands:['hostname']},last:1}).start(),{href:'#/lesson/1',continue:true,finished:false})
+  assert.deepEqual(path({},{1:{commands:['hostname']},last:1}).start(),{href:'#/lesson/1',begun:true,continue:true,finished:false})
 })

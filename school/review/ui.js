@@ -182,7 +182,8 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
       div('co-heading',h('h1',null,'Карточки')),
       div('co-tabs',
         h('a',{href:route(),'aria-current':mode!=='lpic1'?'page':undefined},'Карточки'),
-        h('a',{href:route('lpic1'),'aria-current':mode==='lpic1'?'page':undefined},'LPIC-1',
+        // The exam has nothing to ask yet: the tab appears together with its first question.
+        (exam.length>0||mode==='lpic1')&&h('a',{href:route('lpic1'),'aria-current':mode==='lpic1'?'page':undefined},'LPIC-1',
           small(exam.length?' · '+exam.length:' · после урока '+path.number(firstExamLesson)))),
       mode!=='lpic1'&&options.length>1&&div('rv-heading',h(Modes,{mode,options,onChoose:()=>holdSample(false)})),
       mode==='lpic1'?h(LpicSession,{items:exam,refresh:plan.refresh,graduate,exam:params.get('exam'),retryOnly:graduate&&params.get('retry')==='1'}):h(Session,{key:mode,queue,scheduled,mode,plan,newQuestions:exam.some(q=>!q.record)}),

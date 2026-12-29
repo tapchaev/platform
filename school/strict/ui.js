@@ -194,6 +194,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
     const id=Number($x().id),c=chapterOf(id)
     if(!c)return null
     return h(React.Fragment,null,id===c.ids[0]&&h(netUI.Before,{chapter:c.id}),h(studioUI.More,{key:id,id}),h('nav',{className:'ed-links','aria-label':'Материалы урока'},
+      courseLab.info(id)&&a(courseLab.href(id),'ed-train',icon('go'),courseLab.info(id).label+' на сервере'),
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы'),a(courseNavigation.review(),'ed-review',icon('cards'),'Карточки')))
   }
   return {Home,Level,Missing,Cabinet,Tempo,ThemeButton,Courses,Top,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}

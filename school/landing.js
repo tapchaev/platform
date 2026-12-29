@@ -262,7 +262,7 @@ function showCourse(index,source) {
     if (c.modules) {
       const start = linuxStart()
       info.innerHTML += '<a class="primary" href="'+start.href+'">'+(start.finished?'К программе':start.continue?'Продолжить обучение':'Начать первый урок')+' '+icon('arrow')+'</a>'
-      info.innerHTML += '<a class="lab-link" href="#linux-lab">'+icon('terminal')+'Заявки Амины · тренажёр '+icon('arrow')+'</a>'
+      info.innerHTML += '<a class="lab-link" href="#linux-lab">'+icon('terminal')+'Заявки Амины '+icon('arrow')+'</a>'
     } else if (c.lab) {
       info.innerHTML += '<a class="primary" href="#/net">'+(netDone().length?'Продолжить курс':'Начать с первого урока')+' '+icon('arrow')+'</a>'
       info.innerHTML += '<a class="lab-link" href="#networks">К поломкам сети '+icon('arrow')+'</a>'
@@ -409,7 +409,7 @@ function updateStart() {
     window.linuxPath.mine().dev ? 'Linux для разработчика. Пройдено '+window.linuxPath.mine().text+' уроков.' :
     'Глава «'+c.title+'». '+(done.size?'Пройдено '+done.size+' из 49 уроков.':'Первый урок уже начат.')
   $('#start-linux').href = start.href
-  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : (done.size||!window.linuxPath.mine().dev?'Продолжить урок ':'Начать урок ')+window.linuxPath.number(Number(start.href.split('/').at(-1)))
+  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+window.linuxPath.number(Number(start.href.split('/').at(-1)))
 }
 function scrollToSection(hash) {
   const target = {'#map':'#map','#method':'#method'}[hash]

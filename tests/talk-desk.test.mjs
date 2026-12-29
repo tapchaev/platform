@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
-const {talkLines}=new Function(read('school/source-blocks.js')+read('school/talk-desk.js').split('const wideScreen')[0]+';return {talkLines}')()
+const {talkLines,talkPlace,talkPrompt}=new Function(read('school/source-blocks.js')+read('school/talk-desk.js').split('const wideScreen')[0]+';return {talkLines,talkPlace,talkPrompt}')()
 const html=read('index.html'),data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
 
 test('терминал разбора собран из диалога и не выдаёт команду раньше ученика',()=>{
   const talk=data[17].dialogue
   assert.deepEqual(talkLines(talk,3,true),[])
-  assert.deepEqual(talkLines(talk,3,false),[{cmd:'cd /var/log/nginx/'}])
+  assert.deepEqual(talkLines(talk,3,false),[{cmd:'cd /var/log/nginx/',at:'~'}])
   const lines=talkLines(talk,10)
   assert.equal(lines.at(-1).text,'150425 access.log')
   for(const id in data){
@@ -25,4 +25,29 @@ test('весь текст стоит на одной шкале',()=>{
   const files=['school/','school/trail/','school/strict/','school/net/','school/review/','school/shop/'].flatMap(d=>readdirSync(new URL('../'+d,import.meta.url)).filter(f=>f.endsWith('.css')).map(f=>d+f))
   for(const file of files)for(const [,value] of read(file).matchAll(/[;{\s]font-size:\s*([^;}]+)/g))
     for(const [,n] of value.matchAll(/(?<![\w.-])(\d+(?:\.\d+)?)px/g))if(+n>=10)assert.ok(scale.has(n),file+': '+value)
+})
+
+test('приглашение терминала показывает папку, в которой ученик находится',()=>{
+  const walk=(...cmds)=>cmds.reduce(talkPlace,'~')
+  assert.equal(walk('cd /var/log/nginx/'),'/var/log/nginx')
+  assert.equal(walk('cd /var/log','cd nginx','cd ..'),'/var/log')
+  assert.equal(walk('mkdir site && cd site','ls'),'~/site')
+  assert.equal(walk('cd /etc','cd'),'~')
+  assert.equal(walk('cd ..'),'/home')
+  assert.equal(walk('cd /'),'/')
+  assert.equal(talkLines(data[17].dialogue,10).at(-2).at,'/var/log/nginx')
+  // cd ничего не печатает, но в терминале остаётся и меняет папку.
+  assert.equal(talkPrompt(data[35].dialogue,17),'~')
+  assert.equal(talkPrompt(data[35].dialogue,19),'/srv/app')
+  // Где диалог сам печатает pwd, приглашение с ним согласно.
+  for(const id in data){
+    // Уроки 1 и 2 идут в своём терминале.
+    if(id<3)continue
+    const lines=talkLines(data[id].dialogue,data[id].dialogue.length)
+    lines.forEach((line,i)=>{
+      const said=lines[i+1]?.text
+      if(line.cmd!=='pwd'||!said?.startsWith('/'))return
+      assert.equal(line.at,said.trim().replace(/^\/home\/[\w.]+(?=\/|$)/,'~'),id)
+    })
+  }
 })

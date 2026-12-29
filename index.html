@@ -177,22 +177,66 @@ function talkCode(text){
   if(parts.length)return parts
   return text.split(/\n\n+/).slice(1).map(p=>p.trim()).filter(p=>/^[a-z.~/$][^А-Яа-яё]*$/i.test(p))
 }
+// The folder after a command, so that the prompt teaches where the student is.
+function talkPlace(at,command){
+  for(const part of command.split(/&&|;|\n/)){
+    const [name,to='~']=part.trim().split(/\s+/)
+    if(/^(?:ssh|exit)$/.test(name)||/^\s*(?:sudo\s+-i|sudo\s+su|su\s+-)/.test(part))at='~'
+    if(name!=='cd'||to==='-')continue
+    const path=to.replace(/["']/g,'')
+    if(/^~/.test(path)){at=path.replace(/(.)\/+$/,'$1');continue}
+    const steps=path[0]==='/'?[]:(at[0]==='~'?'/home/student'+at.slice(1):at).split('/').filter(Boolean)
+    for(const step of path.split('/')){
+      if(step==='..')steps.pop()
+      else if(step&&step!=='.')steps.push(step)
+    }
+    at=('/'+steps.join('/')).replace(/^\/home\/student(?=\/|$)/,'~')
+  }
+  return at
+}
+const talkHome=path=>path.replace(/^\/home\/[\w.]+(?=\/|$)/,'~')
+// The folder printed by pwd in the talk itself, or nothing.
+const talkPwd=turn=>{const path=turn?.text.match(/Вывод:\s*`?(\/[^\s`]*)/)?.[1];return path&&talkHome(path)}
 // Turns up to `end`. The command of an open question is not shown before it is typed.
-function talkLines(turns,end,open){
-  const out=[]
-  for(let i=0;i<end;i++){
+const talkLines=(turns,end,open)=>talkWalk(turns,end,open).out
+const talkPrompt=(turns,end,open)=>talkWalk(turns,end,open).at
+function talkWalk(turns,end,open){
+  const out=[],commands=turn=>turn.type||(turn.role==='teacher'?talkCode(turn.text):[])
+  // Some talks begin inside a project: the first pwd before any cd tells where.
+  const first=turns.findIndex(turn=>commands(turn).some(cmd=>/^(?:pwd$|cd\b)/.test(cmd)))
+  let at=commands(turns[first]||{}).includes('pwd')&&talkPwd(turns[first+1])||'~',i=0
+  const run=cmd=>{if(cmd==='pwd')at=talkPwd(turns[i+1])||at;out.push({cmd,at});at=talkPlace(at,cmd)}
+  for(;i<end;i++){
     const turn=turns[i],next=turns[i+1]
     if(turn.role==='teacher'){
       if(turn.type){
-        if(!open||i<end-1)out.push(...turn.type.map(cmd=>({cmd})))
-      }else if(next?.role==='student'&&/Вывод:/.test(next.text)&&i<end-1)out.push(...talkCode(turn.text).map(cmd=>({cmd})))
+        if(!open||i<end-1)turn.type.forEach(run)
+      }else if(next?.role==='student'&&i<end-1){
+        // cd prints nothing, yet everything after it happens in another folder.
+        const code=talkCode(turn.text)
+        if(/Вывод:/.test(next.text)||code.length&&code.every(cmd=>/^cd\s\S+$/.test(cmd)))code.forEach(run)
+      }
     }else{
       const answer=turn.text.split('\n\nОтвет: ')[0].match(/Вывод:\s*([\s\S]+)/)?.[1].replace(/`/g,'').trimEnd()
       // An answer without its command would puzzle more than help.
       if(answer&&out.length&&out.at(-1).cmd)out.push({text:answer})
     }
   }
-  return out
+  if(open&&turns[end-1]?.type?.[0]==='pwd')at=talkPwd(turns[end])||at
+  return {out,at}
+}
+// The answers now on the right are not printed a second time in the talk.
+const deskAnswers={now:new Set(),heard:new Set(),
+  put(lines){
+    const next=new Set(lines.filter(l=>l.text).map(l=>l.text.trim()))
+    if(next.size===this.now.size&&[...next].every(t=>this.now.has(t)))return
+    this.now=next
+    for(const tell of this.heard)tell()
+  }}
+function useDeskAnswer(text){
+  const now=P.useSyncExternalStore(tell=>{deskAnswers.heard.add(tell);return ()=>deskAnswers.heard.delete(tell)},()=>deskAnswers.now)
+  const [output,said]=text.split('\n\nОтвет: '),parts=output.match(/^([\s\S]*?)Вывод:\s*([\s\S]+)/)
+  return parts&&now.has(parts[2].replace(/`/g,'').trim())?{lead:parts[1].trim(),said}:null
 }
 const wideScreen=matchMedia('(min-width:851px)')
 function useWideScreen(){
@@ -201,14 +245,16 @@ function useWideScreen(){
     return ()=>wideScreen.removeEventListener('change',notify)
   },()=>wideScreen.matches)
 }
-function TalkDesk({lines,ask,typing,over,skip}){
+function TalkDesk({lines,ask,typing,over,skip,whole}){
   const h=P.createElement,log=P.useRef(null)
   P.useLayoutEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[lines.length,!!ask])
+  P.useLayoutEffect(()=>{deskAnswers.put(whole?[]:lines)},[lines,whole])
+  P.useEffect(()=>()=>deskAnswers.put([]),[])
   return h('section',{className:'workbench talk-desk','aria-label':'Терминал разбора','data-ask':!!ask},
     h('div',{className:'editorHead'},h('b',null,'student@daymayr',h('i',null,'тренажёр в браузере')),
       skip&&h('button',{type:'button',className:'td-skip',title:'Знаю тему, начать самопроверку сейчас',onClick:skip},'Сразу к самопроверке')),
     h('div',{className:'td-log',ref:log,tabIndex:0,role:'log','aria-label':'Команды разбора'},
-      lines.length?lines.map((line,i)=>line.cmd?h('pre',{key:i,className:'td-cmd'},line.cmd):h('pre',{key:i,className:'td-out'},line.text)):
+      lines.length?lines.map((line,i)=>line.cmd?h('pre',{key:i,className:'td-cmd','data-at':line.at},line.cmd):h('pre',{key:i,className:'td-out'},line.text)):
         h('p',null,'Здесь появятся команды, которые ты наберёшь, и ответы сервера.')),
     h('div',{className:'td-line'},ask||h('p',null,typing?'Аслан отвечает…':over?'Разбор окончен.':'Сейчас прочитай Аслана и ответь ему слева.')))
 }
@@ -325,7 +371,7 @@ function useLessonReader(turns,path,log,change,id){
   // While Aslan is typing, his next message must not be given away by the terminal.
   const seen=history.typing?turns.findIndex((_,i)=>turns.slice(0,i+1).filter(t=>t.role==='student').length===path.length)+1||current.index:current.reply?current.index+1:turns.length
   const lines=P.useMemo(()=>talkLines(turns,seen,!!asks?.type),[turns,seen,!!asks?.type])
-  return {commands,lines,asks:asks?.type?asks:null,entered,done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
+  return {commands,lines,at:talkPrompt(turns,seen,!!asks?.type),asks:asks?.type?asks:null,entered,done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
 }
 // Inline filenames should look the same before and after sending. Keep raw terminal output literal.
 function readerAnswer(text){
@@ -360,11 +406,11 @@ function ReaderControl({reader,restart}){
 function ReaderGate({reader,id,start}){
   const h=P.createElement
   return h('section',{className:'workbench reader-gate','aria-label':'Дорога урока'},
-    h('h2',null,'Дорога урока'),
+    h('div',{className:'editorHead'},h('b',null,'Дорога урока'),
+      h('button',{type:'button',className:'td-skip',title:'Знаю тему, начать самопроверку сейчас',onClick:start},'Сразу к самопроверке')),
     h('ol',null,...reader.stops.map(([,text],i)=>h('li',{key:i,'data-state':i<reader.place?'done':i===reader.place?'now':'','aria-current':i===reader.place?'step':undefined},text)),
       h('li',{key:'check','data-state':'check'},h('b',null,'Самопроверка'),
-        h('span',null,(recallFirst.tasks[id]?'Два коротких задания':'Одно короткое задание')+' без подсказок Аслана. Откроется после разбора.'))),
-    h('button',{type:'button',onClick:start},'Знаю тему, начать сейчас'))
+        h('span',null,(recallFirst.tasks[id]?'Два коротких задания':'Одно короткое задание')+' без подсказок Аслана. Откроется после разбора.'))))
 }
 // Every stage is a safe place to stop: the bookmark is already stored.
 function ReaderStop({reader,stage}){
@@ -395,7 +441,7 @@ function EndDialogue({reader,openCode,id,exitFull}){
     h('button',{type:'button',className:'reader-homework',onClick:homework},courseLab.info(id).action+' →'))
 }
 
-function zE({lesson:o,turns:l,path:c,change:i,project:u,brief:d,busy:h,failed:y,input:f,setInput:v,log:b,setLog:m,run:S,passed:T,complete:D,checking:U}){const H=P.useRef(null),[R,C]=P.useState(!1),[j,w]=P.useState(!1);const reader=useLessonReader(l,c,H,i,o.id),{messages:k,reply:E}=reader;const[early,knows]=P.useState(!1),locked=!early&&!T&&!reader.done&&!schoolPath.completedLessons().has(o.id),openCheck=B=>{w(B),knows(!0)},wide=useWideScreen(),aside=locked&&wide&&reader.commands;const[_,M]=P.useState(""),Y=P.useRef(void 0);P.useLayoutEffect(()=>()=>window.clearTimeout(Y.current),[]);function K(B){window.clearTimeout(Y.current),M(B),Y.current=window.setTimeout(()=>M(""),1600)}function L(){try{localStorage.setItem(draftKey(o.id),f),K("save"),m("Черновик сохранён в этом браузере.")}catch{m("Сохранение недоступно. Скачай файл.")}}function O(){const B=document.createElement("a");B.href=URL.createObjectURL(new Blob([f],{type:"text/plain"})),B.download="lesson-"+schoolPath.number(o.id)+".sh",B.click(),K("download"),setTimeout(()=>URL.revokeObjectURL(B.href),1e3)}const W=P.useRef(null),[J,X]=P.useState(!1);P.useLayoutEffect(()=>{const B=()=>X(document.fullscreenElement===W.current),re=oe=>{oe.key==="Escape"&&!document.fullscreenElement&&X(!1)};return document.addEventListener("fullscreenchange",B),document.addEventListener("keydown",re),()=>{document.removeEventListener("fullscreenchange",B),document.removeEventListener("keydown",re)}},[]);async function V(){if(J){document.fullscreenElement===W.current&&await document.exitFullscreen(),X(!1);return}try{await W.current.requestFullscreen()}catch{X(!0)}}const G=p.jsxs("button",{className:"screenToggle","aria-label":J?"Свернуть":"Полный экран","aria-pressed":J,onClick:V,children:[J?p.jsx(vE,{}):p.jsx(gE,{}),J?"Свернуть":"Полный экран"]});return p.jsxs("div",{ref:W,className:"studyDesk"+(j?" showCode":"")+(J?" expanded":""),children:[p.jsxs("div",{className:"mobileTools",children:[p.jsx("button",{className:"mobileCode",onClick:()=>{openCheck(!j);if(!j)reader.focusInput()},children:j?"К разбору":"Самопроверка"}),G]}),p.jsxs("section",{className:"chat","aria-label":"Диалог урока",children:[p.jsxs("div",{className:"chatTop",children:[p.jsx(ReaderControl,{reader,restart:p.jsxs("button",{title:"Начать разбор заново",className:"reader-first","aria-expanded":!!R,"aria-label":"Сначала, начать разбор заново",disabled:reader.whole||reader.history.typing||h||!c,onClick:()=>C(!R),children:[p.jsx(yE,{})," Начать заново"]})}),G]}),R&&!reader.whole&&p.jsxs("div",{className:"restart",children:["Начать диалог заново?"," ",p.jsx("button",{onClick:()=>{reader.history.stop();schoolPath.restart(o.id);i(""),C(!1);H.current?.focus({preventScroll:true})},children:"Да"})," ",p.jsx("button",{autoFocus:true,onClick:()=>{C(!1);H.current?.closest(".chat")?.querySelector(".reader-menu summary")?.focus({preventScroll:true})},children:"Отмена"})]}),p.jsxs("div",{className:"thread"+(reader.whole?" chat-transcript":""),ref:H,role:"log",tabIndex:0,"aria-label":"История диалога",children:[k.map((B,re)=>p.jsxs(P.Fragment,{children:[reader.marks.has(re)&&p.jsx(ReaderStop,{reader,stage:reader.marks.get(re)}),p.jsx(LE,{turn:B})]},re)),!E&&!reader.history.typing&&p.jsx(EndDialogue,{reader,project:u,brief:d,openCode:openCheck,id:o.id,exitFull:J?V:null})]}),reader.guide?p.jsx(ReaderStages,{reader,openCode:openCheck}):null,reader.history.typing?p.jsx(ChatTyping,{}):reader.asks&&aside?p.jsx("div",{className:"responses td-wait",children:p.jsx(TalkWait,{gap:reader.asks.gap})}):reader.asks?p.jsx("div",{className:"responses pilot-command",children:p.jsx(CommandLine,{commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):!reader.whole&&E&&p.jsx("div",{className:"responses"+(E.length>120||E.includes("\n")?" long-answer":""),children:p.jsxs("div",{className:"turn learner",children:[p.jsx("div",{className:"face","aria-hidden":"true",children:"👨‍🎓"}),p.jsxs("div",{className:"talk",children:[p.jsx("b",{children:reader.step===1?"Нажми, чтобы ответить Аслану":"Твой ответ"}),(E.length>120||E.includes("\n"))&&p.jsx("div",{className:"response-copy",tabIndex:0,children:readerAnswer(E)},c),p.jsxs("button",{disabled:h,onClick:()=>{C(!1),reader.send()},children:[p.jsx("span",{children:E.length>120||E.includes("\n")?"Дальше":readerAnswer(E)}),h?p.jsx(j0,{"aria-hidden":!0}):p.jsx(Kl,{"aria-hidden":!0},c)]})]})]})}),y&&p.jsx("div",{role:"alert",children:"Закладка не сохранена. Проверь соединение."})]}),aside?p.jsx(TalkDesk,{lines:reader.lines,typing:reader.history.typing,skip:()=>{openCheck(!0),reader.focusInput()},ask:reader.asks&&p.jsx(CommandLine,{commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):locked?p.jsx(ReaderGate,{reader,id:o.id,start:()=>{openCheck(!0),reader.focusInput()}}):p.jsxs("section",{className:"workbench recall",children:[p.jsxs("div",{className:"editorHead",children:[p.jsx("b",{children:["student@daymayr",p.jsx("i",{children:"тренажёр в браузере"},"where")]}),p.jsxs("div",{children:[p.jsx("button",{title:"Сохранить черновик","aria-label":"Сохранить",className:_==="save"?"ack":"",onClick:L,children:_==="save"?p.jsx(wa,{}):p.jsx(wE,{})}),p.jsx("button",{title:"Скачать файл","aria-label":"Скачать",className:_==="download"?"ack":"",onClick:O,children:_==="download"?p.jsx(wa,{}):p.jsx(hE,{})}),p.jsxs("button",{className:"execute",disabled:!f.trim()||U,onClick:S,children:[U?p.jsx(j0,{}):p.jsx(yv,{})," Проверить"]})]})]}),p.jsx(recallUI.Prompt,{id:o.id,input:f,update:v}),p.jsxs("div",{className:"codeArea",children:[p.jsx("span",{children:f.split(`
+function zE({lesson:o,turns:l,path:c,change:i,project:u,brief:d,busy:h,failed:y,input:f,setInput:v,log:b,setLog:m,run:S,passed:T,complete:D,checking:U}){const H=P.useRef(null),[R,C]=P.useState(!1),[j,w]=P.useState(!1);const reader=useLessonReader(l,c,H,i,o.id),{messages:k,reply:E}=reader;const[early,knows]=P.useState(!1),locked=!early&&!T&&!reader.done&&!schoolPath.completedLessons().has(o.id),openCheck=B=>{w(B),knows(!0)},wide=useWideScreen(),aside=locked&&wide&&reader.commands;const[_,M]=P.useState(""),Y=P.useRef(void 0);P.useLayoutEffect(()=>()=>window.clearTimeout(Y.current),[]);function K(B){window.clearTimeout(Y.current),M(B),Y.current=window.setTimeout(()=>M(""),1600)}function L(){try{localStorage.setItem(draftKey(o.id),f),K("save"),m("Черновик сохранён в этом браузере.")}catch{m("Сохранение недоступно. Скачай файл.")}}function O(){const B=document.createElement("a");B.href=URL.createObjectURL(new Blob([f],{type:"text/plain"})),B.download="lesson-"+schoolPath.number(o.id)+".sh",B.click(),K("download"),setTimeout(()=>URL.revokeObjectURL(B.href),1e3)}const W=P.useRef(null),[J,X]=P.useState(!1);P.useLayoutEffect(()=>{const B=()=>X(document.fullscreenElement===W.current),re=oe=>{oe.key==="Escape"&&!document.fullscreenElement&&X(!1)};return document.addEventListener("fullscreenchange",B),document.addEventListener("keydown",re),()=>{document.removeEventListener("fullscreenchange",B),document.removeEventListener("keydown",re)}},[]);async function V(){if(J){document.fullscreenElement===W.current&&await document.exitFullscreen(),X(!1);return}try{await W.current.requestFullscreen()}catch{X(!0)}}const G=p.jsxs("button",{className:"screenToggle","aria-label":J?"Свернуть":"Полный экран","aria-pressed":J,onClick:V,children:[J?p.jsx(vE,{}):p.jsx(gE,{}),J?"Свернуть":"Полный экран"]});return p.jsxs("div",{ref:W,className:"studyDesk"+(j?" showCode":"")+(J?" expanded":""),children:[p.jsxs("div",{className:"mobileTools",children:[p.jsx("button",{className:"mobileCode",onClick:()=>{openCheck(!j);if(!j)reader.focusInput()},children:j?"К разбору":"Самопроверка"}),G]}),p.jsxs("section",{className:"chat","aria-label":"Диалог урока",children:[p.jsxs("div",{className:"chatTop",children:[p.jsx(ReaderControl,{reader,restart:p.jsxs("button",{title:"Начать разбор заново",className:"reader-first","aria-expanded":!!R,"aria-label":"Сначала, начать разбор заново",disabled:reader.whole||reader.history.typing||h||!c,onClick:()=>C(!R),children:[p.jsx(yE,{})," Начать заново"]})}),G]}),R&&!reader.whole&&p.jsxs("div",{className:"restart",children:["Начать диалог заново?"," ",p.jsx("button",{onClick:()=>{reader.history.stop();schoolPath.restart(o.id);i(""),C(!1);H.current?.focus({preventScroll:true})},children:"Да"})," ",p.jsx("button",{autoFocus:true,onClick:()=>{C(!1);H.current?.closest(".chat")?.querySelector(".reader-menu summary")?.focus({preventScroll:true})},children:"Отмена"})]}),p.jsxs("div",{className:"thread"+(reader.whole?" chat-transcript":""),ref:H,role:"log",tabIndex:0,"aria-label":"История диалога",children:[k.map((B,re)=>p.jsxs(P.Fragment,{children:[reader.marks.has(re)&&p.jsx(ReaderStop,{reader,stage:reader.marks.get(re)}),p.jsx(LE,{turn:B})]},re)),!E&&!reader.history.typing&&p.jsx(EndDialogue,{reader,project:u,brief:d,openCode:openCheck,id:o.id,exitFull:J?V:null})]}),reader.guide?p.jsx(ReaderStages,{reader,openCode:openCheck}):null,reader.history.typing?p.jsx(ChatTyping,{}):reader.asks&&aside?p.jsx("div",{className:"responses td-wait",children:p.jsx(TalkWait,{gap:reader.asks.gap})}):reader.asks?p.jsx("div",{className:"responses pilot-command",children:p.jsx(CommandLine,{commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):!reader.whole&&E&&p.jsx("div",{className:"responses"+(E.length>120||E.includes("\n")?" long-answer":""),children:p.jsxs("div",{className:"turn learner",children:[p.jsx("div",{className:"face","aria-hidden":"true",children:"👨‍🎓"}),p.jsxs("div",{className:"talk",children:[p.jsx("b",{children:reader.step===1?"Нажми, чтобы ответить Аслану":"Твой ответ"}),(E.length>120||E.includes("\n"))&&p.jsx("div",{className:"response-copy",tabIndex:0,children:readerAnswer(E)},c),p.jsxs("button",{disabled:h,onClick:()=>{C(!1),reader.send()},children:[p.jsx("span",{children:E.length>120||E.includes("\n")?"Дальше":readerAnswer(E)}),h?p.jsx(j0,{"aria-hidden":!0}):p.jsx(Kl,{"aria-hidden":!0},c)]})]})]})}),y&&p.jsx("div",{role:"alert",children:"Закладка не сохранена. Проверь соединение."})]}),aside?p.jsx(TalkDesk,{lines:reader.lines,whole:reader.whole,typing:reader.history.typing,skip:()=>{openCheck(!0),reader.focusInput()},ask:reader.asks&&p.jsx(CommandLine,{at:reader.at,commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):locked?p.jsx(ReaderGate,{reader,id:o.id,start:()=>{openCheck(!0),reader.focusInput()}}):p.jsxs("section",{className:"workbench recall",children:[p.jsxs("div",{className:"editorHead",children:[p.jsx("b",{children:["student@daymayr",p.jsx("i",{children:"тренажёр в браузере"},"where")]}),p.jsxs("div",{children:[p.jsx("button",{title:"Сохранить черновик","aria-label":"Сохранить",className:_==="save"?"ack":"",onClick:L,children:_==="save"?p.jsx(wa,{}):p.jsx(wE,{})}),p.jsx("button",{title:"Скачать файл","aria-label":"Скачать",className:_==="download"?"ack":"",onClick:O,children:_==="download"?p.jsx(wa,{}):p.jsx(hE,{})}),p.jsxs("button",{className:"execute",disabled:!f.trim()||U,onClick:S,children:[U?p.jsx(j0,{}):p.jsx(yv,{})," Проверить"]})]})]}),p.jsx(recallUI.Prompt,{id:o.id,input:f,update:v}),p.jsxs("div",{className:"codeArea",children:[p.jsx("span",{children:f.split(`
 `).map((B,re)=>re+1).join(`
 `)}),p.jsx("textarea",{value:f,spellCheck:!1,"aria-label":"Редактор команд",placeholder:"введи команду и нажми Enter","aria-describedby":"recall-task",readOnly:U,maxLength:8192,onChange:B=>v(B.target.value),onKeyDown:B=>{if(B.key==="Enter"&&!B.nativeEvent.isComposing&&(!B.shiftKey||B.ctrlKey||B.metaKey)){B.preventDefault();if(!U&&!B.repeat)S()}}})]}),p.jsx(recallUI.Feedback,{id:o.id,passed:T,log:b}),T&&p.jsx("button",{className:"primary full",disabled:U,onClick:D,children:"Закончить урок ✓"})]})]})}function createChapter(React,useAction,profile){
   const h=React.createElement
@@ -707,7 +753,39 @@ function LocalProfile(){
       'Регистрации нет: имя и прогресс лежат только здесь. Чтобы продолжить на другом устройстве, перенеси их файлом.':
       'Браузер не даёт сохранить данные. Если перезагрузить страницу, часть прогресса может пропасть.'),
     h(MoveProgress),
+    h(Forget),
     h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.')))
+}
+// For a shared computer. Other open tabs reload too, or they would write everything back.
+const forgotten='cyborg.forgotten'
+window.addEventListener('storage',e=>{if(e.key===forgotten&&e.newValue)location.reload()})
+function forgetEverything(){
+  for(const store of [localStorage,sessionStorage])
+    for(const key of Object.keys(store))if(/^(?:cyborg|daymayr)[.:]/.test(key))store.removeItem(key)
+  localStorage.setItem(forgotten,String(Date.now()))
+  location.hash='#start'
+  location.reload()
+}
+function Forget(){
+  const h=P.createElement,[asking,ask]=P.useState(false),[saved,keep]=P.useState(false),[note,tell]=P.useState('')
+  const erase=()=>{try{forgetEverything()}catch{tell('Браузер не дал стереть данные. Их можно удалить в настройках браузера.')}}
+  if(!asking)return h('div',{className:'tr-move-act'},h('button',{type:'button',className:'tr-quiet',onClick:()=>ask(true)},'Стереть мои данные здесь'))
+  return h('div',{className:'tr-found',role:'group','aria-label':'Стереть данные'},
+    h('p',null,h('b',null,'Стереть имя и весь прогресс в этом браузере?')),
+    h('p',null,'Вернуть их можно будет только из файла. Сначала сохрани его, если хочешь продолжить позже.'),
+    h('div',{className:'tr-move-act'},
+      h('button',{type:'button',className:'tr-calm',autoFocus:true,onClick:()=>{downloadProgress();keep(true)}},saved?'Файл сохранён':'Сохранить в файл'),
+      h('button',{type:'button',className:'tr-calm tr-erase',onClick:erase},'Стереть'),
+      h('button',{type:'button',className:'tr-quiet',onClick:()=>ask(false)},'Отмена')),
+    h('p',{role:'status',className:'tr-move-note'},note))
+}
+function downloadProgress(){
+  const url=URL.createObjectURL(new Blob([progressFile.save()],{type:'application/json'}))
+  const link=document.createElement('a')
+  link.href=url
+  link.download='cyborg-obarg-'+new Date().toLocaleDateString('sv')+'.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
 // One file carries the progress to another browser. Loading only adds.
 function MoveProgress(){
@@ -717,12 +795,7 @@ function MoveProgress(){
   })
   const amount=carryUI.amount
   function save(){
-    const url=URL.createObjectURL(new Blob([progressFile.save()],{type:'application/json'}))
-    const link=document.createElement('a')
-    link.href=url
-    link.download='cyborg-obarg-'+new Date().toLocaleDateString('sv')+'.json'
-    link.click()
-    setTimeout(()=>URL.revokeObjectURL(url),10000)
+    downloadProgress()
     set(null);tell('Файл сохранён в загрузки. Перенеси его на другое устройство и открой там этой же страницей.')
   }
   async function read(e){
@@ -1203,6 +1276,8 @@ function createStudio(React,path){
   }
   // The student pastes terminal output into a reply. Show it as a terminal, not as speech.
   function Reply({text}){
+    const desk=useDeskAnswer(text)
+    if(desk)return h('div',cls('rich'),h('div',cls('reply-aside'),(desk.lead?desk.lead+' ':'')+'Ответ сервера справа.'),desk.said&&h('div',null,BE(desk.said)))
     // New dialogues keep the pasted output and the words after it in one reply.
     const [output,said]=text.split('\n\nОтвет: ')
     if(said)return h('div',cls('rich'),h('pre',{className:'reply-out',tabIndex:0,'aria-label':'Вывод терминала'},output.replace(/^Вывод:\n/,'')),h('div',null,BE(said)))
@@ -2431,7 +2506,8 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
       div('co-heading',h('h1',null,'Карточки')),
       div('co-tabs',
         h('a',{href:route(),'aria-current':mode!=='lpic1'?'page':undefined},'Карточки'),
-        h('a',{href:route('lpic1'),'aria-current':mode==='lpic1'?'page':undefined},'LPIC-1',
+        // The exam has nothing to ask yet: the tab appears together with its first question.
+        (exam.length>0||mode==='lpic1')&&h('a',{href:route('lpic1'),'aria-current':mode==='lpic1'?'page':undefined},'LPIC-1',
           small(exam.length?' · '+exam.length:' · после урока '+path.number(firstExamLesson)))),
       mode!=='lpic1'&&options.length>1&&div('rv-heading',h(Modes,{mode,options,onChoose:()=>holdSample(false)})),
       mode==='lpic1'?h(LpicSession,{items:exam,refresh:plan.refresh,graduate,exam:params.get('exam'),retryOnly:graduate&&params.get('retry')==='1'}):h(Session,{key:mode,queue,scheduled,mode,plan,newQuestions:exam.some(q=>!q.record)}),
@@ -2613,7 +2689,7 @@ const reviewBook=(function createReviewBook(cards,store,labCards=[]){
     const date=new Date(now)
     if(grade==='again')date.setTime(now+600000)
     else date.setDate(date.getDate()+(grade==='good'?delays[stage]:1))
-    const entry={due:+date,stage:grade==='good'?Math.min(stage+1,delays.length-1):0}
+    const entry={seen:now,due:+date,stage:grade==='good'?Math.min(stage+1,delays.length-1):0}
     if(card.lab)Object.assign(entry,{at:record.at,check:record.check})
     write(id,entry)
     return true
@@ -2625,11 +2701,22 @@ const progressFile=(function createBackup(store,order){
   const app='cyborg-obarg-progress',version=1,limit=2e6
   const path='cyborg.linux.path.v1',net='cyborg.linux.net.v1',first='cyborg.linux.first.v1'
   const cases=['cyborg.linux.investigations.v1','cyborg.network.investigations.v2']
-  // These records are copied whole, and only where this browser has none.
+  // These records are copied whole: where this browser has none, or by the time of the answer.
   const single=/^cyborg\.(?:linux\.(?:display\.v1|pace\.v1|preview\.v1|guide\.v1\.\d{1,2}|review\.v1\.[\w-]{1,80}|lpic1\.v1\.[\w-]{1,80}|vbox\.(?:last|earned)\.v1\.[\w-]{1,20})|recall\.v1\.\d{1,2})$/
   const known=key=>[path,net,first,...cases].includes(key)||single.test(key)
   const plain=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{}
   const time=v=>Number.isSafeInteger(v)&&v>0&&v<864e13
+  const card=/^cyborg\.linux\.review\.v1\./,question=/^cyborg\.linux\.lpic1\.v1\./,attempt=/^cyborg\.linux\.vbox\.last\.v1\./
+  // When the answer was given, or 0 for a record we cannot trust.
+  function answered(key,value){
+    const v=plain(value)
+    if(question.test(key))return time(v.at)&&typeof v.ok==='boolean'?v.at:0
+    if(attempt.test(key))return time(v.time)&&Number.isInteger(v.passed)&&Number.isInteger(v.total)?v.time:0
+    if(!time(v.due)||![0,1,2,3].includes(v.stage))return 0
+    // Cards rated before the mark existed: count back from the appointment.
+    const seen=time(v.seen)?v.seen:v.due-[1,3,7,30][v.stage]*864e5
+    return Math.max(time(v.at)?v.at:0,seen,1)
+  }
   function parse(raw){try{return JSON.parse(raw)}catch{return undefined}}
   const here=key=>parse(store.getItem(key))??undefined
   function keys(){
@@ -2705,6 +2792,7 @@ const progressFile=(function createBackup(store,order){
       const own=medals(mine),all=own.map((v,i)=>v||theirs.medals[i])
       return Array.isArray(mine?.cases)?{...mine,medals:all}:{...theirs,medals:all}
     }
+    if([card,question,attempt].some(kind=>kind.test(key)))return answered(key,theirs)>answered(key,mine)?theirs:mine===undefined?theirs:mine
     return mine===undefined?theirs:mine
   }
   // Whether loading would change anything at all.
@@ -3552,13 +3640,13 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
         note:finished?'':passed?'Пройдено '+passed+' из '+order.length:order.length+' уроков, '+chapters.length+' глав'}),
       div('co-tools',h('input',{type:'search',name:'q',autoComplete:'off',spellCheck:false,ref:field,
         'aria-label':'Найти урок или главу',placeholder:'Найти: chmod, диск, урок 12',value:query,onChange:e=>set(e.target.value)}),
-        query&&h('button',{type:'button',onClick:()=>{set('');field.current.focus()}},'Сбросить'),
+        query&&h('button',{type:'button',onClick:()=>{set('');field.current.focus()}},'Сбросить')),
+      shown&&h('p',{className:'co-about'},shown.what,' ',shown.proof,' ',h('b',null,'Готово '+courseLab.total(shown.tasks)+' из '+shown.tasks.length+'.')),
+      !search&&h('details',{className:'co-notes tr-long',open:!!shown||left||undefined},h('summary',null,'Сколько это займёт и что делать на сервере'),
+        h('p',null,'Знак «+ сервер» ведёт к тому же уроку на настоящем Linux, это по желанию. Разборы в браузере — около '+Math.round(path.talkTime(order)/60)+' часов, этого хватает, чтобы пройти курс. Если повторять всё на настоящем Linux, выйдет около '+Math.round(path.time(order)/60)+' часов.'),
         h('label',{className:'co-kind'},h('span',null,'Показать'),h('select',{value:shown?.kind||(left?'left':''),onChange:e=>courseNavigation.save('kind',e.target.value)},
           h('option',{value:''},'все уроки'),...courseLab.groups.map(g=>h('option',{key:g.kind,value:g.kind},(g.kind==='project'?'этапы проекта':g.title.toLowerCase())+' на сервере, '+g.tasks.length)),
           h('option',{value:'left'},'что осталось на сервере')))),
-      shown&&h('p',{className:'co-about'},shown.what,' ',shown.proof,' ',h('b',null,'Готово '+courseLab.total(shown.tasks)+' из '+shown.tasks.length+'.')),
-      !search&&!shown&&!left&&h('details',{className:'co-notes tr-long'},h('summary',null,'Сколько это займёт?'),
-        h('p',null,'Знак «+ сервер» ведёт к тому же уроку на настоящем Linux, это по желанию. Разборы в браузере — около '+Math.round(path.talkTime(order)/60)+' часов, этого хватает, чтобы пройти курс. Если повторять всё на настоящем Linux, выйдет около '+Math.round(path.time(order)/60)+' часов.')),
       search&&h('p',{role:'status'},count?'Нашлось: '+count:'Ничего не нашлось. Попробуй команду, например chmod, или «урок 17».'),
       search?div('tr-hits',...places.map(([name,,href,text])=>h('a',{key:href,className:'sp-row',href},h('span',{className:'co-number','aria-hidden':true},icon('go',16)),div('co-topic',h('strong',null,name),h('small',null,text)))),
         ...hits.map(l=>row(l,true)),...groups.map(group)):
@@ -3875,6 +3963,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
     const id=Number($x().id),c=chapterOf(id)
     if(!c)return null
     return h(React.Fragment,null,id===c.ids[0]&&h(netUI.Before,{chapter:c.id}),h(studioUI.More,{key:id,id}),h('nav',{className:'ed-links','aria-label':'Материалы урока'},
+      courseLab.info(id)&&a(courseLab.href(id),'ed-train',icon('go'),courseLab.info(id).label+' на сервере'),
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы'),a(courseNavigation.review(),'ed-review',icon('cards'),'Карточки')))
   }
   return {Home,Level,Missing,Cabinet,Tempo,ThemeButton,Courses,Top,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
@@ -4886,7 +4975,7 @@ function commandHint(typed,wanted){
   if(text.replace(/^sudo\s+(?:-u\s+\S+\s+)?/,'').split(/\s/)[0]===cmd)return 'Начало верное. Сверь остальное с командой Аслана.'
   return 'Здесь нужна команда '+cmd+'. Она в последнем сообщении Аслана.'
 }
-function CommandLine({commands,gap,done}){
+function CommandLine({commands,gap,done,at:place}){
   const h=P.createElement,field=P.useRef(null)
   const [at,next]=P.useState(0),[line,edit]=P.useState(''),[hint,say]=P.useState(''),[told,tell]=P.useState(!gap)
   // A phone would cover the message with its keyboard, so it waits for a tap.
@@ -4902,7 +4991,7 @@ function CommandLine({commands,gap,done}){
     h('label',{htmlFor:'pilot-type'},gap?'Пропущенный шаг. Какая команда нужна?':commands.length>1?'Введи команду '+(at+1)+' из '+commands.length:'Введи эту команду'),
     // On a small screen the message itself may be out of sight.
     told&&h('code',{className:'pilot-wanted'},commands[at]),
-    h('div',null,h('span',{'aria-hidden':true},'$'),
+    h('div',null,h('span',{'aria-hidden':true},place?commands.slice(0,at).reduce(talkPlace,place)+' $':'$'),
       h('input',{id:'pilot-type',ref:field,value:line,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,maxLength:200,
         placeholder:'введи команду и нажми Enter',onChange:e=>{edit(e.target.value);say('')}}),
       h('button',{type:'submit'},'Enter ↵')),
@@ -4970,8 +5059,9 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
     h('a',{href:'#/lesson/'+(id-1),className:'fl-tip'},'← Урок '+(id-1))
   const fullName=big?'Свернуть чат':'Развернуть чат'
   const answered=()=>{if(/Вывод:/.test(reply))advance();else{setTyped(count);focusReply(()=>panel.current)}}
-  const line=!history.typing&&reply&&asks&&h(CommandLine,{key:count,commands:asks,gap,done:answered})
-  const lines=P.useMemo(()=>talkLines(dialogue,limit,!!line),[dialogue,limit,!!line])
+  const asking=!history.typing&&!!reply&&!!asks
+  const lines=P.useMemo(()=>talkLines(dialogue,limit,asking),[dialogue,limit,asking])
+  const line=asking&&h(CommandLine,{key:count,commands:asks,gap,done:answered,at:aside&&talkPrompt(dialogue,limit,asking)})
   const menu=P.useRef(null)
   return h(P.Fragment,null,h('section',{className:'fl-desk pilot-read'+(big?' chat-expanded':''),ref:panel,'aria-label':'Диалог с Асланом'},
     h('div',{className:'fl-bar pilot-chat-bar'},
@@ -4989,7 +5079,7 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
       dialogue.slice(0,limit).map((t,i)=>{
         const section=parts.findIndex(([index])=>index===i)
         return h(P.Fragment,{key:i},
-          section===-1?null:h('div',{className:'pilot-divider','data-part':section},(section+1)+' · '+names[section]),
+          section===-1?null:h('div',{className:'pilot-divider','data-part':section},names[section]),
           h('div',{className:'pilot-turn '+t.role,'data-line':i},
             h('b',null,t.role==='teacher'?'Аслан':viewSettings.label()),
             h('div',null,h(t.role==='teacher'?studioUI.Talk:studioUI.Reply,{text:pilotText(t),lead:t.lead}))))
@@ -5002,8 +5092,8 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
           h('span',null,output?'Отправить вывод':reply),h('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,'aria-hidden':true},
             h('path',{d:'M4 12h16m-7-7 7 7-7 7',strokeLinecap:'round',strokeLinejoin:'round'})))) :
       h('div',{className:'fl-foot'},jump,
-        h('button',{type:'button',className:'fl-main pilot-next',onClick:advance},'Дальше · '+names[step+1]+' →'))),
-    aside&&h(TalkDesk,{lines,ask:line,typing:history.typing}))
+        h('button',{type:'button',className:'fl-main pilot-next',onClick:advance},'Дальше: '+names[step+1]))),
+    aside&&h(TalkDesk,{lines,whole:fast,ask:line,typing:history.typing}))
 }
 
 function Pilot({id,done}){
@@ -7873,7 +7963,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn .face{display:none}
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn .talk{display:block;max-width:none}
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn.learner .talk>b{display:block;margin:0 0 7px;font:500 16px/1.3 var(--ed-font);color:var(--soft)}
-#root main.wrap:has(.ed-links) :is(.studyDesk .responses button,.pilot .pilot-send){display:inline-flex;align-items:center;justify-content:space-between;gap:18px;min-height:52px;max-width:100%;padding:12px 18px;text-align:left;font:650 18px/1.35 var(--ed-font)}
+#root main.wrap:has(.ed-links) :is(.studyDesk .responses button,.pilot .pilot-send){display:inline-flex;align-items:center;justify-content:space-between;gap:18px;min-height:56px;max-width:100%;padding:12px 20px;border-radius:12px!important;text-align:left;font:650 18px/1.35 var(--ed-font)}
 #root main.wrap:has(.ed-links) :is(.responses button,.pilot-send) code{background:#1f0d0218;color:inherit;font:650 .92em var(--code);border-radius:4px;padding:1px 5px}
 #root main.wrap:has(.ed-links) .studyDesk .responses.long-answer{display:flex;flex-direction:column}
 #root main.wrap:has(.ed-links) .studyDesk .responses.long-answer .turn,#root main.wrap:has(.ed-links) .studyDesk .responses.long-answer .talk{display:flex;flex-direction:column;align-items:flex-start;min-height:0;width:100%}
@@ -8132,19 +8222,15 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 #root .tr-ch>button{position:relative;isolation:isolate;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 22px;align-items:center;min-height:178px;align-content:center;padding:22px var(--edge);border:0;border-radius:0;background:var(--night);color:var(--moon);overflow:hidden;transition:--lamp .45s ease-out}
 #root .tr-ch>button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--night) 0,var(--night) 38%,#0b1a2000 66%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 26%,#0b1a2000 74%,#0b1a20 100%)}
 #root .tr-view,#root .tr-lamp{position:absolute;inset:0;z-index:-3;background:var(--scene) 100% 52%/max(64vw,760px) auto no-repeat}
-#root .tr-ch.here .tr-view{background-position:50% 46%;background-size:cover}
 #root .tr-ch:not(.done):not(.here) .tr-view{filter:grayscale(.35) brightness(.55)}
 #root .tr-lamp{z-index:-2;mask-image:radial-gradient(circle var(--lamp) at var(--x,72%) var(--y,50%),#000 0,#000a 45%,#0000 100%)}
 #root .tr-ch>button:is(:hover,:focus-visible){--lamp:360px}
 #root .tr-ch>button:focus-visible{outline-offset:-5px!important}
-#root .tr-ch.here>button{min-height:min(58dvh,480px);align-items:end;padding-block:40px}
-#root .tr-ch.here>button:before{background:linear-gradient(90deg,#071419e0 0,#07141994 34%,#07141900 68%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 46%)}
 #root .tr-ch>button>i{position:static;display:grid;place-items:center;width:46px;height:46px;box-sizing:border-box;border-radius:50%;font:700 21px/1 var(--sign);border:2px solid #ffffff4d;background:#0b1a2099;color:#dbe8e8}
 #root .tr-ch.done>button>i{background:var(--mint);border-color:var(--mint);color:var(--night)}
 #root .tr-ch.here>button>i{background:var(--jacket);border-color:var(--jacket);color:var(--on-jacket);box-shadow:0 0 0 8px #ff743033}
 #root .tr-title{padding:0;max-width:40em}
 #root .tr-title strong{font:680 clamp(28px,2.8vw,40px)/1.1 var(--sign);letter-spacing:-.03em;color:#fff}
-#root .tr-ch.here .tr-title strong{font-size:clamp(40px,5.8vw,80px);letter-spacing:-.045em;line-height:1.02;margin:6px 0 10px}
 #root .tr-title small{color:#cddcdd;font-size:18px}#root .tr-title .tr-spot{color:var(--glow);font-weight:600}
 #root .tr-title em{color:var(--glow)}
 #root .tr-ch>button>i{grid-row:1/3}#root .tr-time{grid-column:2;color:var(--mist);font-size:16px}
@@ -8311,7 +8397,6 @@ body:has(.dm-story-heading){overflow-x:clip}
   #root .tr-ch>button{grid-template-columns:38px minmax(0,1fr);gap:4px 14px;min-height:118px;padding:18px var(--edge)}
   #root .tr-ch>button>i{width:36px;height:36px;font-size:18px;align-self:start}#root .tr-ch .tr-view,#root .tr-ch .tr-lamp{background-size:cover;background-position:80% 50%}
   #root .tr-title strong{font-size:28px}#root .tr-title small{font-size:16px}#root .tr-ch>button:before{background:linear-gradient(90deg,#0b1a20eb 30%,#0b1a2080)}
-  #root .tr-ch.here>button{min-height:400px}#root .tr-ch.here>button:before{background:linear-gradient(0deg,#0b1a20 0,#0b1a20e0 38%,#0b1a2000 78%)}#root .tr-ch.here>button>i{grid-row:auto;align-self:end;margin-bottom:0}
   #root .ed-home .tr-ch .tr-inside{padding:4px var(--edge) 24px}
   #root .tr-chapter{padding-top:120px}
   #root main.wrap:has(.ed-links) .dm-story-heading:before{height:330px;background:linear-gradient(0deg,var(--fog) 0,#0000 22%),linear-gradient(#071419c7,#071419b8),var(--scene) 60% 30%/cover var(--night)}
@@ -8549,7 +8634,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 /* Разбор: слева Аслан, справа терминал с тем, что уже набрано. */
 #root .talk-desk .td-log{flex:1;min-height:0;overflow:auto;padding:22px 24px;box-sizing:border-box;scrollbar-color:var(--term-line) transparent}
 #root main.wrap:has(.ed-links) .talk-desk .td-log pre{margin:0;padding:0;border:0;border-radius:0;background:none;height:auto;max-height:none;overflow:visible;font:500 16px/1.65 var(--code);white-space:pre-wrap;overflow-wrap:anywhere}
-#root main.wrap:has(.ed-links) .talk-desk .td-log .td-cmd{color:#f3fbfa}#root .talk-desk .td-cmd:before{content:"~ $ ";color:var(--prompt);font-weight:600}
+#root main.wrap:has(.ed-links) .talk-desk .td-log .td-cmd{color:#f3fbfa}#root .talk-desk .td-cmd:before{content:attr(data-at) " $ ";color:var(--prompt);font-weight:600}
 #root main.wrap:has(.ed-links) .talk-desk .td-log pre+.td-cmd{margin-top:12px}
 #root main.wrap:has(.ed-links) .talk-desk .td-log .td-out{color:#a9c0c4}
 #root .talk-desk .td-log p,#root .talk-desk .td-line>p{margin:0;max-width:34em;color:#9db7bc;font:500 18px/1.5 var(--ed-font)}
@@ -8606,6 +8691,28 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .co-heading:has(>h1){display:grid;justify-content:start;gap:14px;margin-bottom:32px}#root .co-heading:has(>h1) p{margin:0;max-width:38em}
 #root .tr-hero .tr-warm{margin-top:14px;padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:850px){#root main.wrap:has(.ed-links) .fl-desk .fl-bar{flex-wrap:wrap;gap:2px 12px;padding-block:10px}#root main.wrap:has(.ed-links) .fl-desk .fl-bar>b{white-space:nowrap;flex:0 1 auto}#root main.wrap:has(.ed-links) .fl-desk .fl-bar>span{margin:0}}
+#root .reply-aside{color:var(--soft)}
+#root main.wrap:has(.ed-links) .studyDesk .reader-gate{padding:0;justify-content:flex-start;align-items:stretch}
+#root main.wrap:has(.ed-links) .reader-gate .editorHead{position:sticky;top:0;z-index:2}
+#root main.wrap:has(.ed-links) .reader-gate .editorHead .td-skip{flex:none;min-height:44px;padding:0;border:0;background:none;color:#b9cfd2;font:500 16px/1.4 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#root .reader-gate ol{margin:0;padding:26px 24px}
+#root .tr-erase{border-color:var(--wait)!important;color:var(--wait)!important}
+@media(max-width:1000px){#root .nt-side{display:contents}#root .nt-scheme{order:-1}}
+@media(max-width:850px){
+  /* One quiet way to the other half of the lesson instead of a big switch. */
+  #root main.wrap:has(.ed-links) .vm-modes{background:none;padding:0;border:0;width:auto;margin:0}
+  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=true],#root main.wrap:has(.ed-links) .vm-modes:has(.vm-train[aria-pressed=true]){display:none}
+  #root .ed-links{flex-wrap:wrap}
+  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=false]{display:inline;min-height:44px;padding:0;border:0;background:none;color:#dce9ea;font:500 16px/1.4 var(--ed-font);text-align:left;text-decoration:underline;text-underline-offset:4px}
+  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=false] small{display:inline;font:inherit;color:inherit;margin-left:.3em}
+  #root .studyDesk:has(.reader-gate) .mobileTools{display:none!important}
+  #root main.wrap:has(.ed-links) .studyDesk .chatTop>.screenToggle{display:grid;place-items:center;min-width:44px;min-height:44px}
+}
+#root main.wrap:has(.ed-links) .reader-gate .editorHead>b{font-family:var(--ed-font)}
+@media(min-width:851px){#root main.wrap .ed-links a.ed-train{display:none}}
+@media(min-width:761px) and (max-width:1100px){
+  #root .tr-top i:after,#root .tr-thought:after{background:linear-gradient(90deg,#071419f5 0,#071419e0 62%,#071419a6 100%)}
+}
 
 </style></head>
   <body data-school>
@@ -8860,7 +8967,7 @@ function createDisplayPreferences(profile,storage){
   function start(){
     if(profile){
       const id=nextId()
-      return {href:id?'#/lesson/'+id:'#/courses',continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
+      return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,profile),continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
     }
     // Landing script may run before the deferred React bundle.
     const book=read('cyborg.linux.first.v1'),saved=read(key)
@@ -8869,7 +8976,7 @@ function createDisplayPreferences(profile,storage){
     const steps={...saved.steps}
     for(const i of [1,2])if(book[i]?.commands?.length)steps[i]=steps[i]||1
     const id=nextFrom(done,{...saved,steps,last:saved.last||book.last})
-    return {href:id?'#/lesson/'+id:'#/courses',continue:!!(done.size||onRoute()||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
+    return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,{...saved,steps}),continue:!!(done.size||onRoute()||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
   }
   function toggle(id){
     if(!order.includes(id))return
@@ -9287,11 +9394,11 @@ main,footer{font-family:var(--body)}
 #start-won{scroll-margin-bottom:40px}
 :host :is(a,button):focus-visible{outline:3px solid var(--jacket);outline-offset:3px}
 
-.start-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:var(--moon);min-height:min(760px,calc(100svh - var(--bar)));display:grid;align-content:center;padding:44px var(--edge)}
+.start-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:var(--moon);min-height:min(760px,calc(100svh - var(--bar)));display:grid;align-content:center;padding:calc(var(--bar) + 36px) var(--edge) 44px}
 .start-hero:before{content:"";position:absolute;inset:0;z-index:-2;background:var(--ridge-trailhead) 72% 45%/cover}
 .start-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071419f2 0,#071419d9 42%,#07141900 78%)}
 .start-in{max-width:760px;display:grid;gap:18px;justify-items:start}
-.start-in h1{font:850 clamp(40px,5.8vw,80px)/1 var(--sign);letter-spacing:-.012em;color:#fff;margin:0;white-space:normal;text-wrap:balance}
+.start-in h1{font:850 clamp(40px,4vw,56px)/1.04 var(--sign);letter-spacing:-.012em;color:#fff;margin:0;white-space:normal;text-wrap:balance}
 .start-lead{font-size:21px;max-width:34em;color:#dfeaea}
 .start-term{width:min(100%,640px);background:#0b1a20ee;border:1px solid #47646c;border-radius:12px;padding:20px 22px 22px;font-size:18px}
 .start-term>p{color:#dfeaea}
@@ -9395,6 +9502,10 @@ dialog .lab-link{border-radius:12px;font-size:18px;color:var(--fg);border-color:
 /* Trainers open under the common header, so the menu never disappears. */
 :host([in-lab])>.tr-head{display:flex!important}
 .ed-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The tree belongs to the same evening as the paintings: their night instead of black, quieter leaves. */
+.hero{background:linear-gradient(#0b1a20,#10262e 58%,#0b1a20)}
+.hero:before{display:none}
+.hero .tree{filter:saturate(.62) hue-rotate(12deg) brightness(1.06);mix-blend-mode:screen}
 </style><svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
@@ -9737,6 +9848,10 @@ dialog>.row{background:var(--snow)}
 .linux-tools svg{filter:none}
 .node-info{background:none;padding:14px 20px 16px;border-color:var(--line)}
 .address{background:#0d1e24;color:#cfddda}.photo{color:#fff}
+/* Before the first look there is one thing to do. */
+main[data-untouched] :is(.console,#inspect,#signal,#hint,#restart){display:none}
+main[data-untouched] .device{pointer-events:none}
+@media(max-width:560px){#tour{display:none}}
 </style><svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <defs>
     <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#84a69f"/><stop offset="1" stop-color="#345453"/></linearGradient>
@@ -9974,6 +10089,10 @@ dialog>.row{background:var(--snow)}
 .linux-tools svg{filter:none}
 .node-info{background:none;padding:14px 20px 16px;border-color:var(--line)}
 .address{background:#0d1e24;color:#cfddda}.photo{color:#fff}
+/* Before the first look there is one thing to do. */
+main[data-untouched] :is(.console,#inspect,#signal,#hint,#restart){display:none}
+main[data-untouched] .device{pointer-events:none}
+@media(max-width:560px){#tour{display:none}}
 </style><div id="case-guide" aria-live="polite"></div>
 <div class="linux-tools" role="group" aria-label="Области диагностики">
   <button data-host="client"><svg viewBox="0 0 48 48"><rect x="4" y="7" width="40" height="29" rx="4"/><path d="M17 42h14m-7-6v6M4 15h40M10 11h1m4 0h1m-4 19 8-8 6 6 5-5 6 7"/></svg>Сайт</button>
@@ -10498,6 +10617,9 @@ function createInvestigationLab(host,linux=false) {
   const key=linux?'cyborg.linux.investigations.v1':'cyborg.network.investigations.v2'
   const doc=host.attachShadow({mode:'open'})
   const $=s=>doc.querySelector(s)
+  // The net course has faults, the shop has Amina's tickets. Each keeps its own word.
+  const word=linux?{one:'Заявка',many:'Заявки',of:'заявки',all:'Все заявки',next:'Следующая заявка →',other:'К другим заявкам',look:'Посмотреть заявки'}:
+    {one:'Поломка',many:'Поломки',of:'поломки',all:'Все поломки',next:'Следующая поломка →',other:'К другим поломкам',look:'Посмотреть поломки'}
   const names=stand.names||{client:'Посетитель',dns:'DNS-сервер',old:'Старый сервер',new:'Новый сервер'}
   const devicesOf=id=>Object.keys(devices).find(k=>devices[k].includes(id))
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -10657,14 +10779,22 @@ function createInvestigationLab(host,linux=false) {
       (n>=2?'Выбери причину и две проверки в её поддержку. Можешь продолжить поиск.':
        n?'Есть одно наблюдение. Для решения понадобится ещё одна проверка.':
        'Собери два наблюдения. После правки проверь сайт глазами посетителя.')
-    $('#summary').innerHTML='<div class="row steps"><span>Заявка № '+num(index)+'</span><small>'+status+'</small></div>'+
+    $('#summary').innerHTML='<div class="row steps"><span>'+word.one+' № '+num(index)+'</span><small>'+status+'</small></div>'+
       '<h3>'+step+'</h3><p>'+goal+'</p>'
     $('#task').innerHTML='<div class="row tools"><button id="journal">Журнал <b>'+s.tests+'</b></button>'+
       (s.done?'<span>Правок · '+s.fixes.length+'</span>':linux?(last?.id?'<button id="interpret">Разобрать вывод</button>':'<button id="intro">Как начать?</button>'):'<button id="time" title="Перевести часы стенда">+60 с <span>↻</span></button>')+'</div>'+
-      (s.done?'<button id="report" class="primary">Разбор решения</button><button id="next" class="tip">'+(medals.every(Boolean)?'Все заявки':'Следующая заявка →')+'</button>':
+      (s.done?'<button id="report" class="primary">Разбор решения</button><button id="next" class="tip">'+(medals.every(Boolean)?word.all:word.next)+'</button>':
       (verify?'<button class="primary" id="visit" data-test="client">Проверить у посетителя →</button>':'')+
       '<button class="'+(verify?'tip':'primary')+'" id="diagnose">Предложить решение</button>'+
       '<div class="note">'+(changed?'Правок · '+s.fixes.length+'　':'')+'Наблюдений · '+n+(n<2?' из 2':'')+'</div>')
+    // A fault starts with one look through the visitor's eyes. The tools appear after it.
+    const untouched=!linux&&!s.done&&!s.tests&&!changed
+    $('main').toggleAttribute('data-untouched',untouched)
+    if(untouched){
+      $('#summary').innerHTML='<div class="row steps"><span>'+word.one+' № '+num(index)+'</span><small>'+status+'</small></div>'+
+        '<h3>Посмотри, что видит посетитель</h3><p>Открой сайт его глазами. После этого появятся проверки на схеме, терминал и журнал.</p>'
+      $('#task').innerHTML='<button class="primary" id="visit" data-test="client">Открыть сайт</button>'
+    }
     if(linux)$('#summary').insertAdjacentHTML('beforeend','<button id="concept" aria-haspopup="dialog">Пример по теме →</button>')
     if(storageWarning&&!firstCase())$('#task').insertAdjacentHTML('beforeend','<div class="note">Хранилище недоступно. Прогресс сохранится только до перезагрузки.</div>')
     preview()
@@ -10689,7 +10819,7 @@ function createInvestigationLab(host,linux=false) {
     const [question,more]=hints(active())
     const detail=firstCase()?(active().fixes.length?'Нажми «Обновить сайт» и проверь версию обложки.':
       'В справочнике открой «Файлы». Сравни «Какой файл ищет сайт» и «Файлы в images». В Linux заглавные и строчные буквы в именах различаются.'):more
-    open('Подсказка · заявка № '+num(index),
+    open('Подсказка. '+word.one+' № '+num(index),
       '<p>'+esc(question)+'</p><details><summary>Показать ещё подсказку</summary><p>'+esc(detail)+'</p></details>'+
       action('back','Вернуться к проверкам'),'hint')
   }
@@ -10697,7 +10827,7 @@ function createInvestigationLab(host,linux=false) {
     open(linux?'Заявки Амины':'Поломки сети',tickets.map(([title],i)=>
       '<button class="case" data-case="'+i+'" aria-current="'+(i===index)+'"><b>'+num(i)+'</b><span>'+title+'</span><small>'+
       (cases[i].done?'Решена':cases[i].tests?'В работе':medals[i]?'Повтор':'Открыть')+'</small></button>').join('')+
-      '<p>Заявки независимы. Можно переключаться в любой момент. В последней заявке при повторе меняется сочетание сбоев.</p>','cases')
+      '<p>'+word.many+' независимы. Можно переключаться в любой момент. В последней при повторе меняется сочетание сбоев.</p>','cases')
   }
   function switchTo(i){
     if(i!==index)merge(index)
@@ -10732,9 +10862,9 @@ function createInvestigationLab(host,linux=false) {
   }
   function report(){
     const s=active()
-    open('Разбор заявки № '+num(index),'<p>Проверок · '+s.tests+'　 Предложений · '+s.attempts+'</p>'+
+    open('Разбор '+word.of+' № '+num(index),'<p>Проверок · '+s.tests+'　 Предложений · '+s.attempts+'</p>'+
       s.fixes.map(f=>'<h3>'+faults[f.id].name+'</h3><p>'+faults[f.id].reason+'</p>'+f.proof.map(e=>'<div class="entry">'+evidence(e)+'</div>').join('')).join('')+
-      '<p>Контрольная проверка · daymayr.test → HTTP 200 · версия 2.</p>'+(linux?'<a class="primary" href="#/courses/'+window.linuxPath.forTicket(index+1).id+'">К результатам главы →</a><a href="#/shop">Посмотреть магазин →</a>':'')+action('showlist','К другим заявкам'),'report')
+      '<p>Контрольная проверка · daymayr.test → HTTP 200 · версия 2.</p>'+(linux?'<a class="primary" href="#/courses/'+window.linuxPath.forTicket(index+1).id+'">К результатам главы →</a><a href="#/shop">Посмотреть магазин →</a>':'')+action('showlist',word.other),'report')
   }
   function changeOptions(){
     const item=faults[$('#reason').value]
@@ -10825,7 +10955,7 @@ function createInvestigationLab(host,linux=false) {
       begin:()=>{active().started=true;save();render();$('#shell').focus()},
       tickets:list,showlist:list,help:manual,hint,journal,diagnose,report,apply:submit,close,back:close,
       tour:()=>extra.tour(),intro:()=>extra.tour(),interpret:()=>extra.interpret(),concept:()=>extra.concept(),
-      restart:()=>open('Начать расследование заново?','<p>Проверки и изменения этой заявки будут сброшены. Остальные заявки и зачтённые результаты сохранятся.</p>'+action('confirm','Начать заново')+'<button id="back" class="tip">Отмена</button>','reset'),
+      restart:()=>open('Начать расследование заново?','<p>Проверки и изменения этой '+word.of+' будут сброшены. Остальное и зачтённые результаты сохранятся.</p>'+action('confirm','Начать заново')+'<button id="back" class="tip">Отмена</button>','reset'),
       confirm:()=>{cases[index]=fresh(index,active());switchTo(index)},
       next:()=>{
         const next=tickets.map((_,i)=>(i+index+1)%tickets.length).find(i=>!medals[i])
@@ -10865,7 +10995,7 @@ function createInvestigationLab(host,linux=false) {
   }
   return {
     links:()=>tickets.map(([title],i)=>({title,done:medals[i],started:!!cases[i].tests})),
-    label:()=>medals.every(Boolean)?'Посмотреть заявки':cases.some(c=>c.tests)?'Продолжить расследование':'Открыть тренажёр',
+    label:()=>medals.every(Boolean)?word.look:cases.some(c=>c.tests)?'Продолжить расследование':'Открыть тренажёр',
     show(visible,ticket){
       host.hidden=!visible
       if(visible){
@@ -11144,7 +11274,7 @@ function showCourse(index,source) {
     if (c.modules) {
       const start = linuxStart()
       info.innerHTML += '<a class="primary" href="'+start.href+'">'+(start.finished?'К программе':start.continue?'Продолжить обучение':'Начать первый урок')+' '+icon('arrow')+'</a>'
-      info.innerHTML += '<a class="lab-link" href="#linux-lab">'+icon('terminal')+'Заявки Амины · тренажёр '+icon('arrow')+'</a>'
+      info.innerHTML += '<a class="lab-link" href="#linux-lab">'+icon('terminal')+'Заявки Амины '+icon('arrow')+'</a>'
     } else if (c.lab) {
       info.innerHTML += '<a class="primary" href="#/net">'+(netDone().length?'Продолжить курс':'Начать с первого урока')+' '+icon('arrow')+'</a>'
       info.innerHTML += '<a class="lab-link" href="#networks">К поломкам сети '+icon('arrow')+'</a>'
@@ -11291,7 +11421,7 @@ function updateStart() {
     window.linuxPath.mine().dev ? 'Linux для разработчика. Пройдено '+window.linuxPath.mine().text+' уроков.' :
     'Глава «'+c.title+'». '+(done.size?'Пройдено '+done.size+' из 49 уроков.':'Первый урок уже начат.')
   $('#start-linux').href = start.href
-  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : (done.size||!window.linuxPath.mine().dev?'Продолжить урок ':'Начать урок ')+window.linuxPath.number(Number(start.href.split('/').at(-1)))
+  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+window.linuxPath.number(Number(start.href.split('/').at(-1)))
 }
 function scrollToSection(hash) {
   const target = {'#map':'#map','#method':'#method'}[hash]

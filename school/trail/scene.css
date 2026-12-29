@@ -33,19 +33,15 @@
 #root .tr-ch>button{position:relative;isolation:isolate;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 22px;align-items:center;min-height:178px;align-content:center;padding:22px var(--edge);border:0;border-radius:0;background:var(--night);color:var(--moon);overflow:hidden;transition:--lamp .45s ease-out}
 #root .tr-ch>button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--night) 0,var(--night) 38%,#0b1a2000 66%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 26%,#0b1a2000 74%,#0b1a20 100%)}
 #root .tr-view,#root .tr-lamp{position:absolute;inset:0;z-index:-3;background:var(--scene) 100% 52%/max(64vw,760px) auto no-repeat}
-#root .tr-ch.here .tr-view{background-position:50% 46%;background-size:cover}
 #root .tr-ch:not(.done):not(.here) .tr-view{filter:grayscale(.35) brightness(.55)}
 #root .tr-lamp{z-index:-2;mask-image:radial-gradient(circle var(--lamp) at var(--x,72%) var(--y,50%),#000 0,#000a 45%,#0000 100%)}
 #root .tr-ch>button:is(:hover,:focus-visible){--lamp:360px}
 #root .tr-ch>button:focus-visible{outline-offset:-5px!important}
-#root .tr-ch.here>button{min-height:min(58dvh,480px);align-items:end;padding-block:40px}
-#root .tr-ch.here>button:before{background:linear-gradient(90deg,#071419e0 0,#07141994 34%,#07141900 68%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 46%)}
 #root .tr-ch>button>i{position:static;display:grid;place-items:center;width:46px;height:46px;box-sizing:border-box;border-radius:50%;font:700 21px/1 var(--sign);border:2px solid #ffffff4d;background:#0b1a2099;color:#dbe8e8}
 #root .tr-ch.done>button>i{background:var(--mint);border-color:var(--mint);color:var(--night)}
 #root .tr-ch.here>button>i{background:var(--jacket);border-color:var(--jacket);color:var(--on-jacket);box-shadow:0 0 0 8px #ff743033}
 #root .tr-title{padding:0;max-width:40em}
 #root .tr-title strong{font:680 clamp(28px,2.8vw,40px)/1.1 var(--sign);letter-spacing:-.03em;color:#fff}
-#root .tr-ch.here .tr-title strong{font-size:clamp(40px,5.8vw,80px);letter-spacing:-.045em;line-height:1.02;margin:6px 0 10px}
 #root .tr-title small{color:#cddcdd;font-size:18px}#root .tr-title .tr-spot{color:var(--glow);font-weight:600}
 #root .tr-title em{color:var(--glow)}
 #root .tr-ch>button>i{grid-row:1/3}#root .tr-time{grid-column:2;color:var(--mist);font-size:16px}
@@ -212,7 +208,6 @@ body:has(.dm-story-heading){overflow-x:clip}
   #root .tr-ch>button{grid-template-columns:38px minmax(0,1fr);gap:4px 14px;min-height:118px;padding:18px var(--edge)}
   #root .tr-ch>button>i{width:36px;height:36px;font-size:18px;align-self:start}#root .tr-ch .tr-view,#root .tr-ch .tr-lamp{background-size:cover;background-position:80% 50%}
   #root .tr-title strong{font-size:28px}#root .tr-title small{font-size:16px}#root .tr-ch>button:before{background:linear-gradient(90deg,#0b1a20eb 30%,#0b1a2080)}
-  #root .tr-ch.here>button{min-height:400px}#root .tr-ch.here>button:before{background:linear-gradient(0deg,#0b1a20 0,#0b1a20e0 38%,#0b1a2000 78%)}#root .tr-ch.here>button>i{grid-row:auto;align-self:end;margin-bottom:0}
   #root .ed-home .tr-ch .tr-inside{padding:4px var(--edge) 24px}
   #root .tr-chapter{padding-top:120px}
   #root main.wrap:has(.ed-links) .dm-story-heading:before{height:330px;background:linear-gradient(0deg,var(--fog) 0,#0000 22%),linear-gradient(#071419c7,#071419b8),var(--scene) 60% 30%/cover var(--night)}
@@ -450,7 +445,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 /* Разбор: слева Аслан, справа терминал с тем, что уже набрано. */
 #root .talk-desk .td-log{flex:1;min-height:0;overflow:auto;padding:22px 24px;box-sizing:border-box;scrollbar-color:var(--term-line) transparent}
 #root main.wrap:has(.ed-links) .talk-desk .td-log pre{margin:0;padding:0;border:0;border-radius:0;background:none;height:auto;max-height:none;overflow:visible;font:500 16px/1.65 var(--code);white-space:pre-wrap;overflow-wrap:anywhere}
-#root main.wrap:has(.ed-links) .talk-desk .td-log .td-cmd{color:#f3fbfa}#root .talk-desk .td-cmd:before{content:"~ $ ";color:var(--prompt);font-weight:600}
+#root main.wrap:has(.ed-links) .talk-desk .td-log .td-cmd{color:#f3fbfa}#root .talk-desk .td-cmd:before{content:attr(data-at) " $ ";color:var(--prompt);font-weight:600}
 #root main.wrap:has(.ed-links) .talk-desk .td-log pre+.td-cmd{margin-top:12px}
 #root main.wrap:has(.ed-links) .talk-desk .td-log .td-out{color:#a9c0c4}
 #root .talk-desk .td-log p,#root .talk-desk .td-line>p{margin:0;max-width:34em;color:#9db7bc;font:500 18px/1.5 var(--ed-font)}
@@ -507,3 +502,25 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .co-heading:has(>h1){display:grid;justify-content:start;gap:14px;margin-bottom:32px}#root .co-heading:has(>h1) p{margin:0;max-width:38em}
 #root .tr-hero .tr-warm{margin-top:14px;padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:850px){#root main.wrap:has(.ed-links) .fl-desk .fl-bar{flex-wrap:wrap;gap:2px 12px;padding-block:10px}#root main.wrap:has(.ed-links) .fl-desk .fl-bar>b{white-space:nowrap;flex:0 1 auto}#root main.wrap:has(.ed-links) .fl-desk .fl-bar>span{margin:0}}
+#root .reply-aside{color:var(--soft)}
+#root main.wrap:has(.ed-links) .studyDesk .reader-gate{padding:0;justify-content:flex-start;align-items:stretch}
+#root main.wrap:has(.ed-links) .reader-gate .editorHead{position:sticky;top:0;z-index:2}
+#root main.wrap:has(.ed-links) .reader-gate .editorHead .td-skip{flex:none;min-height:44px;padding:0;border:0;background:none;color:#b9cfd2;font:500 16px/1.4 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#root .reader-gate ol{margin:0;padding:26px 24px}
+#root .tr-erase{border-color:var(--wait)!important;color:var(--wait)!important}
+@media(max-width:1000px){#root .nt-side{display:contents}#root .nt-scheme{order:-1}}
+@media(max-width:850px){
+  /* One quiet way to the other half of the lesson instead of a big switch. */
+  #root main.wrap:has(.ed-links) .vm-modes{background:none;padding:0;border:0;width:auto;margin:0}
+  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=true],#root main.wrap:has(.ed-links) .vm-modes:has(.vm-train[aria-pressed=true]){display:none}
+  #root .ed-links{flex-wrap:wrap}
+  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=false]{display:inline;min-height:44px;padding:0;border:0;background:none;color:#dce9ea;font:500 16px/1.4 var(--ed-font);text-align:left;text-decoration:underline;text-underline-offset:4px}
+  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=false] small{display:inline;font:inherit;color:inherit;margin-left:.3em}
+  #root .studyDesk:has(.reader-gate) .mobileTools{display:none!important}
+  #root main.wrap:has(.ed-links) .studyDesk .chatTop>.screenToggle{display:grid;place-items:center;min-width:44px;min-height:44px}
+}
+#root main.wrap:has(.ed-links) .reader-gate .editorHead>b{font-family:var(--ed-font)}
+@media(min-width:851px){#root main.wrap .ed-links a.ed-train{display:none}}
+@media(min-width:761px) and (max-width:1100px){
+  #root .tr-top i:after,#root .tr-thought:after{background:linear-gradient(90deg,#071419f5 0,#071419e0 62%,#071419a6 100%)}
+}

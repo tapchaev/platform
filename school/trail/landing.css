@@ -6,11 +6,11 @@ main,footer{font-family:var(--body)}
 #start-won{scroll-margin-bottom:40px}
 :host :is(a,button):focus-visible{outline:3px solid var(--jacket);outline-offset:3px}
 
-.start-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:var(--moon);min-height:min(760px,calc(100svh - var(--bar)));display:grid;align-content:center;padding:44px var(--edge)}
+.start-hero{position:relative;isolation:isolate;overflow:hidden;background:var(--night);color:var(--moon);min-height:min(760px,calc(100svh - var(--bar)));display:grid;align-content:center;padding:calc(var(--bar) + 36px) var(--edge) 44px}
 .start-hero:before{content:"";position:absolute;inset:0;z-index:-2;background:var(--ridge-trailhead) 72% 45%/cover}
 .start-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071419f2 0,#071419d9 42%,#07141900 78%)}
 .start-in{max-width:760px;display:grid;gap:18px;justify-items:start}
-.start-in h1{font:850 clamp(40px,5.8vw,80px)/1 var(--sign);letter-spacing:-.012em;color:#fff;margin:0;white-space:normal;text-wrap:balance}
+.start-in h1{font:850 clamp(40px,4vw,56px)/1.04 var(--sign);letter-spacing:-.012em;color:#fff;margin:0;white-space:normal;text-wrap:balance}
 .start-lead{font-size:21px;max-width:34em;color:#dfeaea}
 .start-term{width:min(100%,640px);background:#0b1a20ee;border:1px solid #47646c;border-radius:12px;padding:20px 22px 22px;font-size:18px}
 .start-term>p{color:#dfeaea}
@@ -114,3 +114,7 @@ dialog .lab-link{border-radius:12px;font-size:18px;color:var(--fg);border-color:
 /* Trainers open under the common header, so the menu never disappears. */
 :host([in-lab])>.tr-head{display:flex!important}
 .ed-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The tree belongs to the same evening as the paintings: their night instead of black, quieter leaves. */
+.hero{background:linear-gradient(#0b1a20,#10262e 58%,#0b1a20)}
+.hero:before{display:none}
+.hero .tree{filter:saturate(.62) hue-rotate(12deg) brightness(1.06);mix-blend-mode:screen}

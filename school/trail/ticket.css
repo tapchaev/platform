@@ -30,3 +30,7 @@ dialog>.row{background:var(--snow)}
 .linux-tools svg{filter:none}
 .node-info{background:none;padding:14px 20px 16px;border-color:var(--line)}
 .address{background:#0d1e24;color:#cfddda}.photo{color:#fff}
+/* Before the first look there is one thing to do. */
+main[data-untouched] :is(.console,#inspect,#signal,#hint,#restart){display:none}
+main[data-untouched] .device{pointer-events:none}
+@media(max-width:560px){#tour{display:none}}

@@ -119,6 +119,8 @@ function createStudio(React,path){
   }
   // The student pastes terminal output into a reply. Show it as a terminal, not as speech.
   function Reply({text}){
+    const desk=useDeskAnswer(text)
+    if(desk)return h('div',cls('rich'),h('div',cls('reply-aside'),(desk.lead?desk.lead+' ':'')+'Ответ сервера справа.'),desk.said&&h('div',null,BE(desk.said)))
     // New dialogues keep the pasted output and the words after it in one reply.
     const [output,said]=text.split('\n\nОтвет: ')
     if(said)return h('div',cls('rich'),h('pre',{className:'reply-out',tabIndex:0,'aria-label':'Вывод терминала'},output.replace(/^Вывод:\n/,'')),h('div',null,BE(said)))

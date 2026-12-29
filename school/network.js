@@ -4,6 +4,9 @@ function createInvestigationLab(host,linux=false) {
   const key=linux?'cyborg.linux.investigations.v1':'cyborg.network.investigations.v2'
   const doc=host.attachShadow({mode:'open'})
   const $=s=>doc.querySelector(s)
+  // The net course has faults, the shop has Amina's tickets. Each keeps its own word.
+  const word=linux?{one:'Заявка',many:'Заявки',of:'заявки',all:'Все заявки',next:'Следующая заявка →',other:'К другим заявкам',look:'Посмотреть заявки'}:
+    {one:'Поломка',many:'Поломки',of:'поломки',all:'Все поломки',next:'Следующая поломка →',other:'К другим поломкам',look:'Посмотреть поломки'}
   const names=stand.names||{client:'Посетитель',dns:'DNS-сервер',old:'Старый сервер',new:'Новый сервер'}
   const devicesOf=id=>Object.keys(devices).find(k=>devices[k].includes(id))
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -163,14 +166,22 @@ function createInvestigationLab(host,linux=false) {
       (n>=2?'Выбери причину и две проверки в её поддержку. Можешь продолжить поиск.':
        n?'Есть одно наблюдение. Для решения понадобится ещё одна проверка.':
        'Собери два наблюдения. После правки проверь сайт глазами посетителя.')
-    $('#summary').innerHTML='<div class="row steps"><span>Заявка № '+num(index)+'</span><small>'+status+'</small></div>'+
+    $('#summary').innerHTML='<div class="row steps"><span>'+word.one+' № '+num(index)+'</span><small>'+status+'</small></div>'+
       '<h3>'+step+'</h3><p>'+goal+'</p>'
     $('#task').innerHTML='<div class="row tools"><button id="journal">Журнал <b>'+s.tests+'</b></button>'+
       (s.done?'<span>Правок · '+s.fixes.length+'</span>':linux?(last?.id?'<button id="interpret">Разобрать вывод</button>':'<button id="intro">Как начать?</button>'):'<button id="time" title="Перевести часы стенда">+60 с <span>↻</span></button>')+'</div>'+
-      (s.done?'<button id="report" class="primary">Разбор решения</button><button id="next" class="tip">'+(medals.every(Boolean)?'Все заявки':'Следующая заявка →')+'</button>':
+      (s.done?'<button id="report" class="primary">Разбор решения</button><button id="next" class="tip">'+(medals.every(Boolean)?word.all:word.next)+'</button>':
       (verify?'<button class="primary" id="visit" data-test="client">Проверить у посетителя →</button>':'')+
       '<button class="'+(verify?'tip':'primary')+'" id="diagnose">Предложить решение</button>'+
       '<div class="note">'+(changed?'Правок · '+s.fixes.length+'　':'')+'Наблюдений · '+n+(n<2?' из 2':'')+'</div>')
+    // A fault starts with one look through the visitor's eyes. The tools appear after it.
+    const untouched=!linux&&!s.done&&!s.tests&&!changed
+    $('main').toggleAttribute('data-untouched',untouched)
+    if(untouched){
+      $('#summary').innerHTML='<div class="row steps"><span>'+word.one+' № '+num(index)+'</span><small>'+status+'</small></div>'+
+        '<h3>Посмотри, что видит посетитель</h3><p>Открой сайт его глазами. После этого появятся проверки на схеме, терминал и журнал.</p>'
+      $('#task').innerHTML='<button class="primary" id="visit" data-test="client">Открыть сайт</button>'
+    }
     if(linux)$('#summary').insertAdjacentHTML('beforeend','<button id="concept" aria-haspopup="dialog">Пример по теме →</button>')
     if(storageWarning&&!firstCase())$('#task').insertAdjacentHTML('beforeend','<div class="note">Хранилище недоступно. Прогресс сохранится только до перезагрузки.</div>')
     preview()
@@ -195,7 +206,7 @@ function createInvestigationLab(host,linux=false) {
     const [question,more]=hints(active())
     const detail=firstCase()?(active().fixes.length?'Нажми «Обновить сайт» и проверь версию обложки.':
       'В справочнике открой «Файлы». Сравни «Какой файл ищет сайт» и «Файлы в images». В Linux заглавные и строчные буквы в именах различаются.'):more
-    open('Подсказка · заявка № '+num(index),
+    open('Подсказка. '+word.one+' № '+num(index),
       '<p>'+esc(question)+'</p><details><summary>Показать ещё подсказку</summary><p>'+esc(detail)+'</p></details>'+
       action('back','Вернуться к проверкам'),'hint')
   }
@@ -203,7 +214,7 @@ function createInvestigationLab(host,linux=false) {
     open(linux?'Заявки Амины':'Поломки сети',tickets.map(([title],i)=>
       '<button class="case" data-case="'+i+'" aria-current="'+(i===index)+'"><b>'+num(i)+'</b><span>'+title+'</span><small>'+
       (cases[i].done?'Решена':cases[i].tests?'В работе':medals[i]?'Повтор':'Открыть')+'</small></button>').join('')+
-      '<p>Заявки независимы. Можно переключаться в любой момент. В последней заявке при повторе меняется сочетание сбоев.</p>','cases')
+      '<p>'+word.many+' независимы. Можно переключаться в любой момент. В последней при повторе меняется сочетание сбоев.</p>','cases')
   }
   function switchTo(i){
     if(i!==index)merge(index)
@@ -238,9 +249,9 @@ function createInvestigationLab(host,linux=false) {
   }
   function report(){
     const s=active()
-    open('Разбор заявки № '+num(index),'<p>Проверок · '+s.tests+'　 Предложений · '+s.attempts+'</p>'+
+    open('Разбор '+word.of+' № '+num(index),'<p>Проверок · '+s.tests+'　 Предложений · '+s.attempts+'</p>'+
       s.fixes.map(f=>'<h3>'+faults[f.id].name+'</h3><p>'+faults[f.id].reason+'</p>'+f.proof.map(e=>'<div class="entry">'+evidence(e)+'</div>').join('')).join('')+
-      '<p>Контрольная проверка · daymayr.test → HTTP 200 · версия 2.</p>'+(linux?'<a class="primary" href="#/courses/'+window.linuxPath.forTicket(index+1).id+'">К результатам главы →</a><a href="#/shop">Посмотреть магазин →</a>':'')+action('showlist','К другим заявкам'),'report')
+      '<p>Контрольная проверка · daymayr.test → HTTP 200 · версия 2.</p>'+(linux?'<a class="primary" href="#/courses/'+window.linuxPath.forTicket(index+1).id+'">К результатам главы →</a><a href="#/shop">Посмотреть магазин →</a>':'')+action('showlist',word.other),'report')
   }
   function changeOptions(){
     const item=faults[$('#reason').value]
@@ -331,7 +342,7 @@ function createInvestigationLab(host,linux=false) {
       begin:()=>{active().started=true;save();render();$('#shell').focus()},
       tickets:list,showlist:list,help:manual,hint,journal,diagnose,report,apply:submit,close,back:close,
       tour:()=>extra.tour(),intro:()=>extra.tour(),interpret:()=>extra.interpret(),concept:()=>extra.concept(),
-      restart:()=>open('Начать расследование заново?','<p>Проверки и изменения этой заявки будут сброшены. Остальные заявки и зачтённые результаты сохранятся.</p>'+action('confirm','Начать заново')+'<button id="back" class="tip">Отмена</button>','reset'),
+      restart:()=>open('Начать расследование заново?','<p>Проверки и изменения этой '+word.of+' будут сброшены. Остальное и зачтённые результаты сохранятся.</p>'+action('confirm','Начать заново')+'<button id="back" class="tip">Отмена</button>','reset'),
       confirm:()=>{cases[index]=fresh(index,active());switchTo(index)},
       next:()=>{
         const next=tickets.map((_,i)=>(i+index+1)%tickets.length).find(i=>!medals[i])
@@ -371,7 +382,7 @@ function createInvestigationLab(host,linux=false) {
   }
   return {
     links:()=>tickets.map(([title],i)=>({title,done:medals[i],started:!!cases[i].tests})),
-    label:()=>medals.every(Boolean)?'Посмотреть заявки':cases.some(c=>c.tests)?'Продолжить расследование':'Открыть тренажёр',
+    label:()=>medals.every(Boolean)?word.look:cases.some(c=>c.tests)?'Продолжить расследование':'Открыть тренажёр',
     show(visible,ticket){
       host.hidden=!visible
       if(visible){

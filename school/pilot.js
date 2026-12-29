@@ -53,7 +53,7 @@ function commandHint(typed,wanted){
   if(text.replace(/^sudo\s+(?:-u\s+\S+\s+)?/,'').split(/\s/)[0]===cmd)return 'Начало верное. Сверь остальное с командой Аслана.'
   return 'Здесь нужна команда '+cmd+'. Она в последнем сообщении Аслана.'
 }
-function CommandLine({commands,gap,done}){
+function CommandLine({commands,gap,done,at:place}){
   const h=P.createElement,field=P.useRef(null)
   const [at,next]=P.useState(0),[line,edit]=P.useState(''),[hint,say]=P.useState(''),[told,tell]=P.useState(!gap)
   // A phone would cover the message with its keyboard, so it waits for a tap.
@@ -69,7 +69,7 @@ function CommandLine({commands,gap,done}){
     h('label',{htmlFor:'pilot-type'},gap?'Пропущенный шаг. Какая команда нужна?':commands.length>1?'Введи команду '+(at+1)+' из '+commands.length:'Введи эту команду'),
     // On a small screen the message itself may be out of sight.
     told&&h('code',{className:'pilot-wanted'},commands[at]),
-    h('div',null,h('span',{'aria-hidden':true},'$'),
+    h('div',null,h('span',{'aria-hidden':true},place?commands.slice(0,at).reduce(talkPlace,place)+' $':'$'),
       h('input',{id:'pilot-type',ref:field,value:line,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,maxLength:200,
         placeholder:'введи команду и нажми Enter',onChange:e=>{edit(e.target.value);say('')}}),
       h('button',{type:'submit'},'Enter ↵')),
@@ -137,8 +137,9 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
     h('a',{href:'#/lesson/'+(id-1),className:'fl-tip'},'← Урок '+(id-1))
   const fullName=big?'Свернуть чат':'Развернуть чат'
   const answered=()=>{if(/Вывод:/.test(reply))advance();else{setTyped(count);focusReply(()=>panel.current)}}
-  const line=!history.typing&&reply&&asks&&h(CommandLine,{key:count,commands:asks,gap,done:answered})
-  const lines=P.useMemo(()=>talkLines(dialogue,limit,!!line),[dialogue,limit,!!line])
+  const asking=!history.typing&&!!reply&&!!asks
+  const lines=P.useMemo(()=>talkLines(dialogue,limit,asking),[dialogue,limit,asking])
+  const line=asking&&h(CommandLine,{key:count,commands:asks,gap,done:answered,at:aside&&talkPrompt(dialogue,limit,asking)})
   const menu=P.useRef(null)
   return h(P.Fragment,null,h('section',{className:'fl-desk pilot-read'+(big?' chat-expanded':''),ref:panel,'aria-label':'Диалог с Асланом'},
     h('div',{className:'fl-bar pilot-chat-bar'},
@@ -156,7 +157,7 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
       dialogue.slice(0,limit).map((t,i)=>{
         const section=parts.findIndex(([index])=>index===i)
         return h(P.Fragment,{key:i},
-          section===-1?null:h('div',{className:'pilot-divider','data-part':section},(section+1)+' · '+names[section]),
+          section===-1?null:h('div',{className:'pilot-divider','data-part':section},names[section]),
           h('div',{className:'pilot-turn '+t.role,'data-line':i},
             h('b',null,t.role==='teacher'?'Аслан':viewSettings.label()),
             h('div',null,h(t.role==='teacher'?studioUI.Talk:studioUI.Reply,{text:pilotText(t),lead:t.lead}))))
@@ -169,8 +170,8 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
           h('span',null,output?'Отправить вывод':reply),h('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,'aria-hidden':true},
             h('path',{d:'M4 12h16m-7-7 7 7-7 7',strokeLinecap:'round',strokeLinejoin:'round'})))) :
       h('div',{className:'fl-foot'},jump,
-        h('button',{type:'button',className:'fl-main pilot-next',onClick:advance},'Дальше · '+names[step+1]+' →'))),
-    aside&&h(TalkDesk,{lines,ask:line,typing:history.typing}))
+        h('button',{type:'button',className:'fl-main pilot-next',onClick:advance},'Дальше: '+names[step+1]))),
+    aside&&h(TalkDesk,{lines,whole:fast,ask:line,typing:history.typing}))
 }
 
 function Pilot({id,done}){

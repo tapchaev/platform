@@ -51,7 +51,39 @@ function LocalProfile(){
       'Регистрации нет: имя и прогресс лежат только здесь. Чтобы продолжить на другом устройстве, перенеси их файлом.':
       'Браузер не даёт сохранить данные. Если перезагрузить страницу, часть прогресса может пропасть.'),
     h(MoveProgress),
+    h(Forget),
     h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.')))
+}
+// For a shared computer. Other open tabs reload too, or they would write everything back.
+const forgotten='cyborg.forgotten'
+window.addEventListener('storage',e=>{if(e.key===forgotten&&e.newValue)location.reload()})
+function forgetEverything(){
+  for(const store of [localStorage,sessionStorage])
+    for(const key of Object.keys(store))if(/^(?:cyborg|daymayr)[.:]/.test(key))store.removeItem(key)
+  localStorage.setItem(forgotten,String(Date.now()))
+  location.hash='#start'
+  location.reload()
+}
+function Forget(){
+  const h=P.createElement,[asking,ask]=P.useState(false),[saved,keep]=P.useState(false),[note,tell]=P.useState('')
+  const erase=()=>{try{forgetEverything()}catch{tell('Браузер не дал стереть данные. Их можно удалить в настройках браузера.')}}
+  if(!asking)return h('div',{className:'tr-move-act'},h('button',{type:'button',className:'tr-quiet',onClick:()=>ask(true)},'Стереть мои данные здесь'))
+  return h('div',{className:'tr-found',role:'group','aria-label':'Стереть данные'},
+    h('p',null,h('b',null,'Стереть имя и весь прогресс в этом браузере?')),
+    h('p',null,'Вернуть их можно будет только из файла. Сначала сохрани его, если хочешь продолжить позже.'),
+    h('div',{className:'tr-move-act'},
+      h('button',{type:'button',className:'tr-calm',autoFocus:true,onClick:()=>{downloadProgress();keep(true)}},saved?'Файл сохранён':'Сохранить в файл'),
+      h('button',{type:'button',className:'tr-calm tr-erase',onClick:erase},'Стереть'),
+      h('button',{type:'button',className:'tr-quiet',onClick:()=>ask(false)},'Отмена')),
+    h('p',{role:'status',className:'tr-move-note'},note))
+}
+function downloadProgress(){
+  const url=URL.createObjectURL(new Blob([progressFile.save()],{type:'application/json'}))
+  const link=document.createElement('a')
+  link.href=url
+  link.download='cyborg-obarg-'+new Date().toLocaleDateString('sv')+'.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
 // One file carries the progress to another browser. Loading only adds.
 function MoveProgress(){
@@ -61,12 +93,7 @@ function MoveProgress(){
   })
   const amount=carryUI.amount
   function save(){
-    const url=URL.createObjectURL(new Blob([progressFile.save()],{type:'application/json'}))
-    const link=document.createElement('a')
-    link.href=url
-    link.download='cyborg-obarg-'+new Date().toLocaleDateString('sv')+'.json'
-    link.click()
-    setTimeout(()=>URL.revokeObjectURL(url),10000)
+    downloadProgress()
     set(null);tell('Файл сохранён в загрузки. Перенеси его на другое устройство и открой там этой же страницей.')
   }
   async function read(e){

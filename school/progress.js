@@ -189,7 +189,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function start(){
     if(profile){
       const id=nextId()
-      return {href:id?'#/lesson/'+id:'#/courses',continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
+      return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,profile),continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
     }
     // Landing script may run before the deferred React bundle.
     const book=read('cyborg.linux.first.v1'),saved=read(key)
@@ -198,7 +198,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     const steps={...saved.steps}
     for(const i of [1,2])if(book[i]?.commands?.length)steps[i]=steps[i]||1
     const id=nextFrom(done,{...saved,steps,last:saved.last||book.last})
-    return {href:id?'#/lesson/'+id:'#/courses',continue:!!(done.size||onRoute()||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
+    return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,{...saved,steps}),continue:!!(done.size||onRoute()||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
   }
   function toggle(id){
     if(!order.includes(id))return

@@ -93,7 +93,7 @@
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn .face{display:none}
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn .talk{display:block;max-width:none}
 #root main.wrap:has(.ed-links) .studyDesk .responses .turn.learner .talk>b{display:block;margin:0 0 7px;font:500 16px/1.3 var(--ed-font);color:var(--soft)}
-#root main.wrap:has(.ed-links) :is(.studyDesk .responses button,.pilot .pilot-send){display:inline-flex;align-items:center;justify-content:space-between;gap:18px;min-height:52px;max-width:100%;padding:12px 18px;text-align:left;font:650 18px/1.35 var(--ed-font)}
+#root main.wrap:has(.ed-links) :is(.studyDesk .responses button,.pilot .pilot-send){display:inline-flex;align-items:center;justify-content:space-between;gap:18px;min-height:56px;max-width:100%;padding:12px 20px;border-radius:12px!important;text-align:left;font:650 18px/1.35 var(--ed-font)}
 #root main.wrap:has(.ed-links) :is(.responses button,.pilot-send) code{background:#1f0d0218;color:inherit;font:650 .92em var(--code);border-radius:4px;padding:1px 5px}
 #root main.wrap:has(.ed-links) .studyDesk .responses.long-answer{display:flex;flex-direction:column}
 #root main.wrap:has(.ed-links) .studyDesk .responses.long-answer .turn,#root main.wrap:has(.ed-links) .studyDesk .responses.long-answer .talk{display:flex;flex-direction:column;align-items:flex-start;min-height:0;width:100%}

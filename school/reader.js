@@ -104,7 +104,7 @@ function useLessonReader(turns,path,log,change,id){
   // While Aslan is typing, his next message must not be given away by the terminal.
   const seen=history.typing?turns.findIndex((_,i)=>turns.slice(0,i+1).filter(t=>t.role==='student').length===path.length)+1||current.index:current.reply?current.index+1:turns.length
   const lines=P.useMemo(()=>talkLines(turns,seen,!!asks?.type),[turns,seen,!!asks?.type])
-  return {commands,lines,asks:asks?.type?asks:null,entered,done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
+  return {commands,lines,at:talkPrompt(turns,seen,!!asks?.type),asks:asks?.type?asks:null,entered,done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
 }
 // Inline filenames should look the same before and after sending. Keep raw terminal output literal.
 function readerAnswer(text){
@@ -139,11 +139,11 @@ function ReaderControl({reader,restart}){
 function ReaderGate({reader,id,start}){
   const h=P.createElement
   return h('section',{className:'workbench reader-gate','aria-label':'Дорога урока'},
-    h('h2',null,'Дорога урока'),
+    h('div',{className:'editorHead'},h('b',null,'Дорога урока'),
+      h('button',{type:'button',className:'td-skip',title:'Знаю тему, начать самопроверку сейчас',onClick:start},'Сразу к самопроверке')),
     h('ol',null,...reader.stops.map(([,text],i)=>h('li',{key:i,'data-state':i<reader.place?'done':i===reader.place?'now':'','aria-current':i===reader.place?'step':undefined},text)),
       h('li',{key:'check','data-state':'check'},h('b',null,'Самопроверка'),
-        h('span',null,(recallFirst.tasks[id]?'Два коротких задания':'Одно короткое задание')+' без подсказок Аслана. Откроется после разбора.'))),
-    h('button',{type:'button',onClick:start},'Знаю тему, начать сейчас'))
+        h('span',null,(recallFirst.tasks[id]?'Два коротких задания':'Одно короткое задание')+' без подсказок Аслана. Откроется после разбора.'))))
 }
 // Every stage is a safe place to stop: the bookmark is already stored.
 function ReaderStop({reader,stage}){

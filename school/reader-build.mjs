@@ -15,7 +15,7 @@ export function addReader(change,file,changeBetween){
     'const reader=useLessonReader(l,c,H,i,o.id),{messages:k,reply:E}=reader;'+
     // The self-check waits for the end of the talk: two command lines at once left a newcomer guessing where to type.
     'const[early,knows]=P.useState(!1),locked=!early&&!T&&!reader.done&&!schoolPath.completedLessons().has(o.id),openCheck=B=>{w(B),knows(!0)},wide=useWideScreen(),aside=locked&&wide&&reader.commands;')
-  change('p.jsxs("section",{className:"workbench recall",','aside?p.jsx(TalkDesk,{lines:reader.lines,typing:reader.history.typing,skip:()=>{openCheck(!0),reader.focusInput()},ask:reader.asks&&p.jsx(CommandLine,{commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):locked?p.jsx(ReaderGate,{reader,id:o.id,start:()=>{openCheck(!0),reader.focusInput()}}):p.jsxs("section",{className:"workbench recall",')
+  change('p.jsxs("section",{className:"workbench recall",','aside?p.jsx(TalkDesk,{lines:reader.lines,whole:reader.whole,typing:reader.history.typing,skip:()=>{openCheck(!0),reader.focusInput()},ask:reader.asks&&p.jsx(CommandLine,{at:reader.at,commands:reader.asks.type,gap:reader.asks.gap,done:reader.entered},c)}):locked?p.jsx(ReaderGate,{reader,id:o.id,start:()=>{openCheck(!0),reader.focusInput()}}):p.jsxs("section",{className:"workbench recall",')
   change('p.jsx("b",{children:"Диалог с учителем"})','p.jsx(ReaderControl,{reader})')
   change('disabled:h||!c,onClick:()=>C(!R)','title:"Начать разбор заново",className:"reader-first","aria-expanded":!!R,"aria-label":"Сначала, начать разбор заново",disabled:reader.whole||reader.history.typing||h||!c,onClick:()=>C(!R)')
   change('R&&p.jsxs("div",{className:"restart"','R&&!reader.whole&&p.jsxs("div",{className:"restart"')
