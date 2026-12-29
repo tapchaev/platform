@@ -56,7 +56,7 @@ export const practice = [
     goal: "Подготовь учётные записи и отчёт для HR.",
     steps: ["Для zarema.m и timur.a запускай sudo adduser с флагом --allow-bad-names. Задай разные учебные пароли. Создай vasiliy.k для проверки блокировки. Распредели сотрудников по группам.","Заблокируй пароль vasiliy.k. В ~/new_hr_report.txt сохрани пользователей, группы и факт блокировки."],
     command: "cat ~/new_hr_report.txt",
-    checks: {"dev":"zarema.m состоит в developers","intern":"timur.a состоит в interns","locked":"Пароль vasiliy.k заблокирован","report":"Отчёт содержит имена, обе группы и блокировку"},
+    checks: {"dev":"zarema.m состоит в developers","intern":"timur.a состоит в interns","locked":"У vasiliy.k заблокирован пароль и закрыта сама учётка","report":"Отчёт содержит имена, обе группы и блокировку"},
     scripts: ["check9"]
   },
   {
@@ -216,7 +216,7 @@ export const practice = [
     goal: "Сохрани базу данных и файлы сайта в одном архиве.",
     steps: ["Установи MySQL на отдельной учебной ВМ. Создай saad_store_db с тестовой таблицей и /var/www/saad_store по условию урока.","Сохрани сценарий в ~/backup.sh. Запусти его и проверь дамп, файлы и ротацию старше семи дней в /var/backups/saad_store."],
     command: "sudo ls -lh /var/backups/saad_store",
-    checks: {"mysql":"MySQL отвечает, база saad_store_db содержит таблицу","script":"В сценарии есть дамп и правило ротации старше семи дней","files":"В сегодняшнем архиве index.html и config.php совпадают с сайтом","dump":"В SQL из архива есть определения таблиц из saad_store_db","age":"Нет просроченных копий в каталоге учебного сайта"},
+    checks: {"mysql":"MySQL отвечает, база saad_store_db содержит таблицу","script":"В сценарии есть дамп и удаление только своих копий старше семи дней","files":"В сегодняшнем архиве index.html и config.php совпадают с сайтом","dump":"В SQL из архива есть определения таблиц из saad_store_db","age":"Нет просроченных копий в каталоге учебного сайта","restore":"Копия восстановлена в базе saad_store_restore"},
     scripts: ["check28"]
   },
   {
@@ -417,7 +417,7 @@ export const practice = [
     steps: ["Установи и включи Nginx, MariaDB и PHP 8.3 FPM. Создай daymayr_db, таблицу visitors и пользователя приложения. Используй отдельный учебный пароль.","Размести приложение в /var/www/daymayr. Настрой daymayr.test, сертификат и перенаправление HTTP на HTTPS по уроку. Отключи лишний сайт по умолчанию.","Запусти проверку кнопкой. Она проверит имя daymayr.test, откроет две страницы и сверит новые записи БД. Получишь 9 из 9 — сохрани работу и нажми «Перезапустить и проверить». Браузер на твоём компьютере предупредит о самоподписанном сертификате. Обе команды ниже запускай внутри final-01. Первая проверит, открывается ли магазин по имени."],
     command: "curl -4ksS https://daymayr.test/",
     diagnostic: {note:"Если по имени магазин не открылся, обратись к Nginx напрямую. Здесь --resolve подставляет адрес за тебя. Видишь магазин только со второй командой? Проверь запись daymayr.test в /etc/hosts.",command:"curl -sk --resolve daymayr.test:443:127.0.0.1 https://daymayr.test/"},
-    checks: {"nginx":"Nginx запущен, включён и проходит nginx -t","maria":"MariaDB запущена и слушает 3306","php":"PHP-FPM 8.3 и драйвер PDO MySQL работают","db":"В daymayr_db создана таблица visitors","redirect":"Имя daymayr.test ведёт на 127.0.0.1, HTTP 301 — на HTTPS","cert":"Действующий сертификат выдан на daymayr.test","shop":"Страница HTTPS показывает магазин и коллекцию без phpinfo","counter":"Оба запроса записались в БД, счётчик на странице растёт","logs":"Есть журналы запросов и ошибок магазина"},
+    checks: {"nginx":"Nginx запущен, включён и проходит nginx -t","maria":"MariaDB запущена и слушает 3306","php":"PHP-FPM 8.3 и драйвер PDO MySQL работают","db":"В daymayr_db создана таблица visitors","redirect":"Имя daymayr.test ведёт на 127.0.0.1, HTTP 301 — на HTTPS","cert":"Действующий сертификат выдан на daymayr.test","shop":"Страница HTTPS показывает магазин и коллекцию без phpinfo","counter":"Оба запроса записались в БД, счётчик на странице растёт","logs":"Есть журналы запросов и ошибок магазина","secret":"Пароль базы свой, посторонние его не читают"},
     scripts: ["check49"]
   }
 ]

@@ -67,7 +67,7 @@ test('coverage and lifecycle constraints for the exercises',async()=>{
  assert.deepEqual(lessons.filter(t=>t.prepare).map(t=>t.n),[37,38,45,47,48])
  assert.deepEqual(new Set(lessons.flatMap(l=>l.ids)),new Set(machines.map(m=>m.id)))
  assert.equal(new Set(machines.map(m=>m.ip)).size,machines.length)
- assert.equal(lessons.reduce((sum,t)=>sum+Object.keys(t.checks).length,0),247)
+ assert.equal(lessons.reduce((sum,t)=>sum+Object.keys(t.checks).length,0),249)
  for(const name of ['common','prepare37','prepare38','prepare45','example4','zrepo']){
   execFileSync('/bin/bash',['-n'],{input:readFileSync(new URL('../lab/pilot/scripts/'+name+'.sh',import.meta.url))})
  }

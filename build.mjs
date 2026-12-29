@@ -30,7 +30,7 @@ import {appCards} from './school/app/cards.mjs'
 import {createBackup} from './school/backup.mjs'
 import {createCarry} from './school/carry.mjs'
 import {createAccount} from './school/account.mjs'
-import {owner,checkOwner} from './school/owner.mjs'
+import {author,owner,checkOwner} from './school/owner.mjs'
 checkOwner(owner)
 import {netModule} from './school/net/build.mjs'
 import {lessons as netLessons} from './school/net/lessons.mjs'
@@ -80,13 +80,14 @@ const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString(
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
 const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
+  .replaceAll('AUTHOR_NAME',author.name).replaceAll('AUTHOR_MAIL',author.email).replaceAll('AUTHOR_INSTAGRAM',author.instagram)
   .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html')) + lab
 const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + file('school/trail/landing.css')
 const logic = ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>[l.id,l.title])))
 // Integrate with the preview's React router, user history and XP accounting.
 // The original Wolf-Emerald file remains the source for every rebuild.
 const lessonView = file('school/first-login.js')
-const storyArt=storyAssets(chapters,cards)
+const storyArt=storyAssets(chapters)
 change('function UE({courses:o}){', lessonView + `
 const introChapter = createChapter(P,ri,Wn)
 const viewSettings=window.studentDisplay
@@ -133,6 +134,7 @@ ${file('school/virtualbox/exam.js')}
 ${file('school/virtualbox/ui.js')}
 ${file('school/story/ui.js')}
 const boutiqueStory=createBoutiqueStory(P,schoolPath,${JSON.stringify(storyArt).replaceAll('<','\\u003c')})
+${file('school/review/quiz.js')}
 ${file('school/review/lpic-ui.js')}
 ${file('school/review/ui.js')}
 const reviewCards=${JSON.stringify([...cards,...netCards,...appCards]).replaceAll('<','\\u003c')}
@@ -144,8 +146,8 @@ const labInventory=${JSON.stringify({
   company:company.map(({id,role,checks})=>({id,role,services:Object.values(checks)}))
 }).replaceAll('<','\\u003c')}
 const labCards=${JSON.stringify(createLabCards(vmLessons)).replaceAll('<','\\u003c')}
-const reviewBook=(${createReviewBook.toString()})(reviewCards,reviewStore,labCards)
-const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(vmLessons.map(practiceTask)).replaceAll('<','\\u003c')},reviewBook)
+const reviewBook=(${createReviewBook.toString()})(reviewCards,reviewStore)
+const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(vmLessons.map(practiceTask)).replaceAll('<','\\u003c')},labCards)
 const progressFile=(${createBackup.toString()})(siteStore,schoolPath.order)
 const carry=(${createCarry.toString()})(window,progressFile,viewSettings.normalize)
 ${file('school/carry-ui.js')}
@@ -161,7 +163,7 @@ const accountUI=createAccountUI(P,account,${JSON.stringify(owner)},carryUI.amoun
 schoolPath.usePractice(courseLab.passedAt)
 const lpicBank=${JSON.stringify(fullLpicBank).replaceAll('<','\\u003c')}
 const lpicPractice=(${createLpicPractice.toString()})(lpicBank,reviewStore)
-const reviewUI=createReviewUI(P,schoolPath,schoolPath.results,reviewCards,reviewBook,boutiqueStory,lpicPractice,lpicBank[0].lesson)
+const reviewUI=createReviewUI(P,schoolPath,schoolPath.results,reviewCards,reviewBook,lpicPractice,lpicBank[0].lesson)
 ${file('school/shop/ui.js')}
 const shopModel=(${createShopModel.toString()})(schoolPath.chapters)
 const shopUI=createShopUI(P,schoolPath,schoolPath.results,shopModel)

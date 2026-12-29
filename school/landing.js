@@ -338,7 +338,7 @@ $('#exercise').onsubmit = e => {
   const right = ['hostname','uname -n','cat /etc/hostname'].includes(command)
   const line = document.createElement('div'), out = document.createElement('div')
   line.textContent = '~ $ ' + command
-  if (right) out.textContent = 'photo-server'
+  if (right) out.textContent = 'daymayr'
   else {
     out.className = 'slip'
     out.textContent = /[а-яё]/i.test(command) ? 'Похоже, включена русская раскладка. Переключи её на английскую и набери ещё раз.' : command.toLowerCase()==='hostname' ? 'Почти. Linux различает большие и маленькие буквы: набери hostname маленькими.' :
@@ -366,16 +366,7 @@ function linuxStart(){return window.linuxPath.start()}
 prepareLinuxFrame($('#netlab'),$('#linuxlab'))
 const network = createInvestigationLab($('#netlab'))
 const linuxLab = createInvestigationLab($('#linuxlab'),true)
-// The course leaves the time of the nearest cards, see usePlan in review/ui.js.
-function cardsToday(){
-  try{
-    const read=key=>JSON.parse(localStorage.getItem('cyborg.linux.'+key))||{}
-    const {daily,times}=read('cards.v1'),{day,n}=read('review-day.v1')
-    const left=daily-(day===new Date().toLocaleDateString('sv')?n:0)
-    return Math.max(0,Math.min(left,times.filter(t=>t<=Date.now()).length))||0
-  }catch{return 0}
-}
-// The same header as in the course: name, progress and cards for today.
+// The same header as in the course: name and progress.
 function updateAccount(){
   const name=window.studentDisplay.values().name
   const passed=window.linuxPath.mine().text
@@ -383,11 +374,6 @@ function updateAccount(){
   $('.tr-who b').textContent=name||'Кабинет'
   $('.tr-who small').textContent=passed
   $('.tr-me').setAttribute('aria-label','Личный кабинет, пройдено '+passed)
-  const due=cardsToday()
-  for(const badge of root.querySelectorAll('.tr-due')){
-    badge.hidden=!due
-    badge.firstElementChild.textContent=due
-  }
 }
 window.addEventListener('storage',e=>{if(e.key==='cyborg.linux.display.v1')updateAccount()})
 // A newcomer types the first command. Someone who has already begun sees one

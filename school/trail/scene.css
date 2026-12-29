@@ -167,7 +167,6 @@ body:has(.dm-story-heading){overflow-x:clip}
 /* Laboratory */
 #root .ed-home .vm-catalog a{display:block;position:relative;border:0;border-radius:var(--pane);background:var(--snow);padding:20px 46px 20px 22px}
 #root .ed-home .vm-catalog a i{display:block;font:600 16px/1.3 var(--ed-font);color:var(--soft);margin:0 0 6px}#root .ed-home .vm-catalog a strong{font:600 18px/1.3 var(--ed-font)}#root .ed-home .vm-catalog a small{font-size:16px}#root .ed-home .vm-catalog a>b{position:absolute;right:20px;top:20px}
-#root .ed-home .rv-card,#root .ed-home .rv-sheet{border-radius:var(--pane)}
 :root[data-theme=dark] #root .ed-home :is(.lp-feature,.ssh-how,.lp-machines>div){--term:#10222a}
 #root .ed-home .lp-feature{grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:0;border-radius:var(--pane) var(--pane) 0 0;background:var(--term);color:#e8f3f3;margin:0;--quiet:#9db7bc;--a:var(--mint);--ed-ink:#e8f3f3;--line:var(--term-line)}
 #root .ed-home .lp-feature :is(h2,strong){color:#fff}#root .ed-home .lp-focus{padding:40px}#root .ed-home .lp-focus h2{font:680 clamp(40px,4vw,56px)/1.05 var(--sign);letter-spacing:-.04em}
@@ -501,7 +500,6 @@ body:has(.dm-story-heading){overflow-x:clip}
 @media(max-width:760px){#root .tr-results{grid-template-columns:1fr}#root .tr-road li{flex-basis:64px}#root .tr-ahead i{width:64px;height:64px}#root .tr-road .tr-ahead{flex-basis:100%;font-size:16px}}
 #root main.wrap:has(.ed-links) .fl .fl-main{min-height:44px;border-radius:var(--key)}
 #root .co-heading:has(>h1){display:grid;justify-content:start;gap:14px;margin-bottom:32px}#root .co-heading:has(>h1) p{margin:0;max-width:38em}
-#root .tr-hero .tr-warm{margin-top:14px;padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:850px){#root main.wrap:has(.ed-links) .fl-desk .fl-bar{flex-wrap:wrap;gap:2px 12px;padding-block:10px}#root main.wrap:has(.ed-links) .fl-desk .fl-bar>b{white-space:nowrap;flex:0 1 auto}#root main.wrap:has(.ed-links) .fl-desk .fl-bar>span{margin:0}}
 #root .reply-aside{color:var(--soft)}
 #root main.wrap:has(.ed-links) .studyDesk .reader-gate{padding:0;justify-content:flex-start;align-items:stretch}

@@ -25,8 +25,10 @@ export function shopBackup(turns){
     parts[1]=block(code)
     turns[n].text=parts.join('\n\n')
   }
+  if(!turns[5].text.includes('sudo apt install mysql-server'))throw Error('Missing MySQL command in lesson 21')
+  turns[5].text=turns[5].text.replace('Нам нужна MySQL. Если её ещё нет, поставь','Нам нужны MySQL и распаковщик `unzip`. Если их ещё нет, поставь').replace('sudo apt install mysql-server','sudo apt install mysql-server unzip')
   turns[12].text='Вывод:\ncart.php  catalog  css  images  index.php  js'
-  turns[19].text='Вывод: 56K /var/www/technosfera'
+  turns[19].text='Вывод: 44K /var/www/technosfera'
   turns[21].text='Вывод:\nTables_in_technosfera_db\ncategories\norder_items\norders\nproducts\nreviews\nusers'
   put(29,'* * * * * /bin/date >> /tmp/cron_test.log')
   put(46,temp.replace('$BACKUP_DIR/','/tmp/').replace('STAGED="$WORK/technosfera-backup-$DATE.tar.gz"','STAGED="$WORK/backup.tar.gz"'))
@@ -48,9 +50,9 @@ export function shopBackup(turns){
   put(113,'tar -xzf '+archive+' -C /tmp/backup_test')
   put(115,check)
   turns[116].text=`Вывод:
--rw-r--r-- 1 root root 3400 May 24 03:00 /tmp/backup_test/var/www/technosfera/cart.php
--rw-r--r-- 1 root root 2048 May 24 03:00 /tmp/backup_test/var/www/technosfera/css/style.css
--rw-r--r-- 1 root root 4250 May 24 03:00 /tmp/backup_test/var/www/technosfera/index.php
+-rw-r--r-- 1 root root 518 May 24 03:00 /tmp/backup_test/var/www/technosfera/cart.php
+-rw-r--r-- 1 root root 146 May 24 03:00 /tmp/backup_test/var/www/technosfera/css/style.css
+-rw-r--r-- 1 root root 676 May 24 03:00 /tmp/backup_test/var/www/technosfera/index.php
 Дамп не пуст`
   turns[120].text='Вывод:\n'+rotate
 }

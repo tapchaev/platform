@@ -6,7 +6,11 @@ report=$(asroot cat /home/testuser/checklist.txt)
 # Вторая строка содержит существующий путь Nginx
 ( pkg nginx && grep 'Шаг 2' <<<"$report" | grep -Eq '/(etc/nginx|usr/sbin/nginx|usr/share/(doc/)?nginx)' ) >/dev/null 2>&1 && echo nginx
 # Есть индекс locate и числовой результат поиска конфигураций
-( asroot locate -l 1 '*.conf' | grep -q . && grep -Eq 'Шаг 3[^0-9]*[1-9][0-9]*' <<<"$report" ) >/dev/null 2>&1 && echo index
+# The student's number is compared with the server, with room for files that changed since.
+near(){ local d=$(( $1>$2 ? $1-$2 : $2-$1 )); (( $1>0 && d*10<=$2*2+50 )); }
+found(){ local n; for n in $(grep -F "$1" <<<"$report" | sed "s/.*$1//" | grep -oE '[0-9]+'); do near "$((10#$n))" "$2" && return 0; done; return 1; }
+confs=$(asroot locate '*.conf' | wc -l)
+( ((confs>0)) && found 'Шаг 3' "$confs" ) >/dev/null 2>&1 && echo index
 # В четвёртой строке есть числовой результат поиска журналов
-( grep -Eq 'Шаг 4[^0-9]*[0-9]+.*(/var/log|файл)' <<<"$report" ) >/dev/null 2>&1 && echo logs
+( grep 'Шаг 4' <<<"$report" | grep -Eq '/var/log|файл' && found 'Шаг 4' "$(asroot find /var/log -type f -mtime -3 | wc -l)" ) >/dev/null 2>&1 && echo logs
 exit 0

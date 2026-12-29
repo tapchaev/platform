@@ -39,7 +39,7 @@ sudo systemctl status zabbix-server`)
 }
 
 export function photoMonitoring(t){
-  const script='https://github.com/nik-kit-a-11-11f/yodo/blob/c787d91ab002936b1acf50b5bc9d15e519d8ce08/Zabbix/image_processor.py'
+  const script='https://cyberobarg.ru/files/image_processor.py'
   t[2].text+='\n\n'+script+'\n↗'
   t[21].text=t[21].text.replace(/^root .*python image_processor\.py$/m,
     'zabbix      32  0.0  0.1  14388  8360 ?        S    14:26   0:00 /usr/bin/python3 /usr/local/bin/image_processor.py')

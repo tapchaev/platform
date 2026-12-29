@@ -241,7 +241,7 @@ function createInvestigationLab(host,linux=false) {
       '<p>Пока нет проверок. Используй схему или терминал. Результаты появятся здесь.</p>','history')
   }
   function manual(){
-    open('Справочник стенда','<p>'+(linux?'Проверки имитируют работу на photo-server. Команды cd images и cd .. переключают папки. Нажми на пример, чтобы вставить его в терминал.':'Проверки можно выполнять в любом порядке. Выбери устройство на схеме или используй команду. Все команды работают внутри симулятора.')+'</p>'+
+    open('Справочник стенда','<p>'+(linux?'Проверки имитируют работу на сервере daymayr. Команды cd images и cd .. переключают папки. Нажми на пример, чтобы вставить его в терминал.':'Проверки можно выполнять в любом порядке. Выбери устройство на схеме или используй команду. Все команды работают внутри симулятора.')+'</p>'+
       Object.entries(devices).map(([id,ids])=>'<h3>'+names[id]+'</h3>'+ids.map(k=>{
         const [,cmd,info]=tools[k],title=toolTitle(k)
         return '<button class="entry command" data-input="'+k+'"><span class="fact"><strong>'+title+'</strong>'+info+'<code>'+esc(linux?stand.command(active(),k):cmd)+'</code></span>↙</button>'

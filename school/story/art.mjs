@@ -1,8 +1,8 @@
 import {readFileSync} from 'node:fs'
-import {scenes,cardAlt} from './scenes.mjs'
+import {scenes} from './scenes.mjs'
 
 // Pack each image once. The single-file build also works offline via file://.
-export function storyAssets(chapters,cards){
+export function storyAssets(chapters){
   const seen=new Set()
   function webp(key){
     const bytes=readFileSync(new URL('../../assets/daymayr/story/'+key+'.webp',import.meta.url))
@@ -11,11 +11,8 @@ export function storyAssets(chapters,cards){
     seen.add(src)
     return src
   }
-  return {
-    lessons:Object.fromEntries(chapters.flatMap(c=>c.ids).map(id=>{
-      const [name,copy,alt]=scenes[id]
-      return [id,{name,copy,alt,src:webp('lesson-'+id)}]
-    })),
-    cards:Object.fromEntries(cards.map(({id})=>[id,{src:webp(id),alt:cardAlt[id]}]))
-  }
+  return {lessons:Object.fromEntries(chapters.flatMap(c=>c.ids).map(id=>{
+    const [name,copy,alt]=scenes[id]
+    return [id,{name,copy,alt,src:webp('lesson-'+id)}]
+  }))}
 }

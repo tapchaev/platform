@@ -6,7 +6,7 @@ const exams=new Map([
   ]],
   [36,[
     'На linux-01 нужны testuser, nginx, iputils-ping и plocate со свежим индексом.',
-    'В /home/testuser/checklist.txt оставь четыре строки с подписями «Шаг 1» – «Шаг 4». Укажи путь к ping, пути Nginx, число файлов .conf в индексе и число файлов в /var/log, изменённых за последние три дня. В последней строке укажи /var/log после числа.'
+    'В /home/testuser/checklist.txt оставь четыре строки с подписями «Шаг 1» – «Шаг 4». Укажи путь к ping, пути Nginx, число файлов .conf в индексе и число файлов в /var/log, изменённых за последние три дня. Считай через sudo, иначе часть папок не видна. В последней строке укажи /var/log после числа.'
   ]],
   [43,[
     'В developers входят dev_anna и dev_boris. В designers входят design_vera, dev_anna и intern_max. Проверь, что стажёр может сохранять файлы в design. Для intern_max нужна постоянная маска 027.',

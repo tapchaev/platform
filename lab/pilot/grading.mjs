@@ -11,6 +11,19 @@ export async function checkResult(lesson,exec=guest,request=fetch){
   if(passed.has('linked-config'))details.copy='Проверь, что config.prod — отдельная копия config.example. У двух имён одного файла изменения будут общими.'
   if(passed.has('linked-logs'))details.logs='В logs нужна отдельная копия папки config. По ссылке изменение исходного файла затронет и запасной.'
  }
+ if(lesson.n===7){
+  if(passed.has('owner')&&!passed.has('index'))details.index='Обнови индекс и посчитай заново: sudo updatedb, потом sudo locate "*.conf" | wc -l. Число запиши в строку «Шаг 3».'
+  if(passed.has('owner')&&!passed.has('logs'))details.logs='Число в строке «Шаг 4» не похоже на то, что сейчас на сервере. Ищи через sudo, иначе часть папок не видна, и считай только файлы.'
+ }
+ if(lesson.n===9){
+  if(passed.has('no-password'))details.locked='У vasiliy.k никогда не было пароля, поэтому блокировать нечего. Задай ему пароль через sudo passwd vasiliy.k, потом заблокируй.'
+  if(passed.has('password-open'))details.locked='Пароль vasiliy.k всё ещё действует. Заблокируй его через usermod.'
+  if(passed.has('account-open'))details.locked='Пароль заблокирован, но с ключом SSH человек ещё войдёт. Поставь учётке прошедший срок через usermod -e.'
+ }
+ if(lesson.n===28){
+  if(passed.has('loose-rotation'))details.script='Команда удаления не смотрит на имя файла и сотрёт чужие копии. Добавь в неё -name "saad_store-backup-*.tar.gz".'
+  if(passed.has('dump')&&!passed.has('restore'))details.restore='Загрузи дамп из архива в отдельную базу saad_store_restore. В ней должны появиться те же таблицы.'
+ }
  if(lesson.n===29&&passed.has('ssh-false-alarm'))details.report='Сейчас ssh работает, а в отчёте тревога. Сверь имя службы ssh, затем заново сохрани /tmp/my_report.txt.'
  if(lesson.n===47&&passed.has('wrong-interval')&&!passed.has('item'))details.item='Метрика есть. Открой её настройки, поставь интервал опроса 15 секунд и сохрани изменения.'
  if(lesson.n===24&&passed.has('client')&&!passed.has('login-confirmed')){
@@ -26,6 +39,10 @@ export async function checkResult(lesson,exec=guest,request=fetch){
   }
   if(issues.length)details.pages=issues.join(' ')
   if(!passed.has('archive'))details.archive='После правки собери /tmp/blog_backup.tar.gz заново и проверь, что внутри все три страницы.'
+ }
+ if(lesson.n===49){
+  if(passed.has('default-password'))details.secret='В index.php остался пароль из примера, его знает каждый, кто открыл урок. Придумай свой и смени его и в базе, и в файле.'
+  if(passed.has('open-password'))details.secret='Файл index.php с паролем открыт лишним людям. Поставь владельца root, группу www-data и права 640.'
  }
  if(lesson.n===49&&!passed.has('domain-ok')){
   details.redirect='На final-01 имя daymayr.test должно вести на 127.0.0.1. Проверь запись в /etc/hosts внутри ВМ. '+(passed.has('redirect')?'Сам Nginx отдаёт 301.':'Проверь также перенаправление Nginx.')

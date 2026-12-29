@@ -82,7 +82,7 @@ test('28 · дата MySQL-копии, работающий сценарий и 
 asroot(){ "$@"; }
 active(){ return 0; }
 timeout(){ shift; "$@"; }
-sql(){ echo skus; }`,s=>s.replace('/var/backups/saad_store','copies').replace('/var/www/saad_store','site'))
+sql(){ [[ $1 == saad_store_db || -f restored ]] && echo skus; }`,s=>s.replace('/var/backups/saad_store','copies').replace('/var/www/saad_store','site'))
  for(const name of ['index.html','config.php']) put('site/'+name,'one\n')
  put('backup.sh','# mysqldump\n# find -mtime +7\n')
  put('site/test.sql','-- CREATE TABLE example (name INT);\n')
@@ -93,15 +93,21 @@ sql(){ echo skus; }`,s=>s.replace('/var/backups/saad_store','copies').replace('/
  pack('2026-01-02')
  assert.deepEqual(check(),['mysql','files','age'])
  put('site/test.sql','-- Comment\nCREATE TABLE `skus` (id INT);\n')
- put('backup.sh','mysqldump saad_store_db > store.sql\nfind copies -type f -mtime +7 -delete\n')
+ put('backup.sh','mysqldump saad_store_db > store.sql\nfind copies -type f \\\n  -name "saad_store-backup-*" -mtime +7 -delete\n')
  pack('2026-01-02')
  assert.deepEqual(check(),['mysql','script','files','dump','age'])
+ put('restored','')
+ assert.deepEqual(check(),['mysql','restore','script','files','dump','age'])
+ rmSync(join(cwd,'restored'))
+ // Without a name the command would delete everybody's old copies.
+ put('backup.sh','mysqldump saad_store_db > store.sql\nfind /var/backups -mtime +7 -delete\n')
+ assert.deepEqual(check(),['mysql','loose-rotation','files','dump','age'])
  put('site/test.sql','CREATE TABLE products (id INT);\n')
  put('backup.sh','mysqldump saad_store_db > store.sql\nfind copies -mtime +7 -print\nrm store.sql\n')
  pack('2026-01-02')
  assert.deepEqual(check(),['mysql','files','age'])
  put('site/test.sql','CREATE TABLE IF NOT EXISTS `skus` (id INT);\n')
- put('backup.sh','mysqldump saad_store_db > store.sql\nfind copies -mtime "+7" -exec rm {} +\n')
+ put('backup.sh','mysqldump saad_store_db > store.sql\nfind "$DIR" -name "$NAME-*.tar.gz" -mtime "+7" -exec rm {} +\n')
  pack('2026-01-02')
  assert.deepEqual(check(),['mysql','script','files','dump','age'])
  put('site/config.php','two\n')
@@ -430,4 +436,48 @@ test('33 · cron.d и запуск через bash выполняют услов
  assert.equal(cron('','*/5 * * * * student /usr/local/bin/server_check.sh'),false)
  assert.equal(cron('*/15 * * * * /usr/local/bin/server_check.sh'),false)
  assert.equal(cron('# */5 * * * * /usr/local/bin/server_check.sh'),false)
+})
+
+test('7 · числа в отчёте сверяются с сервером, а не придумываются',t=>{
+ const {put,probe}=sandbox(t,7)
+ const report=(c,l)=>put('checklist.txt','Шаг 1: ping\nШаг 2: nginx\nШаг 3: найдено '+c+' файлов .conf\nШаг 4: за 3 дня найдено '+l+' файлов в /var/log\n')
+ const check=()=>probe(`asroot(){ case "$1" in locate) seq 400;; find) seq 20;; *) "$@";; esac; }; pkg(){ return 1; }`,s=>s.replaceAll('/home/testuser/checklist.txt','checklist.txt'))
+ report(400,20);assert.deepEqual(check().filter(k=>['index','logs'].includes(k)),['index','logs'])
+ report(370,22);assert.deepEqual(check().filter(k=>['index','logs'].includes(k)),['index','logs'])
+ report(1,0);assert.deepEqual(check().filter(k=>['index','logs'].includes(k)),[])
+ report('много','пара');assert.deepEqual(check().filter(k=>['index','logs'].includes(k)),[])
+})
+
+test('9 · блокировка нужна настоящая: был пароль, он закрыт, срок учётки вышел',t=>{
+ const {put,probe}=sandbox(t,9)
+ const line=(hash,until='')=>put('shadow','root:*:1::::::\nvasiliy.k:'+hash+':20000:0:99999:7::'+until+':\n')
+ const check=()=>probe('asroot(){ "$@"; }; member(){ return 1; }',s=>s,{SHADOW:'shadow'})
+ for(const [hash,until,want] of [['!','','no-password'],['*','1','no-password'],['$y$j9T$abc','','password-open'],['!$y$j9T$abc','','account-open'],['!$y$j9T$abc','99999','account-open'],['!$y$j9T$abc','1','locked'],['!!$6$abc','0','locked']]){
+  line(hash,until);assert.deepEqual(check(),[want],hash+' '+until)
+ }
+ put('shadow','root:*:1::::::\n');assert.deepEqual(check(),[])
+})
+
+test('49 · пароль из примера и открытый файл не проходят, свой пароль с правами 640 проходит',async()=>{
+ const script=readFileSync(new URL('../lab/pilot/scripts/check49.sh',import.meta.url),'utf8')
+ const part=script.slice(script.indexOf('app=/var/www'),script.indexOf('# Есть журналы'))
+ const run=(example,nobody,write,web)=>execFileSync('/bin/bash',['--noprofile','--norc'],{encoding:'utf8',input:`
+asroot(){ case "$*" in
+ 'test -f '*) return 0;;
+ 'grep '*) return ${example?0:1};;
+ '-u nobody '*) return ${nobody?0:1};;
+ '-u www-data test -w '*) return ${write?0:1};;
+ '-u www-data test -r '*) return ${web?0:1};;
+esac; return 1; }
+`+part}).trim()
+ assert.equal(run(1,0,0,1),'default-password')
+ assert.equal(run(0,1,0,1),'open-password')
+ assert.equal(run(0,0,1,1),'open-password')
+ assert.equal(run(0,0,0,0),'')
+ assert.equal(run(0,0,0,1),'secret')
+ const {checkResult}=await import('../lab/pilot/grading.mjs'),lesson=lessons.find(x=>x.n===49)
+ const hint=async line=>(await checkResult(lesson,async()=>line+'\ndomain-ok')).details?.secret
+ assert.match(await hint('default-password'),/пароль из примера/)
+ assert.match(await hint('open-password'),/права 640/)
+ assert.equal(await hint('secret'),undefined)
 })

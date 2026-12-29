@@ -134,16 +134,15 @@ test('терминал сидит за нужным узлом и принима
   assert.equal(seat(byId(5),begin(6)),'')
 })
 
-test('networking cards join the review queue only after their lesson',async()=>{
+test('networking questions join the queue only after their lesson',async()=>{
   const {netCards}=await import('../school/net/cards.mjs'),{cards}=await import('../school/review/cards.mjs'),{createReviewBook}=await import('../school/review/book.mjs')
   assert.equal(netCards.length,lessons.length*2)
   for(const l of lessons)assert.equal(netCards.filter(c=>c.lesson==='net-'+l.id&&c.net===place(l.id)).length,2)
   for(const field of ['id','question'])assert.equal(new Set([...cards,...netCards].map(c=>c[field])).size,cards.length+netCards.length)
-  for(const c of netCards){assert.ok(c.question&&c.answer&&c.why);assert.ok(cards.some(x=>x.id===c.art))}
   const store=new Map(),book=createReviewBook([...cards,...netCards],{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)})
-  assert.equal(book.plan([]).due.length,0)
-  const plan=book.plan([{id:'net-3'}]);assert.deepEqual(plan.due.map(c=>c.id),['net-3-1','net-3-2'])
-  assert.equal(book.rate(plan.due[0],'good'),true);assert.equal(book.plan([{id:'net-3'}]).due.length,1)
+  assert.equal(book.plan([]).unlocked.length,0)
+  const {fresh}=book.plan([{id:'net-3'}]);assert.deepEqual(fresh.map(c=>c.id),['net-3-1','net-3-2'])
+  assert.equal(book.rate(fresh[0],true),true);assert.equal(book.plan([{id:'net-3'}]).fresh.length,1)
 })
 test('one thought waits after each of the fifteen chapters',async()=>{
   const {thoughts}=await import('../school/trail/thoughts.mjs')

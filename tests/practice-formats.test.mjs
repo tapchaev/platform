@@ -27,9 +27,9 @@ test('49 lessons · two simulator lessons and 47 distinct VM tasks in the approv
   }
 })
 
-test('All 247 VM checks match the rubric used in practice and review',()=>{
+test('All 249 VM checks match the rubric used in practice and review',()=>{
   const cards=createLabCards(lessons)
-  assert.equal(work.reduce((n,t)=>n+t.count,0),247)
+  assert.equal(work.reduce((n,t)=>n+t.count,0),249)
   for(const lesson of lessons){
     assert.deepEqual(cards.find(c=>c.lesson===lesson.id).checks,lesson.checks)
     const t=work.find(t=>t.id===lesson.id)
@@ -39,7 +39,7 @@ test('All 247 VM checks match the rubric used in practice and review',()=>{
   }
   assert.deepEqual(work.at(-1).projectIds,['final-01','net-01','pbx-01','monitor-01'])
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-  const bundle=JSON.parse(html.split('const courseLab=createCourseLab(P,schoolPath,')[1].split(',reviewBook)')[0])
+  const bundle=JSON.parse(html.split('const courseLab=createCourseLab(P,schoolPath,')[1].split(',labCards)')[0])
   assert.deepEqual(bundle,JSON.parse(JSON.stringify(work)))
 })
 

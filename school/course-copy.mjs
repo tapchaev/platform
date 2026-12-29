@@ -1,3 +1,4 @@
+import {ownFiles} from './training.mjs'
 import {writeConversation} from './talk/index.mjs'
 import {homework} from './homework/index.mjs'
 import {attachFirstHomework} from './first-homework.mjs'
@@ -122,6 +123,8 @@ export function editCourse(html){
     askToType(id,lesson)
     const exercise=changes[id]||familiar[id]
     if(exercise)lesson.output=exercise.output
+    ownFiles(lesson)
+    if(id===1)lesson.output='daymayr'
   }
   const updated=new Set()
   const outline=data[2].dialogue[0]

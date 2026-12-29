@@ -8,9 +8,6 @@ function createBoutiqueStory(React,path,art){
   function thumb(id){
     return h('img',{className:'dm-story-thumb','data-story-thumb':id,src:scene(id).src,alt:'',width:58,height:58,loading:'lazy'})
   }
-  function cardImage(card,large=false){
-    return h('img',{'data-card-art':card.id,src:art.cards[card.id].src,alt:large?art.cards[card.id].alt:'',width:408,height:408})
-  }
   function Frame({close,children,label,style,keys}){
     const ref=React.useRef(null)
     React.useLayoutEffect(()=>{
@@ -22,13 +19,6 @@ function createBoutiqueStory(React,path,art){
       onClick:e=>{if(e.target===ref.current)close()},onKeyDown:keys},
       h('div',{className:'dm-album-box'},
         h('button',{className:'dm-album-close',type:'button',onClick:close,'aria-label':'Закрыть'},'×'),children))
-  }
-  function CardArt({card}){
-    const [expanded,set]=React.useState(false)
-    return h('div',{className:'rv-image'},
-      h('button',{className:'dm-story-zoom',type:'button','aria-label':'Рассмотреть иллюстрацию','aria-haspopup':'dialog',onClick:()=>set(true)},
-        cardImage(card),h('span',null,zoom)),
-      expanded&&h(Frame,{label:'Иллюстрация к карточке',close:()=>set(false),style:'dm-card-closeup'},cardImage(card,true)))
   }
   function Album({start,close}){
     const [at,select]=React.useState(order.indexOf(start))
@@ -78,5 +68,5 @@ function createBoutiqueStory(React,path,art){
           h('div',{className:'dm-story-caption'},'DAYMAYR',h('span',null,' / ',scene(id).name)),
         h('h1',null,strictUI.title(id,title))))
   }
-  return {Open,Heading,thumb,CardArt,cardImage}
+  return {Open,Heading,thumb}
 }

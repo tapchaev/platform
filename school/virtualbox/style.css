@@ -72,11 +72,8 @@ html:has(.vm-window[open]){overflow:hidden}
 #root .vm-limit{border-top:1px solid var(--ed-line,#233b35);padding:12px 22px}
 @media(max-width:550px){#root .vm-find,#root .vm-limit{padding:10px 15px}#root .vm-inline{overflow-wrap:anywhere}}
 
-#root .vm-review{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;flex:none;padding:4px 22px;background:var(--ed-panel,#11332b);border-bottom:1px solid var(--ed-line,#285a4c);color:var(--ed-ink,#deefe9);font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
-#root .vm-review a,#root .vm-inline .vm-repeat{display:inline-flex;align-items:center;min-height:40px;color:var(--ed-accent,#82efca);font-weight:550;text-decoration:none}
-#root .vm-review a:hover{text-decoration:underline;text-underline-offset:4px}
+#root .vm-inline .vm-repeat{display:inline-flex;align-items:center;min-height:40px;color:var(--ed-accent,#82efca);font-weight:550;text-decoration:none}
 @media(max-width:540px){
-  #root .vm-review{padding:8px 13px 2px;font-size:14px}
 }
 
 /* The home dashboard and the lesson share one local VirtualBox agent. */

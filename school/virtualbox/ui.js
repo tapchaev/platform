@@ -1,5 +1,5 @@
 // Local VirtualBox practice. Course IDs and work numbers `n` are stable, `no` is the place in the course.
-function createCourseLab(React,path,work,book){
+function createCourseLab(React,path,work,labCards){
   const {createElement:h,useState,useLayoutEffect,useRef,Fragment}=React
   const host='http://127.0.0.1:58715'
   const course='http://127.0.0.1:58618'
@@ -57,13 +57,8 @@ function createCourseLab(React,path,work,book){
   function record(id,task,r){
     if(!valid(r,task))return
     const prior=last(id)
-    if(prior?.time>r.time)return
-    // A second tab may have received the score first, without the student's click.
-    if(prior?.time===r.time){
-      if(prior.passed!==r.passed||prior.example!==r.example||!book.fromLab(id,r))return
-      window.dispatchEvent(new Event(changed))
-      return true
-    }
+    // A second tab may have received the score first.
+    if(prior?.time>=r.time)return
     const receipt={passed:r.passed,total:r.total,time:r.time,example:r.example,...(r.verified===true&&r.passed===r.total&&[36,38,39,49].includes(task.n)?{verified:true}:{})}
     if(task.kind==='exam'&&!r.example&&Array.isArray(r.failed)){
       const checks=labCards.find(card=>card.lesson===id)?.checks
@@ -73,9 +68,7 @@ function createCourseLab(React,path,work,book){
     saveCredit(id,independent(id,receipt)?receipt:prior)
     memory.set(id,receipt)
     try{localStorage.setItem(key(id),JSON.stringify(receipt))}catch{}
-    const added=book.fromLab(id,r)
     window.dispatchEvent(new Event(changed))
-    return added
   }
   function useReceipt(id){
     const [,update]=useState(0)
@@ -242,7 +235,6 @@ function createCourseLab(React,path,work,book){
     const frame=useRef(null)
     const [state,set]=useState(supportedOrigin?'loading':'elsewhere')
     const [attempt,retry]=useState(0)
-    const [added,setAdded]=useState(false)
     // «room»: the server is off or starting, the panel fills the place. «desk»: the task and the terminal.
     const [view,setView]=useState(''),[visit,again]=useState(0),[won,celebrate]=useState(false)
     const work=ox[id].homework,title=id===4?'Обложка для Амины':work?.title||task.workTitle||task.title
@@ -291,7 +283,7 @@ function createCourseLab(React,path,work,book){
         const r=msg.result
         if(!valid(r,task)||last(id)?.time>r.time)return
         if(r.example)feedback(null)
-        if(record(id,task,r))setAdded(true)
+        record(id,task,r)
         if(!r.example&&Array.isArray(r.failed)){feedback(r.failed[0]||null);celebrate(!r.failed.length&&r.passed===r.total)}
       }
       window.addEventListener('message',receive)
@@ -330,10 +322,7 @@ function createCourseLab(React,path,work,book){
         h('div',{className:'vm-result',role:'status'},
           receipt&&(success||!exam&&state!=='ready')&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ '+format.success:passed?'Результат сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
           (passed||state==='ready')&&h(studioUI.Next,{id,skip:!passed,className:passed?'vm-next':'vm-skip'}),
-          passed&&carry.inLab&&h('a',carry.link('#/lesson/'+id),'Показать и на сайте ↗'),
-          (added||book.labDue(id))&&(success||state!=='ready')&&h('div',{className:'vm-review'},
-            h('span',null,book.saved()?'Карточка на сегодня':'Карточка доступна до перезагрузки'),
-            h('a',{href:courseNavigation.review('lab-'+id)},'Повторить тему →'))),
+          passed&&carry.inLab&&h('a',carry.link('#/lesson/'+id),'Показать и на сайте ↗')),
         state==='ready'&&!machine&&h('div',{className:'bench-way'},h(plan.Route,{ids:task.ids,live:true}),h(plan.Ssh,{ids:task.ids})),
         machine&&h(DeskFrame,{key:visit,mode:'console',taskNumber:task.n,machine,onAction:()=>{}})),
       won&&state==='ready'&&task.kind!=='train'&&h(Shop,{id,title,format,ordinal:plan.ordinal(task),back:()=>celebrate(false)}))

@@ -123,5 +123,5 @@ test('49 · пауза для Nginx и две проверки с разной �
  assert.equal(l.command,'curl -4ksS https://daymayr.test/')
  assert.equal(l.diagnostic.command,'curl -sk --resolve daymayr.test:443:127.0.0.1 https://daymayr.test/')
  assert.match(l.diagnostic.note,/напрямую/)
- assert.equal(Object.keys(l.checks).length,9)
+ assert.equal(Object.keys(l.checks).length,10)
 })

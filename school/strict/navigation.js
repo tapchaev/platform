@@ -1,7 +1,7 @@
 // State belongs to this tab. The URL holds the filter, not a second copy of progress.
 function createCourseNavigation(React,path,titles){
   const h=React.createElement
-  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Карточки','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками','/dev':'Linux для разработчика'}
+  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Подготовка к собеседованию','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками','/dev':'Linux для разработчика'}
   const positions=new Map(),origins=new Map()
   const section=hash=>hash.slice(1).split('?')[0]
   const lesson=hash=>Number(section(hash).match(/^\/lesson\/(\d+)$/)?.[1])
@@ -10,7 +10,7 @@ function createCourseNavigation(React,path,titles){
     const id=lesson('#'+route),c=path.chapters.find(c=>route==='/courses/'+c.id)
     if(titles[id])return path.number(id)+'. '+titles[id]
     if(c)return 'Глава '+c.id+' · '+c.title
-    if(route==='/review')return new URLSearchParams(search).get('mode')==='lpic1'?'LPIC-1':'Карточки'
+    if(route==='/review'&&new URLSearchParams(search).get('mode')==='lpic1')return 'LPIC-1'
     const net=route.match(/^\/net\/(\d+)$/)
     if(net)return 'Сети руками. Урок '+net[1]
     return pages[route]||'CyberObarg'
@@ -134,16 +134,5 @@ function createCourseNavigation(React,path,titles){
     const match=Array.from(positions).reverse().find(([hash,pos])=>section(hash)==='/courses'&&pos.dest===location.hash)
     return match?.[0]||'#/courses'
   }
-  function fromLesson(){
-    const id=lesson(location.hash)||Number(params().get('from'))
-    return path.order.includes(id)?id:null
-  }
-  function review(mode){
-    const q=new URLSearchParams()
-    if(mode)q.set('mode',mode)
-    const id=fromLesson()
-    if(id)q.set('from',id)
-    return '#/review'+(q.size?'?'+q:'')
-  }
-  return {Keeper,Back,program,review,fromLesson,params,save,useRoute}
+  return {Keeper,Back,program,params,save,useRoute}
 }

@@ -4,8 +4,8 @@ function createChapter(React,useAction,profile){
   // Prompt, example, help and feedback all refer to the same step.
   const units=[
     {title:'Куда я подключился?',goal:'Узнай, на каком ты сервере, под каким именем и в какой папке.',steps:[
-      ['Имя сервера','Саид, привет! Я Аслан. Амина из DAYMAYR Boutique ждёт фото новой коллекции. Они лежат на сервере `photo-server`. Сервер — это компьютер, который всегда включён и хранит общие файлы. Им управляют издалека, командами. Давай сперва проверим, туда ли мы зашли.','hostname','Спросим у самой машины, как её зовут. Набери команду и нажми Enter.','Проверь, как называется сервер'],
-      ['Имя пользователя','Есть, `photo-server`! На один сервер могут зайти разные люди, и у каждого свои права. Давай посмотрим, под каким логином ты здесь.','whoami','Вспомни вопрос «Кто я?» по-английски. Три слова, а в команде они пишутся слитно.','Узнай свой логин на сервере','Сервер нашёлся. Теперь проверим логин.'],
+      ['Имя сервера','Саид, привет! Я Аслан. Амина из DAYMAYR Boutique ждёт фото новой коллекции. Они лежат на сервере `daymayr`. Сервер — это компьютер, который всегда включён и хранит общие файлы. Им управляют издалека, командами. Давай сперва проверим, туда ли мы зашли.','hostname','Спросим у самой машины, как её зовут. Набери команду и нажми Enter.','Проверь, как называется сервер'],
+      ['Имя пользователя','Есть, `daymayr`! На один сервер могут зайти разные люди, и у каждого свои права. Давай посмотрим, под каким логином ты здесь.','whoami','Вспомни вопрос «Кто я?» по-английски. Три слова, а в команде они пишутся слитно.','Узнай свой логин на сервере','Сервер нашёлся. Теперь проверим логин.'],
       ['Рабочая папка','Твой логин здесь — `student`. Осталось понять, в какой папке мы оказались. Глянь, какой путь покажет терминал. Полный путь начинается с `/`.','pwd','Команда означает print working directory. По-нашему — «покажи, где я сейчас».','Посмотри путь к текущей папке','Логин есть. Осталось узнать путь.'],
       ['Самопроверка','Амина пишет «Ты точно на сервере с фотографиями?» Давай сверимся ещё раз. Какой командой ты узнаешь имя сервера?','hostname','Имя машины по-английски — host name. Соедини эти два слова.','Покажи имя сервера для Амины']
     ]},
@@ -67,7 +67,7 @@ function createChapter(React,useAction,profile){
     const fail=text=>({...s,error:text})
     if(wrong)return fail(wrong)
     let out='',result='',nextDir=cwd,nextDirs=dirs
-    if(['hostname','uname -n','cat /etc/hostname'].includes(command)){out='photo-server';result='host'}
+    if(['hostname','uname -n','cat /etc/hostname'].includes(command)){out='daymayr';result='host'}
     else if(['whoami','id -un'].includes(command)){out='student';result='user'}
     else if(['pwd','pwd -L','pwd -P'].includes(command)){out=cwd;result='path'}
     else if(id===2 && ['ls','ls .','ls -l','ls -a','ls -la','ls -al','ls ~/','ls ~'].includes(command)){
@@ -179,7 +179,7 @@ function createChapter(React,useAction,profile){
           h('b',null,name),h(command?'code':'span',null,command?value:value.replaceAll('`',''))))))
   }
   const notes={
-    1:'Можно отвечать Амине «Да, я на photo-server». А если откроешь второй терминал, ты уже знаешь, как проверить, куда он тебя привёл.',
+    1:'Можно отвечать Амине «Да, я на сервере daymayr». А если откроешь второй терминал, ты уже знаешь, как проверить, куда он тебя привёл.',
     2:'Есть куда складывать фотографии. Дальше разложим файлы магазина по папкам, всё так же в браузере. А если захочешь повторить на настоящем сервере, в каждом уроке будет кнопка «На сервере».'
   }
   function Page({id}){
@@ -234,7 +234,7 @@ function createChapter(React,useAction,profile){
           h(PilotSteps,{names:unit.steps.map(([name],i)=>i===count-1?'Самопроверка':name),step:s.step}),
           h(StepHistory,{id,commands:s.commands,key:recall?'recall':'practice'})),
         h('div',{className:'fl-desk'},
-          h('div',{className:'fl-bar'},h('b',null,'student@photo-server'),h('span',null,'тренажёр в браузере')),
+          h('div',{className:'fl-bar'},h('b',null,'student@daymayr'),h('span',null,'тренажёр в браузере')),
           !recall&&h(ascentUI.Signal,{id,s}),
           h('div',{className:'fl-log',ref:log,role:'log','aria-label':'История команд'},
             h('div',{className:'fl-note'},'# '+unit.goal),

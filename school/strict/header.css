@@ -7,8 +7,6 @@
 .tr-nav a{display:flex;gap:8px;align-items:center;padding:0 16px;font-weight:550;color:var(--soft);border-block:3px solid transparent}
 .tr-nav a:hover{color:var(--ink)}
 .tr-nav a[aria-current]{color:var(--ink);border-bottom-color:var(--jacket)}
-.tr-due{min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:12px;background:var(--trail);color:var(--snow);font-weight:650;font-size:14px;line-height:22px;text-align:center}
-.tr-due[hidden]{display:none}
 .tr-me{margin-left:auto;display:flex;gap:10px;align-items:center;min-height:52px;border-block:4px solid transparent}
 .tr-me[aria-current]{border-bottom-color:var(--jacket)}
 .tr-ava{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--trail);color:var(--snow);font:800 21px/1 var(--sign)}
@@ -20,7 +18,7 @@
 .tr-head.tr-over{position:absolute;inset:0 0 auto;background:linear-gradient(#071419e0,#07141900);border:0;color:#fff;padding-block:8px 18px}
 .tr-over :is(.tr-nav a,.tr-who small){color:#d5e4e5}
 .tr-over :is(.tr-nav a:hover,.tr-nav a[aria-current]){color:#fff}
-.tr-over :is(.tr-ava,.tr-due){background:var(--mint);color:var(--night)}
+.tr-over .tr-ava{background:var(--mint);color:var(--night)}
 @media(max-width:1180px){.tr-nav a{padding:0 9px}}
 @media(max-width:1000px){.tr-head{gap:16px}.tr-who{display:none}}
 /* Between a phone and a wide screen the cabinet stays on the right edge. */
@@ -40,5 +38,4 @@
   .tr-tabs a{position:relative;flex:1 1 0;min-width:max-content;display:grid;justify-items:center;gap:3px;padding:9px 2px 8px;min-height:62px;box-sizing:border-box;font-weight:550;font-size:14px;line-height:1.2;text-align:center;color:var(--soft);text-decoration:none;border-top:4px solid transparent}
   .tr-tabs svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .tr-tabs a[aria-current]{color:var(--ink);border-top-color:var(--jacket)}
-  .tr-tabs .tr-due{position:absolute;top:2px;left:calc(50% + 8px);min-width:20px;height:20px;font-size:14px;line-height:20px;padding:0 5px}
 }

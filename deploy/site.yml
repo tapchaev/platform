@@ -63,6 +63,7 @@
               - web/index.html
               - web/index.html.gz
               - web/install
+              - web/files
               - deploy/nginx.conf
           delegate_to: localhost
           become: false
@@ -143,6 +144,8 @@
             status_code: 200
           loop:
             - install
+            - files/artfactor-site.zip
+            - files/technosfera_db
             - "lab/{{ lab.version }}/{{ lab.files.mac.name }}"
             - "lab/{{ lab.version }}/{{ lab.files.linux.name }}"
       rescue:

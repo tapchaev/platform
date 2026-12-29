@@ -1,4 +1,4 @@
-// The course shell: one trail, five sections, one main action per screen.
+// The course shell: one trail, four sections, one main action per screen.
 // It uses the same route IDs, receipts and study schedule as the course.
 function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,developer}){
   const h=React.createElement,{chapters,order,number,pad,format,chapterOf}=path
@@ -8,7 +8,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   const paths={
     down:'m6 9 6 6 6-6',
     home:'M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z',
-    book:section('home'),ridge:section('courses'),server:section('lab'),folder:section('project'),cards:section('review'),
+    book:section('home'),ridge:section('courses'),server:section('lab'),folder:section('project'),
     exam:'m12 3 10 5-10 5L2 8zM6 10v6q6 5 12 0v-6m4-2v7',
     clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
     right:'m9 6 6 6-6 6',go:'M4 12h16m-7-7 7 7-7 7',up:'M5 19 18 6M6 6h12v12',
@@ -24,8 +24,8 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   const scene=id=>'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
   const catalog=createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
   const Finish=createFinish(React,path,{plural,scene,freedom,thoughts,title})
-  // Networks are the second course. The name form belongs to the cabinet.
-  const parent={register:'profile',net:'courses'}
+  // Networks are the second course. The name form and the interview practice belong to the cabinet.
+  const parent={register:'profile',review:'profile',net:'courses'}
 
   function ThemeButton(){
     const [dark,set]=React.useState(()=>viewSettings.theme()==='dark')
@@ -33,10 +33,9 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   }
   function Header({section='home',over}){
     const {name}=viewSettings.values()
-    const {today:due}=reviewUI.usePlan()
     const here=parent[section]||section,count=path.mine().text
     const links=(mobile)=>sections.map(([id,href,text,glyph])=>h('a',{key:id,href,'aria-current':here===id?'page':undefined},
-      mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text),id==='review'&&due.length>0&&h('span',{className:'tr-due'},due.length,h('span',{className:'ed-sr'},' на сегодня'))))
+      mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text)))
     return h(React.Fragment,null,
       h('header',{className:'tr-head'+(over?' tr-over':'')},
         h('a',{href:'#map',className:'tr-logo','aria-label':'CyberObarg, дерево направлений',title:'Дерево направлений'},brand,h('span',null,'CyberObarg')),
@@ -56,11 +55,6 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   }
 
   /* Учиться. One place, one next step. */
-  function Today(){
-    const {today:due}=reviewUI.usePlan()
-    if(!due.length)return null
-    return a('#/review','tr-warm',icon('cards',18),'Повторить '+due.length+' '+plural(due.length,'карточку','карточки','карточек'))
-  }
   function Walker(){
     return h('span',{className:'tr-man','aria-hidden':true})
   }
@@ -106,7 +100,6 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
           h('p',{className:'tr-goal'},goal),
           div('tr-act',a(extra?extra.href:'#/lesson/'+id,'tr-go',extra?extra.cta:lessonCall(id,choices)),
             !extra&&h('span',null,format(path.talk[id])+', прямо в браузере'+(path.talk[id]>=60?'. Можно с привалами, место сохранится':''))),
-          h(Today),
           !!extra?.server&&a('#/courses?kind=left','tr-quiet tr-level','Повторить на своём сервере: '+extra.server+' '+plural(extra.server,'задание','задания','заданий')),
           n===0&&!extra&&!started&&!dev&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень'),
           n===0&&!extra&&started&&id!==1&&!dev&&a('#/lesson/1','tr-quiet tr-level','Начать с самого начала, с урока 1')),
@@ -181,6 +174,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
         div('',h('h1',null,name||'Личный кабинет'),h('p',null,[own.dev?'Маршрут разработчика: '+own.text+'. Всего уроков Linux '+done.size+' из '+order.length:'Linux: '+own.text,netUI.count()&&'Сети: '+netUI.count()+' из '+netUI.total].filter(Boolean).join('. '))),
         a(next?'#/lesson/'+next:'#/','tr-go',next?lessonCall(next,choices):'Что дальше')),
       h(Road),
+      h(reviewUI.Entry),
       h('section',{className:'tr-done'},h('h2',null,'Результаты'),h('ul',{className:'tr-results'},
         h(Meter,{name:'Уроки Linux',value:done.size,max:order.length,href:'#/courses'}),
         h(Meter,{name:'Сети руками',value:netUI.count(),max:netUI.total,href:'#/net'})),
@@ -195,7 +189,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
     if(!c)return null
     return h(React.Fragment,null,id===c.ids[0]&&h(netUI.Before,{chapter:c.id}),h(studioUI.More,{key:id,id}),h('nav',{className:'ed-links','aria-label':'Материалы урока'},
       courseLab.info(id)&&a(courseLab.href(id),'ed-train',icon('go'),courseLab.info(id).label+' на сервере'),
-      a('#/courses/'+c.id,'',icon('book'),'Уроки главы'),a(courseNavigation.review(),'ed-review',icon('cards'),'Карточки')))
+      a('#/courses/'+c.id,'',icon('book'),'Уроки главы')))
   }
   return {Home,Level,Missing,Cabinet,Tempo,ThemeButton,Courses,Top,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
 }

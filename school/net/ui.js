@@ -123,6 +123,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
   function Finish({lesson,again}){
     const last=lesson===lessons.at(-1),count=book.count(),next=book.next()
     const title=React.useRef(null)
+    const onward=next?h('a',{className:'tr-go',href:course.root+'/'+next},titled(next)):h('a',{className:'tr-go',href:course.beyond[0]},course.beyond[1])
     React.useEffect(()=>{title.current?.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'})},[])
     return div('nt-done',
       h('p',{className:'nt-where'},'Урок '+place(lesson.id)+' пройден'),
@@ -130,10 +131,10 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
       h('p',{className:'nt-free'},rich(lesson.free)),
       h('ul',{className:'tr-works'},lesson.can.map(t=>h('li',{key:t},t))),
       div('tr-act',
-        next?h('a',{className:'tr-go',href:course.root+'/'+next},titled(next)):h('a',{className:'tr-go',href:course.beyond[0]},course.beyond[1]),
-        h('a',{className:'tr-quiet',href:'#/review?mode='+course.key+'-'+lesson.id},'Повторить по карточкам'),
+        onward,
         h('a',{className:'tr-quiet',href:course.list},'Все уроки'),
         h('button',{className:'tr-quiet',type:'button',onClick:again},'Пройти ещё раз')),
+      h(reviewUI.AtFinish,{id:course.key+'-'+lesson.id,next:onward}),
       h('h2',null,lesson.plain?'Коротко о главном':'Памятка на случай поломки'),h(Book,{rows:lesson.book,plain:!lesson.steps.some(s=>s.do)}),
       h(Homework,{lesson}))
   }

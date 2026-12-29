@@ -80,7 +80,7 @@ function createLinuxStand(){
     const {name,dir,denied,stopped,full,mode}=state(s)
     const folder=s.cwd===root
     const text={
-      client:views[mode][2],hostname:'photo-server',who:'student',pwd:s.cwd,
+      client:views[mode][2],hostname:'daymayr',who:'student',pwd:s.cwd,
       list:(typed==='ls -a'?'.  ..  ':'')+(folder?'cache/   export.log   gallery.txt   images/   release.txt':name),
       images:name,manifest:'images/cover.jpg',version:full?'v1 · Монохром':'v2 · Осенняя коллекция',
       rights:(denied?'-rw-------':'-rw-r-----')+' 1 student gallery 425120 Jul 1 08:15 '+name,

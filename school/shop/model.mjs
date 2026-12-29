@@ -47,7 +47,7 @@ export function createShopModel(chapters){
   ]
   const order=chapters.flatMap(c=>c.ids)
   const early=['Подключись к серверу магазина.','Создай папку для каталога.','Подготовь файлы проекта.','Собери макет витрины.']
-  const changes=['Сервер photo-server на связи.','Папка ~/sites/catalog/images создана.','Файлы проекта готовы к публикации.']
+  const changes=['Сервер daymayr на связи.','Папка ~/sites/catalog/images создана.','Файлы проекта готовы к публикации.']
   const layoutKey='cyborg.linux.preview.v1'
   const dirs=['css','js','images','images','images','catalog','catalog','catalog']
   const files=['style.css','script.js','photo1.jpg','photo2.png','photo3.gif','index.html','about.html','contacts.html']
@@ -75,7 +75,7 @@ export function createShopModel(chapters){
     const started=has(1)||[2,3,4,6,9,10,11,15].some(has)
     const earlyIndex=[1,2,3,4].find(i=>!done(i))||4
     const status=has(4)?(has(15)?'Принимаем заказы':'Сайт работает'):
-      started?'Предпросмотр':done(3)?'Файлы готовы':done(2)?'Каталог создан':done(1)?'photo-server на связи':'До открытия'
+      started?'Предпросмотр':done(3)?'Файлы готовы':done(2)?'Каталог создан':done(1)?'Сервер на связи':'До открытия'
     const note=next?.id===1?early[earlyIndex-1]:next?.effect
     const available=p=>has(p.stage)
     const items=products.filter(p=>available(p)||p.id<3)

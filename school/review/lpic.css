@@ -1,81 +1,13 @@
-.rv .lp-card code {font:16px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;color:inherit}
-.rv .lp-card h2,.rv .lp-card code,.rv .lp-card pre {font-variant-ligatures:none}
-.rv .lp-options {display:grid;grid-template-columns:minmax(0,1fr);margin:0 0 20px;gap:8px;min-width:0;padding:0;border:0}
-.rv .lp-options label {
-  display:flex;align-items:center;min-height:46px;gap:12px;padding:11px 14px;cursor:pointer;
-  background:var(--ed-panel,#071713);border:1px solid var(--ed-line,#37544b);border-radius:10px;color:var(--ed-ink,#e3f7ef)
-}
-.rv .lp-options label:hover {border-color:#6e9789}
-.rv .lp-options label:has(:checked) {background:var(--ed-panel,#12372c);border-color:var(--a);color:var(--a)}
-.rv .lp-options input {appearance:auto;accent-color:var(--a);width:18px;height:18px;flex:none;margin:0;padding:0;cursor:pointer}
-.rv .lp-card label[for=lp-answer] code {display:block;margin:6px 0;color:var(--ed-ink,#eef8f3)}
-.rv .rv-foot .lp-retry {min-height:40px;align-items:center}
-.rv #lp-answer {
-  display:block;margin:8px 0 20px;padding:13px 15px;width:100%;box-sizing:border-box;
-  background:var(--ed-panel,#061311);border:1px solid var(--ed-line,#507769);color:var(--ed-ink,#f4faf5);font:16px/1.45 var(--mono);border-radius:10px
-}
-.rv #lp-answer:focus,.rv .lp-options label:has(:focus-visible),.rv .lp-result summary:focus-visible {outline:2px solid var(--a);outline-offset:3px}
-.rv .lp-card .sp-cta:disabled {background:var(--ed-panel,#2b493f);color:var(--ed-muted,#bdd2ca);cursor:default;filter:none;opacity:1}
-.rv .lp-result[data-correct=false] .rv-answer {border-left-color:var(--ed-accent,#ffc19e)}
-.rv .lp-result[data-correct=false] .rv-answer strong {color:var(--ed-accent,#ffc19e)}
-.rv .lp-result small {margin-top:8px}
-.rv .lp-result details {margin:14px 0 20px}
-.rv .lp-result summary {cursor:pointer;color:var(--a);padding:8px 0;width:fit-content}
-.rv .lp-result details p {color:var(--ed-ink,#d8e9e1);margin:0;line-height:1.55}
-@media(max-width:720px){
-  .rv .lp-next {width:100%}
-  .rv .lp-options label {padding:10px 12px;gap:10px}
-  .rv .lp-options {margin-bottom:16px}
-}
-
-/* The graduate entry lives on both the course desk and the profile. */
-#root a.lp-entry {
-  display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:18px;
-  padding:18px 22px;border:1px solid var(--ed-line,#396450);border-radius:16px;background:var(--ed-panel,#102821);
-  color:var(--ed-ink,#edf8f4);text-decoration:none;line-height:1.35
-}
-#root a.lp-entry:hover {border-color:var(--ed-accent,#72c8a9);background:var(--ed-panel,#12332a)}
-#root a.lp-entry:focus-visible,.rv .lp-tools :is(a,select):focus-visible {outline:2px solid var(--ed-accent,#87edcb);outline-offset:3px}
-.lp-emblem {display:grid;place-items:center;aspect-ratio:1;border-radius:13px;background:var(--ed-panel,#1a4939);color:var(--ed-accent,#91efca)}
-.lp-emblem svg {width:32px;height:32px}
-.lp-entry-copy strong {font-size:18px;font-weight:600;letter-spacing:-.02em}
-#root .lp-entry-copy small {display:block;margin-top:4px;color:var(--ed-muted,#b9d1c9);font-size:16px}
-.lp-entry>span {font-size:16px;font-weight:600;color:var(--ed-accent,#88e8c5)}
-.lp-progress:has(+.evolution) {margin:20px 0}
-#root .lp-progress a.lp-errors{display:inline-flex;align-items:center;margin-top:8px;min-height:44px;padding:8px 14px;color:var(--ed-accent,#ffda99);background:var(--ed-panel,#302819);border:1px solid var(--ed-line,#695338);border-radius:12px;font-size:16px}
-#root .lp-progress a.lp-errors:focus-visible{outline:2px solid var(--ed-accent,#ffda99);outline-offset:3px}
-#root .lp-progress a.lp-errors:hover{background:var(--ed-panel,#40341e)}
-.rv .lp-tools,.lp-position,.lp-filters,.rv .lp-filters a {display:flex;align-items:center}
-.rv .lp-tools {justify-content:space-between;gap:12px 18px;flex-wrap:wrap;margin-bottom:18px}
-.lp-filters {padding:4px;border:1px solid var(--ed-line,#345348);background:var(--ed-panel,#0b1c17);border-radius:13px;gap:3px}
-.rv .lp-filters a {gap:9px;justify-content:center;min-height:40px;padding:7px 15px;border-radius:9px;color:var(--ed-ink,#d4e5e0);font-size:16px;font-weight:550}
-.rv .lp-filters a[aria-current] {background:var(--ed-panel,#205241);color:var(--ed-ink,#d6ffef)}
-.rv .lp-filters a:hover {background:var(--ed-panel,#193e32)}
-.rv.lp-full .rv-heading {display:flex;align-items:flex-start;flex-direction:column;gap:12px}
-.rv .lp-return {margin-top:16px}
-.rv.lp-full .lp-filters {order:0}
-.rv.lp-full .lp-position {order:1}
-.lp-position {gap:18px}
-.rv .lp-position select {
-  color-scheme:dark;cursor:pointer;width:auto;min-height:42px;padding:8px 12px;border-radius:9px;
-  color:var(--ed-ink,#e7f6f1);background:var(--ed-panel,#0f241e);border:1px solid var(--ed-line,#406759);font-size:16px
-}
-@media(max-width:820px) {
-  .lp-position {width:100%;justify-content:space-between}
-  .lp-filters {width:100%}
-  .rv .lp-filters a {flex:1;padding:6px;white-space:nowrap;gap:6px}
-}
-@media(max-width:640px) {
-  #root a.lp-entry {grid-template-columns:46px minmax(0,1fr);padding:16px;gap:6px 12px}
-  .lp-emblem {grid-row:span 2}
-  .lp-entry>span {grid-column:2}
-  .lp-entry-copy strong {font-size:18px}
-  #root .lp-entry-copy small,.rv .lp-position small {font-size:14px}
-  .rv .lp-filters a {font-size:14px;padding:6px 3px}
-  .rv .lp-tools {gap:8px;margin-bottom:12px}
-}
-@media(max-width:380px) {
-  .rv .lp-filters a {font-size:14px;gap:4px}
-  .rv .lp-position {gap:4px}
-  .rv .lp-position select {padding:6px;font-size:14px}
-}
+/* The exam bank: a filter by paper, a jump to a question and the entry for graduates. */
+#root .lp-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;max-width:720px;margin:0 0 28px}
+#root .lp-filters{display:flex;flex-wrap:wrap;gap:4px 24px}
+#root .lp-filters a{display:inline-flex;align-items:center;min-height:44px;color:var(--soft);font-size:18px;text-decoration:none;border-bottom:3px solid transparent;box-sizing:border-box}
+#root .lp-filters a:hover{color:var(--ink)}
+#root .lp-filters a[aria-current]{color:var(--ink);font-weight:600;border-color:var(--jacket)}
+#root .lp-tools select{min-height:44px;width:auto;padding:8px 12px;border:1px solid var(--rule-2);border-radius:6px;background:var(--snow);color:var(--ink);font:400 16px/1.4 var(--ed-font);cursor:pointer}
+#root .lp-progress{margin:0 0 40px}
+#root a.lp-entry{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;padding:20px 24px;border:1px solid var(--rule-2);border-radius:var(--pane,12px);background:var(--snow);color:var(--ink);text-decoration:none}
+#root a.lp-entry:hover{border-color:var(--ink)}
+#root .lp-entry strong{font:700 21px/1.25 var(--sign)}
+#root .lp-entry small{display:block;margin-top:4px;color:var(--soft);font-size:16px}
+#root .lp-entry>span{color:var(--trail);font-weight:600;font-size:18px}

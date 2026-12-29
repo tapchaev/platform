@@ -7,7 +7,7 @@ function prepareLinuxFrame(source,target){
   copy.querySelector('.kicker b').textContent='Заявки Амины'
   copy.querySelector('#tickets span').textContent='Все заявки'
   copy.querySelector('#tickets').insertAdjacentHTML('beforebegin','<button id="tour" aria-haspopup="dialog">Я с нуля</button>')
-  copy.querySelector('.cap h2').innerHTML='<svg class="ico"><use href="#angle"/></svg>photo-server'
+  copy.querySelector('.cap h2').innerHTML='<svg class="ico"><use href="#angle"/></svg>daymayr'
   copy.querySelector('#inspect').setAttribute('aria-label','Проверки на сервере')
   copy.querySelector('#shell').placeholder='Введи команду или help'
   template.content.append(copy)
@@ -46,7 +46,7 @@ function linuxExtras({$,open,active,action,esc,stand,currentIndex}){
       '<p>Сформулируй, что удалось установить. Какая ещё проверка поможет исключить другое объяснение?</p>'+action('back','К проверкам'),'explain')
   }
   const lessons=[
-    ['Что такое терминал?','Терминал принимает текстовые команды и показывает ответ. Символ $ уже стоит перед строкой ввода. Здесь всё происходит в симуляторе.','hostname','photo-server','Имя машины совпадает с заявкой. Теперь выясним, где лежат файлы.'],
+    ['Что такое терминал?','Терминал принимает текстовые команды и показывает ответ. Символ $ уже стоит перед строкой ввода. Здесь всё происходит в симуляторе.','hostname','daymayr','Имя машины совпадает с заявкой. Теперь выясним, где лежат файлы.'],
     ['Где мы находимся?','Каталог — это папка. Команда pwd печатает полный путь от корня / до текущей папки.','pwd','/home/student/sites/demo','Последняя часть пути — имя папки demo. Это учебная копия.'],
     ['Что лежит в папке?','Команда ls показывает имена файлов и папок. В примере папка с фотографиями отмечена символом /.','ls -F','images/   catalog.txt','В файле catalog.txt записано имя обложки. Прочитаем его.'],
     ['Как прочитать файл?','cat показывает текст файла. Аргумент после пробела указывает, какой файл нужен.','cat catalog.txt','images/coat.jpg','Теперь известно, что запрашивает сайт. Проверим, есть ли такой снимок.']
@@ -143,7 +143,7 @@ function linuxExtras({$,open,active,action,esc,stand,currentIndex}){
       !started?'<p>Покупатели видят ошибку вместо обложки коллекции.</p>':
       '<button class="'+(fixed?'primary':'case-refresh')+'" data-test="client">↻ Обновить сайт</button>')+
       (started&&!fixed?'<button id="diagnose" class="tip">Исправить через форму</button>':'')
-    if(!s.history.length&&!error)$('#output').textContent='# Симулятор Linux · photo-server\nВведи команду и нажми Enter. Забыл команду? Открой справочник.'
+    if(!s.history.length&&!error)$('#output').textContent='# Симулятор Linux · daymayr\nВведи команду и нажми Enter. Забыл команду? Открой справочник.'
     consolePanel.querySelector('form').hidden=s.done
     $('#output').scrollTop=$('#output').scrollHeight
   }

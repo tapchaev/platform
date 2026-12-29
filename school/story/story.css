@@ -1,8 +1,8 @@
 /* The story and the shop share a palette, but no account or progress writes. */
-#root .dm-story-art,#root .dm-story-zoom{position:relative;display:block;flex:none;min-height:0;border:0;padding:0;overflow:hidden;background:#142b25;color:#effaf4;cursor:zoom-in;line-height:1;text-align:left;letter-spacing:normal}
-#root .dm-story-art img,#root .dm-story-zoom img{width:100%;height:100%;display:block;object-fit:cover}
-#root .dm-story-art span,#root .dm-story-zoom span{position:absolute;display:inline-flex;align-items:center;gap:8px;right:5px;bottom:5px;background:#041612d9;color:#fbfffd;border-radius:6px;padding:4px;line-height:1}
-#root .dm-story-art:focus-visible,#root .dm-story-zoom:focus-visible,#root .dm-album :focus-visible{outline:2px solid #85f1cf;outline-offset:-3px}
+#root .dm-story-art{position:relative;display:block;flex:none;min-height:0;border:0;padding:0;overflow:hidden;background:#142b25;color:#effaf4;cursor:zoom-in;line-height:1;text-align:left;letter-spacing:normal}
+#root .dm-story-art img{width:100%;height:100%;display:block;object-fit:cover}
+#root .dm-story-art span{position:absolute;display:inline-flex;align-items:center;gap:8px;right:5px;bottom:5px;background:#041612d9;color:#fbfffd;border-radius:6px;padding:4px;line-height:1}
+#root .dm-story-art:focus-visible,#root .dm-album :focus-visible{outline:2px solid #85f1cf;outline-offset:-3px}
 #root .sp-boutique:before{display:none}
 #root .sp-hero .dm-story-hero{position:absolute;inset:0 0 0 auto;width:42%;height:100%;border-radius:0}
 #root .dm-story-hero:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0f2c26,transparent 23%);pointer-events:none}
@@ -23,9 +23,7 @@
 #root .fl .dm-story-lesson{width:100px;height:90px;border-radius:14px}
 #root .fl .dm-story-heading{gap:20px}
 #root .fl .dm-story-heading .fl-label{margin-bottom:6px}
-#root .rv-image .dm-story-zoom{position:absolute;inset:0;width:100%;height:100%}
-#root .dm-story-zoom span{right:12px;bottom:12px;padding:8px}
-#root .dm-story-art:hover span,#root .dm-story-zoom:hover span{color:white;background:#143f34}
+#root .dm-story-art:hover span{color:white;background:#143f34}
 html:has(.dm-album[open]){overflow:hidden}
 #root dialog.dm-album{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;width:min(864px,94vw);max-width:94vw;max-height:92dvh;height:fit-content;overflow:auto;overscroll-behavior:contain;border:1px solid #45655b;border-radius:20px;background:#0d211d;color:#eef6f1;box-shadow:0 18px 120px #0008;font:400 16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;text-align:left;letter-spacing:normal;white-space:normal}
 #root .dm-album::backdrop{background:#010a09d6;backdrop-filter:blur(8px)}
@@ -45,9 +43,6 @@ html:has(.dm-album[open]){overflow:hidden}
 #root .dm-album .dm-album-nav>:last-child{font-size:14px;margin-left:auto;background:#88ebc9;color:#071d17;border-color:transparent;font-weight:600}
 #root .dm-album button:disabled{opacity:.35;cursor:default}
 #root .dm-album button:hover:not(:disabled),#root .dm-album a:hover{border-color:#9eead2;filter:brightness(1.18)}
-#root dialog.dm-card-closeup{width:min(540px,90dvh,94vw);border-radius:16px}
-#root .dm-card-closeup .dm-album-box{display:block}
-#root .dm-card-closeup img{position:static;width:100%;height:auto;display:block}
 #root .dm-phase-art{display:block;position:relative;flex:0 0 62px}
 #root .dm-phase-art .dm-num{position:absolute;left:-4px;bottom:-4px;font-size:14px;min-width:24px;height:24px;background:#fff9eb}
 #root .dm-phase-art .dm-num svg{width:15px;height:15px}

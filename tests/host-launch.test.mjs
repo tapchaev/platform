@@ -66,7 +66,7 @@ test('локальный агент · ни одной команды управ
     history.push('shutdown');linux.state='poweroff';return ok('')
    }
    if(input.startsWith('if command -v tree'))return ok('ready')
-   return ok('dirs\ndbdirs\ninit\ndump\ncopy\nlogs\nmount\ntype\npersist\nauto\nnginx\nmaria\nphp\ndb\nredirect\ncert\nshop\ncounter\ndomain-ok')
+   return ok('dirs\ndbdirs\ninit\ndump\ncopy\nlogs\nmount\ntype\npersist\nauto\nnginx\nmaria\nphp\ndb\nredirect\ncert\nshop\ncounter\nsecret\ndomain-ok')
   }
   history.push('unexpected:'+op)
   queueMicrotask(()=>reply(Error('unexpected program'),'','unexpected program'))

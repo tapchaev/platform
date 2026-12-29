@@ -3,15 +3,22 @@ a=$(recent "$p/saad_store-backup-")
 # MySQL отвечает, база saad_store_db содержит таблицу
 tables=$(sql saad_store_db 'SHOW TABLES') || tables=
 ( active mysql && [[ -n $tables ]] ) >/dev/null 2>&1 && echo mysql
+# A copy counts only after it has been restored once, next to the live database.
+restored=$(sql saad_store_restore 'SHOW TABLES') || restored=
+[[ -n $tables && $restored == "$tables" ]] && echo restore
 # Read the student's script without running it. Ignore examples in comment lines.
 if [[ -f backup.sh ]] && bash -n backup.sh &&
-   awk '!/^[[:space:]]*#/ {
+   sed -e ':a' -e '/\\$/{N;s/\\\n/ /;ta' -e '}' backup.sh | awk '!/^[[:space:]]*#/ {
      sub(/[[:space:]]+#.*/, "")
      if ($0 ~ /(^|[[:space:]\/;&|])mysqldump([[:space:]]|$)/) dump=1
      gsub(/["\047]/,"")
-     if ($0 ~ /-mtime[ =]+[+]7([[:space:];]|$)/) age=1
-     if ($0 ~ /-delete([[:space:];]|$)|(-exec(dir)?|xargs)[[:space:]]+([^;]*[ \/])?rm[[:space:]]/) rotation=1
-   } END {exit !(dump && age && rotation)}' backup.sh; then
+     # The name must be in the same command: age alone would also delete the copies of others.
+     if ($0 ~ /-mtime[ =]+[+]7([[:space:];]|$)/ &&
+         $0 ~ /-delete([[:space:];]|$)|(-exec(dir)?|xargs)[[:space:]]+([^;]*[ \/])?rm[[:space:]]/) {
+       if ($0 ~ /-i?name[[:space:]]+[^[:space:]]*(saad_store|[$])/) rotation=1
+       else loose=1
+     }
+   } END {if(loose)print "loose-rotation"; exit !(dump && rotation && !loose)}'; then
   echo script
 fi
 # Accept both a flat archive and a nested site, but read only today's regular file.

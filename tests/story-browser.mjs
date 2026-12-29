@@ -3,8 +3,7 @@ import {createRequire} from 'node:module'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {chapters} from '../school/path.mjs'
-import {cards} from '../school/review/cards.mjs'
-import {scenes,cardAlt} from '../school/story/scenes.mjs'
+import {scenes} from '../school/story/scenes.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const ids=chapters.flatMap(c=>c.ids),base=process.argv[2]||'http://127.0.0.1:58618/'
 const b=await chromium.launch({channel:'chrome'})
@@ -91,20 +90,5 @@ try{
    await fit('home '+n)
  }
  console.log('15 shop stages, project covers from first lesson to final OK')
- await go('review?mode=all')
- await p.waitForSelector('#rv-input')
- const starting=await saved()
- for(const card of cards){
-   await art('.dm-story-zoom img[data-card-art="'+card.id+'"]',card.id)
-   await p.locator('.dm-story-zoom').click()
-   assert.equal(await dialog.locator('img').getAttribute('alt'),cardAlt[card.id])
-   await fit('flashcard '+card.id)
-   await p.keyboard.press('Escape')
-   await p.press('#rv-input','Control+Enter')
-   await p.locator('[data-rating=good]').click()
- }
- await p.waitForSelector('.rv-summary')
- assert.equal(await saved(),starting)
  assert.deepEqual(errors,[])
- console.log('All 64 review pictures and closeups match their cards, no extra requests or scores')
 }finally{await b.close()}

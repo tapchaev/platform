@@ -96,7 +96,7 @@ try{
   assert.doesNotMatch(await text('.fl'),/hostname/)
   await send('hostname')
   await p.waitForSelector('.fl-actions')
-  assert.match(await text('.fl-log'),/photo-server/)
+  assert.match(await text('.fl-log'),/daymayr/)
   await p.reload()
   await p.waitForSelector('.fl-actions')
   assert.match(await text('.fl-instruction>.fl-label'),/Результат/)

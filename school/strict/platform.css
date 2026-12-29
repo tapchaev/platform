@@ -71,12 +71,8 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & .vm-catalog small{font:400 14px/1.45 var(--ed-font);color:var(--quiet)}
   & .vm-catalog small.vm-passed{color:var(--co-pass)}
   & .vm-cabinet{background:var(--ed-bg);border-radius:12px}
-  & .rv{--a:var(--ed-accent);--quiet:var(--ed-muted);--line:var(--ed-line);color:var(--ed-ink);font:inherit;margin:0;max-width:100%}
-  & .rv-heading{display:flex;justify-content:flex-start}
-  & :is(.rv-sheet,.rv-choices,.rv-modes button,.panel,.student-welcome form,.vm-fallback,.lp-entry){border-radius:12px;background:var(--ed-panel);border-color:var(--line);box-shadow:none;color:var(--ed-ink)}
-  & .rv-modes button:hover,& .rv-choices a:hover,& .rv-choices [aria-current],& .rv-mode-count{background:var(--ed-focus);color:var(--a)}
-  & .rv-grades button{border-radius:12px;border-color:var(--ed-line,#494956)}
-  & :is(.rv,.co-profile,.student-welcome) :is(.sp-cta,.primary),& .primary{background:var(--a);border:0;border-radius:6px;color:#141324;box-shadow:none}
+  & :is(.panel,.student-welcome form,.vm-fallback){border-radius:12px;background:var(--ed-panel);border-color:var(--line);box-shadow:none;color:var(--ed-ink)}
+  & :is(.co-profile,.student-welcome) :is(.sp-cta,.primary),& .primary{background:var(--a);border:0;border-radius:6px;color:#141324;box-shadow:none}
   & :is(.primary,.sp-cta):hover{background:#d2ceff}
   & .student-welcome{min-height:min(78dvh,740px)}
   & .student-welcome form{margin:auto}
@@ -103,8 +99,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 #root .vm-strip{background:var(--ed-panel);color:var(--ed-ink);border-color:var(--ed-line)}
 #root .vm-window :is(.vm-space,.vm-space iframe,.vm-help,.vm-cabinet),#root .vm-dock{background:var(--ed-bg);border-color:var(--ed-line);color:var(--ed-ink)}
 #root .vm-window .vm-tools{background:var(--ed-panel);color:var(--ed-muted);border-top:1px solid var(--ed-line)}
-#root .vm-window .vm-review{background:var(--ed-focus);color:var(--ed-ink);border-color:var(--ed-line)}
-#root .vm-window :is(.vm-tools button,.vm-review a,.vm-caption svg),#root .vm-inline .vm-repeat,#root .vm-fallback a{color:var(--ed-accent)}
+#root .vm-window :is(.vm-tools button,.vm-caption svg),#root .vm-inline .vm-repeat,#root .vm-fallback a{color:var(--ed-accent)}
 #root .vm-window .vm-help p{color:var(--ed-muted)}
 #root .vm-window .vm-help .vm-entry{color:var(--ed-accent);background:var(--ed-focus);border-color:var(--ed-line)}
 #root .vm-strip .vm-caption{min-width:0;color:var(--ed-ink)}
@@ -178,13 +173,6 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 #root main.wrap:has(.ed-links) .dm-story-heading h1:focus{outline:none}
 #root main.wrap:has(.ed-links) .dm-story-heading h1:focus-visible{text-decoration:underline;text-decoration-color:var(--ed-accent);text-underline-offset:.2em}
 #root main.wrap:has(.ed-links) .fl-nav>span{font-variant-numeric:tabular-nums}
-#root .ed-home .rv :is(.rv-answer,.rv-draft,.lp-options label,#lp-answer){border-color:var(--ed-line,#464854);background:var(--ed-floor);color:var(--ed-ink)}
-#root .ed-home .rv .lp-options label:has(:checked){background:var(--ed-focus);color:var(--a);border-color:var(--a)}
-#root .ed-home .rv .lp-options label:hover{border-color:var(--ed-accent)}
-#root .ed-home .rv :is(.rv-grades button,.lp-card .sp-cta:disabled){background:var(--ed-panel,#262731);border-color:var(--ed-line,#4f505b);color:var(--ed-ink)}
-#root .ed-home .rv .rv-grades button:hover{border-color:var(--ed-accent)}
-#root .ed-home .rv .lp-card .sp-cta:disabled{color:var(--quiet);cursor:default}
-#root .ed-home .rv .rv-grades small{color:var(--quiet)}
 #root .sp-practice .co-personal{border-top:1px solid var(--ed-line);margin:18px 0;padding-top:8px;color:var(--quiet)}
 #root .sp-practice .co-personal summary{padding:10px 0;min-height:42px;font-size:16px;color:var(--ed-accent);background:none;cursor:pointer}
 #root .sp-practice .co-personal small{color:var(--quiet)}

@@ -44,7 +44,6 @@
 #root .tr-hero p{margin:0}#root .tr-where{font-size:18px;color:#cfe0e1}
 #root .tr-goal{font-size:21px;max-width:32em;color:#dfeaea}
 #root .tr-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin-top:10px;color:#cfe0e1}
-#root .tr-warm{display:inline-flex;gap:12px;align-items:center;background:#0b1a20cc;border:1px solid #47646c;border-radius:6px;padding:8px 16px;width:fit-content;color:#e8f3f3;min-height:44px}
 #root .tr-steps{background:var(--snow);border-bottom:1px solid var(--rule-2);padding:92px var(--edge) 30px}
 #root .tr-stops{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;list-style:none;margin:0;padding:0}
 #root .tr-stops li{position:relative;padding:28px 18px 0 0}
@@ -188,14 +187,14 @@
 @media(prefers-reduced-motion:reduce){#root .tr-road button,#root .tr-go{transition:none}}
 
 /* The profile, cards and practice were drawn for the dark theme. */
-#root .ed-home :is(.panel,.rv,.lp-overview,.lp-plan,.student-welcome) :is(h1,h2,h3,strong,b){color:var(--ink)}
+#root .ed-home :is(.panel,.lp-overview,.lp-plan,.student-welcome) :is(h1,h2,h3,strong,b){color:var(--ink)}
 /* The terminal is a different place. It keeps its night palette in both themes. */
 #root :is(.fl-desk:not(.pilot-read),.workbench,.hw-sample,.snippet,.lp-scheme,.vm-window,.talk-tree,.pilot-output){
   --ed-bg:var(--night);--ed-panel:var(--night-2);--ed-floor:var(--night);--ed-cap:var(--night-2);--ed-line:#2c464e;
   --ed-ink:var(--moon);--ed-muted:var(--mist);--ed-accent:var(--mint);--ed-focus:#1d3b42;
   --a:var(--mint);--quiet:var(--mist);--rule:#2c464e;--line:#2c464e;--surface:var(--night-2);color-scheme:dark;color:var(--moon)
 }
-#root .ed-home :is(.rv,.student-welcome,.co-profile,.lp-card) :is(.sp-cta,.primary){background:var(--jacket);color:var(--on-jacket)}
+#root .ed-home :is(.student-welcome,.co-profile) :is(.sp-cta,.primary){background:var(--jacket);color:var(--on-jacket)}
 #root :is(.fl-desk,.workbench,.vm-window) :is(input,textarea)::placeholder{color:var(--mist);opacity:1}
 #root .vm-brief{color:var(--soft)!important}
 #root .first-route [aria-current] span,#root .first-route [data-done=true] span{color:var(--snow)}
@@ -222,11 +221,10 @@
 #root main.wrap:has(.ed-links) .vm-brief>h2{color:var(--ink);font-family:var(--sign);font-size:28px;line-height:1.08}
 #root main.wrap:has(.ed-links) .fl .fl-instruction>.fl-box{display:flex;justify-content:flex-start;align-items:baseline;gap:8px 14px;flex-wrap:wrap}
 #root main.wrap:has(.ed-links) .pilot-divider,#root main.wrap:has(.ed-links) .pilot-divider *{background:none}
-#root .ed-home .rv :is(.rv-kicker,.rv-meta){text-transform:none;letter-spacing:0;font-family:var(--ed-font)}
 #root .nt-home summary{color:var(--ink)}
 /* A blank minimum height under every answer pushed it out of a small terminal. */
 #root .fl .fl-log pre{min-height:0;margin:0 0 8px;padding:0;background:none}
-#root .ed-home .rv .sp-tag,#root .ed-home .sp-tag{text-transform:none;letter-spacing:0;font:550 16px/1.4 var(--ed-font)}
+#root .ed-home .sp-tag{text-transform:none;letter-spacing:0;font:550 16px/1.4 var(--ed-font)}
 @media(max-width:760px){#root main.wrap:has(.ed-links) .fl .fl-log{height:150px;padding:14px 16px}#root main.wrap:has(.ed-links) .pilot-read>.fl-bar{padding-inline:12px}}
 #root .ed-home.co-profile form .primary{background:var(--ink);color:var(--snow)}
 

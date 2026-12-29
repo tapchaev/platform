@@ -21,7 +21,7 @@ test('46 · one domain across the contents, recall, DNS output and review card',
   assert.equal(rows[30].dialogue.length,169)
   assert.ok(rows[2].dialogue[0].text.includes(mailTitle))
   assert.equal(commands.get(30),'nslookup mail.daymayr.test')
-  assert.equal(cards.find(t=>t.id==='cmd-30').answer,commands.get(30))
+  assert.equal(cards.find(t=>t.id==='cmd-30').options[0],'`'+commands.get(30)+'`')
   assert.doesNotMatch(html,/Zimbra|mail\.test-domain\.pro/i)
   const check=createChecker(changes)
   for(const tool of ['nslookup','host','dig +short']){

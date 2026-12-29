@@ -15,7 +15,7 @@ const rows=[],errs=[],evidence={}
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const source=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
 const order=chapters.flatMap(c=>c.ids)
-const work=JSON.parse(html.split('const courseLab=createCourseLab(P,schoolPath,')[1].split(',reviewBook)')[0])
+const work=JSON.parse(html.split('const courseLab=createCourseLab(P,schoolPath,')[1].split(',labCards)')[0])
 const create=runInNewContext(['plan','exam','ui'].map(name=>readFileSync(new URL('../school/virtualbox/'+name+'.js',import.meta.url),'utf8')).join('\n')+'\ncreateCourseLab',{location:{origin:new URL(url).origin}})
 const lab=create({},{order,number:id=>order.indexOf(id)+1},work,{})
 // Exercise the real click handler without replacing the user's clipboard.
