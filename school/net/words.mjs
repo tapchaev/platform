@@ -91,10 +91,12 @@ const rules=[
   ['('+name+')',s=>places[s]]
 ].map(([part,text])=>[new RegExp('^(?:'+part+')(?= |$)'),text])
 
-export function explain(cmd){
+// Another course brings its own words: rows of [pattern, meaning].
+export const explainer=words=>{const own=words.map(([part,text])=>[new RegExp('^(?:'+part+')(?= |$)'),text]);return cmd=>explain(cmd,own)}
+export function explain(cmd,table=rules){
   const parts=[];let rest=cmd
   while(rest){
-    const rule=rules.find(([re])=>re.test(rest))
+    const rule=table.find(([re])=>re.test(rest))
     if(!rule)return null
     const m=rule[0].exec(rest)
     parts.push([m[0],typeof rule[1]==='string'?rule[1]:rule[1](m[1])])

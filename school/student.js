@@ -126,7 +126,7 @@ function MoveProgress(){
     carry.partner&&h(P.Fragment,null,
       h('h3',null,'Сайт и DAYMAYR Lab'),
       h('p',null,carry.inLab?'Открой сайт отсюда, и он добавит результаты из Lab, в том числе работы на сервере.':'Открой Lab отсюда или из урока, и она добавит прогресс с сайта. Программа должна быть запущена.'),
-      h('div',{className:'tr-move-act'},h('a',{className:'tr-calm',...carry.link('#/profile')},carry.inLab?'Отправить результаты на сайт':'Перенести прогресс в Lab'))),
+      h('div',{className:'tr-move-act'},h(carryUI.Enter,{className:'tr-calm',to:'#/profile',install:false},carry.inLab?'Отправить результаты на сайт':'Перенести прогресс в Lab'))),
     h('p',null,'Сохрани файл здесь и загрузи его там. Он никуда не отправляется.'),
     h('div',{className:'tr-move-act'},
       h('button',{type:'button',className:'tr-calm',onClick:save},'Сохранить в файл'),

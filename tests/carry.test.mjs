@@ -13,7 +13,7 @@ function memory(entries={}){
 // Two windows with the browser's rule: a message arrives only at the named origin.
 function tab(origin,hash,entries){
   const heard=new Set(),store=memory(entries),location={origin,hash}
-  const win={location,localStorage:store,opener:null,sent:[],setTimeout,clearTimeout,
+  const win={location,localStorage:store,opener:null,sent:[],setTimeout,clearTimeout,setInterval,clearInterval,
     history:{state:null,replaceState(_,__,next){location.hash=next}},
     addEventListener:(_,f)=>heard.add(f),removeEventListener:(_,f)=>heard.delete(f),
     deliver:e=>{for(const f of [...heard])f(e)}}
@@ -45,6 +45,17 @@ test('Lab получает прогресс с сайта, спрашивает 
   assert.equal(await to.make().receive(200),null)
   assert.equal(to.win.location.hash,'#/lab')
   assert.deepEqual([...new Set([...from.win.sent,...to.win.sent])].sort(),[lab,site].sort())
+})
+test('сайт узнаёт, ответила ли Lab: открытая спрашивает прогресс, выключенная молчит',async()=>{
+  const from=tab(site,'#/lesson/3',progress),to=tab(lab,'#/lesson/3?carry=1',{})
+  connect(from,to)
+  const a=from.make(),handle=from.win.handles.get(to.win);a.answer()
+  assert.equal(await a.reach({},30),false)
+  const began=Date.now();assert.equal(await a.reach({closed:true},4000),false);assert(Date.now()-began<1500)
+  const there=a.reach(handle,500);to.make().receive(100)
+  assert.equal(await there,true)
+  // Ответ мог прийти раньше, чем его начали ждать.
+  assert.equal(await a.reach(handle,30),true)
 })
 test('чужая страница не может ни прочитать прогресс, ни подсунуть свой',async()=>{
   const forged=createBackup(memory(progress),[1,2,3]).save()

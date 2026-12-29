@@ -2,8 +2,8 @@
 function createCarryUI(React,carry,plural){
   const h=React.createElement
   const there=carry.inLab?'На сайте':'В DAYMAYR Lab'
-  const amount=({lessons,net,works})=>[(lessons||!net&&!works)&&lessons+' '+plural(lessons,'урок','урока','уроков')+' Linux',
-    net&&net+' '+plural(net,'урок','урока','уроков')+' по сетям',works&&works+' '+plural(works,'работа','работы','работ')+' на сервере'].filter(Boolean).join(', ')
+  const amount=({lessons,net,app,works})=>[(lessons||!net&&!app&&!works)&&lessons+' '+plural(lessons,'урок','урока','уроков')+' Linux',
+    net&&net+' '+plural(net,'урок','урока','уроков')+' по сетям',app&&app+' '+plural(app,'урок','урока','уроков')+' о своём приложении',works&&works+' '+plural(works,'работа','работы','работ')+' на сервере'].filter(Boolean).join(', ')
   carry.answer()
   const arrival=carry.receive()
   function Door(){
@@ -41,5 +41,31 @@ function createCarryUI(React,carry,plural){
           h('button',{type:'button',className:'tr-quiet',onClick:()=>dialog.current.close()},'Не сейчас'))),
       note&&h('p',{className:'carry-note',role:'status'},carry.inLab?'Прогресс с сайта добавлен':'Результаты из DAYMAYR Lab добавлены'))
   }
-  return {Door,amount}
+  // The way into the Lab. If the program is not running, its tab closes again and the
+  // student reads what to do instead of the browser's «Страница не найдена».
+  function Enter({to,className,children,install=true}){
+    const [state,set]=React.useState('')
+    const link=carry.link(to),checks=carry.partner&&!carry.inLab
+    async function open(e){
+      if(!checks||e.metaKey||e.ctrlKey||e.shiftKey||e.button)return
+      const tab=window.open(link.href,'_blank')
+      if(!tab)return
+      e.preventDefault()
+      set('wait')
+      const there=await carry.reach(tab)
+      if(!there&&!tab.closed)tab.close()
+      if(!there)window.focus()
+      set(there?'':'silent')
+    }
+    return h(React.Fragment,null,h('a',{className,...link,onClick:open},children),
+      state==='wait'&&h('p',{className:'lab-wait',role:'status'},'Ищу Lab на этом компьютере. Несколько секунд.'),
+      state==='silent'&&h('div',{className:'lab-silent',role:'alert'},
+        h('b',null,'Lab не ответила, поэтому страница не открылась'),
+        h('p',null,'С сайта её не запустить: это отдельная программа на твоём компьютере.'),
+        install&&h('p',null,h('b',null,'Ещё не установлена?'),' Начни с команды установки выше.'),
+        h('p',null,h('b',null,'Уже стоит? '),courseLab.howToLaunch,' Потом вернись сюда и нажми кнопку ещё раз.'),
+        h('p',null,'Lab была открыта, а вкладка закрылась? Значит, у тебя старая версия, она не умеет отвечать сайту. ',
+          h('a',link,'Открыть без проверки'),'.')))
+  }
+  return {Door,amount,Enter}
 }

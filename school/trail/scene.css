@@ -139,8 +139,8 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .bench-steps li:not(:last-child):after{content:"";position:absolute;left:15px;top:33px;bottom:7px;border-left:2px dotted #35505a}
 #root .bench-steps b{display:block;font:600 18px/1.4 var(--ed-font);color:#fff}#root .bench-steps span{color:#a9c0c4;font-size:16px;line-height:1.5}
 #root .bench-act{margin-top:22px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}#root main.wrap:has(.ed-links) .bench-act p{flex:1 1 16em;margin:0;font-size:16px;color:#9db7bc}
-#root main.wrap:has(.ed-links) .bench-act .vm-entry{display:inline-flex;align-items:center;min-height:56px;padding:10px 24px;margin:0;border:0;background:var(--jacket);color:var(--on-jacket);font:680 21px/1.15 var(--sign);text-decoration:none}
-#root main.wrap:has(.ed-links) .bench-act .vm-entry:hover{background:var(--jacket-hi)}
+#root main.wrap:has(.ed-links) .bench-act .vm-entry{display:inline-flex;align-items:center;min-height:56px;padding:10px 24px;margin:0;border:0;background:var(--jacket);color:var(--on-jacket);font:680 21px/1.15 var(--sign);text-decoration:none;max-width:100%;box-sizing:border-box;white-space:normal}
+#root main.wrap:has(.ed-links) .bench-act .vm-entry:hover{background:var(--jacket-hi);color:var(--on-jacket)}
 
 /* The road of a command */
 #root .ssh-route{list-style:none;margin:0;padding:26px 30px 22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,1.1fr) minmax(0,1fr);align-items:end;text-align:center;color:#e8f3f3}
@@ -318,6 +318,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .ed-home .srv-more>details>summary:after{content:"";flex:none;width:9px;height:9px;margin:0 6px;border:solid var(--trail);border-width:0 2px 2px 0;transform:rotate(45deg)}#root .ed-home .srv-more>details[open]>summary:after{transform:rotate(-135deg)}
 #root .ed-home .srv-more>details>:not(summary){margin:0 6px 16px;max-width:46em;color:var(--ink);font-size:18px;line-height:1.6}
 #root .ed-home .srv-more :is(p,li,dd,b,span){color:inherit}#root .ed-home .srv-more :is(li,dt) code{color:var(--trail);background:none;padding:0}
+#root .ed-home .srv-more .ssh-how p{color:var(--ink)!important}#root .ed-home .srv-more .ssh-how p code{color:var(--trail)}
 #root .ed-home .srv-more .ssh-line,#root .ed-home .srv-more .ssh-line *{color:#e8f3f3}
 #root .srv-list{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:12px}
 #root .srv-list li{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;font-size:16px;line-height:1.5}#root .srv-list a{color:inherit;text-decoration:underline;text-underline-offset:3px}
@@ -541,3 +542,14 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .tf-saved a{color:inherit;text-decoration:underline;text-underline-offset:4px}
 #root .carry-note .tr-quiet{margin-left:14px;color:inherit}
 @media(max-width:760px){#root .ac-yandex{width:100%;justify-content:center}}
+/* The Lab did not answer. It stands both in the dark bench and on light pages, so it brings its own colours. */
+#root .lab-wait.lab-wait{flex:1 1 100%;margin:10px 0 0;font-size:16px;color:inherit!important;background:none!important}
+#root .lab-silent.lab-silent{flex:1 1 100%;box-sizing:border-box;max-width:44em;margin:14px 0 0;padding:18px 22px 20px;border-left:5px solid #ff7630;border-radius:0 12px 12px 0;background:#fff6ef!important;color:#14262c!important;font-size:18px;line-height:1.5;text-align:left}
+#root .lab-silent.lab-silent.lab-silent *{color:inherit!important;font-size:inherit}
+#root .lab-silent.lab-silent.lab-silent>b{display:block;font:700 21px/1.25 var(--sign)}
+#root .lab-silent.lab-silent.lab-silent p{max-width:none;margin:10px 0 0;font-size:18px;line-height:1.5}
+#root .lab-silent.lab-silent.lab-silent p b{display:inline;font-weight:700}
+#root div:has(>.lab-silent){flex-wrap:wrap}
+#root .lab-silent.lab-silent a{text-decoration:underline;text-underline-offset:3px;font-weight:600}
+#root .dv-own{margin:48px 0 0}#root .dv-own h2{font-size:28px;margin:0 0 8px}#root .dv-own>p{max-width:44em;margin:0 0 18px;font-size:18px;line-height:1.6;color:var(--soft)}
+#root .dv-own .nt-list{margin:0}

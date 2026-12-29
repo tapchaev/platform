@@ -1,5 +1,7 @@
-// «Сети руками»: course page, lesson and its small terminal.
-function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads,place},{run,begin,advance,seat,explain,layers},book){
+// Course page, lesson and its small terminal. «Сети руками» and «Своё приложение» share it;
+// `course` holds what differs: address, names, the way on after the last lesson, homework.
+function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explain,layers},book,course){
+  const {labStart,labStop,shopSetup,shopRoads}=lab
   const h=React.createElement,scenes=createNetScenes(React),titled=id=>'Урок '+place(id)+'. '+lessons[place(id)-1].title
   const div=(className,...children)=>h('div',{className},...children)
   const rich=text=>text.split('`').map((part,i)=>i%2?h('code',{key:i},part):part)
@@ -9,7 +11,7 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads,place},
   for(const l of lessons)for(const s of l.steps)for(const b of s.do||[])for(const [word] of explain(b.cmd))
     if(!met.has(word)){met.add(word);fresh.add(b)}
   const hours=Math.round(lessons.reduce((sum,l)=>sum+l.minutes,0)/60)
-  const who=(lesson,at)=>lesson.scheme?.nodes.find(n=>n.ns===at)?.name||(at?{kassa:'Касса',site:'Сервер сайта'}[at]||at:'Главная машина')
+  const who=(lesson,at)=>lesson.scheme?.nodes.find(n=>n.ns===at)?.name||(at?{kassa:'Касса',site:'Сервер сайта'}[at]||at:course.machine)
   const roomy=()=>matchMedia('(hover:hover) and (min-width:761px)').matches
 
   // The OSI model as a ladder: the bottom rung is the wire.
@@ -39,18 +41,25 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads,place},
         note&&note[1]===n.id&&done>=note[0]&&h('em',null,note[2]))
     }
     const wire=(l,i)=>{
-      const bad=l.bad&&done>=l.bad[0]&&done<l.bad[1]
+      const bad=l.bad?.some((from,i)=>i%2===0&&done>=from&&done<l.bad[i+1])
       return h('i',{key:'w'+i,className:'nt-wire','data-state':done<l.at?'none':bad?'bad':done>=l.ok?'ok':'dry'})
     }
     const name=n=>n.name+(done>=(n.at||0)?'':' ещё не создан')
-    return h('div',{ref:box0,className:'nt-scheme'+(hub?' star':''),'data-empty':!nodes.some(n=>done>=(n.at||0)),role:'img','aria-label':'Схема сети: '+nodes.map(name).join(', ')},
+    return h('div',{ref:box0,className:'nt-scheme'+(hub?' star':''),'data-empty':!nodes.some(n=>done>=(n.at||0)),role:'img','aria-label':'Схема: '+nodes.map(name).join(', ')},
       hub?h(React.Fragment,null,box(hub),div('nt-row',...links.map(wire)),div('nt-row',...nodes.filter(n=>n!==hub).map(box))):
         nodes.flatMap((n,i)=>i?[wire(links[i-1],i),box(n)]:[box(n)]))
   }
   function Terminal({log,submit,done,field,seat,name,wanted,next}){
     const [value,set]=React.useState(''),view=React.useRef(null)
     const past=React.useRef([]),at=React.useRef(0)
-    React.useLayoutEffect(()=>{if(view.current)view.current.scrollTop=view.current.scrollHeight},[log])
+    // The newest answer is read from its first line, even when it is taller than the window.
+    React.useLayoutEffect(()=>{
+      const box=view.current,last=box?.lastElementChild
+      if(!box)return
+      box.scrollTop=box.scrollHeight
+      const above=last.getBoundingClientRect().top-box.getBoundingClientRect().top
+      if(log.length&&above<0)box.scrollTop+=above-12
+    },[log])
     function recall(delta){
       const to=Math.min(past.current.length,Math.max(0,at.current+delta))
       at.current=to
@@ -87,9 +96,19 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads,place},
     return h('dl',{className:'nt-book'},rows.map(([cmd,text])=>h('div',{key:cmd},h('dt',null,plain?h('b',null,cmd):h('code',null,cmd.replaceAll('`',''))),h('dd',null,rich(text)))))
   }
   function Homework({lesson}){
-    const {task,setup,show,own}=lesson.home
+    const {task,setup,show,own,files,first,then,run,mine,sample}=lesson.home
     const prepare=setup==='shop'?shopSetup+(lesson.id>3?'\n'+shopRoads:''):setup
     if(lesson.plain)return h('section',{className:'nt-home plain'},h('h3',null,'Попробуй в жизни'),h('p',null,rich(task)),h('p',null,h('b',null,'Что должно получиться. '),rich(show)))
+    if(files)return h('details',{className:'nt-home'},
+      h('summary',null,'Повторить на настоящем сервере'),
+      h('p',null,'Это необязательно. Вернись сюда, когда захочешь попробовать без подсказок.'),
+      h('p',null,rich(task)),
+      first&&h(React.Fragment,null,h('p',null,'Сначала подготовь место:'),h(Code,null,first)),
+      h('p',null,'Каждый файл открывай командой ',h('code',null,'sudo nano'),' и его полным именем. Вставь текст. Сохранить: Ctrl+O и Enter. Выйти: Ctrl+X.'),
+      ...files.map(([name,body])=>h(React.Fragment,{key:name},h('p',null,h('code',null,name)),h(Code,null,body))),
+      h('p',null,rich(then)),h(Code,null,run),
+      h('p',null,h('b',null,'Что должно получиться. '),rich(show)),
+      h('p',null,h('b',null,'Дальше. '),rich(mine)),sample&&h(Code,null,sample))
     return h('details',{className:'nt-home'},
       h('summary',null,'Повторить у себя, с настоящим ядром Linux'),
       h('p',null,'Это необязательно. Вернись сюда, когда захочешь попробовать без подсказок. Понадобится бесплатная программа Docker Desktop.'),
@@ -107,13 +126,13 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads,place},
     React.useEffect(()=>{title.current?.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'})},[])
     return div('nt-done',
       h('p',{className:'nt-where'},'Урок '+place(lesson.id)+' пройден'),
-      h('h1',{ref:title,tabIndex:-1},last&&count===lessons.length?'Ты видишь сеть насквозь':'Готово. Что изменилось'),
+      h('h1',{ref:title,tabIndex:-1},last&&count===lessons.length?course.top:'Готово. Что изменилось'),
       h('p',{className:'nt-free'},lesson.free),
       h('ul',{className:'tr-works'},lesson.can.map(t=>h('li',{key:t},t))),
       div('tr-act',
-        next?h('a',{className:'tr-go',href:'#/net/'+next},titled(next)):h('a',{className:'tr-go',href:'#networks'},'Почини шесть поломок сети'),
-        h('a',{className:'tr-quiet',href:'#/review?mode=net-'+lesson.id},'Повторить по карточкам'),
-        h('a',{className:'tr-quiet',href:'#/net'},'Все уроки'),
+        next?h('a',{className:'tr-go',href:course.root+'/'+next},titled(next)):h('a',{className:'tr-go',href:course.beyond[0]},course.beyond[1]),
+        h('a',{className:'tr-quiet',href:'#/review?mode='+course.key+'-'+lesson.id},'Повторить по карточкам'),
+        h('a',{className:'tr-quiet',href:course.list},'Все уроки'),
         h('button',{className:'tr-quiet',type:'button',onClick:again},'Пройти ещё раз')),
       h('h2',null,lesson.plain?'Коротко о главном':'Памятка на случай поломки'),h(Book,{rows:lesson.book,plain:!lesson.steps.some(s=>s.do)}),
       h(Homework,{lesson}))
@@ -155,7 +174,7 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads,place},
     const onward=s.won&&h('button',{type:'button',className:'tr-go',ref:go,onClick:forward},s.step+1===total?'Завершить урок':'Дальше')
     return h(React.Fragment,null,
       div('nt-head',
-        h('div',{className:'nt-place'},h('a',{className:'co-back',href:'#/net'},'← Сети руками'),h('span',null,'Урок '+place(lesson.id)+' из '+lessons.length+' · '+lesson.minutes+' мин')),
+        h('div',{className:'nt-place'},h('a',{className:'co-back',href:course.list},'← '+course.name),h('span',null,'Урок '+place(lesson.id)+' из '+lessons.length+' · '+lesson.minutes+' мин')),
         h('h1',{className:'nt-title'},lesson.title),
         !!lesson.layer.length&&!lesson.osi&&h(Layers,{ids:lesson.layer})),
       div('nt-desk'+(typed?'':' nt-calm'),
@@ -185,26 +204,29 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads,place},
           typed&&!wide&&h(Terminal,{log:s.log,submit,done:s.won||!step.do,field,seat:seat(lesson,s),name,wanted:sample&&step.do[now]?.cmd,next:step.do&&onward&&div('nt-next',onward)}))),
       typed&&h('p',{className:'nt-honest'},'Тренажёр знает команды урока. Ответы записаны на настоящем Linux.'))
   }
+  function Rows({b=book.read(),next=book.next(b)}){
+    return h('ol',{className:'nt-list'},lessons.map(l=>{
+      const done=!!b.done[l.id],here=l.id===next
+      return h('li',{key:l.id,className:done?'done':here?'here':''},
+        h('a',{href:course.root+'/'+l.id},h('i',{'aria-hidden':true},done?'✓':place(l.id)),
+          h('span',null,h('b',null,l.title),h('small',null,l.goal)),
+          h('em',null,done?'Пройден':b.steps[l.id]?'Шаг '+(b.steps[l.id]+1)+' из '+l.steps.length:l.minutes+' мин')))
+    }))
+  }
   function Course(){
     const b=book.read(),next=book.next(b),count=Object.keys(b.done).length,started=count||Object.keys(b.steps).length
     return h(React.Fragment,null,h(strictUI.Top,{at:'net',scene:'var(--ridge-bridge)',name:'Сети руками',text:'Увидишь, как летят пакеты, соберёшь сеть своими руками, починишь поломку и проследишь весь путь от Enter до сайта.',
         href:next?'#/net/'+next:'#networks',go:next?(started?'Продолжить урок ':'Начать урок ')+place(next):'Поломки сети',
         note:count?'Пройдено '+count+' из '+lessons.length:lessons.length+' уроков, около '+hours+' часов'}),
       h('p',{className:'tr-lead nt-need'},'Знать сети и Linux заранее не нужно. Каждая команда разобрана по словам, а новые слова объяснены там, где встретились.'),
-      h('ol',{className:'nt-list'},lessons.map(l=>{
-        const done=!!b.done[l.id],here=l.id===next
-        return h('li',{key:l.id,className:done?'done':here?'here':''},
-          h('a',{href:'#/net/'+l.id},h('i',{'aria-hidden':true},done?'✓':place(l.id)),
-            h('span',null,h('b',null,l.title),h('small',null,l.goal)),
-            h('em',null,done?'Пройден':b.steps[l.id]?'Шаг '+(b.steps[l.id]+1)+' из '+l.steps.length:l.minutes+' мин')))
-      })),
+      h(Rows,{b,next}),
       div('tr-more nt-more',
         h('a',{href:'#networks'},h('b',null,'Поломки сети'),h('span',null,'Шесть сбоев магазина. Причину ищешь без подсказки, какая команда нужна.')),
         h('a',{href:'#/courses'},h('b',null,'Курс Linux'),h('span',null,'49 уроков, от первой команды до работающего магазина.'))))
   }
   function Page(){
     const id=Number($x().id),lesson=lessons.find(l=>l.id===id)
-    return h(strictUI.Frame,{section:'net'},lesson?h(Lesson,{key:lesson.id,lesson}):h(Course))
+    return h(strictUI.Frame,{section:course.section},lesson?h(Lesson,{key:lesson.id,lesson}):h(course.List||Course))
   }
   // Two chapters of the Linux course lean on this one. Say so where they begin.
   const before={4:[[1,2,3],'Дальше в курсе появятся адреса и порты. Если эти слова пока чужие, сначала пройди три коротких урока о сетях, это 36 минут в браузере.'],
@@ -216,5 +238,5 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads,place},
     if(!left.length)return null
     return div('nt-before',h('p',null,need[1]),h('a',{href:'#/net/'+left[0]},'Сети, урок '+place(left[0])+': '+lessons[place(left[0])-1].title))
   }
-  return {Page,Before,learned:()=>Object.keys(book.read().done).map(id=>({id:'net-'+id})),count:book.count,total:book.total,key:book.key}
+  return {Page,Before,learned:()=>Object.keys(book.read().done).map(id=>({id:course.key+'-'+id})),count:book.count,total:book.total,key:book.key,Rows,next:book.next,minutes:lessons.reduce((sum,l)=>sum+l.minutes,0)}
 }

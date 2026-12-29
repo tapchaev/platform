@@ -174,7 +174,7 @@ function createCourseLab(React,path,work,book){
         elsewhere&&h('ol',{className:'bench-steps'},
           h('li',null,h('b',null,'Поставь DAYMAYR Lab, один раз'),h(plan.Install)),
           h('li',null,h('b',null,'Открой этот же урок в Lab'),h('span',null,howToLaunch),
-            h('div',{className:'bench-act'},h('a',{className:'vm-entry',...carry.link(target)},'Открыть урок в DAYMAYR Lab'),
+            h('div',{className:'bench-act'},h(carryUI.Enter,{className:'vm-entry',to:target},'Открыть урок в DAYMAYR Lab'),
               carry.partner&&h('p',null,'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.'))),
           h('li',null,h('b',null,'Запусти '+names),h('span',null,'Кнопка запуска появится на этом месте. Первый запуск скачает диск с Linux, это около 600 МБ.')),
           h('li',null,h('b',null,'Работай и проверяй'),h('span',null,'Терминал откроется здесь же. Когда закончишь, нажми «Проверить работу».')))),

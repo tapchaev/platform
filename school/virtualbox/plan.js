@@ -123,7 +123,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       h('h2',null,canInstall?'Поставь DAYMAYR Lab, один раз':phone?'Сервер живёт на компьютере':'На Windows сервера пока нет'),
       canInstall&&h('p',null,'Эта программа включает '+names+', открывает к '+(ids.length>1?'ним':'нему')+' терминал и проверяет работу. Сайту самому это делать нельзя.'),
       h(Install),
-      canInstall?box('srv-act',h('a',{className:'tr-calm',...carry.link(project?'#/lab?project=daymayr':'#/lab?lesson='+task.id)},'Lab уже стоит, открыть'),
+      canInstall?box('srv-act',h(carryUI.Enter,{className:'tr-calm',to:project?'#/lab?project=daymayr':'#/lab?lesson='+task.id},'Lab уже стоит, открыть'),
         carry.partner&&h('span',null,'Прогресс перейдёт вместе с тобой.')):box('srv-act',onward)),h(More,{ids}))
   }
   return {Overview,Route,Ssh,Install,canInstall,machine,system,Infrastructure,groups,info,kind,finished,ordinal,url,total}

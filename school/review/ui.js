@@ -6,9 +6,9 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
   const small=text=>h('small',null,text)
   const link=(href,text,className='sp-text')=>h('a',{href,className},text)
   const route=mode=>courseNavigation.review(mode)
-  // Networking cards name their lesson 'net-3', Linux cards use a numeric ID.
-  const lesson=id=>typeof id==='string'?'#/net/'+id.slice(4):'#/lesson/'+id
-  const lessonName=card=>card.net?'Сети, урок '+card.net:'Урок '+path.number(card.lesson)
+  // Networking cards name their lesson 'net-3', application cards 'app-3', Linux cards use a numeric ID.
+  const lesson=id=>typeof id==='string'?'#/'+id.replace('-','/'):'#/lesson/'+id
+  const lessonName=card=>card.net?'Сети, урок '+card.net:card.app?'Своё приложение, урок '+card.app:'Урок '+path.number(card.lesson)
   const artwork=card=>card.art?{id:card.art}:card
   const sample=['cmd-1','case-12','cmd-38'].map(id=>cards.find(c=>c.id===id))
   const date=time=>new Date(time).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
@@ -85,7 +85,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
   function useRefresh(next){
     const [revision,update]=React.useReducer(n=>n+1,0)
     React.useEffect(()=>{
-      const refresh=e=>{if(!e.key||e.key.startsWith(book.prefix)||e.key.startsWith(lpic.prefix)||e.key==='cyborg.linux.path.v1'||e.key===netUI.key||e.key==='cyborg.linux.display.v1')update()}
+      const refresh=e=>{if(!e.key||e.key.startsWith(book.prefix)||e.key.startsWith(lpic.prefix)||e.key==='cyborg.linux.path.v1'||e.key===netUI.key||e.key===appUI.key||e.key==='cyborg.linux.display.v1')update()}
       const timer=next&&setTimeout(update,Math.min(next-Date.now()+100,2147483647))
       window.addEventListener('storage',refresh)
       window.addEventListener('cyborg:review-rate',refresh)
@@ -111,7 +111,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
     try{localStorage.setItem(dayKey,JSON.stringify(counted))}catch{}
   }
   function usePlan(){
-    const plan=book.plan(history().concat(netUI.learned()))
+    const plan=book.plan(history().concat(netUI.learned(),appUI.learned()))
     // The front page opens without the course, so it reads when the nearest cards are due.
     const near=JSON.stringify({daily,times:plan.unlocked.map(c=>c.record?.due||0).sort((a,b)=>a-b).slice(0,daily)})
     React.useEffect(()=>{try{localStorage.setItem('cyborg.linux.cards.v1',near)}catch{}},[near])
@@ -236,7 +236,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
       (card||mode!=='demo'&&newQuestions)&&div('rv-foot',
         card&&small(mode==='demo'?'Демо без записи в расписание.':round.scheduled?'Оцени себя после ответа. От оценки зависит дата повторения.':'Свободная тренировка. Расписание не изменится.'),
         card?.lab?link(lesson(card.lesson)+'?lab=1','К заданию '+path.number(card.lesson)+' →'):
-        card?link(lesson(card.lesson),card.net?'Открыть урок '+card.net+' о сетях →':'Разобрать тему в уроке '+path.number(card.lesson)+' →'):
+        card?link(lesson(card.lesson),card.net?'Открыть урок '+card.net+' о сетях →':card.app?'Открыть урок '+card.app+' о своём приложении →':'Разобрать тему в уроке '+path.number(card.lesson)+' →'):
           link(route('lpic1'),'Попробовать LPIC-1 →')))
   }
   const alike=(a,b)=>{const plain=s=>s.trim().replace(/^\$\s*/,'').replace(/[“”«»"]/g,"'").replace(/\s+/g,' ');return plain(a)===plain(b)}
@@ -252,7 +252,7 @@ function createReviewUI(React,path,history,cards,book,story,lpic,firstExamLesson
     },[shown])
     const grades=book.choices(card).filter(choice=>scheduled||choice.grade!=='hard')
     return div('rv-content',
-      div('sp-line',div('sp-tag',card.net?lessonName(card):card.kind+' из урока '+path.number(card.lesson)),small('В раунде '+(index+1)+' из '+total)),
+      div('sp-line',div('sp-tag',card.net||card.app?lessonName(card):card.kind+' из урока '+path.number(card.lesson)),small('В раунде '+(index+1)+' из '+total)),
       h('progress',{value:index+1,max:total,'aria-label':'Номер карточки в раунде'}),
       h('h2',{id:'rv-question',tabIndex:-1,ref:focus},card.question),
       !shown?h('form',{onSubmit:e=>{e.preventDefault();show(true)}},

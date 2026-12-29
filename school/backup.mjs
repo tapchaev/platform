@@ -5,11 +5,11 @@
 // incident simulators (which build HTML from it) is never taken from a file.
 export function createBackup(store,order){
   const app='cyborg-obarg-progress',version=1,limit=2e6
-  const path='cyborg.linux.path.v1',net='cyborg.linux.net.v1',first='cyborg.linux.first.v1'
+  const path='cyborg.linux.path.v1',net='cyborg.linux.net.v1',own='cyborg.linux.app.v1',first='cyborg.linux.first.v1'
   const cases=['cyborg.linux.investigations.v1','cyborg.network.investigations.v2']
   // These records are copied whole: where this browser has none, or by the time of the answer.
   const single=/^cyborg\.(?:linux\.(?:display\.v1|pace\.v1|preview\.v1|guide\.v1\.\d{1,2}|review\.v1\.[\w-]{1,80}|lpic1\.v1\.[\w-]{1,80}|vbox\.(?:last|earned)\.v1\.[\w-]{1,20})|recall\.v1\.\d{1,2})$/
-  const known=key=>[path,net,first,...cases].includes(key)||single.test(key)
+  const known=key=>[path,net,own,first,...cases].includes(key)||single.test(key)
   const plain=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{}
   const time=v=>Number.isSafeInteger(v)&&v>0&&v<864e13
   const card=/^cyborg\.linux\.review\.v1\./,question=/^cyborg\.linux\.lpic1\.v1\./,attempt=/^cyborg\.linux\.vbox\.last\.v1\./
@@ -38,7 +38,7 @@ export function createBackup(store,order){
         ...(Object.keys(pick(v.again,time)).length?{again:pick(v.again,time)}:{}),
         ...(order.includes(v.last)?{last:v.last}:{}),...(order.includes(v.place)?{place:v.place}:{}),...(['all','dev'].includes(v.route)?{route:v.route}:{})}
     }
-    if(key===net){
+    if(key===net||key===own){
       const v=plain(value),pick=(o,ok)=>Object.fromEntries(Object.entries(plain(o)).filter(([id,n])=>/^\d{1,2}$/.test(id)&&ok(n)))
       return {steps:pick(v.steps,n=>Number.isInteger(n)&&n>0&&n<100),done:pick(v.done,time),last:Number.isInteger(v.last)?v.last:0}
     }
@@ -53,7 +53,7 @@ export function createBackup(store,order){
   const finished=value=>new Set(clean(path,value).history.map(e=>e.id)).size
   const passed=value=>Object.keys(clean(net,value).done).length
   const display='cyborg.linux.display.v1',earned=/^cyborg\.linux\.vbox\.earned\.v1\./
-  const describe=(get,all)=>({lessons:finished(get(path)),net:passed(get(net)),works:all.filter(key=>earned.test(key)).length})
+  const describe=(get,all)=>({lessons:finished(get(path)),net:passed(get(net)),app:passed(get(own)),works:all.filter(key=>earned.test(key)).length})
   function save(now=Date.now()){
     const data={}
     for(const key of keys()){
@@ -96,8 +96,8 @@ export function createBackup(store,order){
       if(Object.keys(again).length)out.again=again
       return out
     }
-    if(key===net){
-      mine=clean(net,mine)
+    if(key===net||key===own){
+      mine=clean(key,mine)
       const done={...theirs.done,...mine.done},steps={}
       for(const id of new Set([...Object.keys(mine.steps),...Object.keys(theirs.steps)]))
         if(!done[id])steps[id]=Math.max(mine.steps[id]||0,theirs.steps[id]||0)
@@ -115,7 +115,7 @@ export function createBackup(store,order){
   function news(opened){
     for(const [key,value] of opened.data){
       const mine=here(key),next=join(key,mine,value)
-      const before=key===path||key===net?clean(key,mine):mine
+      const before=key===path||key===net||key===own?clean(key,mine):mine
       if(next!==mine&&JSON.stringify(next)!==JSON.stringify(before))return true
     }
     return false

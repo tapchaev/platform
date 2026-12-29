@@ -26,6 +26,7 @@ import {freedom} from './school/trail/freedom.mjs'
 import {thoughts} from './school/trail/thoughts.mjs'
 import {brandMark,headerMarkup,sections} from './school/strict/header.mjs'
 import {netCards} from './school/net/cards.mjs'
+import {appCards} from './school/app/cards.mjs'
 import {createBackup} from './school/backup.mjs'
 import {createCarry} from './school/carry.mjs'
 import {createAccount} from './school/account.mjs'
@@ -134,7 +135,7 @@ ${file('school/story/ui.js')}
 const boutiqueStory=createBoutiqueStory(P,schoolPath,${JSON.stringify(storyArt).replaceAll('<','\\u003c')})
 ${file('school/review/lpic-ui.js')}
 ${file('school/review/ui.js')}
-const reviewCards=${JSON.stringify([...cards,...netCards]).replaceAll('<','\\u003c')}
+const reviewCards=${JSON.stringify([...cards,...netCards,...appCards]).replaceAll('<','\\u003c')}
 const reviewStore={
   getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
 }
@@ -170,7 +171,11 @@ ${file('school/strict/catalog.js')}
 ${file('school/strict/finish.js')}
 ${file('school/strict/ui.js')}
 ${netModule(file)}
-const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads,place},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,siteStore))
+const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads,place},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,siteStore),
+  {key:'net',section:'net',root:'#/net',list:'#/net',name:'Сети руками',machine:'Главная машина',top:'Ты видишь сеть насквозь',beyond:['#networks','Почини шесть поломок сети']})
+const appUI=createNetUI(P,{lessons:appLessons,place:id=>appLessons.findIndex(l=>l.id===id)+1},{run,begin,advance,seat,explain:explainer(appWords),layers},createNetBook(appLessons,siteStore,'cyborg.linux.app.v1'),
+  {key:'app',section:'net',root:'#/app',list:'#/dev',name:'Я пишу код',machine:'linux-01',top:'Твоё приложение работает само',beyond:['#/lesson/49','Дальше: сайт по HTTPS'],List:()=>p.jsx(AppGone,{})})
+function AppGone(){P.useEffect(()=>{location.replace('#/dev')},[]);return null}
 const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark,developer})})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)
@@ -219,7 +224,7 @@ change('p.jsx(ME,{})','p.jsx(courseNavigation.Keeper,{})')
 change('function ch(){return p.jsxs(p.Fragment,{children:[p.jsx("h1",{children:"Страница не найдена"}),p.jsx(st,{className:"text",to:"/",children:"В кабинет"})]})}','function ch(){return p.jsx(strictUI.Missing,{})}')
 change('path:"/profile",element:p.jsx(YE,{courses:c})','path:"/profile",element:p.jsx(strictUI.Frame,{section:"profile",children:p.jsx(strictUI.Cabinet,{children:p.jsx(YE,{courses:c})})})')
 change('p.jsx(Jn,{path:"/profile",','p.jsx(Jn,{path:"/register",element:p.jsx(strictUI.Frame,{section:"register",children:p.jsx(StudentWelcome,{})})}),p.jsx(Jn,{path:"/profile",')
-change('p.jsx(Jn,{path:"/register",','p.jsx(Jn,{path:"/account",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.SignIn,{})})}),p.jsx(Jn,{path:"/privacy",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Privacy,{})})}),p.jsx(Jn,{path:"/consent",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Consent,{})})}),p.jsx(Jn,{path:"/dev",element:p.jsx(strictUI.Dev,{courses:c})}),p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",')
+change('p.jsx(Jn,{path:"/register",','p.jsx(Jn,{path:"/account",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.SignIn,{})})}),p.jsx(Jn,{path:"/privacy",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Privacy,{})})}),p.jsx(Jn,{path:"/consent",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Consent,{})})}),p.jsx(Jn,{path:"/dev",element:p.jsx(strictUI.Dev,{courses:c})}),p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/app",element:p.jsx(appUI.Page,{})}),p.jsx(Jn,{path:"/app/:id",element:p.jsx(appUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",')
 // The local export simulates an administrator to unlock all lessons.
 // Keep the demo accounts and test payments in an explicit author preview.
 change(',p.jsx(ca,{to:"/plans",children:"Тарифы"}),c&&p.jsx(ca,{to:"/admin",children:"Управление"})','')

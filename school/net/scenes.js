@@ -82,7 +82,7 @@ function createNetScenes(React){
   }
 
   // One letter at a time goes to its box. A wrong guess comes back at the end.
-  function sort({data:{bins,items},win,won}){
+  function sort({data:{bins,items,ask='Куда это письмо?',back='Письмо вернётся в конце.'},win,won}){
     const [queue,set]=useState(()=>items.map((_,i)=>i)),[last,say]=useState(null)
     const item=items[queue[0]]
     function put(bin){
@@ -95,7 +95,7 @@ function createNetScenes(React){
     }
     return div('ns-sort',
       item?h('p',{className:'ns-card',key:queue[0]+'.'+queue.length},h(Letter),h('b',null,item[0])):h('p',{className:'ns-card done'},h('b',null,'Всё разложено')),
-      h('p',{className:'ns-status',role:'status','data-miss':last&&!last.right},last?(last.right?'Верно. ':'Нет, ')+(last.right?'':'«'+last.name+'»: ')+last.text+(last.right?'':' Письмо вернётся в конце.'):'Куда это письмо?'),
+      h('p',{className:'ns-status',role:'status','data-miss':last&&!last.right},last?(last.right?'Верно. ':'Нет, ')+(last.right?'':'«'+last.name+'»: ')+last.text+(last.right?'':' '+back):ask),
       h('div',{className:'ns-bins','data-n':bins.length},bins.map(([id,name,hint])=>h('button',{key:id,type:'button',disabled:won||!item,onClick:()=>put(id),'data-hit':last?.right&&last.bin===id},
         h('b',null,name),h('small',null,hint),
         h('span',{'aria-hidden':true},items.map((it,i)=>it[1]===id&&!queue.includes(i)&&h('i',{key:i})))))))

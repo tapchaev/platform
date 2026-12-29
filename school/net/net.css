@@ -77,7 +77,7 @@
 #root .nt-book dt{overflow-wrap:anywhere}#root .nt-book dd{margin:0;color:var(--soft)}
 #root .nt-home{background:var(--snow);border:1px solid var(--rule-2);border-radius:12px;padding:6px 22px}#root .nt-home summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font:700 21px/1.2 var(--sign)}
 #root .nt-home p{max-width:44em}
-#root .nt-code{background:var(--night);color:#e8f3f3;border-radius:6px;padding:14px 16px;overflow:auto;font:16px/1.6 var(--code);white-space:pre;margin:0 0 16px}
+#root .nt-code{background:var(--night);color:#e8f3f3;border-radius:6px;padding:14px 16px;overflow:auto;font:16px/1.6 var(--code);white-space:pre;margin:0 0 16px;max-height:none}
 
 #root .nt-need{margin-bottom:22px}
 #root .tr-chapter .tr-act{margin-top:20px;color:var(--soft)}

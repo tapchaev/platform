@@ -69,6 +69,26 @@ function tidy(t){
       const flags=t.slice(1).filter(s=>/^-[a-z]+$/.test(s)).join('').replaceAll('-','')
       return ['ss','-'+[...new Set(flags)].sort().join(''),...t.slice(1).filter(s=>!/^-[a-z]+$/.test(s))]
     }
+    case 'systemctl':{
+      const rest=t.slice(1).filter(s=>s!=='--no-pager').map(s=>s.replace(/\.service$/,''))
+      const signal=rest.findIndex(s=>/^(-s|--signal)$/.test(s))
+      const flags=signal<0?[]:['-s',(rest.splice(signal,2)[1]||'')]
+      for(const s of rest.filter(s=>/^-s.|^--signal=/.test(s)))flags.push('-s',s.replace(/^-s|^--signal=/,''))
+      return ['systemctl',...rest.filter(s=>!s.startsWith('-')),...rest.filter(s=>s.startsWith('-')&&!/^-s.|^--signal=/.test(s)),
+        ...flags.map(s=>s==='9'?'KILL':s.replace(/^SIG/,''))]
+    }
+    // A local address has several names, and the quiet flags change nothing on a terminal.
+    case 'curl':return ['curl',...t.slice(1).filter(s=>!/^-[sS]+$/.test(s)).map(s=>s.replace(/^http:\/\//,'').replace(/^127\.0\.0\.1(?=:|\/|$)/,'localhost').replace(/\/$/,''))]
+    case 'journalctl':{
+      const out={u:'',n:''},rest=[]
+      for(let i=1;i<t.length;i++){
+        const m=/^(?:-(u|n)|--(unit|lines))(?:=?(.+))?$/.exec(t[i])
+        if(m)out[m[1]||m[2][0].replace('l','n')]=m[3]||t[++i]||''
+        else if(t[i]!=='--no-pager')rest.push(t[i])
+      }
+      return ['journalctl',...out.u?['-u',out.u.replace(/\.service$/,'')]:[],...out.n?['-n',out.n]:[],...rest]
+    }
+    case 'tail':return ['tail',...t.slice(1).join(' ').replace(/^-n ?(\d+)|^-(\d+)/,(_,a,b)=>'-n '+(a||b)).split(' ')]
     case 'sysctl':return ['sysctl',...t.slice(1).filter(s=>s!=='-w')]
     case 'traceroute':return ['traceroute',...t.slice(1).filter(s=>s!=='-n')]
     case 'dig':return ['dig',...t.slice(1).sort()]
@@ -144,15 +164,15 @@ function one(lesson,state,raw){
   const old=past.findLastIndex(b=>same(b,line))
   if(old>=0){
     const beat=past[old]
-    if(beat.out===undefined)return add({note:true,out:'Это уже сделано.'})
-    if(!past.slice(old+1).some(b=>b.out===undefined||/ -w |sysctl -w/.test(b.cmd)))return add({out:beat.out})
-    return add({note:true,out:'С тех пор сеть изменилась, а тренажёр помнит только старый ответ. Дома эту команду можно повторять сколько угодно.'})
+    if(beat.out===undefined||beat.alters)return add({note:true,out:'Это уже сделано.'})
+    if(!past.slice(old+1).some(b=>b.out===undefined||b.alters||/ -w |sysctl -w/.test(b.cmd)))return add({out:beat.out})
+    return add({note:true,out:'С тех пор здесь многое изменилось, а тренажёр помнит только старый ответ. Дома эту команду можно повторять сколько угодно.'})
   }
   return add({slip:true,out:advice(left.map(i=>step.do[i]),line,raw)})
 }
 
-export function createNetBook(lessons,store){
-  const key='cyborg.linux.net.v1',ids=lessons.map(l=>l.id)
+export function createNetBook(lessons,store,key='cyborg.linux.net.v1'){
+  const ids=lessons.map(l=>l.id)
   function read(){
     let b
     try{b=JSON.parse(store.getItem(key))}catch{}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# DAYMAYR Lab 0.3.3 · установка одной командой
+# DAYMAYR Lab 0.3.4 · установка одной командой
 #
 #   Установить или обновить:  curl -fsSL https://cyberobarg.ru/install | sh
 #   Удалить программу:        curl -fsSL https://cyberobarg.ru/install | sh -s -- --uninstall
@@ -13,11 +13,11 @@
 set -eu
 umask 022
 
-FROM='https://cyberobarg.ru/lab/0.3.3'
+FROM='https://cyberobarg.ru/lab/0.3.4'
 MAC_FILE='DAYMAYR-Lab-mac-arm64.zip'
-MAC_SHA='1ba01ca0428d174f1f9200389a60f5a3d288485b7f09d17a201caec5f3b1befa'
+MAC_SHA='bbcd912aea2b506e440298501c9181ab63b4e662920a2aca044e16db658fe91f'
 LINUX_FILE='DAYMAYR-Lab-linux-x64.tar.gz'
-LINUX_SHA='8f7409477e581b4baf1bd719c3ee1fe93b3f0d757fee0a6c17b6b8bd0465b078'
+LINUX_SHA='89e5f994fb44fb9e3bdd5af8dc9034256ca83cd3859314e76e20d11e5189375c'
 APP_NAME='DAYMAYR Lab.app'
 APP_ID='app.daymayr.lab'
 
@@ -30,7 +30,7 @@ clean() { if [ -n "$work" ]; then rm -rf "$work"; fi; }
 
 fetch() { # имя файла, ожидаемая сумма, размер словами
   work=$(mktemp -d "${TMPDIR:-/tmp}/daymayr-lab.XXXXXX")
-  say "Скачиваю DAYMAYR Lab 0.3.3, $3"
+  say "Скачиваю DAYMAYR Lab 0.3.4, $3"
   curl -fL --proto '=https' --retry 2 --connect-timeout 20 --progress-bar -o "$work/$1" "$FROM/$1" ||
     stop 'Не получилось скачать. Проверь интернет и запусти команду ещё раз.'
   if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$work/$1"); else got=$(sha256sum "$work/$1"); fi

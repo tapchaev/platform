@@ -91,25 +91,29 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
   const alsoIn={36:'deploy деплой git',48:'journalctl',44:'journalctl 502 service',13:'journalctl',24:'502 504 ошибка nginx',49:'502 https tls деплой deploy',12:'service unit служба демон',6:'mysql база данных php',17:'502 ошибка 500 логи'}
   /* Linux для разработчика: a road of its own, with its own count. */
   function Dev({courses}){
-    const chosen=path.mine(),done=path.completedLessons(),n=path.dev.filter(id=>done.has(id)).length,all=n===path.dev.length
+    const chosen=path.mine(),done=path.completedLessons(),n=path.dev.filter(id=>done.has(id)).length,all=n===path.dev.length,own=appUI.next()
     const at=path.dev.find(id=>!done.has(id)),here=chosen.dev&&!all?path.nextId():at
     const items=new Map(courses.flatMap(c=>c.lessons).map(l=>[l.id,l])),{choices}=Ea(courses)
     return h(strictUI.Frame,{section:'courses'},div('tr-path tr-dev',
       h(strictUI.Top,{at:'dev',scene:scene(4),name:'Linux для разработчика',text:'Ты пишешь код, а сервер настраивает кто-то другой. Здесь '+path.dev.length+' уроков, чтобы справляться без чужой помощи.',
-        href:all?'#/courses':lesson(here),onClick:()=>path.setRoute(all?'all':'dev'),go:all?'Открыть полный курс':lessonCall(here,choices),
+        href:!all?lesson(here):own?'#/app/'+own:'#/courses',onClick:()=>path.setRoute(all&&!own?'all':'dev'),go:!all?lessonCall(here,choices):own?'Запустить своё приложение':'Открыть полный курс',
         note:n?'Пройдено '+n+' из '+path.dev.length:path.dev.length+' уроков, '+format(time(path.dev))+' в браузере'}),
         h('ul',{className:'dv-facts'},
           h('li',null,h('b',null,'Нужны только '),h('code',null,'cd'),', ',h('code',null,'ls'),', ',h('code',null,'mkdir'),'. Не знаешь их? ',h('a',{href:lesson(3)},'Они в уроке 3')),
           h('li',null,h('b',null,'В конце '),'сайт отвечает по HTTPS и поднимается после перезагрузки. Сайт здесь на PHP.'),
-          h('li',null,h('b',null,'Скоро '),'уроки о запуске своего приложения: служба, секреты, Nginx перед ним.')),
+          h('li',null,h('b',null,'После них '),'три урока о том, как запустить на сервере собственное приложение.')),
       h('ol',{className:'dv-parts'},...developer.map(part=>h('li',{key:part.title},h('h2',null,part.title),
         div('tr-inside',...part.ids.map(id=>h(Row,{key:id,item:items.get(id),choices,done:x=>done.has(x),current:!all&&id===here})))))),
+      h('section',{className:'dv-own'},h('h2',null,'Своё приложение на сервере'),
+        h('p',null,'Одна маленькая программа проходит весь путь: служба, которая поднимается сама, ключи отдельно от кода, Nginx впереди. Пример на Python, но с Node или Go делают так же. Сайты на PHP запускают иначе, о них уроки выше.'),
+        h(appUI.Rows)),
       chosen.dev&&!all&&h('p',{className:'dv-back'},'Хочешь пройти всё по порядку? ',h('a',{className:'tr-quiet',href:'#/',onClick:()=>path.setRoute('all')},'Вернуться к полному курсу'))))
   }
   // What a student may look for here although it is not a lesson: name, words, address, text.
   const elsewhere=[
     ['Сети руками','сети сеть сетевой роутер свитч фаервол osi провод','#/net','Второй курс, с нуля и прямо в браузере'],
     ['Linux для разработчика','разработчик разработчика код программист python пайтон javascript приложение деплой deploy devops','#/dev','Короткий маршрут из '+path.dev.length+' уроков'],
+    ['Своё приложение на сервере','приложение systemd служба service unit секрет секреты env environment переменные окружения python node nginx proxy_pass прокси 502 деплой','#/dev','Три урока: служба, секреты, Nginx впереди'],
     ['Карточки LPIC-1','lpic lpic-1 lpi лпик сертификат экзамен вопросы карточки повторение','#/review?mode=lpic1','Вопросы по темам экзамена'],
     ['Заявки Амины','заявки заявка амина амины сбой сбои поломка инцидент','#linux-lab','Шесть сбоев магазина чинишь в браузере'],
     ['Мой сервер','мой сервер лаборатория виртуальная машина вм virtualbox lab daymayr','#/lab','Настоящий Linux внутри твоего компьютера'],
