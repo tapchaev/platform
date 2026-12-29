@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {readFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {chapters,minutes} from '../school/path.mjs'
+import {ids,parse,said,topics} from '../school/topics/index.mjs'
+const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
+const html=read('index.html')
+const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+
+test('девять разборов говорят о том, что обещает заголовок',()=>{
+  const words={45:/ip route[\s\S]*dig [\s\S]*ss -tlnp/,48:/sshd_config[\s\S]*fail2ban/,44:/ps aux[\s\S]*systemctl[\s\S]*crontab/,
+    38:/apt update[\s\S]*lighttpd[\s\S]*unattended/,46:/fdisk[\s\S]*fstab[\s\S]*lvcreate/,43:/groupadd[\s\S]*chmod 770[\s\S]*umask/,
+    42:/grep[\s\S]*sort [\s\S]*archive/,47:/#!\/bin\/bash[\s\S]*systemctl is-active[\s\S]*Код/,49:/nginx[\s\S]*php-fpm[\s\S]*mariadb[\s\S]*https/}
+  assert.deepEqual(ids.map(String).sort(),Object.keys(words).sort())
+  for(const id of ids)assert.match(data[id].dialogue.map(t=>t.text).join('\n'),words[id],id)
+})
+test('прежний разбор остаётся в уроке для повторения',()=>{
+  for(const id of ids){
+    const {more}=data[id]
+    assert.ok(more.title&&more.about&&more.turns.length>50,id)
+    assert.doesNotMatch(more.turns[0].text,/^←/)
+  }
+  assert.match(data[45].more.turns.map(t=>t.text).join('\n'),/dev_khalim/)
+})
+test('реплики чередуются, этап начинается после ответа ученика, команды целы',()=>{
+  for(const id of ids){
+    const {dialogue,stages}=topics[id]
+    let replies=0
+    const starts=new Set([0])
+    dialogue.forEach((turn,i)=>{
+      if(turn.role==='student'){replies++;assert.notEqual(dialogue[i-1].role,'student',id+'/'+i)}
+      else if(dialogue[i-1]?.role==='student')starts.add(replies+1)
+      const code=turn.text.match(/```\n([\s\S]*?)\n```/)?.[1]
+      if(code)assert.equal(spawnSync('bash',['-n'],{input:code,encoding:'utf8'}).stderr,'',id+'/'+i)
+      assert.doesNotMatch(turn.text.split(said).at(-1),/^(?:Сделал|Выполнил|Понял|Записал|Открыл)\b/,id+'/'+i)
+    })
+    for(const [at,name] of stages)assert.ok(starts.has(at)&&name,id+'/'+name)
+    assert.ok(stages.length>=6&&dialogue.length>=40,id)
+  }
+})
+test('ошибка в тексте разбора останавливает сборку',()=>{
+  const head='lead а\nreply б\ntodo в\nmore г\nmoreabout д\nend е\n\n== Первый\nА раз\n'
+  assert.equal(parse(head+'$ pwd\n> /home\nС два').dialogue.at(-1).text,'Вывод:\n/home'+said+'два')
+  assert.throws(()=>parse(head+'С два\nС три'),/two replies/)
+  assert.throws(()=>parse(head+'\n== Второй\nА три\nС четыре'),/after a reply/)
+  assert.throws(()=>parse(head+'> /home'),/without a command/)
+})
+test('закладка в середине прежнего разбора сбрасывается один раз, зачёт остаётся',()=>{
+  const createPath=new Function(read('school/progress.js')+'\nreturn createLinuxPath')()
+  const key='cyborg.linux.path.v1',store=new Map([[key,JSON.stringify({history:[{id:45,time:5}],last:48,steps:{},choices:{45:'nnnn',48:'nnnnnn',12:'nn'}})]])
+  const start=()=>{
+    const path=createPath(chapters,minutes,{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},{},ids)
+    const user={history:[],steps:{},choices:{},last:1}
+    path.initialize(chapters.map(c=>({lessons:c.ids.map(id=>({id}))})),user)
+    return user
+  }
+  const user=start()
+  assert.equal(user.choices[48]||'','')
+  assert.equal(user.choices[12],'nn')
+  assert.equal(user.choices[45],'nnnn')
+  assert.deepEqual(user.history.map(x=>x.id),[45])
+  const saved=JSON.parse(store.get(key));saved.choices[48]='nnn';store.set(key,JSON.stringify(saved))
+  assert.equal(start().choices[48],'nnn')
+})

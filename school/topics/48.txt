@@ -1,0 +1,162 @@
+lead Стоит открыть серверу дверь в интернет, и через час в журнале уже чужие попытки входа. Это не про нас лично, так перебирают все адреса подряд. Закроем сервер так, чтобы чужие остались снаружи.
+reply И чтобы самим не остаться снаружи вместе с ними?
+more Ещё один разбор: рабочая папка для Gamma
+moreabout Новый пользователь, владелец папки и права 750. Пригодится, если хочется повторить права из главы 3.
+end Перед каждым шагом спроси себя: если это не сработает, как я вернусь? Первый сеанс не закрывай до самого конца.
+todo Мы на `guard-01`, учебном сервере, который не жалко сломать. Второй терминал открыт на `client-01`, с него будем проверять вход. ¶ Заведём вход по ключу, откроем новый порт SSH, проверим его и только потом закроем старый. В конце поставим Fail2ban: он сам закрывает дверь тем, кто подбирает пароль. ¶ На рабочем сервере без второй двери такие настройки не меняют.
+
+== Кто стучится в дверь
+А Это главный страх, и правильный. Поэтому сегодня одно правило: сначала открываем новую дверь, проходим через неё и только потом закрываем старую.
+С А кто к нам вообще стучится?
+А Спросим журнал. Служба SSH записывает каждую неудачную попытку.
+$ sudo journalctl -u ssh --since "1 hour ago" | grep "Failed password" | tail -n 4
+> Jan 15 03:12:07 guard-01 sshd[2211]: Failed password for root from 203.0.113.45 port 51122 ssh2
+> Jan 15 03:12:10 guard-01 sshd[2211]: Failed password for root from 203.0.113.45 port 51122 ssh2
+> Jan 15 03:12:14 guard-01 sshd[2214]: Failed password for invalid user admin from 203.0.113.45 port 51180 ssh2
+> Jan 15 03:12:19 guard-01 sshd[2217]: Failed password for invalid user test from 203.0.113.45 port 51204 ssh2
+С Один адрес, а имена разные. Он угадывает?
+А Да, программа перебирает имена и пароли. Имя `root` есть на каждом сервере, поэтому с него и начинают.
+С Тогда первым делом убираем вход для `root`?
+А Убираем. Но сначала заведём того, кто будет входить вместо него.
+С Как его зовут?
+
+== Ключ вместо пароля
+А На сервере создай администратора `secadmin` и разреши ему `sudo`. Пароль понадобится для `sudo`, придумай учебный.
+$ sudo useradd -m -s /bin/bash secadmin
+$ sudo passwd secadmin
+$ sudo usermod -aG sudo secadmin
+С Готово. Он будет входить по этому паролю?
+А Лучше по ключу. Пароль можно подобрать, ключ нет: он слишком длинный. Перейди во второй терминал, на `client-01`, и создай пару.
+$ ssh-keygen -t ed25519 -f ~/.ssh/daymayr_lab
+> Generating public/private ed25519 key pair.
+> Enter passphrase (empty for no passphrase):
+> Enter same passphrase again:
+> Your identification has been saved in /home/student/.ssh/daymayr_lab
+> Your public key has been saved in /home/student/.ssh/daymayr_lab.pub
+С Файлов два. Какой куда?
+А Представь замок и ключ от него. `daymayr_lab.pub` — замок, его можно вешать на любые серверы. `daymayr_lab` без `.pub` — сам ключ. Он остаётся на твоём компьютере, и его никому не показывают.
+С Значит, на сервер несём `.pub`.
+А Да. На `guard-01` подготовь папку и открой файл `authorized_keys`. Вставь туда одну строку из `daymayr_lab.pub`.
+$ sudo install -d -m 700 -o secadmin -g secadmin /home/secadmin/.ssh
+$ sudo -u secadmin nano /home/secadmin/.ssh/authorized_keys
+$ sudo chmod 600 /home/secadmin/.ssh/authorized_keys
+С Зачем такие строгие права?
+А Если файл сможет править кто-то ещё, он повесит туда свой замок. SSH это понимает и с широкими правами откажется принимать ключ.
+С Замок повесили, права закрыли. Пора за новую дверь?
+
+== Вторая дверь
+А Теперь новый порт. Сначала файрвол: он не должен закрыть дверь, которую мы ещё только строим.
+$ sudo ufw allow 2222/tcp comment 'SSH on custom port'
+> Rules updated
+> Rules updated (v6)
+С А зачем менять порт? Его же тоже можно найти.
+А Можно. Это не замок, это тишина в журнале: простые программы проверяют только порт 22. Защищают нас ключ и запрет для `root`.
+С Понятно. Где меняются настройки SSH?
+А В `/etc/ssh/sshd_config.d`. Основной файл не трогаем, кладём рядом два своих. Их легко прочитать и легко убрать.
+$ sudo tee /etc/ssh/sshd_config.d/00-daymayr.conf >/dev/null <<'EOF'
+$ PermitRootLogin no
+$ MaxAuthTries 3
+$ EOF
+$ sudo tee /etc/ssh/sshd_config.d/01-daymayr-ports.conf >/dev/null <<'EOF'
+$ Port 22
+$ Port 2222
+$ EOF
+С Во втором файле оба порта. Старый оставляем?
+А Да, пока не пройдём через новый. Перед перезапуском проверь, что в файлах нет ошибки и служба поняла их так, как мы хотели.
+$ sudo sshd -t && sudo sshd -T | grep -E '^(port|permitrootlogin|maxauthtries) '
+> port 22
+> port 2222
+> permitrootlogin no
+> maxauthtries 3
+С Все четыре строки на месте. Если бы `sshd -t` нашёл ошибку?
+А Он назвал бы файл и строку, а мы бы остановились. SSH с ошибкой в настройках после перезапуска не поднимется.
+С У нас ошибок нет. Перезапускаем?
+
+== Вход через новую дверь
+А Настройки верные, применяем. В Ubuntu 24.04 порт открывает `ssh.socket`, поэтому сначала перечитываем настройки, потом перезапускаем обе части.
+$ sudo systemctl daemon-reload
+$ sudo systemctl restart ssh.socket ssh.service
+С Мой сеанс не оборвался!
+А Уже открытые сеансы перезапуск не трогает. На этом и держится весь план. Посмотри, слушает ли сервер оба порта.
+$ sudo ss -tlnp | grep -E ':(22|2222) '
+> LISTEN 0 4096 0.0.0.0:22   0.0.0.0:* users:(("sshd",pid=2391,fd=3),("systemd",pid=1,fd=61))
+> LISTEN 0 4096 0.0.0.0:2222 0.0.0.0:* users:(("sshd",pid=2391,fd=5),("systemd",pid=1,fd=63))
+С Две двери открыты. Пробую войти?
+А Да, со второго терминала, с `client-01`. Первый не закрывай.
+$ ssh -i ~/.ssh/daymayr_lab -p 2222 secadmin@192.168.56.24
+> The authenticity of host '[192.168.56.24]:2222 ([192.168.56.24]:2222)' can't be established.
+> ED25519 key fingerprint is SHA256:kX2n0uJ4c8R1w5Zt7bQ9yLm3VfD6sHaE2pGiTnUoWxY.
+> Are you sure you want to continue connecting (yes/no/[fingerprint])?
+С Спрашивает, доверяю ли я серверу. Просто написать `yes`?
+А Сначала сверь отпечаток. На сервере его показывает `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Совпал — это точно наш сервер, пиши `yes`.
+С Совпал. Я внутри, приглашение `secadmin@guard-01`.
+А Проверь ещё, что у новой учётки есть права администратора.
+$ sudo whoami
+> root
+С Новая дверь работает целиком.
+
+== Старую закрываем
+А Теперь можно. В первом сеансе оставь один порт, снова проверь настройки и перезапусти.
+$ echo 'Port 2222' | sudo tee /etc/ssh/sshd_config.d/01-daymayr-ports.conf
+$ sudo sshd -t && sudo sshd -T | grep '^port '
+> Port 2222
+> port 2222
+С Один порт. Перезапускаю так же?
+А Так же, через `daemon-reload` и `restart`. Потом войди ещё раз через 2222. И только после этого включай файрвол. Напомни, что будет, если включить его без правила для 2222?
+С Он закроет и новую дверь, а старой уже нет.
+А Точно. Правило у нас есть, поэтому включаем и смотрим, что получилось.
+$ sudo ufw --force enable
+$ sudo ufw status verbose
+> Firewall is active and enabled on system startup
+> Status: active
+> Logging: on (low)
+> Default: deny (incoming), allow (outgoing), disabled (routed)
+> New profiles: skip
+>
+> To                         Action      From
+> --                         ------      ----
+> 2222/tcp                   ALLOW IN    Anywhere                   # SSH on custom port
+> 2222/tcp (v6)              ALLOW IN    Anywhere (v6)              # SSH on custom port
+С `deny (incoming)`: всё, чего нет в списке, закрыто.
+А Да. В самостоятельной работе добавишь ещё 80 и 443 для сайта.
+С Файрвол стоит. А те, кто перебирал пароли, так и будут стучать?
+
+== Fail2ban
+А Осталось то, с чего начали: программы, которые подбирают пароль. Fail2ban читает журнал, считает неудачи и просит файрвол закрыть вход этому адресу.
+С Сам, без меня?
+А Сам. Ему надо сказать только, что считать перебором. Вот наш файл `/etc/fail2ban/jail.local`.
+$ sudo tee /etc/fail2ban/jail.local >/dev/null <<'EOF'
+$ [DEFAULT]
+$ bantime = 3600
+$ findtime = 600
+$ maxretry = 3
+$ banaction = ufw
+$ 
+$ [sshd]
+$ enabled = true
+$ port = 2222
+$ EOF
+С Три неудачи за 600 секунд, и адрес закрыт на час?
+А Всё верно прочитано. `jail` значит «клетка»: у каждой службы своя. Перезапусти Fail2ban и посмотри на клетку для SSH.
+$ sudo systemctl restart fail2ban
+$ sudo fail2ban-client status sshd
+> Status for the jail: sshd
+> |- Filter
+> |  |- Currently failed: 1
+> |  |- Total failed:     4
+> |  `- Journal matches:  _SYSTEMD_UNIT=ssh.service + _COMM=sshd
+> `- Actions
+>    |- Currently banned: 1
+>    |- Total banned:     1
+>    `- Banned IP list:   203.0.113.45
+С Тот самый адрес из журнала!
+А Он. А если туда попадёт коллега, который трижды промахнулся по клавишам, выпустить его можно командой `sudo fail2ban-client set sshd unbanip` и его адресом.
+С Хорошо, что наказание не навсегда.
+
+== Что мы построили
+А Перечисли защиту по слоям. Что встретит чужой, а что свой?
+С Чужой упрётся в файрвол. На 2222 для `root` входа нет, а после трёх ошибок адрес закроют.
+А А свой?
+С Войдёт по ключу и возьмёт права через `sudo`.
+А И мы ни разу не остались без запасного выхода. Это важнее любой из настроек.
+С Хочу повторить это на своём сервере.

@@ -1,3 +1,4 @@
+import {topics} from '../school/topics/index.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -20,7 +21,9 @@ test('the eleven renamed lessons tell the learner what the independent job is',(
     assert.ok(rows[2].dialogue[0].text.includes(title))
     const turn=rows[id].dialogue.find(t=>t.lead)
     assert.ok(turn.lead.length<=310,'short lead '+n)
-    assert.match(turn.lead,/сам|[Тт]ы |тебе|у тебя|тебя ждёт|тво[яё]/i)
+    // The nine dialogues written on the subject itself name the job as they go.
+    if(topics[id])assert.match(JSON.stringify(rows[id].dialogue),/самостоятельн|на своём/,'job '+n)
+    else assert.match(turn.lead,/сам|[Тт]ы |тебе|у тебя|тебя ждёт|тво[яё]/i)
   }
   assert.doesNotMatch(html,/\{id:\d+,title:"Тест [1-8]"/)
   assert.doesNotMatch(rows[2].dialogue[0].text,/^Тест [1-8]$/m)

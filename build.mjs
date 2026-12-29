@@ -9,6 +9,7 @@ import {chapters,minutes} from './school/path.mjs'
 import {buildWeb} from './school/web-build.mjs'
 import {installer} from './lab/installer.mjs'
 import {editCourse} from './school/course-copy.mjs'
+import {ids as topicIds} from './school/topics/index.mjs'
 import {changes,createChecker,matchesPractice,practiceResponse,terminalReply} from './school/recall.mjs'
 import {familiar} from './school/recall-more.mjs'
 import {addReader} from './school/reader-build.mjs'
@@ -273,7 +274,7 @@ change('<body><div style="background:#173932;', `<body data-school>
     ${file('school/progress.js')}
     window.linuxPath=createLinuxPath(${JSON.stringify(chapters)},${JSON.stringify(minutes)},{
       getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
-    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))})
+    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)})
   </script>
   <div id="school"><template shadowrootmode="open"><style>${styles}</style>${landing}</template></div>
   <div id="lesson-banner" role="navigation" aria-label="Школа инженеров" style="background:#173932;`)

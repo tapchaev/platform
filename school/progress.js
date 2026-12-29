@@ -1,4 +1,4 @@
-function createLinuxPath(chapters,minutes,store,criteria={}){
+function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[]){
   const key='cyborg.linux.path.v1'
   const order=chapters.flatMap(c=>c.ids)
   const time=ids=>ids.reduce((n,id)=>n+minutes[id],0)
@@ -55,6 +55,7 @@ function createLinuxPath(chapters,minutes,store,criteria={}){
     })))
     profile=user
     progress.checked=[]
+    renew()
     merge(read(key))
     medals=read('cyborg.linux.investigations.v1').medals||[]
     globalThis.addEventListener?.('storage',e=>{
@@ -62,6 +63,19 @@ function createLinuxPath(chapters,minutes,store,criteria={}){
       if(e.key==='cyborg.linux.investigations.v1')medals=read(e.key).medals||[]
     })
     sync()
+  }
+  // These dialogues were written anew. A bookmark inside the old text points
+  // nowhere, so an unfinished lesson starts over once. Finished ones stay finished.
+  function renew(){
+    const mark='cyborg.linux.topics.v1'
+    try{
+      if(store.getItem(mark))return
+      const saved=read(key),done=new Set((Array.isArray(saved.history)?saved.history:[]).map(x=>x?.id))
+      const stale=rewritten.filter(id=>!done.has(id)&&saved.choices?.[id])
+      for(const id of stale){delete saved.choices[id];if(saved.steps)delete saved.steps[id]}
+      if(stale.length)store.setItem(key,JSON.stringify(saved))
+      store.setItem(mark,'1')
+    }catch{}
   }
   function restart(id){
     if(!profile||!order.includes(id))return

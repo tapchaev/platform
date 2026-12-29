@@ -33,6 +33,46 @@ function pilotText(turn){
   const text=vx(turn.text)
   return turn.role==='teacher'?text.replace(/\n\n(cd|mkdir|mv)\n\n/g,' `$1`. '):text
 }
+// The learner types the command that Aslan has just shown. Spaces, quotes and
+// a slash after a folder do not matter, the order of new folders does not either.
+function sameCommand(typed,wanted){
+  const words=line=>{
+    const [cmd,...rest]=line.trim().replace(/[“”«»„"]/g,"'").split(/\s+/)
+    const args=rest.map(x=>cmd==='cp'&&/^-(?:R|a|-recursive)$/.test(x)?'-r':x.length>1?x.replace(/\/$/,''):x)
+    return [cmd,...(cmd==='mkdir'?args.sort():args)].join(' ')
+  }
+  return words(typed)===words(wanted)
+}
+function commandHint(typed,wanted){
+  const text=typed.trim(),cmd=wanted.split(' ')[0]
+  if(/^(?:\$|~|[^\s]+@[^\s]+[$#])\s/.test(text))return 'Приглашение терминала вводить не нужно, только саму команду.'
+  if(/^[а-яё]/i.test(text))return 'Похоже, включена русская раскладка. Команды пишут латиницей.'
+  if(text.toLowerCase()===wanted.toLowerCase())return 'Почти. Linux различает большие и маленькие буквы.'
+  if(text.replace(/\s/g,'')===wanted.replace(/\s/g,''))return 'Почти. Проверь пробелы: они отделяют команду от имён.'
+  if(text.split(/\s/)[0]===cmd)return 'Начало верное. Сверь остальное с командой Аслана.'
+  return 'Здесь нужна команда '+cmd+'. Она в последнем сообщении Аслана.'
+}
+function CommandLine({commands,done}){
+  const h=P.createElement,field=P.useRef(null)
+  const [at,next]=P.useState(0),[line,edit]=P.useState(''),[hint,say]=P.useState('')
+  // A phone would cover the message with its keyboard, so it waits for a tap.
+  P.useEffect(()=>{if(matchMedia('(hover:hover)').matches)field.current?.focus({preventScroll:true})},[at])
+  const enter=e=>{
+    e.preventDefault()
+    if(!line.trim())return say('Набери команду из сообщения Аслана и нажми Enter.')
+    if(!sameCommand(line,commands[at]))return say(commandHint(line,commands[at]))
+    if(at+1===commands.length)return done()
+    next(at+1);edit('');say('')
+  }
+  return h('form',{className:'pilot-type',onSubmit:enter},
+    h('label',{htmlFor:'pilot-type'},commands.length>1?'Введи команду '+(at+1)+' из '+commands.length:'Введи эту команду'),
+    h('div',null,h('span',{'aria-hidden':true},'$'),
+      h('input',{id:'pilot-type',ref:field,value:line,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,maxLength:200,
+        placeholder:'введи команду и нажми Enter',onChange:e=>{edit(e.target.value);say('')}}),
+      h('button',{type:'submit'},'Enter ↵')),
+    h('p',{role:'status'},hint),
+    h('button',{type:'button',className:'pilot-skip',onClick:done},'Дальше без ввода'))
+}
 function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setFast}){
   const h=P.createElement,log=P.useRef(null),panel=P.useRef(null)
   const [big,expand]=P.useState(false)
@@ -44,6 +84,9 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
   const to=pilotThrough(dialogue,count,end,'student')
   const reply=dialogue.slice(count,to).map(t=>vx(t.text)).join('\n')
   const output=reply.startsWith('Вывод:\n')
+  // The question typed for this very message; stepping back never asks again.
+  const [typed,setTyped]=P.useState(-1)
+  const asks=!fast&&typed!==count&&dialogue[count-1]?.type
   const mark=P.useRef(seen&&seen<dialogue.length?step:null)
   const previous=P.useRef(step),wasFast=P.useRef(fast)
   P.useLayoutEffect(()=>{
@@ -108,7 +151,9 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
             h('b',null,t.role==='teacher'?'Аслан':viewSettings.label()),
             h('div',null,h(t.role==='teacher'?studioUI.Talk:studioUI.Reply,{text:pilotText(t),lead:t.lead}))))
       })),
-    history.typing?h(ChatTyping):reply?
+    history.typing?h(ChatTyping):reply&&asks?
+      h('div',{className:'pilot-composer pilot-command'},h(CommandLine,{key:count,commands:asks,
+        done:()=>{if(/Вывод:/.test(reply))advance();else setTyped(count)}})):reply?
       h('div',{className:'pilot-composer'+(output?' with-output':'')},
         output&&h('pre',{className:'pilot-output',tabIndex:0,'aria-label':'Твой вывод перед отправкой'},reply),
         h('button',{className:'pilot-send',type:'button',onClick:advance},
@@ -139,7 +184,7 @@ function Pilot({id,done}){
   const recall=step===last,finished=xp!==null
   // Fit the chat and its reply to the space left by the lesson route and toolbar.
   P.useLayoutEffect(()=>{
-    if(id!==3||recall||finished)return
+    if(recall||finished)return
     const page=top.current,desk=page.querySelector('.pilot-read')
     if(!desk)return
     const fit=()=>{
@@ -209,7 +254,7 @@ function Pilot({id,done}){
     h(studioUI.OnServer,{id}),
     h('div',{className:'fl-actions'},button('Повторить разбор',replayChat,'fl-tip'),h(reviewUI.LessonLink,{id})),
     id===4&&h(studioUI.ChapterEnd,{c:schoolPath.chapterOf(id)}),h(shopUI.Result,{id}))
-  const guide=fast?'Весь шаг перед тобой. Пролистай вверх, если хочешь перечитать прошлые сообщения.':'Чтобы ответить Аслану, нажми на свою реплику внизу. Историю можно листать вверх.'
+  const guide=fast?'Весь шаг перед тобой. Пролистай вверх, если хочешь перечитать прошлые сообщения.':'Команды набирай в строке под сообщением. Чтобы ответить Аслану, нажми на свою реплику внизу. Историю можно листать вверх.'
   return h(P.Fragment,null,h('section',{className:'fl pilot'+(!finished&&!recall?' in-chat':''),ref:top,tabIndex:-1},
     h(PilotTop,{id,title,step:finished||done(id)?last+1:unlocked,count:last+1}),
     h('div',{className:'fl-grid'},

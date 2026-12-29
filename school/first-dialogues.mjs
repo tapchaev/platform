@@ -2,8 +2,11 @@
 // also the bookmark format. Keep every terminal response at its original turn.
 const teacher=text=>({role:'teacher',text})
 const student=text=>({role:'student',text})
+// The learner types these commands in the chat. `show` keeps a command as an example only.
 const run=text=>({...teacher(text),command:true})
+const show=text=>({...run(text),show:true})
 const output={role:'student',output:true}
+const print=text=>({role:'student',output:true,text:'Вывод: '+text})
 const firstReply={role:'student',opening:true}
 
 const storefront=[
@@ -21,15 +24,15 @@ const storefront=[
 
   // 10 · Папка проекта
   run('Вот знакомая команда. Посмотри, с какого пути мы начинаем.'),
-  output,
-  teacher('`pwd` значит print working directory — «покажи текущую папку». В примере `username` стоит на месте логина. На нашей Ubuntu ты заходишь как `student`, и твоя домашняя папка — `/home/student`. Здесь можно спокойно работать со своими файлами.\n\nПрикинем, что куда пойдёт.\n`src` (source) — исходный код.\n`assets` — картинки, иконки и стили.\n`docs` — документация.\n`backups` — резервные копии.'),
+  print('/home/student'),
+  teacher('`pwd` значит print working directory — «покажи текущую папку». Ты заходишь как `student`, и `/home/student` — твоя домашняя папка. Здесь можно спокойно работать со своими файлами.\n\nПрикинем, что куда пойдёт.\n`src` (source) — исходный код.\n`assets` — картинки, иконки и стили.\n`docs` — документация.\n`backups` — резервные копии.'),
   student('Все четыре положим в одну папку?'),
   run('Да. Создай её у себя дома, в `/home/student`. Назовём её `daymayr_project`.'),
   student('Ввожу, жму Enter… И тишина. Это нормально?'),
   teacher('Вполне. `mkdir` — от make directory, «создай папку». Если всё прошло гладко, команда обычно молчит.'),
   run('А мы всё-таки проверим. Посмотри, что сейчас лежит в этой папке.'),
-  output,
-  teacher('Вот и `daymayr_project`, в самом конце. Теперь точно знаем, что папка появилась.'),
+  print('daymayr_project'),
+  teacher('Вот и `daymayr_project`. Теперь точно знаем, что папка появилась. Если у тебя на сервере в списке есть что-то ещё, пока не трогай.'),
   student('Заходим внутрь?'),
 
   // 21 · Вложенные папки
@@ -129,13 +132,13 @@ const collection=[
   student('А у меня на сервере этих файлов пока нет. Где их взять?'),
 
   // 10 · Папка дизайнера
-  run('Соберём учебный набор. Первая команда создаст `~/project_alpha`, вторая — пять пустых файлов с теми же именами, что у ребят.'),
+  show('Соберём учебный набор. Первая команда создаст `~/project_alpha`, вторая — пять пустых файлов с теми же именами, что у ребят.'),
   student('Их вижу. Как зайти в саму папку?'),
   run('Перейди в `project_alpha`. Она в твоей домашней папке `/home/student`.'),
   student('Я внутри. А зачем тут тильда, если я уже дома был?'),
-  run('Она даёт точку отсчёта. Этот путь сработает и из другой папки. Вот та же строка ещё раз, повторно вводить её не нужно.'),
+  show('Она даёт точку отсчёта. Этот путь сработает и из другой папки. Вот та же строка ещё раз, повторно вводить её не нужно.'),
   student('То есть отсчёт всегда от моей домашней папки?'),
-  teacher('Да. Здесь `~` означает `/home/student`. За переход отвечает команда\n\ncd\n\nЭто change directory, «смени рабочую папку». Теперь мы в `/home/student/project_alpha`. Посмотрим, что тут лежит.\n\nls'),
+  {...teacher('Да. Здесь `~` означает `/home/student`. За переход отвечает команда\n\ncd\n\nЭто change directory, «смени рабочую папку». Теперь мы в `/home/student/project_alpha`. Посмотрим, что тут лежит.\n\nls'),type:['ls']},
   student('Вот что у меня получилось.'),
   output,
   teacher('Пять файлов. Команда `ls`, от list, показала содержимое текущей папки. Какие имена похожи друг на друга?'),
@@ -200,7 +203,7 @@ const collection=[
   student('Я указал только имя копии. Куда она попала?'),
   teacher('В текущую папку, `~/project_alpha`. Сначала указали исходник `images/logo.svg`, потом имя копии `favicon.svg`.'),
   run('Проверим, появился ли значок рядом с папками.'),
-  output,
+  print('css favicon.svg images js'),
   run('Вот он. А что с оригиналом? Давай глянем в `images`.'),
   output,
   teacher('`logo.svg` никуда не делся. Когда переносили через `mv`, старое место освобождалось. После `cp` у нас оба файла.'),
@@ -331,6 +334,7 @@ export function writeFirstDialogue(id,turns){
     const turn=turns[i]
     if(turn.role!==line.role||(turn.role==='student'&&!!line.output!==/Вывод:/.test(turn.text)))
       throw Error('Re-read dialogue '+id+'/'+i)
+    if(line.output&&line.text)turn.text=line.text
     if(line.opening||line.output)continue
     let suffix=''
     if(line.command){
@@ -338,6 +342,8 @@ export function writeFirstDialogue(id,turns){
       const block=turn.text.match(/\n\n(?:pwd|ls|mkdir|cd|touch|echo|mv|cp|tree|sudo|history)\b[^а-яёА-ЯЁ]*$/u)
       if(!block)throw Error('Re-read command '+id+'/'+i)
       suffix=block[0]
+      // Lessons 3 and 4 are the first ones with commands: the chat asks to type them.
+      if(id<5&&!line.show)turn.type=block[0].split('\n').filter(Boolean)
     }
     if(line.tree){
       const start=turn.text.indexOf('\n\n/home/d.ivanov/')
@@ -345,6 +351,7 @@ export function writeFirstDialogue(id,turns){
       suffix=turn.text.slice(start)
     }
     turn.text=line.text+suffix
+    if(line.type)turn.type=line.type
   }
   // Ubuntu 24.04, tree 2.1.1. The count includes the starting directory.
   if(id===3)turns[76].text=`Вывод:

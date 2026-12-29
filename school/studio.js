@@ -109,12 +109,19 @@ function createStudio(React,path){
     // Branch spacing is significant. Keep example output out of the copy controls.
     const tree=text.match(/^([^\n]*Вывод:)\n(\.\n├── [\s\S]*?\n\d+ directories, \d+ files?)$/)
     if(tree)return h('div',cls('rich'),tree[1],h('pre',{className:'talk-tree',tabIndex:0,'aria-label':'Вывод tree'},tree[2]))
+    // Files that only prepare the student's own server stay folded: nobody reads them on a first pass.
+    const [say,kit]=text.split('\n\nЗаготовка для своего сервера.\n\n')
+    if(kit)return h(React.Fragment,null,h(SourceText,{text:say}),
+      h('details',cls('mentor-brief talk-kit'),h('summary',null,'Заготовка для своего сервера'),h(SourceText,{text:kit})))
     if(!lead)return h(SourceText,{text:text.startsWith('Саид, ')?viewSettings.address(text):text})
     return h(React.Fragment,null,h(jv,{text:viewSettings.address(lead)}),
       h('details',cls('mentor-brief'),h('summary',null,'Что нужно сделать'),h(SourceText,{text})))
   }
   // The student pastes terminal output into a reply. Show it as a terminal, not as speech.
   function Reply({text}){
+    // New dialogues keep the pasted output and the words after it in one reply.
+    const [output,said]=text.split('\n\nОтвет: ')
+    if(said)return h('div',cls('rich'),h('pre',{className:'reply-out',tabIndex:0,'aria-label':'Вывод терминала'},output.replace(/^Вывод:\n/,'')),h('div',null,BE(said)))
     const at=text.indexOf('\n')
     const lead=/^Вывод: /.test(text)&&at>0?'Вывод:':text.slice(0,at)
     if(at<0||!/[:.]$/.test(lead)||lead.length>90||/`|заявк|задани/i.test(lead)||/^[^\n]*Вывод:\n\.\n├/.test(text))return h(Talk,{text})
@@ -294,6 +301,14 @@ function createStudio(React,path){
   function Done({id}){
     return box('sp-done',h('span',null,'✓ Урок пройден'),h(Next,{id}))
   }
+  // The exported dialogue on another subject stays at hand for repetition.
+  function More({id}){
+    const [open,set]=React.useState(false),{more}=ox[id]||{}
+    if(!more)return null
+    return h('details',{className:'sp-more',onToggle:e=>set(e.currentTarget.open)},
+      h('summary',null,h('b',null,more.title),h('span',null,more.about)),
+      open&&box('thread chat-transcript sp-more-talk',...more.turns.map((turn,key)=>h(LE,{key,turn}))))
+  }
   function Reward({id,next}){
     const c=path.chapterOf(id)
     return box('sp sp-reward',h('p',null,path.saved()?'Результат сохранён в этом браузере.':'Результат доступен до перезагрузки.'),
@@ -302,9 +317,9 @@ function createStudio(React,path){
       !next&&h(ChapterEnd,{c}))
   }
   function ChapterEnd({c}){
-    return box('sp-extra',h('b',null,'Глава «'+c.title+'» пройдена'),
+    return h(React.Fragment,null,h(netUI.Before,{chapter:c.id+1}),box('sp-extra',h('b',null,'Глава «'+c.title+'» пройдена'),
       link(route(c.id),'Итоги главы','tr-quiet'),
-      c.ticket&&!path.solved(c.ticket)&&link(ticket(c.ticket),'Заявка Амины: '+tasks[c.ticket-1].toLowerCase(),'tr-quiet'))
+      c.ticket&&!path.solved(c.ticket)&&link(ticket(c.ticket),'Заявка Амины: '+tasks[c.ticket-1].toLowerCase(),'tr-quiet')))
   }
   function CatalogPreview(){
     const {files,dirs}=shopModel
@@ -327,5 +342,5 @@ function createStudio(React,path){
       ready&&link('#/shop','Открыть собранную витрину →','sp-text'),
       ready&&box('sp-photo',small('DAYMAYR   /   BOUTIQUE'),title(2,'Новая коллекция'),h('span',null,'✓ Амина видит обложку')))
   }
-  return {Next,OnServer,Done,ChapterEnd,Board,Pace,Lab,Practice,Archive,LessonHeader,Reward,Brief,Talk,Reply,showPractice}
+  return {Next,OnServer,Done,ChapterEnd,More,Board,Pace,Lab,Practice,Archive,LessonHeader,Reward,Brief,Talk,Reply,showPractice}
 }

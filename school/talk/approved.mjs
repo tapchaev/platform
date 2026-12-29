@@ -17,6 +17,8 @@ export function alignExamples(id,lesson){
   if(id===21)shopBackup(turns)
   if(id===18)priorities(turns)
   if(id===19)orderPriority(turns)
+  // Lesson 15 speaks about services, so the learner sees what a service file is made of.
+  if(id===12)turns[14].text+='\n\nСам файл службы тоже обычный текст. Вот главное из файла Nginx.\n\n```\n[Unit]\nAfter=network-online.target\n\n[Service]\nExecStart=/usr/sbin/nginx -g "daemon on; master_process on;"\n\n[Install]\nWantedBy=multi-user.target\n```\n\n`After` говорит, чего дождаться, `ExecStart` — что запустить, `WantedBy` — в чью папку положить ссылку при включении автозапуска. Целиком файл покажет `systemctl cat nginx`.'
   if(id===41)turns[83].text=turns[83].text.replace('\n\nexit\n\n','\n\nPLAINTEXT\nexit\n📋\n\n')
   if(id===29){
     for(const t of turns){

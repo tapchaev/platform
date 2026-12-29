@@ -20,6 +20,12 @@ function exercise(task,command,output,hint,more,success,options={}){
 const archive='/var/backups/technosfera-backup-$(date +%F).tar.gz'
 const homeList='drwxr-xr-x 4 d.ivanov d.ivanov 4096 .\ndrwxr-xr-x 3 root root 4096 ..\n-rw-r--r-- 1 d.ivanov d.ivanov 0 .env_vars\ndrwxr-xr-x 2 d.ivanov d.ivanov 4096 backups\ndrwxr-xr-x 4 d.ivanov d.ivanov 4096 projects'
 export const changes={
+  38:exercise(
+    'На сервере лежит программа /usr/bin/curl. Узнай, какой пакет её принёс.',
+    'dpkg -S /usr/bin/curl','curl: /usr/bin/curl',
+    'Список установленного ведёт dpkg. У него есть флаг, который по файлу находит пакет.',
+    'Флаг — заглавная S, от search. После него полный путь к файлу.',
+    'Слева от двоеточия имя пакета: curl. Теперь понятно, что обновлять, если с этой программой что-то не так.'),
   3:exercise(
     'Саид, дизайнер спрашивает, куда складывать логотипы. Ты в ~/daymayr_project. Покажи, что лежит внутри assets, прямо отсюда.',
     'ls assets','images  styles',
@@ -267,7 +273,7 @@ export function practiceResponse(id,line,expected,output=''){
     32:['lsblk','lsblk --tree','lsblk -o NAME,SIZE,TYPE','lsblk --output NAME,SIZE,TYPE'],
     26:['apt show nginx','apt show "nginx"',"apt show 'nginx'"],
     18:['nice','/usr/bin/nice'],
-    38:['df -h /var/log','df -h /var/log/'],
+    38:['dpkg -S /usr/bin/curl','dpkg --search /usr/bin/curl','dpkg-query -S /usr/bin/curl','dpkg-query --search /usr/bin/curl'],
     33:['lsblk -f','lsblk --fs'],
     14:['systemctl is-active zabbix-agent','systemctl is-active zabbix-agent.service']
   }

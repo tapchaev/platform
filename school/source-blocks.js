@@ -1,6 +1,8 @@
 // Older exports mix unmarked shell strings, heredocs and blank lines.
 // Split only complete, unambiguous spans. Values are slices of the original lines.
 function sourceBlocks(text){
+  // A fenced block already says where the command starts and ends.
+  if(/^```/m.test(text))return null
   const lines=text.split('\n'),out=[]
   const paragraph=i=>{
     let end=i

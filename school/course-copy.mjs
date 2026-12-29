@@ -11,13 +11,14 @@ import {changes} from './recall.mjs'
 import {familiar} from './recall-more.mjs'
 import {followUp} from './student-voice.mjs'
 import {editDialogue} from './conversation.mjs'
+import {teachTopic} from './topics/index.mjs'
 // Editorial overlay for the exported course. Keep the original file and turn indices intact.
 export const accounts = {
   29: { alex:'khalim' },
   31: { alice:'leila', bob:'said' },
   41: {
     'elena.i':'zarema.m', 'petr.s':'timur.a', 'ivan.p':'aslan.a',
-    'maria.s':'leila.m', 'alexey.s':'said.i', 'oleg.i':'khalim.a',
+    'maria.s':'leila.m', 'alexey.s':'said.i', 'oleg.i':'ruslan.a',
     'Ivan Petrov':'Aslan Aliev', 'Maria Sidorova':'Leila Magomedova', 'Alexey Smirnov':'Said Isaev'
   },
   45: { dev_alex:'dev_khalim' },
@@ -37,9 +38,9 @@ const names = {
     'Петр Смирнов':'Тимур Алиев','Петра Смирнова':'Тимура Алиева',
     'Иван Петров':'Аслан Алиев','Ивана Петрова':'Аслана Алиева',
     'Мария Сидорова':'Лейла Магомедова','Марии Сидоровой':'Лейлы Магомедовой',
-    'Алексей Смирнов':'Саид Исаев','Олег Иванов':'Халим Ахмедов','по Марии':'по Лейле',
+    'Алексей Смирнов':'Саид Исаев','Олег Иванов':'Руслан Ахмедов','по Марии':'по Лейле',
     Ивана:'Аслана',Мария:'Лейла',Марии:'Лейлы',Марию:'Лейлу',Алексей:'Саид',
-    Алексея:'Саида',Алексеем:'Саидом',Олега:'Халима'
+    Алексея:'Саида',Алексеем:'Саидом',Олега:'Руслана'
   },
   45: {Алексей:'Халим',Алекса:'Халима',Алекс:'Халим'},
   49: pair
@@ -114,6 +115,7 @@ export function editCourse(html){
       lesson.homework=homework[id]
       writeConversation(id,lesson)
     }
+    teachTopic(id,lesson)
     const exercise=changes[id]||familiar[id]
     if(exercise)lesson.output=exercise.output
   }

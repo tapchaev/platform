@@ -35,7 +35,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     return h('ol',{className:'ssh-route','data-live':live,'aria-label':'Путь команды до сервера'},
       h('li',null,h('i',{className:'lp-pc','aria-hidden':true}),h('b',null,'Терминал в уроке'),h('span',null,'здесь ты печатаешь')),
       h('li',{className:'ssh-wire'},h('b',null,'SSH'),h('span',null,'защищённый канал')),
-      h('li',null,h('i',{className:'lp-host','aria-hidden':true}),...ids.map(id=>h('b',{key:id},h('code',null,id))),h('span',null,ids.length>1?'здесь команды выполняются':'здесь команда выполняется')))
+      h('li',null,h('i',{className:'lp-host','aria-hidden':true}),...ids.map(id=>h('b',{key:id},h('code',null,id),machine(id)&&h('small',null,machine(id).title))),h('span',null,ids.length>1?'здесь команды выполняются':'здесь команда выполняется')))
   }
   // Nothing is hidden behind the button: this is the command it runs for the student.
   function Ssh({ids,open=false}){

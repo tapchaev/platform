@@ -9,10 +9,10 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
 const published=new Map([...html.matchAll(/\{id:(\d+),title:"[^"]*",task:("(?:\\.|[^"\\])*"),command:("(?:\\.|[^"\\])*")\}/g)]
   .map(([,id,task,command])=>[Number(id),[JSON.parse(task),JSON.parse(command)]]))
-test('approved 29 lessons are mapped by syllabus number and use existing commands',()=>{
+test('approved 30 lessons are mapped by syllabus number and use existing commands',()=>{
   const order=chapters.flatMap(c=>c.ids)
   assert.deepEqual(order.map((id,i)=>changes[id]?i+1:null).filter(Boolean),
-    [3,4,5,6,7,9,12,14,15,16,17,18,19,20,22,23,24,26,28,29,33,36,41,42,43,44,46,48,49])
+    [3,4,5,6,7,9,12,14,15,16,17,18,19,20,22,23,24,26,28,29,33,34,36,41,42,43,44,46,48,49])
   for(const id of order){
     const ex=changes[id]
     if(!ex){assert.equal(check(id,''),null);continue}
@@ -67,7 +67,7 @@ test('alternate inputs preserve the requested command and show the corresponding
   const alternatives=[
     [31,'umask -S','u=rwx,g=rx,o=rx'],
     [26,'apt show "nginx"'],[26,"apt show 'nginx'"],
-    [18,'  /usr/bin/nice '],[38,'df -h /var/log/'],
+    [18,'  /usr/bin/nice '],[38,'dpkg --search /usr/bin/curl'],
     [32,'lsblk -o NAME,SIZE,TYPE'],[32,'lsblk --output NAME,SIZE,TYPE']
   ]
   for(const [id,line,out] of alternatives){
@@ -79,7 +79,7 @@ test('alternate inputs preserve the requested command and show the corresponding
       assert.equal(matchesPractice(id,line+suffix,command),false,line+suffix)
     }
   }
-  for(const [id,line] of [[31,'umask 0022'],[26,'apt show nginx2'],[18,'nice -n 4'],[32,'lsblk -o SIZE'],[38,'df -h /var/logs']]){
+  for(const [id,line] of [[31,'umask 0022'],[26,'apt show nginx2'],[18,'nice -n 4'],[32,'lsblk -o SIZE'],[38,'dpkg -L curl']]){
     assert.equal(matchesPractice(id,line,published.get(id)[1]),false,line)
   }
   assert.match(check(34,'findmnt /dev/sdb1').output,/\/var\/log\/nginx\s+\/dev\/sdb1/)

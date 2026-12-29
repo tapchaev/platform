@@ -17,7 +17,7 @@ async function run(id,width,height){
   await p.clock.install()
   const chat=p.locator('.pilot-thread')
   const history=()=>chat.locator('.pilot-turn').allTextContents()
-  const next=p.locator('.pilot-next,.pilot-send')
+  const next=p.locator('.pilot-next,.pilot-send,.pilot-skip')
   const hit=async el=>mobile?el.tap():el.click()
   try{
     await p.goto(base+'#/lesson/'+id)
@@ -26,7 +26,7 @@ async function run(id,width,height){
     assert.ok(firstButton.y+firstButton.height<=height,'first reply below viewport')
     let seen=[],sent=0,steps=0,minHeight=Infinity,restored=0
     while(await p.locator('#pilot-input').count()===0){
-      assert.ok(sent+steps<110,'blocked chat')
+      assert.ok(sent+steps<130,'blocked chat')
       const rendered=await history()
       assert.deepEqual(rendered.slice(0,seen.length),seen,'step dropped previous messages')
       const state=await chat.evaluate(el=>[el.clientHeight,el.clientWidth,el.scrollWidth])
@@ -40,7 +40,8 @@ async function run(id,width,height){
         assert.ok(area[0]>=38&&area[2]<=area[1]+1,'output view '+area)
         assert.ok(await next.isVisible())
       }
-      if([5,17,28,37].includes(sent)&&await p.locator('.pilot-send').count()){
+      // A reload asks for the last command again, so visit every point once.
+      if([3,9,15,20][restored]<=sent&&await p.locator('.pilot-send').count()){
         await p.reload()
         await next.waitFor()
         const h=await history()

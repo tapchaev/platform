@@ -104,6 +104,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought}){
           waits&&h('em',null,'Амина ждёт: заявка этой главы не решена')),
         h('span',{className:'tr-time'},x.ids.length,' ',plural(x.ids.length,'урок','урока','уроков'),', ',format(time(x.ids)))),
       shown&&div('tr-inside',
+        !force&&h(netUI.Before,{chapter:x.id}),
         ...lessons.map(item=>h(Row,{key:item.id,item,choices,done,current:item.id===heroId&&!done(item.id)})),
         x.ticket&&!force&&h('a',{href:'#linux-lab/'+x.ticket,className:'sp-case'},h('span',{className:'co-number'},path.solved(x.ticket)?'✓':'!'),div('co-topic',
           h('strong',null,'Заявка Амины. ',tasks[x.ticket-1]),h('small',null,path.solved(x.ticket)?'Решена':'Сбой чинишь прямо в браузере, свой сервер не нужен')),icon('right')),

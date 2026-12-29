@@ -186,5 +186,15 @@ function createNetUI(React,{lessons,labStart,labStop,shopSetup,shopRoads},{run,b
     const id=Number($x().id),lesson=lessons.find(l=>l.id===id)
     return h(strictUI.Frame,{section:'net'},lesson?h(Lesson,{key:lesson.id,lesson}):h(Course))
   }
-  return {Page,learned:()=>Object.keys(book.read().done).map(id=>({id:'net-'+id})),count:book.count,total:book.total,key:book.key}
+  // Two chapters of the Linux course lean on this one. Say so where they begin.
+  const before={4:[[1,2,3],'В этой главе появятся адреса и порты. Если эти слова пока чужие, сначала пройди три коротких урока о сетях, это 36 минут в браузере.'],
+    6:[[4,5,6,7,8,9,10,11],'Дальше серверы разговаривают друг с другом. Легче будет, если сначала собрать такую сеть руками в курсе «Сети».']}
+  function Before({chapter}){
+    const need=before[chapter]
+    if(!need)return null
+    const passed=book.read().done,left=need[0].filter(id=>!passed[id])
+    if(!left.length)return null
+    return div('nt-before',h('p',null,need[1]),h('a',{href:'#/net/'+left[0]},'Сети, урок '+left[0]+': '+lessons[left[0]-1].title))
+  }
+  return {Page,Before,learned:()=>Object.keys(book.read().done).map(id=>({id:'net-'+id})),count:book.count,total:book.total,key:book.key}
 }

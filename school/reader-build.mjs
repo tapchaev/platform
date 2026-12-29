@@ -1,4 +1,10 @@
-import {stages} from './reader-stages.mjs'
+import {stages as exported} from './reader-stages.mjs'
+import {topics} from './topics/index.mjs'
+import {chapters} from './path.mjs'
+
+// Stages are keyed by the number of the lesson, dialogues by its export ID.
+const order=chapters.flatMap(c=>c.ids)
+const stages={...exported,...Object.fromEntries(Object.entries(topics).map(([id,t])=>[order.indexOf(Number(id))+1,t.stages]))}
 
 // Adapt only the presentation of the exported React lesson. Each replacement
 // must match once, so a changed source export fails the build explicitly.

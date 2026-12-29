@@ -137,3 +137,49 @@
 #root main.wrap:has(.ed-links) .studyDesk .finalProject .reader-homework{display:inline-block;border:0;padding:0;margin:0 0 0 18px;color:var(--trail);font:550 16px/1.4 var(--ed-font);min-height:44px}
 #root main.wrap:has(.ed-links) :is(.thread,.pilot-thread) pre.talk-tree{background:var(--night)!important;color:var(--moon)!important;border:0;border-radius:6px;padding:14px 16px;font-weight:500}
 #root main.wrap:has(.ed-links) .studyDesk .thread .turn.learner .talk>div .snippet code{color:var(--mint)}
+
+/* The earlier conversation of a rewritten lesson: a quiet sheet under the desk. */
+#root .sp-more{margin:26px 0 4px;border:1px solid var(--rule-2);border-radius:8px;background:var(--snow);color:var(--ink)}
+#root .sp-more>summary{display:grid;gap:3px;min-height:52px;padding:13px 48px 13px 20px;cursor:pointer;list-style:none;position:relative}
+#root .sp-more>summary::-webkit-details-marker{display:none}
+#root .sp-more>summary:after{content:"";position:absolute;right:22px;top:22px;width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#root .sp-more[open]>summary:after{transform:rotate(225deg);top:27px}
+#root .sp-more>summary b{font:650 17px/1.35 var(--ed-font);color:var(--ink)}#root .sp-more>summary span{font:500 15px/1.45 var(--ed-font);color:var(--soft)}
+#root .sp-more-talk{display:block;background:none;padding:8px 20px 14px;border-top:1px solid var(--rule-2);overflow:visible;max-height:none;height:auto}
+#root .sp-more-talk .turn{display:block;margin:0;padding:12px 0 8px;border:0;background:none}
+#root .sp-more-talk .turn .face{display:none}
+#root .sp-more-talk .turn .talk{max-width:72ch;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;color:var(--ink);font-size:16px;line-height:1.6}
+#root .sp-more-talk .turn .talk>b{display:block;margin:0 0 3px;font:550 14px/1.4 var(--ed-font);letter-spacing:0;text-transform:none;color:var(--soft)}
+#root .sp-more-talk .turn .talk>div{padding:0;border:0;background:none;color:var(--ink)}#root .sp-more-talk .turn.learner .talk>div{font-weight:650}
+#root .sp-more-talk .snippet{font-weight:400;max-width:100%}
+/* The learner's own command line inside the talk. */
+#root main.wrap:has(.ed-links) .fl.pilot form.pilot-type{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;width:100%;margin:0;padding:0;border:0;background:none;box-shadow:none!important}
+#root main.wrap:has(.ed-links) .fl.pilot .pilot-type label{letter-spacing:0;font:500 15px/1.3 var(--ed-font);color:var(--soft)}
+#root .pilot-type>div{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 6px 0 16px;border-radius:6px;background:var(--night);color:var(--mint);font:600 17px/1 var(--code)}
+#root main.wrap:has(.ed-links) .pilot-type>div:focus-within{box-shadow:0 0 0 3px var(--jacket)}
+#root main.wrap:has(.ed-links) .fl.pilot .pilot-type input{flex:1;width:0;min-width:0;height:54px;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;outline:0!important;background:none;color:#fff;font:500 17px/1.3 var(--code)}
+#root .pilot-type input::placeholder{color:var(--mist);opacity:1;font-size:15px}
+#root .pilot-type>div button{flex:none;min-height:42px;padding:0 16px;border:0;border-radius:5px;background:var(--jacket);color:var(--on-jacket);font:650 15px/1 var(--ed-font);cursor:pointer}
+#root .pilot-type p{margin:0;min-height:22px;font:550 15px/1.45 var(--ed-font);color:var(--ink)}
+#root .pilot-type .pilot-skip{justify-self:start;min-height:40px;padding:0;border:0;background:none;color:var(--soft);font:500 15px/1.3 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#root main.wrap:has(.ed-links) .pilot .pilot-command:before{bottom:auto;top:52px}
+/* A pasted output waits in the reply as terminal text, not as a bubble. */
+#root main.wrap:has(.ed-links) .studyDesk .responses .response-copy :is(.rich,.reply-out){background:none;margin:0;padding:0;border:0;border-radius:0;color:var(--moon);box-shadow:none}
+#root main.wrap:has(.ed-links) .studyDesk .responses .response-copy .rich>div{margin-top:8px;color:#fff;font:600 16px/1.5 var(--ed-font)}
+#root .sp-more-talk .turn .talk,#root .sp-more-talk .turn .talk>b{width:auto;text-align:left}
+/* On a phone the talk takes the screen and the terminal waits right below it. */
+@media(max-width:850px){
+  #root .studyDesk:not(.expanded):not(:fullscreen){height:auto!important;display:block}
+  #root main.wrap:has(.ed-links) .studyDesk:not(.expanded):not(:fullscreen) .chat{height:max(430px,calc(100svh - var(--reading-top,255px) - 60px))}
+  #root main.wrap:has(.ed-links) .studyDesk:not(.expanded):not(:fullscreen) .workbench{min-height:380px}
+  #root main.wrap:has(.ed-links) .fl.pilot .pilot-read:not(.chat-expanded,:fullscreen){height:max(320px,calc(100svh - var(--first-offset,290px)));min-height:0;max-height:none}
+  #root .pilot-type p:empty{display:none}
+  #root .sp-more>summary{padding-left:14px}#root .sp-more-talk{padding-inline:14px}
+}
+
+#root .talk-kit{margin-top:12px}#root .talk-kit[open]{max-width:100%}
+#root .nt-before{margin:0 0 14px;padding:14px 18px;border-radius:8px;background:var(--trail-bg);color:var(--ink)}
+#root .ed-links~.nt-before,#root main.wrap>.nt-before,#root main.wrap .nt-before{margin-top:22px}#root .tr-inside .nt-before{margin-top:4px}
+#root .nt-before p{margin:0 0 6px;max-width:74ch;font:500 16px/1.5 var(--ed-font);color:var(--ink)}
+#root .nt-before a{display:inline-flex;align-items:center;min-height:40px;font:650 16px/1.35 var(--ed-font);color:var(--trail);text-decoration:underline;text-underline-offset:4px}
+#root .ssh-route b small{display:block;margin:2px 0 6px;font:500 14px/1.35 var(--ed-font);color:var(--mist)}

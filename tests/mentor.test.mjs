@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {applyMentor,openings} from '../school/mentor.mjs'
+import {topics} from '../school/topics/index.mjs'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
 const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
@@ -11,9 +12,10 @@ test('one visible opening and a matching learner reply for every dialogue',()=>{
     const turns=data[id].dialogue
     const start=turns.findIndex(t=>t.role==='teacher'&&!/^(?:←|Fullscreen|Reload|Next)(?:\s|$)/.test(t.text.trim()))
     const student=turns.findIndex((t,i)=>i>start&&t.role==='student')
-    assert.equal(turns[start].lead,openings[id][0])
-    assert.equal(turns[student-1].reply,openings[id][1])
-    assert.equal(turns[student].text,openings[id][1])
+    const [lead,reply]=topics[id]?[topics[id].lead,topics[id].reply]:openings[id]
+    assert.equal(turns[start].lead,lead)
+    assert.equal(turns[student-1].reply,reply)
+    assert.equal(turns[student].text,reply)
     assert.equal(turns.filter(t=>t.lead).length,1)
     answers.add(turns[student].text)
     assert.doesNotMatch(JSON.stringify(data[id]).replace(/https?:\/\/\S+?(?=\\n| |"|$)/g,''),/EcoSort|МойСклад|PixelPerfect|WoodCraft|ToyLand|LogiCore|LogStream|Космос|Бодрый Кекс|SuperGadgets|ТехноМир|DataSafe|Pixel Perfect|WebApp Solutions|Future Web/)
@@ -24,7 +26,7 @@ test('folder names, host keys and the local deployment agree with the examples',
   const third=data[3]
   assert.equal(third.dialogue.length,91)
   assert.match(third.dialogue[14].text,/\n\nmkdir daymayr_project$/)
-  assert.match(third.dialogue[18].text,/Downloads daymayr_project/)
+  assert.equal(third.dialogue[18].text,'Вывод: daymayr_project')
   assert.match(third.brief,/MySQL dump for daymayr_store/)
   assert.match(data[14].brief,/saad_store DB Backup:proc\.num/)
   assert.ok(data[15].dialogue.some(t=>t.text.includes('last(/daymayr Worker/photostock.queue.size)>100')))

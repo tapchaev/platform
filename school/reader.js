@@ -96,6 +96,7 @@ function useLessonReader(turns,path,log,change,id){
 }
 // Inline filenames should look the same before and after sending. Keep raw terminal output literal.
 function readerAnswer(text){
+  if(text.includes('\n\nОтвет: '))return P.createElement(studioUI.Reply,{text})
   return !text.includes('\n')&&text.includes('`')?BE(text):text
 }
 function ReaderControl({reader,restart}){
