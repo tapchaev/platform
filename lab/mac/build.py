@@ -11,6 +11,8 @@ HERE = Path(__file__).resolve().parent
 BASE = runpy.run_path(str(HERE.parent / 'package-local.py'))
 APP = 'DAYMAYR Lab'
 DMG = 'DAYMAYR-Lab-Mac-Apple-Silicon.dmg'
+VERSION = '0.3.0'  # Raise both for every published build.
+BUILD = '5'
 MIN_OS = '13.5'  # The bundled arm64 Node executable requires macOS 13.5.
 
 
@@ -36,8 +38,8 @@ def build(directory, cache, out, identity):
     helper.symlink_to(os.path.relpath(helpers/'lab-tool', helper.parent))
 
     info = dict(CFBundleName=APP, CFBundleDisplayName=APP, CFBundleExecutable=binary.name,
-                CFBundleIdentifier='app.daymayr.lab', CFBundleShortVersionString='0.2.1',
-                CFBundleVersion='4', CFBundleInfoDictionaryVersion='6.0', CFBundleIconFile='Lab.icns',
+                CFBundleIdentifier='app.daymayr.lab', CFBundleShortVersionString=VERSION,
+                CFBundleVersion=BUILD, CFBundleInfoDictionaryVersion='6.0', CFBundleIconFile='Lab.icns',
                 CFBundlePackageType='APPL', CFBundleDevelopmentRegion='ru', LSUIElement=True,
                 LSMultipleInstancesProhibited=True, LSMinimumSystemVersion=MIN_OS,
                 NSHighResolutionCapable=True, NSPrincipalClass='NSApplication')

@@ -143,7 +143,7 @@ function FirstRoute({inReview,passed}){
   },[setup,retry])
   const text={
     checking:'Проверяю связь с лабораторией на твоём компьютере…',
-    remote:'Разбор и самопроверка доступны в браузере. Для домашки открой локальную сборку курса.',
+    remote:'Разбор и самопроверка идут прямо здесь, в браузере. Для тренировки на настоящем сервере поставь DAYMAYR Lab. Можно сейчас, можно после разбора.',
     unsupported:'Эта сборка не подходит для твоего компьютера. '+courseLab.requirements,
     package:'В папке нет программы для подготовки ВМ. Распакуй архив курса целиком и запусти из него.',
     version:'Версия VirtualBox отличается от проверенной. Понадобится VirtualBox 7.2.',
@@ -151,7 +151,7 @@ function FirstRoute({inReview,passed}){
     driver:'В Linux пока не загрузился драйвер VirtualBox. Заверши установку VirtualBox для своего ядра и повтори проверку.',
     virtualbox:setupHelp||'Открой DAYMAYR Lab и заверши установку VirtualBox. Потом проверь связь ещё раз.',
     agent:'Лаборатория пока не отвечает. '+courseLab.howToLaunch,
-    ready:'VirtualBox на связи. Выбери «Тренировка на ВМ», чтобы открыть задание и терминал.'
+    ready:'VirtualBox на связи. Выбери вверху «Тренировка · на твоём сервере», чтобы открыть задание и терминал.'
   }[status]
   const hide=()=>{
     show(false)
@@ -172,8 +172,9 @@ function FirstRoute({inReview,passed}){
     setup?h('div',{className:'first-setup'},
       h('strong',null,'Первая тренировка на ВМ'),
       h('div',{role:'status'},h('span',null,text)),
-      (status==='remote'||status==='unsupported')&&h('p',null,courseLab.howToLaunch+' Прогресс хранится в этом браузере и сам на другое устройство не переносится.'),
-      h('p',null,'Начни с разбора и самопроверки в симуляторе. Чтобы попробовать команды на linux-01, выбери «Тренировка на ВМ». Отдельно сдавать тренировку после разбора не нужно. Для первого запуска нужен интернет.'),
+      status==='remote'&&h(courseLab.Install),
+      (status==='remote'||status==='unsupported')&&h('p',null,'Прогресс хранится в этом браузере и сам на другое устройство не переносится.'),
+      h('p',null,'Начни с разбора и самопроверки в симуляторе. Чтобы попробовать команды на linux-01, выбери вверху «Тренировка · на твоём сервере». Отдельно сдавать тренировку после разбора не нужно. Для первого запуска нужен интернет.'),
       h('div',{className:'first-buttons'},
         (['agent','virtualbox','version','service','driver','package'].includes(status))&&h('button',{className:'fl-tip',type:'button',onClick:again},'Проверить связь'),
         h('button',{className:'fl-main',type:'button',onClick:hide},passed?'Вернуться к уроку →':inReview?'К самопроверке →':'К разбору с Асланом →'))):

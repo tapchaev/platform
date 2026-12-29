@@ -54,6 +54,8 @@ flowchart TD
 
 ## Данные и выпуск
 
+Установщик: `lab/install.sh` (шаблон) + `lab/release.json` (версия и суммы от `lab/release.py`) → `web/install`. Nginx отдаёт его как текст, архивы лежат на сервере отдельно, в `/opt/daymayr-linux/lab/<версия>`.
+
 Прогресс живёт в хранилище браузера. Для пути используется ключ `cyborg.linux.path.v1`, для ошибок — `cyborg.linux.review.v1.lab-ID`, у LPIC-1 свой префикс `cyborg.linux.lpic1.v1.`. Домен, локальный адрес и автономный файл могут видеть разные данные. Диски, снимки и SSH-ключи остаются на устройстве. Не переноси их в Git.
 
 [GitHub Actions](.github/workflows/ci.yml) запускает тесты Node.js на push и PR. [Ansible](deploy/site.yml) упаковывает из конкретного SHA ресурсы `web/assets`, страницу и её сжатую версию, а также конфигурацию Nginx. [Контейнер](deploy/container.yml) обслуживает их на порту 8081. [Домен и HTTPS](deploy/domain/README.md) настраиваются отдельно. [Установщик Mac](lab/mac/build.py) и [локальные пакеты](lab/package-local.py) имеют свой цикл сборки. Обновление документации в Git не обновляет уже установленные приложения.

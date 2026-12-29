@@ -14,10 +14,10 @@ function createCourseLab(React,path,work,book){
     const text=normalized([t?.title,t?.workTitle,t?.topics,...t?.ids||[],...extra].join(' '))
     return value.split(/\s+/).every(word=>text.includes(word))
   }
-  const requirements='Для практики нужен VirtualBox 7.2. Основная сборка для Mac с Apple Silicon. Для Windows и Linux на Intel/AMD x64 есть тестовые сборки.'
+  const requirements='Для практики нужен VirtualBox 7.2, его предложит поставить DAYMAYR Lab. Основная версия для Mac с Apple Silicon, для Linux на Intel/AMD есть пробная. Версия для Windows ещё готовится.'
   const howToLaunch=/^Mac/.test(globalThis.navigator?.platform)
     ? 'Открой DAYMAYR Lab в папке «Программы». Если увидишь «Установить VirtualBox», нажми и подтверди установку в macOS. Затем нажми «Открыть курс».'
-    : 'Распакуй курс. На Windows открой Start.cmd, в Linux запусти ./start.sh. Если Lab предложит установить VirtualBox, нажми Enter. Оставь окно запуска открытым.'
+    : 'Запусти ~/.local/bin/daymayr-lab, а если Lab распакована из архива — ./start.sh или Start.cmd. Если она предложит установить VirtualBox, нажми Enter. Оставь окно запуска открытым.'
   const key=id=>'cyborg.linux.vbox.last.v1.'+id
   const memory=new Map()
   const creditKey=id=>'cyborg.linux.vbox.earned.v1.'+id
@@ -163,21 +163,26 @@ function createCourseLab(React,path,work,book){
         })))
   }
   // Before the servers answer, the bench shows how it is wired and what to do next.
-  function Bench({state,ids,href:target,again}){
-    const elsewhere=state==='elsewhere',vm=plan.machine(ids[0])
+  function Bench({state,ids,kind,href:target,again}){
+    const elsewhere=state==='elsewhere',vm=plan.machine(ids[0]),names=ids.join(' и ')
+    const later=kind==='train'?'Не хочешь ставить сейчас — пройди разбор в браузере. Он засчитает и эту тренировку, а к серверу вернёшься, когда будешь готов.':
+      (kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' только на сервере: проверяется то, что ты на нём настроишь. Если сейчас не время, иди дальше по урокам, он останется в списке.'
     return h('div',{className:'vm-help',role:'status'},
       h('div',{className:'bench-bar'},h('b',null,'student@'+ids[0]),h('span',null,state==='loading'?'проверяю связь':'твой сервер, пока не подключён')),
       h(plan.Route,{ids}),
       h('div',{className:'bench-body'},
         h('h2',null,state==='loading'?'Ищу лабораторию на этом компьютере':elsewhere?'Дальше ты работаешь на своём сервере':'DAYMAYR Lab не отвечает'),
         state==='loading'?h('p',null,'Обычно это занимает пару секунд.'):h(Fragment,null,
-          h('p',null,elsewhere?'Разбор проходил в тренажёре. Здесь задание выполняется на настоящем Linux: '+plan.system(vm)+' на '+ids.join(' и ')+' работает внутри твоего компьютера.':'Пока можно продолжить разбор с Асланом.'),
-          h('div',{className:'bench-act'},elsewhere?h('a',{className:'vm-entry',href:target,target:'_blank',rel:'noopener noreferrer'},'Открыть урок в DAYMAYR Lab'):
-            h('button',{type:'button',className:'vm-entry',onClick:again},'Подключиться снова'),
-            elsewhere&&h('p',null,'Скачать Lab с сайта пока нельзя, мы готовим установку. Если программы нет, проходи разборы: практика никуда не денется.')),
+          h('p',null,elsewhere?'Разбор и самопроверка идут в браузере. А здесь настоящий Linux: '+plan.system(vm)+' на '+names+' работает внутри твоего компьютера, и включает его DAYMAYR Lab.':'Пока можно продолжить разбор с Асланом.'),
+          elsewhere&&h('p',{className:'bench-later'},later),
+          !elsewhere&&h('div',{className:'bench-act'},h('button',{type:'button',className:'vm-entry',onClick:again},'Подключиться снова')),
           h('ol',{className:'bench-steps'},
-            h('li',null,h('b',null,'Открой DAYMAYR Lab'),h('span',null,howToLaunch)),
-            h('li',null,h('b',null,'Запусти '+ids.join(' и ')),h('span',null,'Кнопка запуска появится на этом месте. Первый запуск скачает диск с Linux, это около 600 МБ.')),
+            elsewhere?h(Fragment,null,
+              h('li',null,h('b',null,'Поставь DAYMAYR Lab, один раз'),h(plan.Install)),
+              h('li',null,h('b',null,'Открой этот же урок в Lab'),h('span',null,howToLaunch),
+                h('div',{className:'bench-act'},h('a',{className:'vm-entry',href:target,target:'_blank',rel:'noopener noreferrer'},'Открыть урок в DAYMAYR Lab')))):
+              h('li',null,h('b',null,'Открой DAYMAYR Lab'),h('span',null,howToLaunch)),
+            h('li',null,h('b',null,'Запусти '+names),h('span',null,'Кнопка запуска появится на этом месте. Первый запуск скачает диск с Linux, это около 600 МБ.')),
             h('li',null,h('b',null,'Работай и проверяй'),h('span',null,'Терминал откроется здесь же. Когда закончишь, нажми «Проверить работу».'))))),
       h(plan.Ssh,{ids}),
       h('details',{className:'ssh-how'},h('summary',null,'Что нужно для практики'),h('p',null,requirements),h('p',null,'Памяти под '+(ids.length>1?'эти серверы':'этот сервер')+': '+ids.reduce((n,id)=>n+plan.machine(id).ram,0)+' ГиБ. Результаты проверок хранятся в курсе, который открывает Lab.')))
@@ -196,8 +201,8 @@ function createCourseLab(React,path,work,book){
     }
     if(!byID(id))return null
     return h('div',{className:'vm-modes',role:'group','aria-label':'Режим урока'},
-      h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'Разбор с Асланом'),
-      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label))
+      h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'Разбор',h('small',null,'в браузере')),
+      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label,h('small',null,'на твоём сервере')))
   }
   // The reader and the trusted SSH frame stay mounted when the learner switches modes.
   function Workspace({id}){
@@ -286,7 +291,7 @@ function createCourseLab(React,path,work,book){
         supportedOrigin&&h('iframe',{ref:frame,key:attempt,src:host+'/embed/'+task.n+'#lesson',style:{height},title:'VirtualBox · '+task.title,
           referrerPolicy:'no-referrer',className:state==='ready'?'vm-loaded':'vm-wait','aria-hidden':state!=='ready',
           onLoad:()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.open',n:task.n,fromTerminal:!!machine,finished:path.completedLessons().has(id),independent:exam},host)}),
-        state!=='ready'&&h(Bench,{state,ids:task.ids,href:course+'/'+href(task),again:()=>{set('loading');retry(v=>v+1)}})),
+        state!=='ready'&&h(Bench,{state,ids:task.ids,kind:task.kind,href:course+'/'+href(task),again:()=>{set('loading');retry(v=>v+1)}})),
         h('div',{className:'vm-result',role:'status'},
           check&&!success&&h('div',{className:'vm-correction'},
             h('strong',null,'Аслан · Проверь пункт «'+check+'»'),

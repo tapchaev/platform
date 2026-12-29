@@ -7,8 +7,12 @@
     web_port: 8081
     web_image: nginx@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     release_root: /opt/daymayr-linux/releases
+    lab_root: /opt/daymayr-linux/lab
     project: "{{ playbook_dir | dirname }}"
     revision: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' rev-parse --verify HEAD') }}"
+    # Checksums belong to the same Git revision as the install script.
+    lab: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' show ' ~ revision ~ ':lab/release.json') | from_json }}"
+    lab_files: "{{ project }}/output/release/{{ lab.version }}"
   tasks:
     - name: Check release and port
       ansible.builtin.assert:
@@ -58,6 +62,7 @@
               - web/assets
               - web/index.html
               - web/index.html.gz
+              - web/install
               - deploy/nginx.conf
           delegate_to: localhost
           become: false
@@ -81,6 +86,46 @@
           when: archive.path is defined
           delegate_to: localhost
           become: false
+    # The archives are too large for Git. Every published version stays on the server.
+    - name: See which Lab archives are already published
+      ansible.builtin.stat:
+        path: "{{ lab_root }}/{{ lab.version }}/{{ item.name }}"
+        checksum_algorithm: sha256
+      loop: "{{ lab.files.values() | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: published
+    - name: Never change a published Lab version
+      ansible.builtin.assert:
+        that: not item.stat.exists or item.stat.checksum == item.item.sha256
+        fail_msg: Raise VERSION in lab/mac/build.py and run lab/release.py again.
+      loop: "{{ published.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+    - name: Check local Lab archives against the committed checksums
+      ansible.builtin.stat:
+        path: "{{ lab_files }}/{{ item.item.name }}"
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      become: false
+      loop: "{{ published.results | rejectattr('stat.exists') | list }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      register: built
+      failed_when: not built.stat.exists or built.stat.checksum != item.item.sha256
+    - name: Prepare the Lab download directory
+      ansible.builtin.file:
+        path: "{{ lab_root }}/{{ lab.version }}"
+        state: directory
+        mode: "0755"
+    - name: Send the Lab archives
+      ansible.builtin.copy:
+        src: "{{ lab_files }}/{{ item.item.name }}"
+        dest: "{{ lab_root }}/{{ lab.version }}/{{ item.item.name }}"
+        mode: "0644"
+      loop: "{{ published.results | rejectattr('stat.exists') | list }}"
+      loop_control:
+        label: "{{ item.item.name }}"
     - name: Isolate the course from other Docker services
       community.docker.docker_network:
         name: daymayr-linux
@@ -90,6 +135,16 @@
         - ansible.builtin.include_tasks: container.yml
           vars:
             version: "{{ revision }}"
+        - name: Check the install script and both downloads
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ web_port }}/{{ item }}"
+            method: HEAD
+            use_proxy: false
+            status_code: 200
+          loop:
+            - install
+            - "lab/{{ lab.version }}/{{ lab.files.mac.name }}"
+            - "lab/{{ lab.version }}/{{ lab.files.linux.name }}"
       rescue:
         - name: Restore previously running version
           ansible.builtin.include_tasks: container.yml

@@ -14,6 +14,7 @@ function createStudio(React,path){
   function Lab(){
     return h('details',cls('sp-vm'),h('summary',null,'Как запустить лабораторию на своём компьютере'),
       h('p',null,courseLab.requirements),
+      !courseLab.local&&h(courseLab.Install),
       h('p',null,courseLab.howToLaunch+' При первом создании ВМ нужен интернет.'),
       h('p',null,'В уроке открой тренировку, зачёт или этап проекта и нажми «Запустить ВМ». Машины появятся в VirtualBox в группе DAYMAYR-Linux. После работы их можно выключить в панели. Файлы останутся на дисках ВМ.'))
   }

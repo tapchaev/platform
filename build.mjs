@@ -7,6 +7,7 @@ import {ascentBundle} from './school/ascent/build.mjs'
 import {courseTitles} from './school/lesson-titles.mjs'
 import {chapters,minutes} from './school/path.mjs'
 import {buildWeb} from './school/web-build.mjs'
+import {installer} from './lab/installer.mjs'
 import {editCourse} from './school/course-copy.mjs'
 import {changes,createChecker,matchesPractice,practiceResponse,terminalReply} from './school/recall.mjs'
 import {familiar} from './school/recall-more.mjs'
@@ -278,3 +279,5 @@ change('    <div id="root"></div>', `    <div id="root"></div>
 writeFileSync(output, html)
 console.log('Built index.html')
 console.log('Built web/index.html ·',buildWeb(html,dir),'assets')
+// What curl gets from cyberobarg.ru/install. The archives themselves are not in Git.
+writeFileSync(join(dir,'web/install'),installer(file('lab/install.sh'),JSON.parse(file('lab/release.json'))))

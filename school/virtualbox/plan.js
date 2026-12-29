@@ -3,10 +3,10 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   const {createElement:h,Fragment,useRef}=React
   const {chapters,pad,chapterOf}=path
   const meta={
-    train:{title:'Тренировки',name:'Тренировка с Асланом',label:'Тренировка на ВМ',action:'К тренировке',success:'Тренировка пройдена',
+    train:{title:'Тренировки',name:'Тренировка с Асланом',label:'Тренировка',action:'К тренировке',success:'Тренировка пройдена',
       what:'Аслан ведёт по шагам, команды перед глазами. Так руки запоминают новое.',proof:'Засчитывается, когда пройден разбор урока или сошлась проверка на сервере.',
       note:'Тренируйся с Асланом прямо в уроке. Если разбор уже пройден, отдельно сдавать эту работу не нужно.'},
-    exam:{title:'Зачёты',name:'Самостоятельный зачёт',label:'Зачёт на ВМ',action:'Открыть зачёт',success:'Зачёт сдан',
+    exam:{title:'Зачёты',name:'Самостоятельный зачёт',label:'Зачёт',action:'Открыть зачёт',success:'Зачёт сдан',
       what:'Есть задача и условия, шагов нет. Как решить, выбираешь ты.',proof:'Засчитывается, когда на твоём сервере выполнены все условия.',
       note:'Выполни задание на своей ВМ и нажми «Проверить работу». После попытки можно разобрать ошибки с Асланом и попробовать снова.'},
     project:{title:'Проект',name:'Этап проекта DAYMAYR',label:'Этап проекта',action:'К проекту',success:'Этап пройден',
@@ -98,6 +98,36 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       box('lp-between',h('span',null,...task.ids.flatMap((id,i)=>{const vm=machine(id);return [i?', ':'',id+': '+system(vm)+', '+vm.ram+' ГиБ памяти']})),
         h('button',{type:'button',className:'lp-link',onClick:manage},'Управление',icon('right',14))))
   }
+  // The site cannot tell whether Lab is installed, so it shows the command and what is inside it.
+  const site='https://cyberobarg.ru/install',command='curl -fsSL '+site+' | sh'
+  const platform=globalThis.navigator?.platform||'',phone=/iPhone|iPad|Android/.test(globalThis.navigator?.userAgent||'')
+  const canInstall=!phone&&!/^Win/.test(platform)
+  function Install(){
+    if(!canInstall)return h('div',{className:'lab-get'},h('p',null,phone?
+      'Серверу нужен компьютер. Открой этот урок на своём Mac, там будет команда установки. Разборы и самопроверки проходи прямо здесь.':
+      'Для Windows установка одной командой ещё не готова. Разборы и самопроверки проходи в браузере: практика останется в списке.'))
+    return h('div',{className:'lab-get'},
+      h('p',null,mac?'Нажми ⌘ и пробел, набери «Терминал» и открой его. Вставь команду и нажми Enter:':'Открой терминал, вставь команду и нажми Enter:'),
+      h(bx,{value:command}),
+      h('details',null,h('summary',null,'Что делает эта команда'),
+        h('dl',null,...[['curl',' скачивает маленький скрипт с нашего сайта'],['|','передаёт его следующей программе, не сохраняя на диск'],['sh','выполняет скрипт: он скачивает DAYMAYR Lab, сверяет контрольную сумму и кладёт программу на место']]
+          .flatMap(([word,text])=>[h('dt',{key:word},h('code',null,word)),h('dd',{key:word+'-'},text)])),
+        h('p',null,'Инженер не запускает чужую команду вслепую: сначала смотрит, что внутри. ',h('a',{href:site,target:'_blank',rel:'noopener noreferrer'},'Прочитать скрипт'),'.'),
+        h('p',null,'Lab бесплатная и для установки пароль не просит. Пароль понадобится один раз, когда Lab предложит поставить VirtualBox: в нём работают серверы.'),
+        h('p',null,'Удалить программу можно так же, серверы и файлы останутся:'),h(bx,{value:'curl -fsSL '+site+' | sh -s -- --uninstall'})))
+  }
+  // The two places where a lesson happens, and what each of them counts for.
+  function Places(){
+    const count=kind=>groups.find(g=>g.kind===kind).tasks.length
+    return h('section',{className:'lab-places','aria-label':'Где проходит учёба'},
+      h('div',null,h('b',null,'В браузере'),
+        h('p',null,'Разбор с Асланом и самопроверка. Сервера здесь нет: тренажёр знает только ответ на одно задание. Ставить ничего не нужно.'),
+        h('small',null,'Есть в каждом уроке. Этого хватает, чтобы пройти урок и идти дальше.')),
+      h('div',null,h('b',null,'На своём сервере'),
+        h('p',null,'Настоящий Linux внутри твоего компьютера. Создаёшь файлы, настраиваешь службы, ошибаешься и чинишь.'),
+        h('small',null,'Начинается с урока 3. '+count('exam')+' зачётов и '+count('project')+' этапов проекта сдаются только здесь.')),
+      h('p',null,h('b',null,'Когда заняться сервером, решаешь ты. '),'Уроки открыты и без него, а несданное останется в списке. Но запомнить команду и починить сервер — разные умения, и второе появляется только тут.'))
+  }
   // What the three kinds of practice are and where each result comes from.
   function Kinds({current,chapter}){
     return h('section',{className:'lp-kinds','aria-label':'Виды практики'},...groups.map(g=>
@@ -166,6 +196,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     if(project)return h(Fragment,null,heading('Серверы DAYMAYR',link(url('project'),'Все этапы проекта →')),controls)
     return h('div',{className:'lp-overview',ref:top,tabIndex:-1},
       heading('Моя лаборатория',h('p',null,'Здесь твои учебные серверы: настоящий Linux, который работает внутри твоего компьютера. На них можно ошибаться. Сам компьютер это не затронет, а сервер вернёшь из снимка.')),
+      !filter&&h(Places),
       !filter&&h(Fragment,null,
         box('lp-between lp-pick',
           h('label',null,icon('ridge',20),h('span',null,'Глава '+pad(c.id)+' · '+c.title),icon('down',15),
@@ -174,6 +205,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
           single&&h('small',null,list.length===2?'Одна ВМ на оба задания':'Одна ВМ на всю главу')),
         h(Feature,{task:active,manage:()=>{chooseTask(true);move(desk)},complete:list.every(t=>finished(t.id)),chapter:c.id})),
       !filter&&h(Ssh,{ids:active.ids}),
+      !filter&&!local&&h('section',{className:'lab-door'},h('div',null,h('h2',null,'Поставь DAYMAYR Lab'),h('p',null,'Это программа, которая включает твои серверы, открывает терминал и проверяет работу. Она показывает тот же курс, только с кнопками запуска. Ставится один раз.')),h(Install)),
       !filter&&box('lp-proof',h('h2',null,'Три вида практики'),h('p',null,'Программа не читает твои команды и не сверяет их с ответом. Она заходит на сервер и смотрит, что получилось: какие файлы лежат, какие права стоят, отвечает ли служба. Поэтому решить можно по-своему.')),
       h(Kinds,{current:filter,chapter:c.id}),
       filter?h(Fragment,null,link(url(null,c.id),'← Моя лаборатория','co-back'),h('h2',null,filter.kind==='project'?'Все этапы проекта':'Все '+filter.title.toLowerCase())):h('h2',null,'Практика главы «'+c.title+'»'),
@@ -186,5 +218,5 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
         !filter&&chapters[c.id]?link(url(null,c.id+1),'Глава '+(c.id+1)+' →'):link('#/courses?tab=work','Поиск по заданиям →')),
       !filter&&controls)
   }
-  return {Header,Plan,Overview,Route,Ssh,machine,system,Infrastructure,Line,groups,info,kind,finished,summary,ordinal,url,total}
+  return {Header,Plan,Overview,Route,Ssh,Install,machine,system,Infrastructure,Line,groups,info,kind,finished,summary,ordinal,url,total}
 }
