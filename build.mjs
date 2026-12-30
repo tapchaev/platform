@@ -1,7 +1,6 @@
 // Build a standalone landing page with the user's preview and its original hash routes.
 import {readFileSync, writeFileSync} from 'node:fs'
-import {homedir} from 'node:os'
-import {join, resolve} from 'node:path'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {ascentBundle} from './school/ascent/build.mjs'
 import {courseTitles} from './school/lesson-titles.mjs'
@@ -42,9 +41,8 @@ import {machines,company} from './lab/pilot/machines.mjs'
 const dir = fileURLToPath(new URL('.', import.meta.url))
 const file = name => readFileSync(join(dir,name),'utf8')
 const ascent = ascentBundle(file)
-const source = resolve(process.argv[2] || join(homedir(),'Downloads/Wolf-Emerald.html'))
+const source = join(dir,'school/platform.html')
 const output = join(dir, 'index.html')
-if (source === output) throw Error('Select the original course file')
 let html = editCourse(readFileSync(source,'utf8'))
 function change(marker, value) {
   if (html.split(marker).length !== 2) throw Error('Expected a unique marker: ' + marker)
@@ -57,7 +55,6 @@ function changeBetween(from, to, value) {
 }
 const mailBundle = readFileSync(join(dir,'lab/daymayr-mail.zip')).toString('base64')
 const art = readFileSync(join(dir,'assets/engineering-tree.webp')).toString('base64')
-change('name:"Амир",last:1','name:"",last:1')
 // The export meant its own header, but styled every nav on a middle-sized screen.
 change('nav{order:3;width:100%;height:50px;justify-content:center}','.header nav{order:3;width:100%;height:50px;justify-content:center}')
 change('nav{width:100%;order:3;justify-content:center;height:48px}','.header nav{width:100%;order:3;justify-content:center;height:48px}')
@@ -87,7 +84,7 @@ const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMar
 const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + personaStyle(file) + file('school/trail/landing.css')
 const logic = entryModule(file) + '\n' + ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>[l.id,l.title])))
 // Integrate with the preview's React router, user history and XP accounting.
-// The original Wolf-Emerald file remains the source for every rebuild.
+// platform.html holds the React shell and the talks, this file adds everything from school/.
 const lessonView = file('school/first-login.js')
 const storyArt=storyAssets(chapters)
 change('function UE({courses:o}){', lessonView + `
@@ -193,7 +190,6 @@ function AppGone(){P.useEffect(()=>{location.replace('#/dev')},[]);return null}
 const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark,developer})})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)
-Tc[0].completed = Wn.history.length
 ${file('school/pilot.js')}
 function LinuxRoute({courses}) {
   const id = Number($x().id)
@@ -226,43 +222,11 @@ replaceBetween('p.jsxs("div",{className:"tips",children:[',',T&&p.jsx("button",{
   'p.jsx(recallUI.Feedback,{id:o.id,passed:T,log:b})')
 // Old output must not stay under a command that is being edited.
 change('setInput:X=>{E(X),j("")}','setInput:X=>{E(X),j(""),R("")}')
-change('case"settings":Object.assign(Wn,c);break;', 'case"settings":case"register":viewSettings.save(c);Object.assign(Wn,viewSettings.values());break;')
-change('login:String(S.get("login")),password:', '...(d?{name:viewSettings.normalize(S.get("name"))}:{}),login:String(S.get("login")),password:')
-change('children:d?"Регистрация":"Вход в кабинет"}),','children:d?"Регистрация":"Вход в кабинет"}),d&&p.jsxs("label",{className:"field",children:["Имя",p.jsx("input",studentNameField)]}),')
-change('49 уроков · 5 курсов','49 уроков · 15 глав')
-change('name:"name",required:!0,pattern:".*\\\\S.*",maxLength:32,defaultValue:l','...studentNameField,defaultValue:l')
-// A long log of finished lessons must not push the settings off the page.
-change('p.jsx("h2",{className:"sub",children:"История обучения"}),!d&&','p.jsxs("details",{className:"co-notes tr-history",children:[p.jsx("summary",{children:"История обучения"}),!d&&')
-change('p.jsx(ah,{})]},T.id))]})','p.jsx(ah,{})]},T.id))]})]})')
-change('p.jsx(ME,{})','p.jsx(courseNavigation.Keeper,{})')
+change('case"settings":Object.assign(Wn,c);break;', 'case"settings":viewSettings.save(c);Object.assign(Wn,viewSettings.values());break;')
 change('function ch(){return p.jsxs(p.Fragment,{children:[p.jsx("h1",{children:"Страница не найдена"}),p.jsx(st,{className:"text",to:"/",children:"В кабинет"})]})}','function ch(){return p.jsx(strictUI.Missing,{})}')
 change('path:"/profile",element:p.jsx(YE,{courses:c})','path:"/profile",element:p.jsx(strictUI.Frame,{section:"profile",children:p.jsx(strictUI.Cabinet,{children:p.jsx(YE,{courses:c})})})')
 change('p.jsx(Jn,{path:"/profile",','p.jsx(Jn,{path:"/register",element:p.jsx(strictUI.Frame,{section:"register",children:p.jsx(StudentWelcome,{})})}),p.jsx(Jn,{path:"/profile",')
 change('p.jsx(Jn,{path:"/register",','p.jsx(Jn,{path:"/account",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.SignIn,{})})}),p.jsx(Jn,{path:"/privacy",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Privacy,{})})}),p.jsx(Jn,{path:"/consent",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Consent,{})})}),p.jsx(Jn,{path:"/dev",element:p.jsx(strictUI.Dev,{courses:c})}),p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/app",element:p.jsx(appUI.Page,{})}),p.jsx(Jn,{path:"/app/:id",element:p.jsx(appUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",')
-// The local export simulates an administrator to unlock all lessons.
-// Keep the demo accounts and test payments in an explicit author preview.
-change(',p.jsx(ca,{to:"/plans",children:"Тарифы"}),c&&p.jsx(ca,{to:"/admin",children:"Управление"})','')
-change('p.jsx(Jn,{path:"/plans",element:p.jsx(DE,{})}),p.jsx(Jn,{path:"/admin",element:p.jsx(HE,{courses:c})})',
-  'p.jsx(Jn,{path:"/author",element:p.jsx(AuthorPreview,{courses:c})}),p.jsx(Jn,{path:"/author/plans",element:p.jsx(AuthorPreview,{courses:c,plans:true})})')
-// The road with fifteen paintings replaces points, medals and wolf levels.
-change('p.jsx(mi,{courses:o})]})]})}function FE()', 'null]})]})}function FE()')
-change('p.jsx("h2",{className:"sub",children:"Достижения"}),p.jsx("div",{className:"medals",', 'p.jsx("div",{className:"medals",')
-change('p.jsxs("div",{className:"columns",children:[p.jsxs("div",{children:[p.jsx(NE,{})', 'p.jsxs("div",{className:"co-settings",children:[p.jsxs("div",{children:[p.jsx(NE,{})')
-const awards=html.match(/p\.jsx\("div",\{className:"medals",children:S\.map\(.*?\},T\)\)\}\)/)?.[0]
-if(!awards)throw Error('Missing profile awards')
-change(awards+',','')
-const levels=html.match(/p\.jsxs\("section",\{className:"panel pad evolution",.*?\},T\)\)\}\)\]\}\),(?=p\.jsxs\("div",\{className:"co-settings")/)?.[0]
-if(!levels)throw Error('Missing profile levels')
-change(levels,'')
-change('children:[p.jsx("h2",{children:"Настройки"}),v.isError','children:[p.jsx("h3",{children:"Имя и подсказки"}),v.isError')
-change('p.jsx(NE,{})','p.jsx(LocalProfile,{})')
-// Settings and the log of lessons are two closed rows at the end of the Cabinet.
-change('p.jsxs("div",{className:"between",children:[p.jsx("h1",{children:"Профиль"}),p.jsx(jE,{})]}),p.jsxs("div",{className:"co-settings",','p.jsxs(strictUI.Fold,{name:"Настройки",open:movedHere||accountUI.returned,children:[p.jsxs("div",{className:"co-settings",')
-change(',p.jsxs("details",{className:"co-notes tr-history",children:[p.jsx("summary",{children:"История обучения"}),','] }),null]})]}),p.jsxs(strictUI.Fold,{name:"История обучения",children:[')
-change('p.jsx(ah,{})]},T.id))]})]}),null]})]})}function FE()','p.jsx(ah,{})]},T.id))]})]})}function FE()')
-change('children:"Сбросить демо"','title:"Локальный прогресс сохранится",children:"Перезагрузить демо"')
-change('defaultChecked:c}),"Подсказки в терминале"', 'defaultChecked:c}),"Сразу показывать кнопки подсказок в уроках 3–49"')
-change('children:b?"Сохранено ✓":"Сохранить"', 'children:b?(viewSettings.stored()?"Сохранено в этом браузере ✓":"До перезагрузки · хранилище недоступно"):"Сохранить"')
 change('Установка Wordpress в виртуальную машину",task:"Узнай имя виртуальной машины перед установкой WordPress.',
   'Куда я подключился?",task:"Определи сервер, пользователя и рабочую папку.')
 change('Работа с командной строкой",task:"Покажи полный путь к текущему каталогу.',
@@ -274,7 +238,6 @@ for (const [component,mode] of [['qE','home'],['$E','all'],['VE','chapter']]){
   change('p.jsx('+component+',{courses:c})','p.jsx(studioUI.Board,{courses:c,mode:"'+mode+'"})')
 }
 change('p.jsx(jv,{text:OE(d)})','p.jsx(studioUI.Brief,{text:OE(d)})')
-change('const h=ih[d];','const h=ih[d%ih.length];')
 // Opening a lesson does not move the bookmark. The first answer or command does.
 // Many dialogues open on step 1, so only answers count there. Lessons 1 and 2
 // have no answers, their steps are accepted commands.
@@ -282,20 +245,16 @@ change('case"open":Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;break;',
   'case"open":if(i>2?(c.choices||"")===(Wn.choices[i]||""):(c.step||0)===(Wn.steps[i]||0))break;Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;schoolPath.sync(i);break;')
 // The right answer earns the lesson at once. Closing the tab before the last
 // button loses nothing, and the finish still greets it as the first time.
-change(',l==="complete"&&(u.xp=Wn.history.some(h=>h.id===i)?0:100,u.xp&&Wn.history.push({id:i,time:Date.now()}),Tc[0].completed=Wn.history.length);break}',
-  ';if((l==="complete"||i>2&&(i>4||pilotReady(i)))&&!Wn.history.some(h=>h.id===i))Wn.history.push({id:i,time:Date.now()}),freshCredit.add(i),u.credited=true,Tc[0].completed=Wn.history.length,schoolPath.sync();if(l==="complete")u.xp=freshCredit.delete(i)?100:0;break}')
+change(',l==="complete"&&(u.xp=Wn.history.some(h=>h.id===i)?0:100,u.xp&&Wn.history.push({id:i,time:Date.now()}));break}',
+  ';if((l==="complete"||i>2&&(i>4||pilotReady(i)))&&!Wn.history.some(h=>h.id===i))Wn.history.push({id:i,time:Date.now()}),freshCredit.add(i),u.credited=true,schoolPath.sync();if(l==="complete")u.xp=freshCredit.delete(i)?100:0;break}')
 change('["settings","complete","open"].includes(i)?["User"]:[]','(l?.credited||["settings","complete","open"].includes(i))?["User"]:[]')
-change('p.jsx(rv,{}),"Курсы"]','p.jsx(rv,{}),"Главы"]')
 change('J=p.jsxs(st,{className:"back",to:"/courses/"+v.id,children:[p.jsx(ev,{}),v.title]})','J=p.jsx(studioUI.LessonHeader,{id:l})')
 addReader(change,file,changeBetween)
 change('className:"between heading",children:[p.jsx("h1",{children:f.title})',
   'className:"between heading",children:[p.jsx(boutiqueStory.Heading,{id:l,title:f.title})')
 change('p.jsx(boutiqueStory.Heading,{id:l,title:f.title}),u(l)?','p.jsx(boutiqueStory.Heading,{id:l,title:f.title}),u(l)&&!C?')
-change('["Первый курс",o.some','["Первая глава",o.some')
 const favicon=readFileSync(join(dir,'assets/mark.svg')).toString('base64')
-change('<title>Cyborg Obarg Linux</title>', '<title>CyberObarg — школа инженеров</title><link rel="icon" href="data:image/svg+xml;base64,'+favicon+'"><meta name="theme-color" content="#050b0b">')
-// The original export still carries the former name in its unused screens.
-html=html.replaceAll('Cyborg Obarg','CyberObarg')
+change('<title>CyberObarg</title>', '<title>CyberObarg — школа инженеров</title><link rel="icon" href="data:image/svg+xml;base64,'+favicon+'"><meta name="theme-color" content="#050b0b">')
 change('location.hash||(location.hash="/lesson/1");','')
 change('  </head>\n  <body>', `<style>
   body[data-school] {margin:0;background:#050b0b}

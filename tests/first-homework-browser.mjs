@@ -7,7 +7,7 @@ import {chapters} from '../school/path.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const base=process.argv[2]||'http://127.0.0.1:58618/'
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-const rows=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const rows=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 const ids=chapters.flatMap(c=>c.ids).slice(2,5)
 const browser=await chromium.launch({channel:'chrome'})
 async function run(width,height){

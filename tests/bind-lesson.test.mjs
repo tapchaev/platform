@@ -8,7 +8,7 @@ import {lessons} from '../lab/pilot/lessons.mjs'
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8')
 const html=read('index.html')
-const course=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const course=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 const order=chapters.flatMap(c=>c.ids)
 const id=order[19],dns=course[id]
 const create=runInNewContext(['plan','exam','ui'].map(name=>read('school/virtualbox/'+name+'.js')).join('\n')+'\ncreateCourseLab',{location:{origin:'http://127.0.0.1:58618'}})

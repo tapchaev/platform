@@ -17,7 +17,7 @@ function folder(name,items,extra){
 function exercise(task,command,output,hint,more,success,options={}){
   return {task,command,output,hint,more,success,...options}
 }
-const archive='/var/backups/technosfera-backup-$(date +%F).tar.gz'
+const archive='/var/backups/istore-backup-$(date +%F).tar.gz'
 const homeList='drwxr-xr-x 4 d.ivanov d.ivanov 4096 .\ndrwxr-xr-x 3 root root 4096 ..\n-rw-r--r-- 1 d.ivanov d.ivanov 0 .env_vars\ndrwxr-xr-x 2 d.ivanov d.ivanov 4096 backups\ndrwxr-xr-x 4 d.ivanov d.ivanov 4096 projects'
 export const changes={
   38:exercise(
@@ -165,7 +165,7 @@ export const changes={
     {also:['chmod u+x ~/backup.sh']}),
   21:exercise(
     'Ночью сервер сделал свой бэкап, вместе с базой. А внутри-то что? Покажи содержимое сегодняшнего архива сервера без распаковки. Путь можно вставить кнопкой ниже.',
-    'tar -tzf '+archive,'technosfera_db.sql\nvar/www/technosfera/\nvar/www/technosfera/index.html',
+    'tar -tzf '+archive,'istore_db.sql\nvar/www/istore/\nvar/www/istore/index.html',
     'Нужно прочитать список файлов архива .tar.gz. Извлекать их на диск не нужно.',
     'Вспомни tar. Нужны флаги списка, gzip и имени файла. Длинный путь уже готов.',
     'В списке есть и дамп базы, и файлы сайта. Архив остался на месте, распаковывать его не пришлось.',

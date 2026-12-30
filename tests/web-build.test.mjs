@@ -8,7 +8,7 @@ import {once} from 'node:events'
 import {serveCourse} from '../lab/pilot/web.mjs'
 const folder=new URL('../web/',import.meta.url),file=name=>read(new URL(name,folder))
 const source=file('../index.html').toString()
-const content=JSON.parse(source.slice(source.indexOf('ox={"1":{"brief":')+3,source.indexOf(',Wn={login:')))
+const content=JSON.parse(source.slice(source.indexOf('ox={"1":{"brief":')+3,source.indexOf(',Wn={name:')))
 test('one offline file and a small web entry with 49 complete, content-addressed lessons',()=>{
  const html=file('index.html').toString()
  assert.doesNotMatch(html,/data:image\/(?:png|webp);base64|data:font\/|ox=\{"1":\{"brief":/)

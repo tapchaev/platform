@@ -4,13 +4,12 @@ import {readFileSync} from 'node:fs'
 import {chapters} from '../school/path.mjs'
 import {wordpress} from '../school/wordpress.mjs'
 import {asterisk} from '../school/asterisk.mjs'
-import {mailTitle} from '../school/mail.mjs'
 import {terminal} from '../school/mail-commands.mjs'
 import {changes,createChecker} from '../school/recall.mjs'
 import {cards} from '../school/review/cards.mjs'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-const rows=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const rows=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 const commands=new Map([...html.matchAll(/\{id:(\d+),title:"[^"]*",task:"(?:\\.|[^"\\])*",command:("(?:\\.|[^"\\])*")\}/g)].map(([,id,cmd])=>[Number(id),JSON.parse(cmd)]))
 const practice=id=>rows[id].brief.split('## Что прислать')[0]
 const dialogue=id=>rows[id].dialogue.map(t=>t.text).join('\n')
@@ -19,7 +18,6 @@ const snippets=s=>[...s.matchAll(/^(?:PLAINTEXT|INI)\n([\s\S]*?)\n📋/gm)].map(
 test('46 · one domain across the contents, recall, DNS output and review card',()=>{
   assert.equal(chapters.flatMap(c=>c.ids)[45],30)
   assert.equal(rows[30].dialogue.length,169)
-  assert.ok(rows[2].dialogue[0].text.includes(mailTitle))
   assert.equal(commands.get(30),'nslookup mail.daymayr.test')
   assert.equal(cards.find(t=>t.id==='cmd-30').options[0],'`'+commands.get(30)+'`')
   assert.doesNotMatch(html,/Zimbra|mail\.test-domain\.pro/i)

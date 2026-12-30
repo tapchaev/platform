@@ -177,7 +177,7 @@ try{
     assert.ok(w<=390,'Overflow '+id+': '+w)
   }
   const raw=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-  const data=JSON.parse(raw.slice(raw.indexOf('ox={"1":{"brief":')+3,raw.indexOf(',Wn={login:')))
+  const data=JSON.parse(raw.slice(raw.indexOf('ox={"1":{"brief":')+3,raw.indexOf(',Wn={name:')))
   const expected=[...data[49].brief.split('## Что прислать')[0].matchAll(/^BASH\n([\s\S]*?)\n📋/gm)].map(m=>m[1])
   assert.equal(expected.length,25)
   // Lesson 49 keeps the HTTP check behind a deliberate request for the solution.

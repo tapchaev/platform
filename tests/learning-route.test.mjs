@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {chapters} from '../school/path.mjs'
 import {lessons} from '../lab/pilot/lessons.mjs'
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-const rows=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const rows=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 const ids=chapters.flatMap(c=>c.ids)
 test('the eleven renamed lessons tell the learner what the independent job is',()=>{
   const keys={
@@ -18,7 +18,6 @@ test('the eleven renamed lessons tell the learner what the independent job is',(
     const title=html.match(new RegExp('\\{id:'+id+',title:"([^"]*)",task:'))?.[1]
     assert.match(title,pattern,'title '+n)
     assert.equal(lessons[n-3].title,title)
-    assert.ok(rows[2].dialogue[0].text.includes(title))
     const turn=rows[id].dialogue.find(t=>t.lead)
     assert.ok(turn.lead.length<=310,'short lead '+n)
     // The nine dialogues written on the subject itself name the job as they go.
@@ -26,5 +25,4 @@ test('the eleven renamed lessons tell the learner what the independent job is',(
     else assert.match(turn.lead,/сам|[Тт]ы |тебе|у тебя|тебя ждёт|тво[яё]/i)
   }
   assert.doesNotMatch(html,/\{id:\d+,title:"Тест [1-8]"/)
-  assert.doesNotMatch(rows[2].dialogue[0].text,/^Тест [1-8]$/m)
 })

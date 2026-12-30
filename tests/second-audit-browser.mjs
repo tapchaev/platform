@@ -99,14 +99,8 @@ try{
     await noOverflow(path)
   }
   await go('author')
-  await q('.author-preview h1').waitFor()
-  assert.match(await q('.author-preview').innerText(),/Демонстрация для автора/)
-  await q('.author-preview a[href="#/author/plans"]').click()
-  await q('.author-preview h1').waitFor()
-  assert.match(await q('.author-preview').innerText(),/тестовые платежи/)
-  await q('.author-preview a[href="#/"]').click()
-  await q('.sp-heading').waitFor()
-  ok('U08 author preview and student routes')
+  assert.match(await q('main h1').innerText(),/Такой страницы нет/)
+  ok('U08 student routes')
   await go('courses')
   const filter=q('.sp-catalog input')
   const terms=[['tree',[3,5]],['PHP',[21,49]],['SSH',[24,43]],['ЗАББИХХ',[]],['№ 49',[49]],['Урок 05',[5]],['сети',[43]],['zabbix',[47,48]]]

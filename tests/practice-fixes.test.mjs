@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 const brief=id=>data[id].brief.split('## Что прислать')[0]
 const blocks=s=>[...s.matchAll(/^BASH\n([\s\S]*?)\n📋/gm)].map(m=>m[1])
 const shell=script=>{

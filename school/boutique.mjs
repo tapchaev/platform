@@ -1,20 +1,6 @@
 // Adapt the original freelance briefs after mapping client names in mentor.mjs.
 // Technical identifiers have a separate map. External URLs bypass this function.
 const byLesson={
-  // The introductory simulator supersedes these briefs. Keep the export consistent for readers and search.
-  1:[
-    ['Фотостудия «ФотоСайт» открывает своё направление онлайн-портфолио. Владелица студии Амина', 'Магазин DAYMAYR Boutique готовит новую коллекцию. Амина'],
-    ['страница-визитка студии','витрина магазина'],
-    ['фотостудии','магазина'],['фотостудию','магазин'],['студии «ФотоСайт»','магазина DAYMAYR Boutique'],
-    ['ФотоСайт — Студия Амины','DAYMAYR Boutique — Осенняя коллекция'],['ФотоСайт','DAYMAYR Boutique'],
-    ['Наш проект из реального мира: Фотограф Амина запускает свой личный сайт-портфолио.', 'В учебном проекте Амина запускает каталог одежды DAYMAYR Boutique.'],
-    ['Амина (фотограф)','Амина (DAYMAYR Boutique)'],['Сайт-портфолио','Каталог одежды']
-  ],
-  2:[
-    ['в веб-студии "QuickSite"','в магазине DAYMAYR Boutique'],
-    ['Наш проект в реальном мире: Клиент, веб-студия «QuickSite», разворачивает новый проект.', 'Команда DAYMAYR Boutique готовит интернет-витрину.'],
-    ['ФотоСайт','DAYMAYR Boutique'],['Веб-портфолио','Каталог одежды'],['QuickSite','DAYMAYR']
-  ],
   4:[
     ['Амина заказала создание онлайн-портфолио.', 'Амина заказала витрину для новой коллекции DAYMAYR Boutique.'],
     ['с портфолио','с каталогом одежды'],

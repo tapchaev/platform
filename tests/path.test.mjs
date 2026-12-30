@@ -56,7 +56,7 @@ test('damaged saves and unavailable storage do not break lessons',()=>{
 })
 test('standalone build keeps both blog blocks and the approved command corrections',()=>{
   const s=read('index.html')
-  const data=JSON.parse(s.slice(s.indexOf('ox={"1":{"brief":')+3,s.indexOf(',Wn={login:')))
+  const data=JSON.parse(s.slice(s.indexOf('ox={"1":{"brief":')+3,s.indexOf(',Wn={name:')))
   assert.equal(Object.keys(data).length,49)
   for(const id of [4,16])assert.ok(data[id].brief.includes('blog_backup.tar.gz'))
   assert.ok(data[44].brief.includes('*/5 * * * * /usr/local/bin/server_check.sh'))
@@ -65,7 +65,7 @@ test('standalone build keeps both blog blocks and the approved command correctio
 })
 test('the PHP socket, SQL and privileged file writes in 49 are correct throughout the brief',()=>{
   const text=read('index.html')
-  const b=JSON.parse(text.slice(text.indexOf('ox={"1":{"brief":')+3,text.indexOf(',Wn={login:')))['49'].brief
+  const b=JSON.parse(text.slice(text.indexOf('ox={"1":{"brief":')+3,text.indexOf(',Wn={name:')))['49'].brief
   assert.doesNotMatch(b,/COUNT\(\)|SELECT\s+FROM visitors|daymayr_db\. TO|PHP_SOCK=\$\(ls|sudo cat > |systemctl (status|is-active) php-fpm/)
   const task=b.split('## Что прислать')[0]
   assert.equal(task.match(/PHP_SOCK=\$\(find/g)?.length,3)

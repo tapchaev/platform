@@ -7,7 +7,7 @@ const source=read('school/pilot.js')
 const from=source.indexOf('function sameCommand'),to=source.indexOf('function CommandLine')
 const {sameCommand,commandHint}=new Function(source.slice(from,to)+';return {sameCommand,commandHint}')()
 const html=read('index.html')
-const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 
 test('lessons 3 and 4 ask for every command, one line at a time',()=>{
   for(const [id,count] of [[3,16],[4,17]]){

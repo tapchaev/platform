@@ -54,7 +54,7 @@ try{
   const audit=await task.textContent()
   // The learner sees the assignment. The author answer stays in the source.
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-  const source=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))[30].brief
+  const source=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))[30].brief
   for(const sample of [audit,...source.split('## Что прислать на проверку')]){
     assert.equal(sample.split('timedatectl show -p Timezone --value').length-1,1)
     assert.equal(sample.split("grep 'model name' /proc/cpuinfo").length-1,1)

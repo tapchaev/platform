@@ -128,31 +128,31 @@ export function alignExamples(id,lesson){
     turns[86].text=turns[86].text.replace('Вывод: tar:',"Вывод:\ntar: Removing leading `/' from member names\ntar:").replace(/errors\.$/,'errors')
   }
   if(id===10){
-    const projects='/var/www/artfactor-site/projects'
+    const projects='/var/www/daymayr-site/projects'
     turns[13].text=turns[13].text.replace('rm -rf '+projects,'sudo mv '+projects+' '+projects+'.saved')
     // A fresh Ubuntu server has no unzip, so the archive needs it first.
-    const unpack='sudo wget -O /var/www/artfactor-site/artfactor-site.zip'
+    const unpack='sudo wget -O /var/www/daymayr-site/daymayr-site.zip'
     if(!turns[11].text.includes(unpack))throw Error('Missing archive command in lesson 10')
     turns[11].text=turns[11].text.replace('Подготовим папку, скачаем','Подготовим папку, поставим распаковщик `unzip`, скачаем').replace(unpack,'sudo apt install unzip\n\n\n'+unpack)
     turns[12].text=`Выполнил. Вывод:
 total 36
 -rw-r--r-- 1 root root 218 Nov 13 2025 README.md
--rw-r--r-- 1 root root 4209 Nov 13 10:06 artfactor-site.zip
--rw-r--r-- 1 root root 1075 Nov 13 2025 artfactor_request.txt
 -rw-r--r-- 1 root root 130 Nov 13 2025 config.json
 drwxr-xr-x 2 root root 4096 Nov 13 10:07 css
+-rw-r--r-- 1 root root 4203 Nov 13 10:06 daymayr-site.zip
+-rw-r--r-- 1 root root 1073 Nov 13 2025 daymayr_request.txt
 -rw-r--r-- 1 root root 691 Nov 13 2025 index.html
 drwxr-xr-x 4 root root 4096 Nov 13 10:07 projects
 -rw-r--r-- 1 root root 234 Nov 13 2025 script.js`
     turns[16].text=turns[12].text.replace(/ projects$/m,' projects.saved')
     turns[18].text=turns[18].text.replace('mkdir '+projects,'sudo mv '+projects+'.saved '+projects)
-    turns[23].text=turns[12].text+'\n68K /var/www/artfactor-site/'
+    turns[23].text=turns[12].text+'\n68K /var/www/daymayr-site/'
     for(const i of [123,127])turns[i].text=turns[i].text.replace('user user','student student')
-    turns[129].text=turns[129].text.replace(/tar: \/var\/www\/artfactor-site:[^\n]+\n/,'')
+    turns[129].text=turns[129].text.replace(/tar: \/var\/www\/daymayr-site:[^\n]+\n/,'')
     turns[136].text=turns[136].text.replace('sudo mv ./backup.sh','sudo install -o root -g root -m 755 ./backup.sh')
     turns[138].text=turns[138].text.replace('sudo nano /etc/sudoers.d/','sudo visudo -f /etc/sudoers.d/')
-    turns[140].text=turns[140].text.replace('ALL ALL=(root) NOPASSWD: /usr/local/bin/artfactor-backup',
-      'PLAINTEXT\nstudent ALL=(root) NOPASSWD: /usr/local/bin/artfactor-backup ""\n📋\n')
+    turns[140].text=turns[140].text.replace('ALL ALL=(root) NOPASSWD: /usr/local/bin/daymayr-backup',
+      'PLAINTEXT\nstudent ALL=(root) NOPASSWD: /usr/local/bin/daymayr-backup ""\n📋\n')
     turns[148].text='Вывод: no crontab for student'
     turns[151].text=turns[151].text.replace(/^\d+ 3 +\/usr\/bin\/sudo (.*)$/m,'PLAINTEXT\n0 3 * * * /usr/bin/sudo $1\n📋')
   }

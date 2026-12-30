@@ -20,8 +20,8 @@ def pack(folder, name, extra=()):
             z.writestr(info, path.read_bytes())
 
 
-pack('site', 'artfactor-site.zip', [('artfactor_request.txt', here / 'zayavka.txt')])
-pack('shop', 'tehnosfera.zip')
-for source, name in (('zayavka.txt', 'artfactor_request.txt'), ('technosfera_db.sql', 'technosfera_db'),
+pack('site', 'daymayr-site.zip', [('daymayr_request.txt', here / 'zayavka.txt')])
+pack('shop', 'istore.zip')
+for source, name in (('zayavka.txt', 'daymayr_request.txt'), ('istore_db.sql', 'istore_db'),
                      ('image_processor.py', 'image_processor.py')):
     (out / name).write_bytes((here / source).read_bytes())

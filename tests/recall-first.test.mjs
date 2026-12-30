@@ -9,7 +9,7 @@ import {corrections} from '../school/corrections.mjs'
 import {talkMinutes} from '../school/talk-time.mjs'
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const html=read('index.html'),order=chapters.flatMap(c=>c.ids),graded={...changes,...familiar}
-const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 const tab=()=>{const m=new Map;return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}}
 const stage=(sessionStorage=tab())=>new Function('RECALL_FIRST','recallChecker','checkRecall','recallTasks','sessionStorage',read('school/recall-steps.js')+';return recallFirst')(first,createChecker,createChecker(graded),graded,sessionStorage)
 
@@ -45,9 +45,9 @@ test('a reload keeps the second assignment open until the lesson is finished',()
   assert.ok(stage({getItem:()=>'broken',setItem(){}}).open(12))
 })
 test('the right answer earns the lesson at once, the finish still greets it as new',()=>{
-  const from=html.indexOf('case"run":case"complete":{'),to=html.indexOf('case"plans":',from)
+  const from=html.indexOf('case"run":case"complete":{'),to=html.indexOf('}return{data:',from)
   const Wn={history:[]};let synced=0
-  const act=new Function('Wn','l','i','c','ready','fresh','sync',`let u={};const e0=[{lessons:[{id:i,command:'x'}]}],ox={[i]:{output:'ok'}},Tc=[{}],
+  const act=new Function('Wn','l','i','c','ready','fresh','sync',`let u={};const e0=[{lessons:[{id:i,command:'x'}]}],ox={[i]:{output:'ok'}},
     pilotReady=()=>ready,recallFirst={open:()=>false},checkRecall=()=>({ok:c.command==='x',output:'ok'}),recallTasks={},
     introChapter={passed:()=>true},practiceResponse=()=>'',freshCredit=fresh,schoolPath={sync};switch(l){${html.slice(from,to)}}return {data:u}`)
   const fresh=new Set(),go=(l,i,command='x',ready=true)=>act(Wn,l,i,{command},ready,fresh,()=>synced++)

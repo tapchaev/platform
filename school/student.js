@@ -154,17 +154,3 @@ function MoveProgress(){
       h('div',{className:'tr-move-act'},h('button',{type:'button',className:'tr-go',onClick:add},'Добавить'),h('button',{type:'button',className:'tr-quiet',onClick:()=>set(null)},'Отмена'))),
     h('p',{role:'status',className:'tr-move-note'},note))
 }
-function AuthorPreview({courses,plans=false}){
-  const h=P.createElement
-  const {mode,admin}=fo()
-  if(mode!=='demo'||!admin)return h(ch)
-  return h('div',{className:'author-preview'},
-    h('section',{className:'panel pad'},
-      h('strong',null,'Демонстрация для автора'),
-      h('p',null,'Здесь вымышленные профили и тестовые платежи. Деньги не списываются. Перезагрузка сбросит изменения демо, а локальный учебный прогресс сохранится.'),
-      h('nav',{'aria-label':'Демонстрация для автора'},
-        h(st,{to:'/'},'← К курсу'),
-        h(st,{to:plans?'/author':'/author/plans'},plans?'Управление':'Тарифы'),
-        h(jE))),
-    plans?h(DE):h(HE,{courses}))
-}

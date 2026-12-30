@@ -1,7 +1,7 @@
 -- Учебная база магазина istore, курс CyberObarg. Все люди и заказы вымышлены.
-DROP DATABASE IF EXISTS technosfera_db;
-CREATE DATABASE technosfera_db CHARACTER SET utf8mb4;
-USE technosfera_db;
+DROP DATABASE IF EXISTS istore_db;
+CREATE DATABASE istore_db CHARACTER SET utf8mb4;
+USE istore_db;
 
 CREATE TABLE users (
   id INT PRIMARY KEY AUTO_INCREMENT,

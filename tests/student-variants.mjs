@@ -14,7 +14,7 @@ const variants={
   27:'dpkg -l | grep -i exim4',12:'systemctl is-enabled nginx.service',20:'nginx -t',17:'wc -l < access.log',
   24:'grep -E " 40(3|4) " ~/project/access.log',42:'grep -c ERROR ./data/raw/events.log',23:'dig +short git.office.local',
   6:'sudo nginx -t',45:'ip r',37:'id -Gn dev_user',48:'sudo ufw status verbose',7:'systemctl is-active smbd.service',
-  5:'chmod u+x ~/backup.sh',10:'crontab -l  ',21:'tar -tf /var/backups/technosfera-backup-$(date +%F).tar.gz',
+  5:'chmod u+x ~/backup.sh',10:'crontab -l  ',21:'tar -tf /var/backups/istore-backup-$(date +%F).tar.gz',
   47:'/home/student/istore/server_monitor.sh --help',18:' /usr/bin/nice ',19:'ps -o pid,ni,comm -p 42',
   40:'/sbin/ldconfig -p',44:'ps aux --sort=-%mem | head -6',38:'df -h /var/log/',32:'lsblk -o NAME,SIZE,TYPE',
   34:'findmnt /dev/sdb1',33:'lsblk --fs',13:'systemctl   get-default',22:'cat  /proc/mdstat',25:'sudo lvs',

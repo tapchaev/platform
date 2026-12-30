@@ -1,4 +1,3 @@
-import {ownFiles} from './training.mjs'
 import {react,writeConversation} from './talk/index.mjs'
 import {homework} from './homework/index.mjs'
 import {attachFirstHomework} from './first-homework.mjs'
@@ -15,7 +14,7 @@ import {editDialogue} from './conversation.mjs'
 import {teachTopic} from './topics/index.mjs'
 import {correct} from './corrections.mjs'
 import {askToType} from './typing.mjs'
-// Editorial overlay for the exported course. Keep the original file and turn indices intact.
+// Editorial overlay for the talks in platform.html. Keep their turn indices intact.
 export const accounts = {
   29: { alex:'khalim' },
   31: { alice:'leila', bob:'said' },
@@ -29,7 +28,6 @@ export const accounts = {
 }
 const pair = {Алиса:'Лейла', Алисы:'Лейлы', Боб:'Саид', Боба:'Саида'}
 const names = {
-  1: {'Светлана Волкова':'Амина','Светланы Волковой':'Амины','Светланы':'Амины'},
   4: {'Клиент "Фотограф Иван" заказал':'Амина заказала'},
   10: {'От: Анна,':'От: Амина,'},
   24: {'Меня зовут Джон, я владелец':'Меня зовут Амина, я отвечаю за каталог'},
@@ -124,17 +122,13 @@ export function editCourse(html){
     askToType(id,lesson)
     const exercise=changes[id]||familiar[id]
     if(exercise)lesson.output=exercise.output
-    ownFiles(lesson)
-    if(id===1)lesson.output='daymayr'
   }
   const updated=new Set()
-  const outline=data[2].dialogue[0]
-  const before=html.slice(0,start).replace(/(\{id:(\d+),title:)"([^"]*)"(?=,task:)/g,(entry,prefix,id,old)=>{
+  const before=html.slice(0,start).replace(/(\{id:(\d+),title:)"([^"]*)"(?=,task:)/g,(entry,prefix,id)=>{
     const title=lessonTitles[id]
     if(!title)return entry
     if(updated.has(id))throw Error('Duplicate lesson title '+id)
     updated.add(id)
-    outline.text=outline.text.replace(old,title)
     return prefix+JSON.stringify(title)
   })
   if(updated.size!==Object.keys(lessonTitles).length)throw Error('Missing lesson title')
@@ -144,5 +138,5 @@ export function editCourse(html){
 // The lessons as they stand in an edited document.
 export function readLessons(html){
   const start=html.indexOf('ox={"1":{"brief":')+3
-  return JSON.parse(html.slice(start,html.indexOf(',Wn={login:',start)))
+  return JSON.parse(html.slice(start,html.indexOf(',Wn={name:',start)))
 }

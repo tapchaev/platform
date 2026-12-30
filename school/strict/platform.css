@@ -23,10 +23,10 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & .co-heading small,& .co-time{font-size:14px;color:var(--quiet);white-space:nowrap}
   & .co-back{width:fit-content;min-height:42px;font-size:16px;color:var(--quiet);margin-bottom:12px}
   & .co-tools{gap:12px 20px;margin-bottom:26px}
-  & .co-tools :is(a,button),& .co-notes summary,& .evolution summary{min-height:42px;display:inline-flex;align-items:center;gap:8px;font-size:16px;color:var(--a);font-weight:500;cursor:pointer}
-  & .co-tools :is(a,button):hover,& :is(.co-notes,.evolution) summary:hover{color:var(--ed-ink)}
-  & :is(.co-notes,.evolution) summary:after{content:'+';font:18px var(--ed-code)}
-  & :is(.co-notes,.evolution)[open] summary:after{content:'−'}
+  & .co-tools :is(a,button),& .co-notes summary{min-height:42px;display:inline-flex;align-items:center;gap:8px;font-size:16px;color:var(--a);font-weight:500;cursor:pointer}
+  & .co-tools :is(a,button):hover,& .co-notes summary:hover{color:var(--ed-ink)}
+  & .co-notes summary:after{content:'+';font:18px var(--ed-code)}
+  & .co-notes[open] summary:after{content:'−'}
   & .co-tools label{display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px;cursor:pointer}
   & .co-tools input[type=checkbox]{width:18px;height:18px;accent-color:var(--a)}
   & :is(input[type=search],input[name=name],textarea){min-width:0;max-width:100%;min-height:46px;padding:11px 14px;font:400 16px/1.4 var(--ed-font);background:var(--ed-floor);color:var(--ed-ink);border:1px solid var(--ed-line,#52545f);border-radius:12px}
@@ -76,9 +76,6 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & :is(.primary,.sp-cta):hover{background:#d2ceff}
   &.co-profile .ed-content{display:flex;flex-direction:column;max-width:970px}
   &.co-profile .co-settings{display:block}
-  &.co-profile .evolution{order:3;margin-top:8px}
-  &.co-profile .evolution .borz{position:static;margin-top:18px}
-  &.co-profile .evolution .portrait{display:none}
   &.co-profile .co-settings>div{display:flex;flex-direction:column}
   &.co-profile form{order:-1}
   &.co-profile form .primary{padding:10px 19px;min-height:44px}
@@ -88,8 +85,6 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   &.co-profile .courseRow .grow{overflow-wrap:anywhere;min-width:0}
   &.co-profile :is(.between,.panel){margin-bottom:18px}
   &.co-profile :is(h2,h3){margin-bottom:10px}
-  & .evolution:not([open]){padding:0 16px}
-  & .evolution summary{width:100%;justify-content:space-between}
   &.co-profile small,&.co-profile .panel p{color:var(--quiet);line-height:1.55}
 }
 #root .vm-window{border:1px solid var(--ed-line);border-radius:12px;background:var(--ed-bg);font-family:var(--ed-font)}

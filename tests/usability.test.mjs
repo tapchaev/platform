@@ -8,7 +8,7 @@ import {sources,cases} from '../audit/networks.mjs'
 import {followUp} from '../school/student-voice.mjs'
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
 const standalone=read('index.html')
-const src=JSON.parse(standalone.slice(standalone.indexOf('ox={"1":{"brief":')+3,standalone.indexOf(',Wn={login:')))
+const src=JSON.parse(standalone.slice(standalone.indexOf('ox={"1":{"brief":')+3,standalone.indexOf(',Wn={name:')))
 const byId=chapters.flatMap(t=>t.ids)
 const segment=runInNewContext(read('school/source-blocks.js')+'\nsourceBlocks')
 const key='cyborg.linux.path.v1'

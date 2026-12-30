@@ -14,8 +14,4 @@
 .turn.learner b,.pilot-turn b,.fl-instruction p,.recall-task,.student-welcome,.header .user b {overflow-wrap:anywhere}
 .header .user b {display:block;max-width:16ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-#root:has(.author-preview)>header{display:none}
-.local-profile p,.author-preview p{line-height:1.55}
-.author-preview>section:first-child{margin-bottom:20px}
-.author-preview nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.author-preview nav a{color:var(--a);text-decoration:underline;text-underline-offset:3px}
+.local-profile p{line-height:1.55}

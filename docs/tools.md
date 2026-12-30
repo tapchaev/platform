@@ -17,7 +17,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 
 | Работа | Что ещё нужно |
 | --- | --- |
-| Пересобрать веб-версию | Получить у владельца исходный экспорт `Wolf-Emerald.html` и выполнить `node build.mjs "/путь/к/Wolf-Emerald.html"`. Без аргумента сборщик ищет файл в `~/Downloads/`. Экспорт хранится вне Git. |
+| Пересобрать веб-версию | Только Node.js. Выполнить `node build.mjs`. |
 | Открыть локальные уроки | `node lab/pilot/course.mjs --no-open` и [локальный курс](http://127.0.0.1:58618/). Для настоящей практики нужен [VirtualBox](https://www.virtualbox.org/wiki/Downloads) с подходящей для хоста архитектурой. |
 | Собрать приложение | [Mac](../lab/mac/README.md) требует Swift, Go и Python 3. Для остальных локальных пакетов см. [сборку и проверки](../lab/pilot/README.md). |
 | Выпустить релиз | На Mac выпуска нужны Ansible, `ansible-galaxy collection install -r deploy/requirements.yml`, разрешённый SSH-доступ и локальный inventory. На сервере используются Docker и Nginx. Клонирование не выдаёт доступа к production. |

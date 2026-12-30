@@ -171,7 +171,7 @@ export function buildWeb(html,dir){
   const module=html.match(/<script type="module" crossorigin>([\s\S]*?)<\/script>/)
   if(!module)throw Error('Missing lesson app')
   let js=module[1]
-  const start=js.indexOf('ox={"1":{"brief":'),end=js.indexOf(',Wn={login:',start)
+  const start=js.indexOf('ox={"1":{"brief":'),end=js.indexOf(',Wn={name:',start)
   if(start<0||end<0)throw Error('Missing lesson export')
   const all=JSON.parse(js.slice(start+3,end)),index={},files={}
   for(const [id,data] of Object.entries(all)){

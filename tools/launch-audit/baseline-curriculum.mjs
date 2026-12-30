@@ -26,9 +26,9 @@ const unique=list=>new Set(list).size
 const plain=x=>JSON.parse(JSON.stringify(x))
 const dataStore=()=>{const store=new Map();return {store,getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}}
 const html=file('index.html'), webFiles=fs.readdirSync(path.join(root,'web/assets'))
-const ox=JSON.parse(between(html,'ox={"1":{"brief":',',Wn={login:').slice(3))
+const ox=JSON.parse(between(html,'ox={"1":{"brief":',',Wn={name:').slice(3))
 const bundle=file('web/assets/'+webFiles.find(name=>/^course-.*\.js$/.test(name)))
-const remoteFiles=JSON.parse(between(bundle,'lessonFiles={',',Wn={login:').slice(12))
+const remoteFiles=JSON.parse(between(bundle,'lessonFiles={',',Wn={name:').slice(12))
 const exercises=[...bundle.matchAll(/\{id:(\d+),title:"([^"]*)",task:("(?:[^"\\]|\\.)*"),command:("(?:[^"\\]|\\.)*")\}/g)].map(m=>({id:+m[1],task:JSON.parse(m[3]),command:JSON.parse(m[4])}))
 const {Cv,OE}=runInNewContext(between(bundle,'function IE(o){','function bx({value:o}')+'\n;({Cv,OE})')
 const intro=runInNewContext(file('school/first-login.js')+'\n;createChapter({},null,{history:[]})',{localStorage:dataStore()})

@@ -6,7 +6,7 @@ import {chapters,minutes} from '../school/path.mjs'
 import {ids,parse,said,topics} from '../school/topics/index.mjs'
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const html=read('index.html')
-const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 
 test('новые разборы говорят о том, что обещает заголовок',()=>{
   const words={45:/ip route[\s\S]*dig [\s\S]*ss -tlnp/,48:/sshd_config[\s\S]*fail2ban/,44:/ps aux[\s\S]*systemctl[\s\S]*crontab/,

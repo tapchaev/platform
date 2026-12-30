@@ -6,7 +6,7 @@ import {changes,createChecker,practiceResponse,matchesPractice,terminalReply} fr
 import {familiar} from '../school/recall-more.mjs'
 const check=createChecker(changes)
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 const published=new Map([...html.matchAll(/\{id:(\d+),title:"[^"]*",task:("(?:\\.|[^"\\])*"),command:("(?:\\.|[^"\\])*")\}/g)]
   .map(([,id,task,command])=>[Number(id),[JSON.parse(task),JSON.parse(command)]]))
 test('approved 30 lessons are mapped by syllabus number and use existing commands',()=>{

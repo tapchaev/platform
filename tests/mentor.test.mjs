@@ -5,7 +5,7 @@ import {applyMentor,openings} from '../school/mentor.mjs'
 import {topics} from '../school/topics/index.mjs'
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
-const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 test('one visible opening and a matching learner reply for every dialogue',()=>{
   const answers=new Set()
   for(let id=3;id<=49;id++){

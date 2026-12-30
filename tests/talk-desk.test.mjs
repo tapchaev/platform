@@ -4,7 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const {talkLines,talkPlace,talkPrompt}=new Function(read('school/source-blocks.js')+read('school/talk-desk.js').split('const wideScreen')[0]+';return {talkLines,talkPlace,talkPrompt}')()
-const html=read('index.html'),data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={login:')))
+const html=read('index.html'),data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 
 test('терминал разбора собран из диалога и не выдаёт команду раньше ученика',()=>{
   const talk=data[17].dialogue
