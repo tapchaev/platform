@@ -102,6 +102,10 @@ test('Обновление · отложенная копия ждёт след�
   const {dir,log,updates}=room(t);mkdirSync(join(dir,appName),{recursive:true})
   await updates.start()
   assert.deepEqual(log,[{update:'ready',version:'9.0.0',app:join(dir,appName)}])
+  // Asked at the very start: the copy on the disk answers first, nothing is downloaded again.
+  const soon=room(t);mkdirSync(join(soon.dir,appName),{recursive:true})
+  await Promise.all([soon.updates.start(),soon.updates.check(true)])
+  assert.deepEqual(soon.log.map(m=>m.update),['ready'])
   const old=room(t,{look:async()=>'0.9.0',news:offer('1.0.0')});mkdirSync(join(old.dir,appName),{recursive:true})
   await old.updates.start()
   assert.deepEqual(old.log,[]);assert.equal(existsSync(old.dir),false)
@@ -129,9 +133,13 @@ test('Обновление · номер и список нового одни �
   assert.match(read('deploy/site.yml'),/- web\/latest\.json[\s\S]+- lab\/latest\.json/)
   assert.match(read('lab/package-local.py'),/'version\.json'/)
 })
-test('Обновление · страница только показывает дорогу, запустить его не может',()=>{
+test('Обновление · страница только открывает программу, адрес и файл выбирает Lab',()=>{
   const page=read('school/strict/lab-news.js')
   assert.deepEqual(page.match(/fetch\([^)]*/g),["fetch('/lab-version',{cache:'no-store',signal:AbortSignal.timeout(4000"])
+  // One word without parameters, the same in the page, in the app and in its passport.
+  for(const file of ['school/strict/lab-news.js','school/virtualbox/plan.js'])assert.deepEqual(read(file).match(/daymayr-lab:[^']*/g),['daymayr-lab://update'])
+  assert.match(read('lab/mac/main.swift'),/absoluteString == "daymayr-lab:\/\/update"/)
+  assert.match(read('lab/mac/build.py'),/CFBundleURLSchemes=\['daymayr-lab'\]/)
   const course=read('lab/pilot/course.mjs'),route=course.slice(course.indexOf('/lab-version'),course.indexOf('return serveCourse'))
   assert.doesNotMatch(route,/update\(|check\(|send\(/)
 })

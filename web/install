@@ -1,5 +1,5 @@
 #!/bin/sh
-# DAYMAYR Lab 0.3.13 · установка одной командой
+# DAYMAYR Lab 0.3.14 · установка одной командой
 #
 #   Установить или обновить:  curl -fsSL https://cyberobarg.ru/install | sh
 #   Удалить программу:        curl -fsSL https://cyberobarg.ru/install | sh -s -- --uninstall
@@ -8,16 +8,17 @@
 #   1. Смотрит, какой у тебя компьютер.
 #   2. Скачивает DAYMAYR Lab с cyberobarg.ru и сверяет контрольную сумму.
 #   3. Кладёт программу в «Программы» (Mac) или в ~/.local/share/daymayr-lab (Linux).
+#      Если Lab открыта на Mac, сначала просит её закрыться, а потом открывает новую.
 # Чего не делает: не просит пароль, не меняет настройки системы, ничего не отправляет.
 # Сам VirtualBox предложит поставить уже программа, с сайта Oracle и только с твоего согласия.
 set -eu
 umask 022
 
-FROM='https://cyberobarg.ru/lab/0.3.13'
+FROM='https://cyberobarg.ru/lab/0.3.14'
 MAC_FILE='DAYMAYR-Lab-mac-arm64.zip'
-MAC_SHA='150d7d788f910e20679037ead6fcd917f9e2f3d7f9c568624165431c3c1d47dc'
+MAC_SHA='cee5361a56ce7d58207cf40c9d5e7466ce92306015f63d201583d771f3cfa111'
 LINUX_FILE='DAYMAYR-Lab-linux-x64.tar.gz'
-LINUX_SHA='afdbf48c88fac2674d716b007b84e87ce95d0b0c7294071bb37ca0fb2727cf4e'
+LINUX_SHA='baa56bb0e9f07a618d59cb6d6c7c7cc589acde2c8ca502c36f9fcfa92a1d5454'
 APP_NAME='DAYMAYR Lab.app'
 APP_ID='app.daymayr.lab'
 
@@ -30,7 +31,7 @@ clean() { if [ -n "$work" ]; then rm -rf "$work"; fi; }
 
 fetch() { # имя файла, ожидаемая сумма, размер словами
   work=$(mktemp -d "${TMPDIR:-/tmp}/daymayr-lab.XXXXXX")
-  say "Скачиваю DAYMAYR Lab 0.3.13, $3"
+  say "Скачиваю DAYMAYR Lab 0.3.14, $3"
   curl -fL --proto '=https' --retry 2 --connect-timeout 20 --progress-bar -o "$work/$1" "$FROM/$1" ||
     stop 'Не получилось скачать. Проверь интернет и запусти команду ещё раз.'
   if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$work/$1"); else got=$(sha256sum "$work/$1"); fi
@@ -54,10 +55,18 @@ mac_ours() { # под этим именем должна лежать именн
     stop "По адресу $1 лежит другая программа. Я её не трогаю."
 }
 
-mac_closed() { # менять работающую программу нельзя: прервётся связь с серверами
-  if pgrep -f "$1/Contents/MacOS/" >/dev/null 2>&1; then
-    stop 'DAYMAYR Lab сейчас открыта. Выключи учебные серверы, заверши Lab через значок терминала в строке меню и запусти команду ещё раз.'
-  fi
+mac_open() { pgrep -f "$1/Contents/MacOS/" >/dev/null 2>&1; }
+
+mac_closed() { # работающую программу не меняем: просим её выйти, как через меню. Открытый терминал и серверы она назовёт сама
+  mac_open "$1" || return 0
+  say 'DAYMAYR Lab открыта, закрываю её. Если она о чём-то спросит, ответь в её окне.'
+  /usr/bin/osascript -l JavaScript -e "ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationsWithBundleIdentifier('$APP_ID').js.forEach(app => app.terminate)" >/dev/null 2>&1 || true
+  waited=0
+  while mac_open "$1"; do
+    waited=$((waited + 1))
+    [ "$waited" -le 120 ] || stop 'DAYMAYR Lab осталась открытой, ничего не изменилось. Заверши её через значок терминала в строке меню и запусти команду ещё раз.'
+    sleep 1
+  done
 }
 
 install_mac() {
@@ -69,13 +78,15 @@ install_mac() {
     stop "Нужна macOS 13.5 или новее, а у тебя $version. Обнови систему и вернись."
   fi
   app=$(mac_app)
-  if [ -d "$app" ]; then mac_ours "$app"; mac_closed "$app"; fi
+  if [ -d "$app" ]; then mac_ours "$app"; fi
   fetch "$MAC_FILE" "$MAC_SHA" '65 МБ'
   /usr/bin/ditto -x -k "$work/$MAC_FILE" "$work/new"
   mac_ours "$work/new/$APP_NAME"
   /usr/bin/codesign --verify --deep --strict "$work/new/$APP_NAME" ||
     stop 'Программа повреждена. Ничего не установлено.'
   mkdir -p "${app%/*}"
+  # Всё скачано и проверено, поэтому Lab закрывается только на несколько секунд.
+  if [ -d "$app" ]; then mac_closed "$app"; fi
   # Прежняя версия остаётся до тех пор, пока новая не встала на место.
   if [ -d "$app" ] && ! mv "$app" "$work/old.app"; then
     stop 'macOS не дала заменить прежнюю версию. Перенеси DAYMAYR Lab из «Программ» в Корзину и запусти команду ещё раз. Учебные серверы останутся.'

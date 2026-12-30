@@ -20,6 +20,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
     private var confirmed = false
     private var leaving = false
     private var byHand = false
+    private var wanted = false
     private var item: NSStatusItem!
     private let news = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let newsLine = NSMenuItem.separator()
@@ -89,6 +90,27 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         show()
         return true
+    }
+
+    // The button on the course page. The link carries one word and nothing else:
+    // what to download, from where and with which checksum is decided here, as always.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.contains(where: { $0.absoluteString == "daymayr-lab://update" }) else { return }
+        wanted = true
+        show()
+        pursue()
+    }
+
+    // Goes on to the restart by itself. Before the course has started there is nobody to ask yet.
+    private func pursue() {
+        guard wanted, hasCourse else { return }
+        switch update.step {
+        case .none, .fresh, .offline: checkUpdate()
+        case .available, .failed: wanted = false; startUpdate()
+        case .ready: wanted = false; restart()
+        case .loading, .blocked, .swapping: wanted = false
+        case .checking: break
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -219,6 +241,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
             return
         }
         if kind == "fresh" || kind == "offline" {
+            wanted = false
             if update.step == .checking { update.step = kind == "fresh" ? .fresh : .offline }
             return
         }
@@ -231,11 +254,12 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
         next.space = value["space"] as? Bool == true
         next.app = value["app"] as? String ?? ""
         let steps: [String: Update.Step] = ["available": .available, "loading": .loading, "ready": .ready, "failed": .failed]
-        guard let step = steps[kind] else { return }
+        // The copy that is about to take its place must stay the one described here.
+        guard let step = steps[kind], !(leaving && step == .available) else { return }
         next.step = step
         update = next
         // The learner has already asked for this version, so the restart follows by itself.
-        if step == .ready, value["asked"] as? Bool == true { leave(byHand: false) }
+        if step == .ready, value["asked"] as? Bool == true { leave(byHand: false) } else { pursue() }
     }
 
     // The course has stopped. Either the new version is in place, or the old one starts again.
@@ -370,6 +394,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
                 state = status
                 checkedAt = Date.now.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().second())
                 item.button?.toolTip = status == "ready" ? "DAYMAYR Lab · Готово" : "DAYMAYR Lab · Нужна настройка"
+                pursue()
             }
         }
     }

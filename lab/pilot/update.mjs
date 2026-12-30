@@ -48,7 +48,7 @@ const unpack=(zip,dir)=>run('/usr/bin/ditto',['-x','-k',zip,dir])
 export function createUpdates({send,version=own.version,kind='mac',request=fetch,look=inspect,extract=unpack,now=Date.now,
  dir=path.join(os.homedir(),'Library/Caches/app.daymayr.lab/update')}){
  const app=path.join(dir,appName)
- let found=null,ready=null,loading=null,checked=-Infinity,timer,looking=null
+ let found=null,ready=null,loading=null,checked=-Infinity,timer,looking=null,staged
  const about=()=>({version:found.version,notes:found.notes,bytes:found.bytes})
  // A copy that was downloaded earlier and still waits for its restart.
  async function waiting(){
@@ -59,6 +59,8 @@ export function createUpdates({send,version=own.version,kind='mac',request=fetch
  }
  // The daily check is silent. A learner who asked gets an answer in any case.
  async function check(asked=false){
+  // A copy that is already here has announced itself and needs only a restart.
+  if(asked){await staged;if(ready)return}
   if(loading)return
   if(looking){await looking;if(!asked)return}
   if(!asked&&now()-checked<day)return
@@ -109,7 +111,7 @@ export function createUpdates({send,version=own.version,kind='mac',request=fetch
  }
  return {
   async start(){
-   await waiting()
+   await (staged=waiting())
    await check()
    // The clock stops while a Mac sleeps, so the date is compared every hour.
    timer=setInterval(()=>check(),3600*1000);timer.unref?.()

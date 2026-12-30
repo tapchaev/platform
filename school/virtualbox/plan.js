@@ -103,13 +103,18 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   // A page packed inside Lab only knows its own version and stays silent about it.
   const newest=LAB_RELEASE,labNews=()=>carry.inLab?'':'последняя версия '+newest.version
   function Update(){
+    const [pressed,press]=React.useState(false)
+    const byCommand=h(Fragment,null,
+      h('p',null,mac?'Значит, у тебя прежняя Lab: кнопку слышат версии с 0.3.14. Обнови её один раз командой, дальше хватит кнопки. ':'Lab обновляется той же командой, которой ставилась. ',
+        mac?'Вставь строку в программу «Терминал» и нажми Enter. Если Lab открыта, команда сама её закроет и откроет новую.':'Закрой окно Lab, вставь строку в терминал и нажми Enter:'),
+      h(bx,{value:command}),box('bench-act',h(Copy,{quiet:true})))
     return box('lab-get lab-update',
       !carry.inLab&&h('p',null,'Что нового в '+newest.version+': '+newest.notes.join('. ')+'.'),
-      mac&&h('p',null,'Открой DAYMAYR Lab из папки «Программы». В окне видна твоя версия. Нажми «Проверить обновления», а если вышла новая, «Обновить».'),
-      h('p',null,mac?'Кнопки «Проверить обновления» нет? Это прежняя Lab, её обновит команда. ':'Lab обновляется той же командой, которой ставилась. ',
-        'Выйди из Lab, вставь строку в '+(mac?'программу «Терминал»':'терминал')+' и нажми Enter:'),
-      h(bx,{value:command}),box('bench-act',h(Copy,{quiet:true})),
-      h('p',null,'Прогресс, серверы и файлы на них останутся.'))
+      mac&&box('bench-act',h('a',{className:'tr-go',href:'daymayr-lab://update',onClick:()=>press(true)},'Обновить Lab')),
+      mac&&h('p',null,'Браузер спросит, открыть ли DAYMAYR Lab. Согласись. Закрывать ничего не нужно: Lab сама скачает новую версию, закроется и откроется снова. Если в уроке открыт терминал, сначала спросит.'),
+      h('p',null,'Прогресс, серверы и файлы на них останутся.'),
+      // A browser never tells the page that no program answers this link, so the way out opens at once.
+      mac?h('details',{open:pressed},h('summary',null,'Ничего не произошло?'),byCommand):byCommand)
   }
   function Infrastructure(){
     const {company}=labInventory
@@ -127,7 +132,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     const fold=(title,...children)=>h('details',{className:'ssh-how'},h('summary',null,title),...children)
     return h('section',{className:'srv-more','aria-label':'Подробнее о сервере'},h('h2',null,'Подробнее'),
       h(Ssh,{ids}),
-      canInstall&&fold('Как обновить DAYMAYR Lab',h(Update)),
+      canInstall&&fold('Обновить DAYMAYR Lab',h(Update)),
       fold('Что это за '+(ids.length>1?'машины':'машина'),h('p',null,'Виртуальная машина: отдельный компьютер, который живёт в программе VirtualBox. У неё своя память, свой диск и свой адрес в учебной сети.'),
         h('ul',{className:'srv-list'},...ids.map(id=>{const vm=machine(id);return h('li',{key:id},h('code',null,id),h('b',null,vm.title),h('span',null,system(vm)+', '+vm.ram+' ГиБ памяти, диск '+vm.size+' ГиБ, адрес '+vm.ip))}))),
       fold('Как проверяется работа',h('p',null,'Программа не читает твои команды и не сверяет их с ответом. Она заходит на сервер и смотрит, что получилось: какие файлы лежат, какие права стоят, отвечает ли служба. Поэтому решить можно по-своему.'),

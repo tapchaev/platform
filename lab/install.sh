@@ -8,6 +8,7 @@
 #   1. Смотрит, какой у тебя компьютер.
 #   2. Скачивает DAYMAYR Lab с cyberobarg.ru и сверяет контрольную сумму.
 #   3. Кладёт программу в «Программы» (Mac) или в ~/.local/share/daymayr-lab (Linux).
+#      Если Lab открыта на Mac, сначала просит её закрыться, а потом открывает новую.
 # Чего не делает: не просит пароль, не меняет настройки системы, ничего не отправляет.
 # Сам VirtualBox предложит поставить уже программа, с сайта Oracle и только с твоего согласия.
 set -eu
@@ -54,10 +55,18 @@ mac_ours() { # под этим именем должна лежать именн
     stop "По адресу $1 лежит другая программа. Я её не трогаю."
 }
 
-mac_closed() { # менять работающую программу нельзя: прервётся связь с серверами
-  if pgrep -f "$1/Contents/MacOS/" >/dev/null 2>&1; then
-    stop 'DAYMAYR Lab сейчас открыта. Выключи учебные серверы, заверши Lab через значок терминала в строке меню и запусти команду ещё раз.'
-  fi
+mac_open() { pgrep -f "$1/Contents/MacOS/" >/dev/null 2>&1; }
+
+mac_closed() { # работающую программу не меняем: просим её выйти, как через меню. Открытый терминал и серверы она назовёт сама
+  mac_open "$1" || return 0
+  say 'DAYMAYR Lab открыта, закрываю её. Если она о чём-то спросит, ответь в её окне.'
+  /usr/bin/osascript -l JavaScript -e "ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationsWithBundleIdentifier('$APP_ID').js.forEach(app => app.terminate)" >/dev/null 2>&1 || true
+  waited=0
+  while mac_open "$1"; do
+    waited=$((waited + 1))
+    [ "$waited" -le 120 ] || stop 'DAYMAYR Lab осталась открытой, ничего не изменилось. Заверши её через значок терминала в строке меню и запусти команду ещё раз.'
+    sleep 1
+  done
 }
 
 install_mac() {
@@ -69,13 +78,15 @@ install_mac() {
     stop "Нужна macOS 13.5 или новее, а у тебя $version. Обнови систему и вернись."
   fi
   app=$(mac_app)
-  if [ -d "$app" ]; then mac_ours "$app"; mac_closed "$app"; fi
+  if [ -d "$app" ]; then mac_ours "$app"; fi
   fetch "$MAC_FILE" "$MAC_SHA" '@MAC_SIZE@'
   /usr/bin/ditto -x -k "$work/$MAC_FILE" "$work/new"
   mac_ours "$work/new/$APP_NAME"
   /usr/bin/codesign --verify --deep --strict "$work/new/$APP_NAME" ||
     stop 'Программа повреждена. Ничего не установлено.'
   mkdir -p "${app%/*}"
+  # Всё скачано и проверено, поэтому Lab закрывается только на несколько секунд.
+  if [ -d "$app" ]; then mac_closed "$app"; fi
   # Прежняя версия остаётся до тех пор, пока новая не встала на место.
   if [ -d "$app" ] && ! mv "$app" "$work/old.app"; then
     stop 'macOS не дала заменить прежнюю версию. Перенеси DAYMAYR Lab из «Программ» в Корзину и запусти команду ещё раз. Учебные серверы останутся.'

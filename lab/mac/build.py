@@ -42,6 +42,7 @@ def build(directory, cache, out, identity):
     info = dict(CFBundleName=APP, CFBundleDisplayName=APP, CFBundleExecutable=binary.name,
                 CFBundleIdentifier='app.daymayr.lab', CFBundleShortVersionString=VERSION,
                 CFBundleVersion=BUILD, CFBundleInfoDictionaryVersion='6.0', CFBundleIconFile='Lab.icns',
+                CFBundleURLTypes=[dict(CFBundleURLName='app.daymayr.lab', CFBundleURLSchemes=['daymayr-lab'])],
                 CFBundlePackageType='APPL', CFBundleDevelopmentRegion='ru', LSUIElement=True,
                 LSMultipleInstancesProhibited=True, LSMinimumSystemVersion=MIN_OS,
                 NSHighResolutionCapable=True, NSPrincipalClass='NSApplication')

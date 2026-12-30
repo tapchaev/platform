@@ -1646,21 +1646,26 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab only knows its own version and stays silent about it.
   const newest={
-  "version": "0.3.13",
-  "build": "18",
+  "version": "0.3.14",
+  "build": "19",
   "notes": [
-    "В окне Lab появилась кнопка «Проверить обновления»",
-    "Как обновить Lab, написано в «Моём прогрессе» и на странице «Мой сервер»"
+    "Lab обновляется кнопкой прямо со страницы «Мой сервер»",
+    "В окне Lab есть кнопка «Проверить обновления»"
   ]
 },labNews=()=>carry.inLab?'':'последняя версия '+newest.version
   function Update(){
+    const [pressed,press]=React.useState(false)
+    const byCommand=h(Fragment,null,
+      h('p',null,mac?'Значит, у тебя прежняя Lab: кнопку слышат версии с 0.3.14. Обнови её один раз командой, дальше хватит кнопки. ':'Lab обновляется той же командой, которой ставилась. ',
+        mac?'Вставь строку в программу «Терминал» и нажми Enter. Если Lab открыта, команда сама её закроет и откроет новую.':'Закрой окно Lab, вставь строку в терминал и нажми Enter:'),
+      h(bx,{value:command}),box('bench-act',h(Copy,{quiet:true})))
     return box('lab-get lab-update',
       !carry.inLab&&h('p',null,'Что нового в '+newest.version+': '+newest.notes.join('. ')+'.'),
-      mac&&h('p',null,'Открой DAYMAYR Lab из папки «Программы». В окне видна твоя версия. Нажми «Проверить обновления», а если вышла новая, «Обновить».'),
-      h('p',null,mac?'Кнопки «Проверить обновления» нет? Это прежняя Lab, её обновит команда. ':'Lab обновляется той же командой, которой ставилась. ',
-        'Выйди из Lab, вставь строку в '+(mac?'программу «Терминал»':'терминал')+' и нажми Enter:'),
-      h(bx,{value:command}),box('bench-act',h(Copy,{quiet:true})),
-      h('p',null,'Прогресс, серверы и файлы на них останутся.'))
+      mac&&box('bench-act',h('a',{className:'tr-go',href:'daymayr-lab://update',onClick:()=>press(true)},'Обновить Lab')),
+      mac&&h('p',null,'Браузер спросит, открыть ли DAYMAYR Lab. Согласись. Закрывать ничего не нужно: Lab сама скачает новую версию, закроется и откроется снова. Если в уроке открыт терминал, сначала спросит.'),
+      h('p',null,'Прогресс, серверы и файлы на них останутся.'),
+      // A browser never tells the page that no program answers this link, so the way out opens at once.
+      mac?h('details',{open:pressed},h('summary',null,'Ничего не произошло?'),byCommand):byCommand)
   }
   function Infrastructure(){
     const {company}=labInventory
@@ -1678,7 +1683,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     const fold=(title,...children)=>h('details',{className:'ssh-how'},h('summary',null,title),...children)
     return h('section',{className:'srv-more','aria-label':'Подробнее о сервере'},h('h2',null,'Подробнее'),
       h(Ssh,{ids}),
-      canInstall&&fold('Как обновить DAYMAYR Lab',h(Update)),
+      canInstall&&fold('Обновить DAYMAYR Lab',h(Update)),
       fold('Что это за '+(ids.length>1?'машины':'машина'),h('p',null,'Виртуальная машина: отдельный компьютер, который живёт в программе VirtualBox. У неё своя память, свой диск и свой адрес в учебной сети.'),
         h('ul',{className:'srv-list'},...ids.map(id=>{const vm=machine(id);return h('li',{key:id},h('code',null,id),h('b',null,vm.title),h('span',null,system(vm)+', '+vm.ram+' ГиБ памяти, диск '+vm.size+' ГиБ, адрес '+vm.ip))}))),
       fold('Как проверяется работа',h('p',null,'Программа не читает твои команды и не сверяет их с ответом. Она заходит на сервер и смотрит, что получилось: какие файлы лежат, какие права стоят, отвечает ли служба. Поэтому решить можно по-своему.'),
@@ -4710,7 +4715,7 @@ function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
 }
 
 // The installed Lab tells its own pages which version is running and whether a newer one is out.
-// The page only shows the way to the Lab window. It cannot start an update itself.
+// The page has no way to start an update itself: the link opens the Lab window, the program does the rest.
 function createLabNews(React,inLab){
   const h=React.createElement,key='cyborg.lab-news.v1'
   const told=()=>{try{return localStorage.getItem(key)}catch{return null}}
@@ -4736,15 +4741,15 @@ function createLabNews(React,inLab){
     setInterval(ask,60000)
     document.addEventListener('visibilitychange',ask)
   }
-  const sign=h('svg',{width:19,height:19,viewBox:'0 0 24 24',role:'img','aria-label':'терминала'},h('path',{d:'M3 5h18v14H3zM7 9l3 3-3 3M12.500 15H16'}))
   return function LabNews(){
     const [now,tell]=React.useState(news),[seen,see]=React.useState(told)
     React.useEffect(()=>{listeners.add(tell);tell(news);return ()=>{listeners.delete(tell)}},[])
     if(!now||seen===now.version)return null
     const hide=()=>{try{localStorage.setItem(key,now.version)}catch{}see(now.version)}
     return h('aside',{className:'tr-news','aria-label':'Новая версия Lab'},
-      h('p',null,'Вышла Lab '+now.version+'. ',now.mac?h(React.Fragment,null,'Обновить её можно в окне программы: значок ',sign,' вверху экрана.'):'Команда для обновления написана в окне, где запущена Lab.'),
-      h('button',{type:'button',onClick:hide},'Понятно'))
+      h('p',null,'Вышла Lab '+now.version+'. ',!now.mac&&'Команда для обновления написана в окне, где запущена Lab.'),
+      now.mac&&h('a',{href:'daymayr-lab://update'},'Обновить'),
+      h('button',{type:'button',onClick:hide},now.mac?'Позже':'Понятно'))
   }
 }
 
@@ -9400,7 +9405,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 /* One line under the bar: a new version of the installed Lab. */
 .tr-news{display:flex;align-items:center;gap:8px 16px;min-height:52px;padding:4px var(--edge);background:#16303a;border-bottom:1px solid var(--rule-2);color:var(--ink);font:400 16px/1.45 var(--ed-font)}
 .tr-news p{flex:1;margin:0;max-width:none;font:inherit;color:inherit}
-.tr-news svg{vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tr-news a{display:flex;align-items:center;min-height:44px;color:var(--ink);font-weight:650;text-decoration:underline;text-underline-offset:5px}
 .tr-news button{min-height:44px;padding:0 4px;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:5px;cursor:pointer}
 .tr-news button:hover{color:var(--ink)}
 }
@@ -10691,6 +10696,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .ed-home .srv-more>details>:not(summary){margin:0 6px 16px;max-width:46em;color:var(--ink);font-size:18px;line-height:1.6}
 #root .ed-home .srv-more :is(p,li,dd,b,span){color:inherit}#root .ed-home .srv-more :is(li,dt) code{color:var(--trail);background:none;padding:0}
 #root .ed-home .srv-more .ssh-how p{color:var(--ink)!important}#root .ed-home .srv-more .ssh-how p code{color:var(--trail)}
+#root .ed-home .srv-more .ssh-how .lab-get summary{justify-content:flex-start}#root .ed-home .srv-more .ssh-how .lab-get details>summary:after{content:none}
 #root .ed-home .srv-more .ssh-line,#root .ed-home .srv-more .ssh-line *{color:#e8f3f3}
 #root .srv-list{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:12px}
 #root .srv-list li{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;font-size:16px;line-height:1.5}#root .srv-list a{color:inherit;text-decoration:underline;text-underline-offset:3px}
@@ -11588,7 +11594,7 @@ dialog h3 { margin:24px 0 0; font-weight:550; font-size:18px; letter-spacing:-.3
 /* One line under the bar: a new version of the installed Lab. */
 .tr-news{display:flex;align-items:center;gap:8px 16px;min-height:52px;padding:4px var(--edge);background:#16303a;border-bottom:1px solid var(--rule-2);color:var(--ink);font:400 16px/1.45 var(--ed-font)}
 .tr-news p{flex:1;margin:0;max-width:none;font:inherit;color:inherit}
-.tr-news svg{vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tr-news a{display:flex;align-items:center;min-height:44px;color:var(--ink);font-weight:650;text-decoration:underline;text-underline-offset:5px}
 .tr-news button{min-height:44px;padding:0 4px;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:5px;cursor:pointer}
 .tr-news button:hover{color:var(--ink)}
 
