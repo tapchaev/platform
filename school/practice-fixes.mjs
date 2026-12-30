@@ -232,7 +232,7 @@ function secureAccess(s){
   const guard='Эта работа для отдельной учебной Ubuntu 24.04 с прямым доступом по SSH и резервной консолью. Перед началом проверь, что у тебя есть доступ к консоли и можешь открыть TCP-порт 2222 в панели стенда. На основной машине, общем сервере магазина или при доступе только через управляемый порт 22 этот шаг не выполняй.'
   const settings='/etc/ssh/sshd_config.d/00-daymayr.conf'
   const ports='/etc/ssh/sshd_config.d/01-daymayr-ports.conf'
-  const inspect="sudo sshd -t && sudo sshd -T | grep -E '^(port|permitrootlogin|maxauthtries) '"
+  const inspect="sudo sshd -t && sudo sshd -T | grep -E '^(port|permitrootlogin|maxauthtries|passwordauthentication) '"
   const activate=`sudo sshd -t && sudo systemctl daemon-reload &&
 if systemctl is-active --quiet ssh.socket; then
   sudo systemctl restart ssh.socket ssh.service
@@ -245,7 +245,7 @@ fi`
     bash('sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak'),
     '3. Создай администратора. Придумай для него отдельный учебный пароль. Он понадобится для sudo. При вводе символы не видны.',
     bash('sudo useradd -m -s /bin/bash secadmin\nsudo passwd secadmin\nsudo usermod -aG sudo secadmin'),
-    '4. На своём компьютере открой второй терминал. Первое подключение к серверу оставь открытым. Создай ключ для этой работы и скопируй строку из файла с расширением .pub. Если ключ уже есть, не перезаписывай его. Закрытый ключ остаётся у тебя.',
+    '4. На своём компьютере открой второй терминал. Первое подключение к серверу оставь открытым. Создай ключ для этой работы и скопируй строку из файла с расширением .pub. Если ключ уже есть, не перезаписывай его. Закрытый ключ остаётся у тебя. Команда спросит фразу для ключа. На работе её ставят, чтобы украденный файл был бесполезен. Для учебного ключа можно дважды нажать Enter.',
     bash('ssh-keygen -t ed25519 -f ~/.ssh/daymayr_lab\ncat ~/.ssh/daymayr_lab.pub'),
     '5. На сервере открой authorized_keys. Вставь туда одну строку публичного ключа. В nano нажми Ctrl+O, Enter и Ctrl+X.',
     bash('sudo install -d -m 700 -o secadmin -g secadmin /home/secadmin/.ssh\nsudo -u secadmin nano /home/secadmin/.ssh/authorized_keys'),
@@ -266,9 +266,9 @@ fi`
     'Во втором подключении проверь имя и права. Для sudo введи пароль secadmin.',
     bash('whoami\nsudo whoami'),
     'Увидел secadmin и root? Оставь оба подключения открытыми. Если вход не получился, сохрани старый порт и проверь ключ, адрес и правила доступа.',
-    'Только после успешной проверки в первом сеансе оставь порт 2222.',
-    bash("echo 'Port 2222' | sudo tee "+ports+" >/dev/null\n"+inspect),
-    'В выводе должен остаться один port 2222. При ошибке остановись. Если всё в порядке, примени изменения.',
+    'Только после успешной проверки в первом сеансе запрети вход по паролю и оставь порт 2222. Пароль можно подобрать, ключ нет.',
+    bash("echo 'PasswordAuthentication no' | sudo tee -a "+settings+" >/dev/null\necho 'Port 2222' | sudo tee "+ports+" >/dev/null\n"+inspect),
+    'В выводе должны быть один port 2222 и passwordauthentication no. При ошибке остановись. Если всё в порядке, примени изменения.',
     bash(activate),
     'Ещё раз подключись со своего компьютера через 2222. Закрой старый сеанс только после успешного входа. Для следующих шагов оставайся в сеансе secadmin.',
     bash(connect)

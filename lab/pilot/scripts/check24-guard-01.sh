@@ -22,8 +22,8 @@ login_seen(){
 }
 admin_ok && echo admin
 login_seen && echo login-confirmed
-# Эффективный конфиг запрещает root и допускает три попытки
-( cfg=$(asroot /usr/sbin/sshd -T) && grep -qx 'permitrootlogin no' <<<"$cfg" && grep -qx 'maxauthtries 3' <<<"$cfg" ) >/dev/null 2>&1 && echo sshd
+# Эффективный конфиг запрещает root и вход по паролю, допускает три попытки
+( cfg=$(asroot /usr/sbin/sshd -T) && grep -qx 'permitrootlogin no' <<<"$cfg" && grep -qx 'maxauthtries 3' <<<"$cfg" && grep -qx 'passwordauthentication no' <<<"$cfg" ) >/dev/null 2>&1 && echo sshd
 # sshd слушает 2222, порт 22 закрыт
 ( listen 2222 && ! listen 22 ) >/dev/null 2>&1 && echo port
 # UFW активен, разрешены 2222, 80 и 443

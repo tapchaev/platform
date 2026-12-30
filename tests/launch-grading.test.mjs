@@ -297,6 +297,7 @@ asroot(){
    "test -L "*) return 1 ;;
    "-l -U secadmin") [[ $CAN == yes ]] ;;
    "-u secadmin test") return 0 ;;
+   "/usr/sbin/sshd -T ") printf '%s\n' 'permitrootlogin no' 'maxauthtries 3' "passwordauthentication $PASSWORD" ;;
    "-u secadmin ssh-keygen") echo '256 SHA256:allow student (ED25519)' ;;
    "journalctl "*) printf '%s\n' "$RECORD" ;;
    "fail2ban-client status sshd") return 0 ;;
@@ -306,8 +307,9 @@ asroot(){
   esac
 }`
  const RECORD='Accepted publickey for secadmin from 192.168.56.20 port 50000 ssh2: ED25519 SHA256:allow'
- const grade=vars=>probe(setup,s=>s,{CAN:'yes',ACT:'ufw',OWNER:'secadmin',RECORD,...vars})
- assert.deepEqual(grade({}),['admin','login-confirmed','jail'])
+ const grade=vars=>probe(setup,s=>s,{CAN:'yes',ACT:'ufw',OWNER:'secadmin',PASSWORD:'no',RECORD,...vars})
+ assert.deepEqual(grade({}),['admin','login-confirmed','sshd','jail'])
+ assert(!grade({PASSWORD:'yes'}).includes('sshd'))
  assert(!grade({CAN:'no'}).includes('admin'))
  assert(!grade({OWNER:'other'}).includes('admin'))
  assert(!grade({ACT:'test'}).includes('jail'))
