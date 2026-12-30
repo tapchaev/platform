@@ -23,7 +23,23 @@ test('macOS · оценки в байтах учитывают размер ст
  assert.equal(macMetrics(sys.replace('44740.31M','4.5G'),stat.replace('16384 bytes','4096 bytes')).swap,4.5*GiB)
  assert.equal(macMetrics(sys,stat.replace('16384 bytes','4096 bytes')).available,2.375*GiB/4)
  assert.throws(()=>macMetrics(sys,''))
+ assert.throws(()=>macMetrics('used = 1.00M\n1\n',stat.replace(/Pages inactive.*\n/,'')))
  assert.throws(()=>macMetrics('unknown',stat))
+})
+test('macOS · спокойный Mac с большим кэшем запускает сервер, тот же Mac с подкачкой ждёт',async()=>{
+ // Снято на Mac владельца, где Lab отказала при нормальном давлении и пустой подкачке.
+ const busy=`Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                  6500.
+Pages inactive:                            340000.
+File-backed pages:                         209000.`
+ const calm=macMetrics('total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)\n1\n',busy)
+ assert.ok(calm.available>4*GiB&&calm.available<4.5*GiB)
+ await budget([one],[one.id],calm)
+ await assert.rejects(budget([one,two],[one.id,two.id],calm),/доступно/)
+ await assert.rejects(budget([one],[one.id],{...calm,pressure:2}),/не хватает памяти/)
+ const swapped=macMetrics('total = 4096.00M  used = 2048.00M  free = 2048.00M  (encrypted)\n1\n',busy)
+ assert.ok(swapped.available<1.8*GiB)
+ await assert.rejects(budget([one],[one.id],swapped),/доступно/)
 })
 test('macOS · опрос только при необходимости, сбой измерений не разрешает запуск',async()=>{
  const sample=await hostSnapshot('darwin',async(path,...args)=>{
