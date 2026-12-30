@@ -339,6 +339,9 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .tf-act{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;font-size:18px;color:#dfeaea}
 #root .tf-act .tr-go{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:12px 28px;box-sizing:border-box;border-radius:var(--key);background:var(--jacket);color:var(--on-jacket);font:680 21px/1.15 var(--sign);text-decoration:none}
 #root .tf-act .tr-go:hover{background:var(--jacket-hi)}
+#root .tf-act .tf-on{display:inline-flex;align-items:center;min-height:44px;color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+#root .tf-two{list-style:none;display:grid;gap:8px;margin:0;padding:0;font-size:18px}#root .tf-two li{display:flex;gap:12px;align-items:flex-start;margin:0;color:#fff}#root .tf-two i{flex:none;width:22px;height:22px;margin-top:3px;box-sizing:border-box;border-radius:50%;border:2px dashed #9fb8bc;display:grid;place-items:center;font:800 14px/1 var(--sign);font-style:normal}#root .tf-two [data-done] i{border:0;background:var(--mint);color:#07251b}
+#root .tf-later{font-size:16px;color:#cfe0e1}#root .tf-more:not(:has(>:not(h2))){display:none}
 #root .tf-saved{font-size:16px;color:#b9cfd2}
 #root .tf-note{margin:0;max-width:44em;color:var(--ink);font-size:18px;line-height:1.55}
 #root .tf-thought{border-left:5px solid var(--jacket);padding:4px 0 4px 22px;max-width:44em;color:var(--ink)}

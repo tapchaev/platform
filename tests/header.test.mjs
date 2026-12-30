@@ -27,7 +27,7 @@ test('финал рисуется для каждого из 49 уроков, и
   const React={createElement:(type,props,...kids)=>({type,props,kids}),useRef:()=>({}),useLayoutEffect:()=>{}}
   const path={number:id=>order.indexOf(id)+1,chapterOf:id=>chapters.find(c=>c.ids.includes(id)),format:n=>n+' мин',completedLessons:()=>new Set(),after:()=>0,mine:()=>({dev:false}),talk:{},saved:()=>true}
   const steps=new Function('RECALL_FIRST','recallChecker','checkRecall','recallTasks',read('school/recall-steps.js')+';return recallFirst')(first,recall.createChecker,recall.createChecker(graded),graded)
-  const ui=new Proxy({},{get:()=>()=>null}),args={React,path,accountUI:{on:false,Saved:()=>null},parts:{plural:(n,a)=>a,scene:()=>'',freedom:Array(15).fill(''),thoughts:Array(15).fill(['','']),title:id=>'Урок '+id},recallFirst:steps,recallTasks:graded,studioUI:ui,netUI:ui,reviewUI:ui,shopUI:ui,pilotChoices:()=>[],ox:Array(50).fill({dialogue:[]}),Wn:{choices:{}},window:{scrollTo(){}}}
+  const ui=new Proxy({},{get:()=>()=>null}),sure=new Set(),courseLab={useReceipt(){},supports:id=>id>2,credited:id=>sure.has(id),duty:id=>({label:'Тренировка',title:'Работа '+id,go:'Сделать на linux-01',can:id!==28}),href:id=>'#/lesson/'+id+'?lab=1'},args={courseLab,React,path,accountUI:{on:false,Saved:()=>null},parts:{plural:(n,a)=>a,scene:()=>'',freedom:Array(15).fill(''),thoughts:Array(15).fill(['','']),title:id=>'Урок '+id},recallFirst:steps,recallTasks:graded,studioUI:ui,netUI:ui,reviewUI:ui,shopUI:ui,pilotChoices:()=>[],ox:Array(50).fill({dialogue:[]}),Wn:{choices:{}},window:{scrollTo(){}}}
   const Finish=new Function(...Object.keys(args),read('school/strict/finish.js')+';return createFinish(React,path,parts)')(...Object.values(args))
   const codes=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(codes):[...(node.type==='code'?node.kids:[]),...codes(node.kids)]
   for(const id of order.slice(2)){
@@ -35,6 +35,16 @@ test('финал рисуется для каждого из 49 уроков, и
     assert.equal(lines.length,first[id]?2:1,'урок '+(order.indexOf(id)+1))
     assert.equal(lines.at(-1),graded[id].command)
   }
+  // Разбор это половина урока: пока сервер не проверил работу, главная кнопка ведёт к ней.
+  const flat=node=>!node||typeof node!=='object'?String(node??''):Array.isArray(node)?node.map(flat).join(' '):flat(node.kids)
+  const links=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(links):[...(node.type==='a'?[node.props.href]:[]),...links(node.kids)]
+  assert.match(flat(Finish({id:29})),/Разобрано\. Теперь руками/)
+  assert.deepEqual(links(Finish({id:29})),['#/lesson/29?lab=1'])
+  // Там, где сервер не запустить, путь дальше остаётся главным.
+  assert.deepEqual(links(Finish({id:28})),[])
+  assert.match(flat(Finish({id:28})),/подождёт в Кабинете/)
+  sure.add(29)
+  assert.match(flat(Finish({id:29})),/Урок \d+ пройден/)
 })
 test('на экране урока одно дело: самопроверка ждёт конца разбора или явного выбора',()=>{
   const page=read('index.html')

@@ -14,3 +14,9 @@
 .pz.blank .pz-tips circle{animation:none}.pz.blank .pz-bar{animation:pz-cur 0.5s steps(1) 2}
 @media(prefers-reduced-motion:reduce){.pz[data-mood=wait]:not(.talks) .pz-cur{animation:none;opacity:1}}
 .pz .pz-whole{transition:opacity .25s}.pz.blank .pz-whole{opacity:0;transition:none}
+/* Ноутбук: крышка поднимается, экран светит в лицо. */
+.pz .pz-lid{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(.035);transition:transform .75s cubic-bezier(.3,.9,.3,1)}.pz.pz-open .pz-lid{transform:none}.pz.pz-fast .pz-lid{transition-duration:.3s}
+.pz .pz-glow{opacity:0;transition:opacity .6s .25s;mix-blend-mode:screen}.pz.pz-open .pz-glow{opacity:1}.pz.pz-work .pz-glow{animation:pz-glow 1.7s .9s infinite}
+@keyframes pz-glow{0%,100%{opacity:1}30%{opacity:.72}45%{opacity:.95}70%{opacity:.8}}
+.pz .pz-logo{opacity:.35;transition:opacity .5s}.pz.pz-open .pz-logo{opacity:1}
+@media(prefers-reduced-motion:reduce){.pz .pz-lid,.pz .pz-glow,.pz .pz-logo{transition:none}.pz.pz-work .pz-glow{animation:none}}

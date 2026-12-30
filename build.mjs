@@ -136,6 +136,7 @@ ${file('school/virtualbox/exam.js')}
 ${file('school/virtualbox/things.mjs').replace(/^export /gm,'')}
 ${file('school/virtualbox/thing.js')}
 const Thing=createThing(P,things,parts)
+${file('school/virtualbox/passage.js')}
 ${file('school/virtualbox/ui.js')}
 ${file('school/story/ui.js')}
 const boutiqueStory=createBoutiqueStory(P,schoolPath,${JSON.stringify(storyArt).replaceAll('<','\\u003c')})

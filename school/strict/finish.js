@@ -15,15 +15,25 @@ function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
       heading.current?.focus({preventScroll:true})
     },[id])
     const [thought,words]=thoughts[c.id-1]
+    // The talk is half of the lesson. Until the server agrees, the hands still have work.
+    courseLab.useReceipt(id)
+    const duty=courseLab.supports(id)&&!courseLab.credited(id)?courseLab.duty(id):null
+    const onward=next&&h('span',null,title(next)+', '+format(path.talk[next]))
     return div('tr-finish',
       h('section',{className:'tf-place',style:{'--scene':scene(c.id)},'aria-labelledby':'finish-title'},
         h('p',{className:'tf-where'},dev?'Linux для разработчика':'Глава '+c.id+'. '+c.title),
-        h('h1',{id:'finish-title',ref:heading,tabIndex:-1},top?(dev?'Маршрут пройден':'Глава пройдена'):repeated?'Урок '+number(id)+' повторён':'Урок '+number(id)+' пройден'),
+        h('h1',{id:'finish-title',ref:heading,tabIndex:-1},top?(dev?'Маршрут пройден':'Глава пройдена'):repeated?'Урок '+number(id)+' повторён':duty?'Разобрано. Теперь руками':'Урок '+number(id)+' пройден'),
         h('p',{className:'tf-lead'},top?(dev?'Теперь ты готовишь сервер, находишь причину сбоя и запускаешь сайт без чужой помощи.':freedom[c.id-1]):title(id)),
         div('tf-proof',h('span',null,'Самопроверка:'),...proof.map(line=>h('code',{key:line},line))),
         h('ol',{className:'tf-steps','aria-label':'Пройдено '+at+' '+plural(at,'урок','урока','уроков')+(dev?' маршрута из ':' главы из ')+steps.length},
           ...steps.map(x=>h('li',{key:x,'data-done':done.has(x),'data-here':x===id,'aria-hidden':true}))),
-        div('tf-act',h(studioUI.Next,{id}),next&&h('span',null,title(next)+', '+format(path.talk[next]))),
+        duty&&h('ul',{className:'tf-two','aria-label':'Две части урока'},
+          h('li',{'data-done':true},h('i',{'aria-hidden':true},'✓'),short?'Самопроверка сдана':'Разбор пройден'),
+          h('li',null,h('i',{'aria-hidden':true}),duty.label+': '+duty.title)),
+        duty?.can?div('tf-act',h('a',{className:'tr-go',href:courseLab.href(id)},duty.go),h(studioUI.Next,{id,quiet:true,className:'tf-on'})):
+          div('tf-act',h(studioUI.Next,{id}),onward),
+        duty&&h('p',{className:'tf-later'},duty.can?'Нет времени сейчас? Работа подождёт в Кабинете.':
+          (duty.phone?'С телефона сервер не запустить.':'Для Windows программа с серверами ещё готовится.')+' Работа подождёт в Кабинете.'),
         h('p',{className:'tf-saved'},h(accountUI.Saved))),
       note&&h('p',{className:'tf-note'},note),
       short&&h('p',{className:'tf-note'},'Самопроверка сдана, а разбор пройден не до конца. Он останется в уроке, вернуться можно в любой момент.'),
@@ -32,7 +42,7 @@ function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
       whole&&h(netUI.Before,{chapter:c.id+1}),
       h('section',{className:'tf-more','aria-label':'Продолжение урока'},
         h('h2',null,'К этому уроку'),
-        h(studioUI.OnServer,{id}),
+        !duty&&h(studioUI.OnServer,{id}),
         whole&&h(studioUI.Ticket,{c}),
         h(shopUI.Result,{id}),
         studioUI.related(id),

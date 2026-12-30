@@ -1,5 +1,6 @@
 // Персонаж CyberObarg. Контуры обведены с рисунка владельца, полоса на глазах живая.
 import {P} from './persona-paths.mjs'
+import {notebook} from './notebook.mjs'
 let n=0
 const zig=(x0,x1,y0,y1,s)=>{let d='M'+x0+' '+y0,r=1;for(let y=y0;y<=y1;y+=s){d+='L'+(r?x1:x0)+' '+(y+s/2);r^=1}return d}
 export function draw(o={}){
@@ -13,7 +14,7 @@ export function draw(o={}){
 <g mask="url(#${k}l)"><path class="rim" pathLength="1" d="${P.rim}"/></g>
 <g class="pz-tips"><circle cx="256.3" cy="356.5" r="6"/><circle cx="380" cy="353" r="6"/><circle cx="270.8" cy="392.3" r="5.5"/><circle cx="365" cy="388.3" r="5.5"/></g>
 <g class="pz-nib"><circle r="7"/><circle r="2.6"/></g>
-<g class="pz-bar"><rect x="257" y="188" width="107" height="28" rx="3"/><text x="310.5" y="208" text-anchor="middle"></text><path class="pz-cur" d="M264 194h9v16h-9z"/></g></svg>`
+<g class="pz-bar"><rect x="257" y="188" width="107" height="28" rx="3"/><text x="310.5" y="208" text-anchor="middle"></text><path class="pz-cur" d="M264 194h9v16h-9z"/></g>${o.laptop?notebook(k):''}</svg>`
 }
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 // Полоса это маленький экран: до девяти знаков.

@@ -28,6 +28,7 @@ function disconnect(c,status='Сеанс закрыт'){
  if(c.token)fetch('/api/ssh/close',{method:'POST',headers:{'X-Daymayr':key,'Content-Type':'application/json'},body:JSON.stringify({token:c.token}),keepalive:true}).catch(()=>{})
  c.abort?.abort()
  c.abort=null;c.token=null;c.status=status
+ channel('link')
  render()
 }
 function enqueue(c,packet){
@@ -38,9 +39,12 @@ function enqueue(c,packet){
   await request('ssh/write',{token,...packet})
  }).catch(()=>{if(c.token===token)disconnect(c,'Нет связи. Подключись снова.')})
 }
+// The shell says «logout» only when the student types exit or presses Ctrl+D.
+const goodbye=/(?:^|[\r\n])logout\s*(?:Connection to \S+ closed\.\s*)?$/
 async function connect(c){
  if(c.abort)return
  const abort=new AbortController()
+ let left=false
  c.abort=abort;c.status='Проверяю SSH…'
  c.term.reset();render()
  try{
@@ -53,17 +57,22 @@ async function connect(c){
   }
   c.token=response.headers.get('X-Session')
   c.status='SSH · student'
+  channel('link')
   render()
   if(c.term.cols!==cols||c.term.rows!==rows)enqueue(c,{cols:c.term.cols,rows:c.term.rows})
   if(c.vm.id===selected)c.term.focus()
-  const reader=response.body.getReader()
+  const reader=response.body.getReader(),words=new TextDecoder()
+  let tail=''
   while(!abort.signal.aborted){
    const {done,value}=await reader.read()
-   if(done)break
+   if(done){left=goodbye.test(tail);break}
+   tail=(tail+words.decode(value,{stream:true})).slice(-300)
    await new Promise(resolve=>c.term.write(value,resolve))
   }
  }catch{}finally{
   if(c.abort===abort)disconnect(c,'Соединение закрыто')
+  // He has left by himself, and no other server is open here. The lesson shows him outside.
+  if(left&&![...clients.values()].some(x=>x.token))setTimeout(()=>{if(!c.abort)channel('left')},450)
  }
 }
 function select(id){
@@ -153,6 +162,10 @@ $('#hint').onclick=()=>{
  render()
 }
 new ResizeObserver(()=>{if(clients.get(selected)?.opened)render()}).observe($('#screens'))
+// After the way in the keyboard belongs to the terminal.
+window.addEventListener('message',e=>{
+ if(e.source===parent&&origins.includes(e.origin)&&e.data?.type==='daymayr.desk.focus'&&e.data.n===startLesson)clients.get(selected)?.term.focus()
+})
 window.addEventListener('hashchange',()=>select(location.hash.slice(1)))
 window.addEventListener('pagehide',()=>{for(const c of clients.values())disconnect(c)})
 load()

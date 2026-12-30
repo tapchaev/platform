@@ -97,7 +97,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
           h('p',{className:'tr-goal'},goal),
           div('tr-act',a(extra?extra.href:'#/lesson/'+id,'tr-go',extra?extra.cta:lessonCall(id,choices)),
             !extra&&h('span',null,format(path.talk[id])+', прямо в браузере'+(path.talk[id]>=60?'. Можно с привалами, место сохранится':''))),
-          !!extra?.server&&a('#/courses?kind=left','tr-quiet tr-level','Повторить на своём сервере: '+extra.server+' '+plural(extra.server,'задание','задания','заданий')),
+          !!extra?.server&&a('#/courses?kind=left','tr-quiet tr-level','Осталось сделать на сервере: '+extra.server+' '+plural(extra.server,'задание','задания','заданий')),
           n===0&&!extra&&!started&&!dev&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень'),
           n===0&&!extra&&started&&id!==1&&!dev&&a('#/lesson/1','tr-quiet tr-level','Начать с самого начала, с урока 1')),
         h(Stops,{lessons:dev?near(id):lessons,c,heroId:id,done,extra}),

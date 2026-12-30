@@ -5,8 +5,8 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   const {chapterOf}=path
   const meta={
     train:{title:'Тренировки',name:'Тренировка с Асланом',label:'Тренировка',offer:'Сделать на своём сервере',why:'Те же команды, но на настоящем Linux внутри твоего компьютера.',action:'К тренировке',success:'Тренировка пройдена',
-      what:'Аслан ведёт по шагам, команды перед глазами. Так руки запоминают новое.',proof:'Засчитывается, когда пройден разбор урока или сошлась проверка на сервере.',
-      note:'Тренируйся с Асланом прямо в уроке. Если разбор уже пройден, отдельно сдавать эту работу не нужно.'},
+      what:'Аслан ведёт по шагам, команды перед глазами. Так руки запоминают новое.',proof:'Засчитывается, когда на твоём сервере сошлась проверка.',
+      note:'Тренируйся с Асланом прямо в уроке. Разбор и работа на сервере считаются отдельно.'},
     exam:{title:'Зачёты',name:'Самостоятельный зачёт',label:'Зачёт',offer:'Сдать зачёт на своём сервере',why:'Задача без подсказок, сервер сам покажет, получилось ли.',action:'Открыть зачёт',success:'Зачёт сдан',
       what:'Есть задача и условия, шагов нет. Как решить, выбираешь ты.',proof:'Засчитывается, когда на твоём сервере выполнены все условия.',
       note:'Выполни задание на своём сервере и нажми «Проверить работу». После попытки можно разобрать ошибки с Асланом и попробовать снова.'},
@@ -18,8 +18,19 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   const byID=new Map(work.map(t=>[t.id,t]))
   const info=id=>meta[byID.get(id)?.kind]
   const kind=id=>byID.get(id)?.kind
-  const finished=id=>credited(id)||(kind(id)==='train'&&Wn.history.some(entry=>entry.id===id))
+  // The talk and the work on the server are two separate counts.
+  const finished=credited
   const total=list=>list.filter(t=>finished(t.id)).length
+  // What waits on the server after the talk, in the words of the finish.
+  const phrase=server=>{
+    const hours=Math.round(server/30)/2
+    return server<53?Math.max(1,Math.round(server/15))*15+' минут':hours===1?'около часа':String(hours).replace('.',',')+(hours%1?' часа':' '+strictUI.plural(hours,'час','часа','часов'))
+  }
+  function duty(id){
+    const task=byID.get(id),own=ox[id].homework,server=path.minutes[id]-path.talk[id]
+    return {label:info(id).label,title:id===4?'Обложка для Амины':own?.title||task.workTitle||task.title,can:canInstall,phone,
+      go:'Сделать на '+(task.ids.length>1?'двух серверах':task.ids[0])+(server>0?' · '+phrase(server):'')}
+  }
   const url=kind=>'#/courses?kind='+kind
   const box=(className,...children)=>h('div',{className},...children)
   const icon=(name,size=17)=>strictUI.icon(name,size)
@@ -111,10 +122,10 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     const early=!project&&!wanted&&[1,2].includes(next)
     const onward=next&&h('a',{className:'tr-go',href:'#/lesson/'+next},lessonCall(next,Ea(e0).choices))
     const head=box('co-heading srv-head',h('h1',null,project?'Серверы магазина':'Мой сервер'),
-      h('p',null,project?'Четыре машины, на которых в конце курса работает весь магазин Амины.':'Настоящий Linux внутри твоего компьютера. На нём можно ошибаться: сам компьютер это не затронет. Пользоваться им или нет, решаешь ты: уроки идут и без него.'))
+      h('p',null,project?'Четыре машины, на которых в конце курса работает весь магазин Амины.':'Настоящий Linux внутри твоего компьютера. На нём можно ошибаться: сам компьютер это не затронет. Разбор объясняет, а здесь ты делаешь сам.'))
     if(early)return h(Fragment,null,head,h('section',{className:'srv-card'},
       h('h2',null,'Сейчас сервер не нужен'),
-      h('p',null,'Первые два урока целиком идут в браузере. Потом под каждым уроком появится предложение повторить его на настоящем сервере.'),
+      h('p',null,'Первые два урока целиком идут в браузере. С третьего урока после разбора ждёт работа на настоящем сервере.'),
       box('srv-act',onward,h('a',{className:'tr-quiet',href:'#/lab?lesson='+work[0].id},'Подготовить сервер заранее'))),h(More,{ids:work[0].ids}))
     const lesson=!project&&h('p',{className:'srv-for'},'Для урока '+task.no+'. ',h('a',{href:href(task)},task.title))
     if(local)return h(Fragment,null,head,lesson,
@@ -126,5 +137,5 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       canInstall?box('srv-act',h(carryUI.Enter,{className:'tr-calm',to:project?'#/lab?project=daymayr':'#/lab?lesson='+task.id},'Lab уже стоит, открыть'),
         carry.partner&&h('span',null,'Прогресс перейдёт вместе с тобой.')):box('srv-act',onward)),h(More,{ids}))
   }
-  return {Overview,Route,Ssh,Install,canInstall,machine,system,Infrastructure,groups,info,kind,finished,ordinal,url,total}
+  return {Overview,Route,Ssh,Install,canInstall,machine,system,Infrastructure,groups,info,kind,finished,duty,ordinal,url,total}
 }

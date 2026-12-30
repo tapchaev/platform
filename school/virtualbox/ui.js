@@ -197,8 +197,8 @@ function createCourseLab(React,path,work,labCards){
     }
     if(!byID(id))return null
     return h('div',{className:'vm-modes',role:'group','aria-label':'Режим урока'},
-      h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'Разбор',h('small',null,'в браузере')),
-      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label,h('small',null,'на настоящем сервере')))
+      h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'1. Разбор',h('small',null,'пойми, как это работает')),
+      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'2. ')+plan.info(id).label,h('small',null,'сделай на сервере')))
   }
   // The reader and the trusted SSH frame stay mounted when the learner switches modes.
   function Workspace({id}){
@@ -241,7 +241,7 @@ function createCourseLab(React,path,work,labCards){
     const passed=credited(id)
     const card=labCards.find(card=>card.lesson===id)
     const topic=card?.topics.find(t=>t.keys.includes(issue))
-    const frame=useRef(null)
+    const frame=useRef(null),passage=useRef(null),session=useRef(null)
     const [state,set]=useState(supportedOrigin?'loading':'elsewhere')
     const [attempt,retry]=useState(0)
     // «room»: the server is off or starting, the panel fills the place. «desk»: the task and the terminal.
@@ -267,6 +267,13 @@ function createCourseLab(React,path,work,labCards){
       return ()=>watch.disconnect()
     })
     useLayoutEffect(()=>{if(supportedOrigin)hello()},[middle,issue])
+    useLayoutEffect(()=>()=>passage.current?.drop(),[])
+    const door=()=>passage.current||=createPassage()
+    // «exit» in the terminal leads outside: the server stays on, the student decides what to do with it.
+    function atDoor(msg){
+      if(msg.action==='link')door().linked()
+      else if(msg.action==='left'&&view==='desk')door().leave(frame.current,()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.left',n:task.n},host)).then(()=>frame.current?.focus({preventScroll:true}))
+    }
     useLayoutEffect(()=>{if(issue&&sheet.current)sheet.current.scrollTop=0},[issue,receipt?.time])
     useLayoutEffect(()=>{
       if(!supportedOrigin)return
@@ -286,6 +293,12 @@ function createCourseLab(React,path,work,labCards){
           setView(old=>{if(old==='room'&&msg.view==='desk')again(v=>v+1);return msg.view})
           return
         }
+        if(msg.event==='enter'){door().enter(frame.current,msg.bar,()=>{
+          const desk=session.current?.querySelector('.vm-console')
+          desk?.focus({preventScroll:true})
+          desk?.contentWindow?.postMessage({type:'daymayr.desk.focus',n:task.n},host)
+        });return}
+        if(msg.event==='bar'){door().measured(msg.bar);return}
         if(msg.event!=='state')return
         wait()
         set('ready')
@@ -304,7 +317,7 @@ function createCourseLab(React,path,work,labCards){
     const success=passed&&independent(id,receipt),left=receipt?receipt.total-receipt.passed:1
     // A training ends quietly, inside its own card. Tests and stages open the shop.
     const quietly=won&&task.kind==='train'
-    return h('div',{className:'vm-session','data-view':state==='ready'?view:'','data-terminal':!!machine,'data-middle':middle&&!issue&&!quietly,'data-done':quietly},
+    return h('div',{ref:session,className:'vm-session','data-view':state==='ready'?view:'','data-terminal':!!machine,'data-middle':middle&&!issue&&!quietly,'data-done':quietly},
       h('div',{className:'vm-mentor'},
         !exam&&h('header',null,h('i',{'aria-hidden':true}),h('strong',null,'Аслан ведёт по шагам'),h('span',null,task.kind==='train'?'Тренировка ':'Этап проекта ',plan.ordinal(task))),
         h('div',{ref:sheet,className:'vm-brief',tabIndex:0,role:'region','aria-label':'Условия задания'},
@@ -334,7 +347,7 @@ function createCourseLab(React,path,work,labCards){
           (passed||state==='ready')&&h(studioUI.Next,{id,skip:!passed,className:passed?'vm-next':'vm-skip'}),
           passed&&carry.inLab&&h('a',carry.link('#/lesson/'+id),'Показать и на сайте ↗')),
         state==='ready'&&!machine&&h('div',{className:'bench-way'},h(plan.Route,{ids:task.ids,live:true}),h(plan.Ssh,{ids:task.ids})),
-        machine&&h(DeskFrame,{key:visit,mode:'console',taskNumber:task.n,machine,onAction:()=>{}})),
+        machine&&h(DeskFrame,{key:visit,mode:'console',taskNumber:task.n,machine,onAction:atDoor})),
       won&&state==='ready'&&task.kind!=='train'&&h(Shop,{id,title,format,ordinal:plan.ordinal(task),back:()=>celebrate(false)}))
   }
   // The end of a task on the server: the shop opens. The server keeps running behind it.
@@ -420,7 +433,7 @@ function createCourseLab(React,path,work,labCards){
     if(n===49)return source.replace('7. Создай базу данных и пользователя для приложения:', '7. Создай базу и пользователя приложения. Замени пример пароля в SQL и PHP одним и тем же собственным учебным паролем.').replace('## Часть 6. Добавление записи в /etc/hosts и тестирование','## Часть 6. Проверка сайта\n\nРедактируй /etc/hosts внутри final-01. Открой магазин из панели в браузере на своём компьютере и проверь учебный сертификат.')
     return source
   }
-  return {...plan,LabRoute,Launch,Workspace,Practice,passedAt,requirements,howToLaunch,instructions,matches:(id,q,extra)=>match(byID(id),q,[...extra,plan.info(id)?.name,plan.info(id)?.title]),credited,changed,useReceipt,local:supportedOrigin,goal:id=>byID(id)?.goal,targets:id=>byID(id)?.ids||[],title:id=>byID(id)?.title,href:id=>href(byID(id)),supports:id=>!!byID(id),caption(id){
+  return {...plan,served:()=>work.filter(t=>credited(t.id)).length,LabRoute,Launch,Workspace,Practice,passedAt,requirements,howToLaunch,instructions,matches:(id,q,extra)=>match(byID(id),q,[...extra,plan.info(id)?.name,plan.info(id)?.title]),credited,changed,useReceipt,local:supportedOrigin,goal:id=>byID(id)?.goal,targets:id=>byID(id)?.ids||[],title:id=>byID(id)?.title,href:id=>href(byID(id)),supports:id=>!!byID(id),caption(id){
     const r=last(id)
     return r?'  ·  VirtualBox '+(r.example?'(пример) ':'')+r.passed+'/'+r.total:byID(id)?'  ·  VirtualBox':''
   }}

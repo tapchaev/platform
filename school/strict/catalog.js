@@ -74,7 +74,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
     return div('tr-path',
       h(strictUI.Top,{at:'linux',scene:scene(active.id),name:'Linux с нуля',text:finished?'Все '+order.length+' уроков позади. Любой можно открыть снова.':passed?'Сейчас глава '+active.id+', «'+active.title+'».':'От первой команды до магазина, который работает на твоём сервере.',
         href:finished?'#/project':lesson(heroId),onClick:()=>path.setRoute('all'),go:finished?'К магазину Амины':lessonCall(heroId,choices),
-        note:finished?'':passed?'Пройдено '+passed+' из '+order.length:order.length+' уроков, '+chapters.length+' глав'}),
+        note:finished?'':passed?'Разобрано '+passed+' из '+order.length+', на сервере '+courseLab.served()+' из '+order.filter(courseLab.supports).length:order.length+' уроков, '+chapters.length+' глав'}),
       div('co-tools',h('input',{type:'search',name:'q',autoComplete:'off',spellCheck:false,ref:field,
         'aria-label':'Найти урок или главу',placeholder:'Найти: chmod, диск, урок 12',value:query,onChange:e=>set(e.target.value)}),
         query&&h('button',{type:'button',onClick:()=>{set('');field.current.focus()}},'Сбросить')),

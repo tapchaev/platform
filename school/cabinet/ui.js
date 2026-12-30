@@ -64,7 +64,6 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
   }
   function Results({done}){
     return h(Fold,{name:'Результаты'},h('ul',{className:'tr-results'},
-      h(Meter,{name:'Уроки Linux',value:done.size,max:order.length,href:'#/courses'}),
       h(Meter,{name:'Сети руками',value:netUI.count(),max:netUI.total,href:'#/net'}),
       h(Meter,{name:'Заявки Амины',value:chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,max:6,href:'#linux-lab'}),
       ...courseLab.groups.map(g=>h(Meter,{key:g.kind,name:(g.kind==='project'?'Этапы проекта':g.title)+' на сервере',value:g.tasks.filter(t=>courseLab.credited(t.id)).length,max:g.tasks.length,href:courseLab.url(g.kind)}))))
@@ -79,11 +78,12 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
     const all=topicMap.read(done,next,plan),topics=all.filter(t=>t.x)
     const chosen=topics.find(t=>t.id===picked)||topics.find(t=>t.is==='weak')||topics.find(t=>t.is==='here')||topics.at(-1)
     const rest=chapters.filter(c=>c.ids.every(id=>done.has(id))).at(-1)
-    const count=own.dev?'Маршрут разработчика: '+own.text+'. Всего уроков Linux '+done.size+' из '+order.length:
-      !done.size?'Linux: '+order.length+' уроков':done.size===order.length?'Linux: все '+order.length+' уроков пройдены':'Linux: '+done.size+' из '+order.length+' уроков'
+    const count=own.dev&&'Маршрут разработчика: '+own.text
     return h(React.Fragment,null,
       div('cb-room',
-        div('cb-who',h('h1',null,name||'Личный кабинет'),h('p',null,[count,netUI.count()&&'Сети: '+netUI.count()+' из '+netUI.total].filter(Boolean).join('. '))),
+        div('cb-who',h('h1',null,name||'Личный кабинет'),h('p',null,[count,netUI.count()&&'Сети: '+netUI.count()+' из '+netUI.total].filter(Boolean).join('. ')),
+          h('ul',{className:'cb-two','aria-label':'Linux'},h(Meter,{name:'Разобрано',value:done.size,max:order.length,href:'#/courses'}),
+            h(Meter,{name:'Сделано на сервере',value:courseLab.served(),max:order.filter(courseLab.supports).length,href:'#/courses?kind=left'}))),
         h(Steps,{next,choices,topics:all,unlocked:plan.unlocked.length,exam:next?null:reviewUI.exam()}),
         h(Map,{topics,chosen,choose}),
         h(Topic,{topic:chosen,done})),

@@ -34,7 +34,7 @@ function rememberCheck(value){
 }
 // In a lesson the panel has two views. «room» is the dark back room of the shop while
 // the server is off or starting. «desk» is the strip with the check button under the task.
-let view='',entered=0,brief={}
+let view='',entered=0,outside=false,asked='',brief={}
 const calm=matchMedia('(prefers-reduced-motion:reduce)')
 const tell=(event,more)=>{if(courseOrigin)parent.postMessage({type:'daymayr.lab.v1',event,n:lockedLesson,...more},courseOrigin)}
 function setView(next){
@@ -80,6 +80,12 @@ function notifyCourse(event='state'){
 if(embedded){
  window.addEventListener('message',e=>{
   if(e.source!==parent||!document.body.dataset.parents.split(' ').includes(e.origin))return
+  if(inLesson&&e.data?.type==='daymayr.lab.left'&&e.data.n===lockedLesson&&view==='desk'&&data){
+   outside=true;last='';draw()
+   // The page needs to know where the bar is now, to close the window into it.
+   setTimeout(()=>tell('bar',{bar:barPlace()}),130)
+   return
+  }
   if(e.data?.type!=='daymayr.lab.open'||e.data.n!==lockedLesson)return
   courseOrigin=e.origin
   fromTerminal=e.data.fromTerminal===true
@@ -164,21 +170,76 @@ function workspacePanel(l,prev){
  const own=!mine&&(demo||ws.attempts.includes(l.n))?btn('own',ws.attempts.includes(l.n)?'Продолжить свою попытку':'Попробовать самому','shell','','primary'):''
  return `<div class="workspace">${result}${legacy}${solution}${own}</div>`
 }
-const roomPicture='<div class="view" aria-hidden="true">'+window.cyberObarg.draw({mood:'sleep'})+'</div><div class="say"></div>'
+const roomPicture='<div class="view" aria-hidden="true">'+window.cyberObarg.draw({mood:'sleep',laptop:true})+'</div><div class="say"></div>'
+// While a server wakes up, his laptop is open and the screen runs. The server sets the pace:
+// these typical lines of a Linux start only fill the wait and never hold the door closed.
+const bootLines=({os,ram})=>['[    0.000000] Booting Linux on physical CPU 0x0','[    0.000000] Linux version '+(os==='ubuntu'?'6.8.0-generic (Ubuntu 24.04 LTS)':'6.1.0 (Debian 12)'),'[    0.214071] Memory: '+ram*1048576+'K available','[    0.391120] smp: Brought up 1 node','[    0.803344] NET: Registered PF_INET protocol family','[    1.120558] sd 0:0:0:0: [sda] Attached SCSI disk','[    1.377015] EXT4-fs (sda1): mounted filesystem','[    1.902881] systemd[1]: Detected virtualization oracle.','[    1.954210] systemd[1]: Hostname set to <@>.','[  OK  ] Mounted boot.mount - /boot.','[  OK  ] Started systemd-journald.service - Journal Service.','[  OK  ] Started cron.service - Regular background processing.','[  OK  ] Reached target network.target - Network.','[  OK  ] Started systemd-resolved.service - Name Resolution.','[  OK  ] Started rsyslog.service - System Logging Service.','[  OK  ] Started ssh.service - OpenBSD Secure Shell server.','[  OK  ] Reached target multi-user.target - Multi-User System.','@ login:']
+const bootWords=['ядро','память','диск','сеть','службы','ssh']
+const film={run:0,stage:0}
+const nap=ms=>new Promise(done=>setTimeout(done,ms))
+const barPlace=()=>{const {x,y,width,height}=$('.room .pz-bar rect')?.getBoundingClientRect()||{};return {x,y,width,height}}
+const hero=(mood,word)=>window.cyberObarg.say($('.room .pz'),mood,word)
+function logLine(markup){
+ const log=$('.room .log'),row=document.createElement('div')
+ row.innerHTML=markup
+ log?.append(row)
+ if(log){log.scrollTop=log.scrollHeight;log.classList.toggle('full',log.scrollTop>0)}
+ return row
+}
+async function typeCommand(command,ms,run){
+ const row=logLine('')
+ for(let i=calm.matches?command.length:1;i<=command.length;i++){
+  if(run!==film.run)return
+  row.innerHTML='<i>$</i> <b>'+html(command.slice(0,i))+'</b>'
+  hero('run',command.slice(Math.max(0,i-9),i))
+  await nap(ms)
+ }
+}
+function filmText(title,text){
+ const say=$('.say')
+ if(!say.querySelector('.log'))say.innerHTML='<h1></h1><p class="what"></p><div class="log" aria-hidden="true"></div><p class="plain" role="status"></p><p class="plain first"></p>'
+ for(const [place,value] of [['h1',title],['.what',text]])if(say.querySelector(place).textContent!==value)say.querySelector(place).textContent=value
+}
+async function playBoot(ids,vm){
+ const run=++film.run,over=()=>run!==film.run
+ film.stage=0;window.cyberObarg.lid($('.room .pz'),'work')
+ for(const id of ids){await typeCommand('VBoxManage startvm '+id,26,run);if(over())return}
+ while(film.stage<1){await nap(150);if(over())return}
+ const lines=bootLines(vm)
+ for(const [i,line] of lines.entries()){
+  if(i===lines.length-1)while(film.stage<2){await nap(150);if(over())return}
+  logLine(html(line.replace('@',ids[0])).replace('[  OK  ]','[<i>  OK  </i>]'))
+  if(i%3===0)hero('run',bootWords[i/3])
+  // Slower and slower: a long start still has lines left to show.
+  for(let ms=260*1.2**i;ms>0&&film.stage<2;ms-=100){await nap(Math.min(100,ms));if(over())return}
+  if(film.stage>1){await nap(18);if(over())return}
+ }
+ await walkIn(ids[0],run)
+}
+async function walkIn(id,run=++film.run){
+ filmText('Дверь открыта','ssh это вход. Твой ключ подходит к замку сервера.')
+ for(const p of document.querySelectorAll('.say .plain'))p.textContent=''
+ await typeCommand('ssh student@'+id,24,run)
+ await nap(calm.matches?0:160)
+ if(run!==film.run)return
+ tell('enter',{bar:barPlace()})
+ // The page zooms through the bar meanwhile. The terminal opens behind the curtain.
+ await nap(calm.matches?0:1050)
+ if(run!==film.run)return
+ entered=2;last='';draw()
+}
 const gb=v=>(Math.floor(v*10)/10).toLocaleString('ru-RU')
 function drawRoom(l,all,{error,memory,limit,extra}){
  const many=all.length>1,names=l.ids.join(' и ')
- const action=data.busy?.action,off=['stop','halt'].includes(action),boot=!off&&(!!data.busy||sending)
- let mood='off',word='',text
- if(off)text='<h1>Выключаю</h1><p role="status">'+html(data.busy.message)+'</p>'
- else if(boot){
-  mood='boot'
-  const message=data.busy?.message||'',step=/^(?:Загружается|Проверяю)/.test(message)?1:0
-  word=step?'Linux':'диск'
-  const steps=['Готовлю '+(many?'серверы':'сервер'),'Загружается Linux','Вход по SSH на '+names]
-  text='<h1>Включаю</h1><ul class="boot">'+steps.map((s,i)=>'<li class="'+(i<step?'done':i===step?'now':'')+'"><i></i>'+html(s)+'</li>').join('')+'</ul>'+
-   '<p class="plain" role="status">'+html(message)+'</p>'+
-   (all.some(m=>['absent','unfinished'].includes(m.state))?'<p class="plain">В первый раз это занимает несколько минут: готовится диск. Потом будет быстрее.</p>':'')
+ const action=data.busy?.action||(sending?asked:''),off=['stop','halt'].includes(action),boot=!off&&(!!data.busy||sending)
+ let mood='off',text
+ if(off)text='<h1>Выключаю</h1><p role="status">'+html(data.busy?.message||'')+'</p>'
+ else if(boot)mood='boot'
+ else if(outside&&!error){
+  mood='out'
+  const alone=running().every(m=>all.includes(m))
+  text='<h1>Ты снаружи</h1><p>'+(many?'Серверы остались':'Сервер остался')+' работать и '+(many?'ждут. Зайти снова или выключить их':'ждёт. Зайти снова или выключить его')+', решаешь ты.</p>'+
+   '<div class="act"><button class="primary" data-action="inside" data-id="">Войти снова</button>'+(many&&!alone?'':btn(many?'halt':'stop','Выключить '+(many?'серверы':'сервер'),'power',many?'':all[0].id,'calm'))+'</div>'
  }else if(error&&memory){
   const lack=memory.available<memory.required
   text='<h1>'+(many?'Серверам':'Серверу')+' не хватило памяти</h1><p>Ничего не сломалось, файлы на месте. На этом компьютере сейчас занята почти вся память, и я не стал включать '+(many?'серверы':'сервер')+', чтобы он не завис.</p>'+
@@ -203,10 +264,26 @@ function drawRoom(l,all,{error,memory,limit,extra}){
   $('#lab').innerHTML='<section class="room"></section>'
   room=$('.room');room.innerHTML=roomPicture
  }
+ const before=room.dataset.mood,svg=room.querySelector('.pz')
  room.dataset.mood=mood
- const face={off:error?['miss',memory?'мало ГБ':'не встал']:['sleep',''],boot:['run',word]}[mood]
- if(room.dataset.face!==face.join())window.cyberObarg.say(room.querySelector('.pz'),...face)
+ if(mood==='boot'){
+  const message=data.busy?.message||'',linux=/^(?:Загружается|Проверяю)/.test(message)
+  filmText(linux?'Linux загружается':many?'Бужу серверы':'Бужу '+l.ids[0],linux?'Примерно такие строки пишет сервер, пока находит память, диск и сеть и запускает службы.':many?'Это отдельные компьютеры внутри твоего. Сейчас они включаются.':'Это отдельный компьютер внутри твоего. Сейчас он включается.')
+  $('.say .plain').textContent=message
+  $('.say .first').textContent=all.some(m=>['absent','unfinished'].includes(m.state))?'В первый раз это занимает несколько минут: готовится диск. Потом будет быстрее.':''
+  if(before!=='boot')playBoot(l.ids,all[0])
+  film.stage=linux?1:0;room.dataset.face=''
+  return
+ }
+ film.run++
+ const face=mood==='out'?['ok','снаружи']:error?['miss',memory?'мало ГБ':'не встал']:['sleep','']
+ if(room.dataset.face!==face.join())window.cyberObarg.say(svg,...face)
  room.dataset.face=face.join()
+ if(mood!=='out')window.cyberObarg.lid(svg,'closed')
+ else if(before!=='out'){
+  window.cyberObarg.lid(svg,'open')
+  setTimeout(()=>{if(room.dataset.mood==='out')window.cyberObarg.lid(svg,'closed')},calm.matches?0:1300)
+ }
  $('.say').innerHTML=text
 }
 function draw(){
@@ -274,7 +351,8 @@ function draw(){
   const more=tools?'<details class="examples" '+(!$('.examples')&&sample?'open':wasOpen('.examples'))+'><summary>Готовый пример</summary>'+tools+'</details>':''
   // A short loss of connection must not take the terminal away.
   const hold=view==='desk'&&(!online||all.every(m=>m.state==='running'))
-  if(!connected&&!installing&&!hold){
+  outside=outside&&all.every(m=>m.state==='running')
+  if(outside||!connected&&!installing&&!hold){
    entered=0
    const focused=document.activeElement?.dataset?.action
    drawRoom(l,all,{error,memory:msg&&!msg.ok&&!localError&&online?msg.memory:null,limit,extra:(sample?'<p class="warn">Сейчас открыт готовый пример, зачёта за него нет.</p>':'')+special+more})
@@ -283,13 +361,12 @@ function draw(){
    setView('room');sizeLesson()
    return
   }
-  if(view==='room'&&$('.room')?.dataset.mood==='enter'&&Date.now()-entered<900)return
-  if(view==='room'&&$('.room')?.dataset.mood==='boot'&&!entered&&!calm.matches){
-   // Walk into the monitor once, then hand over to the terminal.
-   entered=Date.now()
+  if(view==='room'&&entered===1)return
+  if(view==='room'&&$('.room')?.dataset.mood==='boot'&&!entered){
+   // The door is open: the last lines, then the way in.
+   entered=1
    $('.room').dataset.mood='enter'
-   window.cyberObarg.say($('.room .pz'),'ok','ssh')
-   setTimeout(()=>{last='';draw()},950)
+   film.stage=2
    return
   }
   const showCriteria=$('.criteria')?wasOpen('.criteria'):''
@@ -396,6 +473,15 @@ document.addEventListener('click',async e=>{
   if(embedded&&courseOrigin&&lockedLesson===3&&complete(current()))notifyCourse('next')
   return
  }
+ if(action==='inside'){
+  const id=current().ids[0]
+  outside=false;entered=1
+  $('.room').dataset.mood='enter'
+  $('.say').innerHTML=''
+  window.cyberObarg.lid($('.room .pz'),'work',true)
+  walkIn(id)
+  return
+ }
  if(action==='standalone'&&!embedded&&current().ids.includes(id)&&get(id).ready){
   window.open('/console/'+n+'#'+id,'_blank','noopener')
   return
@@ -413,7 +499,7 @@ document.addEventListener('click',async e=>{
  }
  if(['halt','stop','example','switch','prepare','phones','verify-shop','verify-restart','own','resume'].includes(action)&&!await confirmAction(action,id))return
  if(action==='halt'&&b.closest('#fleet')===null&&running().length===0)return
- localError='';sending=true;draw()
+ localError='';sending=true;asked=action;draw()
  try{
   const at=Date.now()
   const {serial}=await request('action',{method:'POST',body:JSON.stringify({n,action,...(id?{id}:{})})})

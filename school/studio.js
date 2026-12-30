@@ -293,10 +293,10 @@ function createStudio(React,path){
   function LessonHeader({id}){
     return box('sp sp-rail',h(courseNavigation.Back),small(path.place(id)),h(courseLab.Launch,{id}))
   }
-  // Every lesson ends the same way: one button leads on, the server is a quiet offer below.
-  function Next({id,skip,className='tr-go'}){
+  // Every lesson ends the same way: one button for the next step, the other way on is quiet.
+  function Next({id,skip,quiet,className='tr-go'}){
     const next=path.after(id)
-    return link(next?lesson(next):'#/project',!next?'К магазину Амины':(number(next)<number(id)?'К пропущенному уроку ':skip?'Пропустить, к уроку ':'Дальше · Урок ')+number(next),className)
+    return link(next?lesson(next):'#/project',!next?'К магазину Амины':(number(next)<number(id)?'К пропущенному уроку ':skip?'Пропустить, к уроку ':quiet?'Дальше, к уроку ':'Дальше · Урок ')+number(next),className)
   }
   function OnServer({id}){
     courseLab.useReceipt(id)
