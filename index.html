@@ -4353,6 +4353,12 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
     React.useEffect(()=>filter(courseNavigation.params().get('q')||''),[locationQuery,mode])
     const field=React.useRef(null)
     function set(value){filter(value);courseNavigation.save('q',value)}
+    // Above the return of a chapter: the course and a chapter share this component,
+    // and React stops the whole page when the number of hooks changes between them.
+    React.useLayoutEffect(()=>{
+      // «Этапы проекта» and the other lists open on the list itself.
+      if(mode!=='chapter'&&params.get('kind'))requestAnimationFrame(()=>document.querySelector('.co-store .co-tools')?.scrollIntoView({block:'start'}))
+    },[mode])
     const row=(item,hit=false)=>h(Row,{key:'lesson-'+item.id,item,choices,done,current:item.id===heroId&&!done(item.id),hit})
     const group=item=>h(Group,{key:'chapter-'+item.id,item,done,active})
     if(mode==='chapter'){
@@ -4368,10 +4374,6 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
         full&&next&&h('a',{className:'co-back',href:chapter(next.id)},'Дальше · '+next.title+' →'))
     }
     const shown=courseLab.groups.find(g=>g.kind===params.get('kind')),left=params.get('kind')==='left'
-    React.useLayoutEffect(()=>{
-      // «Этапы проекта» and the other lists open on the list itself.
-      if(params.get('kind'))requestAnimationFrame(()=>document.querySelector('.co-store .co-tools')?.scrollIntoView({block:'start'}))
-    },[])
     const wanted=id=>shown?courseLab.kind(id)===shown.kind:!left||courseLab.supports(id)&&!courseLab.finished(id)
     const search=normalize(query)
     const match=search.match(/^(?:(глава|урок|№)\s*№?\s*)?0*(\d{1,2})$/)
