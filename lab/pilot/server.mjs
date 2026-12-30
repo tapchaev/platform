@@ -1,4 +1,4 @@
-import {checkpoint,probeShop,services,terminalRequest,sessionCount,endSessions,isUUID,activeStates} from './desk.mjs'
+import {checkpoint,probeShop,services,terminalRequest,sessionCount,sessionNames,endSessions,isUUID,activeStates} from './desk.mjs'
 import {company,projectIds,plan,workstation,inspectCompany,probePages} from './company.mjs'
 import {frameName,serveDesk} from './desk/assets.mjs'
 import http from 'node:http'
@@ -342,7 +342,7 @@ const courseOrigins=['http://127.0.0.1:58618','http://localhost:58618']
 // Only the desktop owner can ask for this over its private pipe, never over HTTP.
 export async function usage(){
  const vms=busy?[]:await status(true)
- return {busy:!!busy,sessions:sessionCount(),phones:voiceConnected(),unknown:vms.some(v=>v.state==='unavailable'),
+ return {busy:!!busy,sessions:sessionCount(),terminals:sessionNames(),phones:voiceConnected(),unknown:vms.some(v=>v.state==='unavailable'),
   running:vms.filter(vm=>activeStates.has(vm.state)).map(vm=>vm.id)}
 }
 const server=http.createServer(async(req,res)=>{

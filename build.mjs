@@ -181,6 +181,8 @@ ${file('school/strict/navigation.js')}
 ${file('school/strict/catalog.js')}
 ${file('school/strict/finish.js')}
 ${file('school/cabinet/ui.js')}
+${file('school/strict/lab-news.js')}
+const LabNews=createLabNews(P,carry.inLab)
 ${file('school/strict/ui.js')}
 ${netModule(file)}
 const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoads,place},{run,begin,advance,seat,explain,layers},createNetBook(netLessons,siteStore),
@@ -350,3 +352,5 @@ writeFileSync(join(dir,'lab/pilot/desk/persona.css'),personaStyle(file))
 console.log('Built web/index.html ·',buildWeb(html,dir),'assets')
 // What curl gets from cyberobarg.ru/install. The archives themselves are not in Git.
 writeFileSync(join(dir,'web/install'),installer(file('lab/install.sh'),JSON.parse(file('lab/release.json'))))
+// The same release in a form the installed Lab reads to learn about a new version.
+writeFileSync(join(dir,'web/latest.json'),JSON.stringify(JSON.parse(file('lab/release.json')))+'\n')

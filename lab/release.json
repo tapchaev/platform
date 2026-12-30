@@ -1,15 +1,19 @@
 {
-  "version": "0.3.10",
+  "version": "0.3.11",
+  "notes": [
+    "Lab обновляется сама, кнопкой в своём окне",
+    "О новой версии подскажут значок в строке меню и страница курса"
+  ],
   "files": {
     "mac": {
       "name": "DAYMAYR-Lab-mac-arm64.zip",
-      "sha256": "7359ce3bdc3367276d9fe943b42557dcb7c02dd70d3e457efd04fba3fa45df62",
-      "bytes": 65835372
+      "sha256": "d4eb83e94a1c1f8ab2e9e4bd6abec593fdfee904809ffe09c946413351c326c9",
+      "bytes": 65887567
     },
     "linux": {
       "name": "DAYMAYR-Lab-linux-x64.tar.gz",
-      "sha256": "efbd8e7b7793d8cd1fe77bd9a253c400fd41e7e351355e74468ca48814335ce2",
-      "bytes": 70284928
+      "sha256": "615c73f4dcc1afc2810e79fe600dae725300e332b3f63af671fc3f6ebdbb76d6",
+      "bytes": 70289636
     }
   }
 }

@@ -50,7 +50,7 @@ function run(at,text,args=[],env={}){
 test('сайт отдаёт скрипт последней сборки, файлы берутся только по HTTPS',()=>{
   const ready=read('web/install')
   assert.equal(ready,installer(template,release))
-  assert.match(read('lab/mac/build.py'),new RegExp("VERSION = '"+release.version.replaceAll('.','\\.')+"'"))
+  assert.equal(JSON.parse(read('lab/pilot/version.json')).version,release.version)
   assert.match(ready,/--proto '=https'/)
   assert.doesNotMatch(ready,/@[A-Z_]+@|sudo |spctl|quarantine|http:\/\/(?!127\.0\.0\.1)/)
   const nginx=read('deploy/nginx.conf'),rule=new RegExp(nginx.match(/location ~ "(\^\/lab\/[^"]+)"/)[1])

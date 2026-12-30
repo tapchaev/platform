@@ -1,5 +1,6 @@
 """Build the self-contained Mac app from the same web/ and checked tools as the pilot."""
 import argparse
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -11,8 +12,9 @@ HERE = Path(__file__).resolve().parent
 BASE = runpy.run_path(str(HERE.parent / 'package-local.py'))
 APP = 'DAYMAYR Lab'
 DMG = 'DAYMAYR-Lab-Mac-Apple-Silicon.dmg'
-VERSION = '0.3.10'  # Raise both for every published build.
-BUILD = '15'
+RELEASE = json.loads((HERE.parent / 'pilot/version.json').read_text())  # Raise version and build for every release.
+VERSION = RELEASE['version']
+BUILD = RELEASE['build']
 MIN_OS = '13.5'  # The bundled arm64 Node executable requires macOS 13.5.
 
 
@@ -45,7 +47,7 @@ def build(directory, cache, out, identity):
                 NSHighResolutionCapable=True, NSPrincipalClass='NSApplication')
     (contents/'Info.plist').write_bytes(plistlib.dumps(info))
     call('xcrun', 'swiftc', '-swift-version', '6', '-target', 'arm64-apple-macos'+MIN_OS, '-O',
-         '-warnings-as-errors', HERE/'main.swift', HERE/'Panel.swift', '-o', binary)
+         '-warnings-as-errors', HERE/'main.swift', HERE/'Panel.swift', HERE/'Update.swift', '-o', binary)
     for path in (binary, helpers/'lab-tool', helpers/'node'):
         settings = subprocess.check_output(['xcrun', 'vtool', '-show-build', path], text=True)
         minimum = settings.split('minos', 1)[1].split()[0]

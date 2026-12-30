@@ -39,3 +39,9 @@
   .tr-tabs svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .tr-tabs a[aria-current]{color:var(--ink);border-top-color:var(--jacket)}
 }
+/* One line under the bar: a new version of the installed Lab. */
+.tr-news{display:flex;align-items:center;gap:8px 16px;min-height:52px;padding:4px var(--edge);background:#16303a;border-bottom:1px solid var(--rule-2);color:var(--ink);font:400 16px/1.45 var(--ed-font)}
+.tr-news p{flex:1;margin:0;max-width:none;font:inherit;color:inherit}
+.tr-news svg{vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tr-news button{min-height:44px;padding:0 4px;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;text-underline-offset:5px;cursor:pointer}
+.tr-news button:hover{color:var(--ink)}

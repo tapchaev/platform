@@ -30,7 +30,7 @@ def main():
     out = ROOT / 'output/release' / version
     # A published version never changes: a learner's copy must match its checksum.
     if out.exists() and not opts.replace:
-        sys.exit(f'{out} already exists. Raise VERSION in lab/mac/build.py, or pass --replace before publication.')
+        sys.exit(f'{out} already exists. Raise the version in lab/pilot/version.json, or pass --replace before publication.')
     opts.cache.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='daymayr-release-') as temp:
@@ -54,7 +54,8 @@ def main():
         for kind, name in NAMES.items():
             (out / name).write_bytes((temp / name).read_bytes())
             files[kind] = dict(name=name, sha256=BASE['sha'](out / name), bytes=(out / name).stat().st_size)
-    (HERE / 'release.json').write_text(json.dumps(dict(version=version, files=files), indent=2) + '\n')
+    (HERE / 'release.json').write_text(json.dumps(dict(version=version, notes=MAC['RELEASE']['notes'], files=files),
+                                                  indent=2, ensure_ascii=False) + '\n')
     print(json.dumps(files, indent=2))
 
 

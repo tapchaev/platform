@@ -4,13 +4,16 @@ import {installVirtualBox} from './virtualbox-setup.mjs'
 
 // One private pipe between the signed-in user's app and its own local server.
 // No URLs, shell input, VM operations or credentials cross this boundary.
-export async function desktop(diagnose,usage,input=process.stdin,send=msg=>console.log(JSON.stringify(msg)),install=installVirtualBox){
+export async function desktop(diagnose,usage,input=process.stdin,send=msg=>console.log(JSON.stringify(msg)),install=installVirtualBox,updates=null){
  const lines=createInterface({input})
  let confirmed,pending,cancel
  for await(const command of lines){
+  // Lab itself downloads beside any other work and never holds up the course.
+  if(command==='update'){updates?.update();continue}
+  if(command==='cancel-update'){updates?.cancel();continue}
   if(pending){
    if(command==='cancel-download')cancel?.abort()
-   if(command==='quit'||command==='confirm')send({status:'busy'})
+   if(['quit','confirm','leave','leave-now'].includes(command))send({status:'busy'})
    continue
   }
   if(command==='install-virtualbox'){
@@ -29,6 +32,12 @@ export async function desktop(diagnose,usage,input=process.stdin,send=msg=>conso
    }).finally(()=>{pending=null;cancel=null})
   }else if(command==='status'){
    send({status:await diagnose()})
+  }else if(command==='leave'||command==='leave-now'){
+   // A restart of Lab: servers keep running, only an open terminal is worth a question.
+   const state=await usage()
+   if(state.busy)send({status:'busy'})
+   else if(command==='leave'&&(state.sessions||state.phones))send({update:'ask',terminals:state.terminals,phones:state.phones})
+   else return
   }else if(command==='quit'||command==='confirm'){
    const state=await usage()
    const fingerprint=JSON.stringify(state)

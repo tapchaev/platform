@@ -47,7 +47,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   }
   function Frame({section,wide,children}){
     return h('section',{className:'sp ed-home co-frame co-'+section+(wide?' tr-wide':'')},
-      h(Skip),h(Header,{section}),
+      h(Skip),h(Header,{section}),h(LabNews),
       h('div',{className:'ed-body',tabIndex:-1},div('ed-content',children)))
   }
 
@@ -100,6 +100,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
           !!extra?.server&&a('#/courses?kind=left','tr-quiet tr-level','Осталось сделать на сервере: '+extra.server+' '+plural(extra.server,'задание','задания','заданий')),
           n===0&&!extra&&!started&&!dev&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень'),
           n===0&&!extra&&started&&id!==1&&!dev&&a('#/lesson/1','tr-quiet tr-level','Начать с самого начала, с урока 1')),
+        h(LabNews),
         h(Stops,{lessons:dev?near(id):lessons,c,heroId:id,done,extra}),
         !dev&&h(Freed,{c,done}),
         !extra&&!dev&&h('section',{className:'tr-why'},h('i',{className:'co-cover','aria-hidden':true}),

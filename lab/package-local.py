@@ -88,7 +88,7 @@ def files():
                  'school/path.mjs','school/lesson-titles.mjs','school/lesson-index.mjs']:
         yield ROOT/name
     pilot = ROOT / 'lab/pilot'
-    for mask in ['*.mjs', 'styles.css', 'app.js', 'view.html', 'desk/**/*', 'scripts/*']:
+    for mask in ['*.mjs', 'version.json', 'styles.css', 'app.js', 'view.html', 'desk/**/*', 'scripts/*']:
         for path in pilot.glob(mask):
             if path.name not in ['debian.sh', 'image.sh', 'pty.py'] and path.is_file():
                 yield path

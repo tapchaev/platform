@@ -49,6 +49,7 @@ export function endSessions(id){
  for(const session of sessions.values())if(session.id===id)session.close()
 }
 export const sessionCount=()=>sessions.size
+export const sessionNames=()=>[...new Set(Array.from(sessions.values(),s=>s.id))]
 // The client can select only a lesson and its machine. Neither the SSH invocation,
 // the account nor local paths or ports are taken from the browser.
 export async function terminalRequest(route,body,res,send){

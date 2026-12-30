@@ -64,8 +64,8 @@ flowchart TD
 
 ## Данные и выпуск
 
-Установщик: `lab/install.sh` (шаблон) + `lab/release.json` (версия и суммы от `lab/release.py`) → `web/install`. Nginx отдаёт его как текст, архивы лежат на сервере отдельно, в `/opt/daymayr-linux/lab/<версия>`.
+Установщик: `lab/install.sh` (шаблон) + `lab/release.json` (версия и суммы от `lab/release.py`) → `web/install` и `web/latest.json`. Номер версии, сборка и список нового хранятся в `lab/pilot/version.json`. Установленная Lab узнаёт о новой версии из `/lab/latest.json` и [обновляет себя](lab/mac/README.md) только по кнопке в своём окне. Nginx отдаёт его как текст, архивы лежат на сервере отдельно, в `/opt/daymayr-linux/lab/<версия>`.
 
 Прогресс живёт в хранилище браузера. Для пути используется ключ `cyborg.linux.path.v1`, у ответов на вопросы префикс `cyborg.linux.review.v1.`, у LPIC-1 — `cyborg.linux.lpic1.v1.`. Домен, локальный адрес и автономный файл могут видеть разные данные. Диски, снимки и SSH-ключи остаются на устройстве. Не переноси их в Git.
 
-[GitHub Actions](.github/workflows/ci.yml) запускает тесты Node.js на push и PR. [Ansible](deploy/site.yml) упаковывает из конкретного SHA ресурсы `web/assets`, страницу и её сжатую версию, а также конфигурацию Nginx. [Контейнер](deploy/container.yml) обслуживает их на порту 8081. [Домен и HTTPS](deploy/domain/README.md) настраиваются отдельно. [Установщик Mac](lab/mac/build.py) и [локальные пакеты](lab/package-local.py) имеют свой цикл сборки. Обновление документации в Git не обновляет уже установленные приложения.
+[GitHub Actions](.github/workflows/ci.yml) запускает тесты Node.js на push и PR. [Ansible](deploy/site.yml) упаковывает из конкретного SHA ресурсы `web/assets`, страницу и её сжатую версию, а также конфигурацию Nginx. [Контейнер](deploy/container.yml) обслуживает их на порту 8081. [Домен и HTTPS](deploy/domain/README.md) настраиваются отдельно. [Установщик Mac](lab/mac/build.py) и [локальные пакеты](lab/package-local.py) имеют свой цикл сборки. Обновление документации в Git не обновляет уже установленные приложения, для них нужен новый выпуск Lab.

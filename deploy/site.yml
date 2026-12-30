@@ -63,6 +63,7 @@
               - web/index.html
               - web/index.html.gz
               - web/install
+              - web/latest.json
               - web/files
               - deploy/nginx.conf
           delegate_to: localhost
@@ -99,7 +100,7 @@
     - name: Never change a published Lab version
       ansible.builtin.assert:
         that: not item.stat.exists or item.stat.checksum == item.item.sha256
-        fail_msg: Raise VERSION in lab/mac/build.py and run lab/release.py again.
+        fail_msg: Raise the version in lab/pilot/version.json and run lab/release.py again.
       loop: "{{ published.results }}"
       loop_control:
         label: "{{ item.item.name }}"
@@ -144,6 +145,7 @@
             status_code: 200
           loop:
             - install
+            - lab/latest.json
             - files/artfactor-site.zip
             - files/technosfera_db
             - "lab/{{ lab.version }}/{{ lab.files.mac.name }}"

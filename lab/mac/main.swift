@@ -11,12 +11,19 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
     @Published var checkedAt = ""
     @Published var installMessage = ""
     @Published var cancellable = false
+    @Published var update = Update() { didSet { if update != oldValue { showUpdate() } } }
+    @Published var updated = CommandLine.arguments.contains("--updated")
     private var child: Process?
     private var commands: Pipe?
     private var messages = Data()
     private var quitting = false
     private var confirmed = false
+    private var leaving = false
+    private var byHand = false
     private var item: NSStatusItem!
+    private let news = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let newsLine = NSMenuItem.separator()
+    private let dot = NSView(frame: .zero)
     private var window: NSWindow!
     private let course = "http://127.0.0.1:58618/#/"
 
@@ -30,6 +37,11 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
         func add(_ title: String, _ selector: Selector, _ key: String = "") {
             menu.addItem(withTitle: title, action: selector, keyEquivalent: key).target = self
         }
+        news.target = self
+        news.isHidden = true
+        newsLine.isHidden = true
+        menu.addItem(news)
+        menu.addItem(newsLine)
         add("DAYMAYR Lab…", #selector(show))
         menu.addItem(.separator())
         add("Открыть курс", #selector(openCourse))
@@ -37,6 +49,15 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
         menu.addItem(.separator())
         add("Завершить DAYMAYR Lab", #selector(quit), "q")
         item.menu = menu
+        if let button = item.button {
+            dot.wantsLayer = true
+            dot.layer?.backgroundColor = NSColor.systemOrange.cgColor
+            dot.layer?.cornerRadius = 3.5
+            dot.frame = NSRect(x: button.bounds.maxX - 9, y: button.isFlipped ? 3 : button.bounds.maxY - 10, width: 7, height: 7)
+            dot.autoresizingMask = [.minXMargin]
+            dot.isHidden = true
+            button.addSubview(dot)
+        }
 
         let panel = NSWindow(contentViewController: NSHostingController(rootView: Panel(lab: self)))
         panel.delegate = self
@@ -68,6 +89,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
     }
 
     func windowWillClose(_ notification: Notification) {
+        updated = false
         // A copy opened directly inside the disk image must let the installed one launch.
         if state == "image" { quit() }
     }
@@ -87,7 +109,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
     @objc func openDesk() { open(course + "?laboratory=1") }
     private func open(_ url: String) {
         guard hasCourse else { show(); return }
-        if NSWorkspace.shared.open(URL(string: url)!) { window.orderOut(nil) }
+        if NSWorkspace.shared.open(URL(string: url)!) { window.orderOut(nil); updated = false }
         else { alert("Браузер не открылся", "Открой \(url) в своём браузере.") }
     }
 
@@ -116,6 +138,106 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
         guard state == "installing", cancellable else { return }
         cancellable = false
         send("cancel-download")
+    }
+
+    // The menu item and the dot repeat what the window says.
+    private func showUpdate() {
+        switch update.step {
+        case .blocked:
+            news.title = "Как обновить до \(update.version)…"
+            news.action = #selector(show)
+        case .available, .failed:
+            news.title = "Обновить до \(update.version)…"
+            news.action = #selector(startUpdate)
+        case .loading:
+            news.title = "Скачиваю \(update.version)…"
+            news.action = nil
+        case .ready:
+            news.title = "Перезапустить и обновить"
+            news.action = #selector(restart)
+        case .none, .swapping:
+            break
+        }
+        news.isHidden = update.step == .none || update.step == .swapping
+        newsLine.isHidden = news.isHidden
+        dot.isHidden = !update.waits
+        item?.button?.setAccessibilityLabel(update.waits ? "DAYMAYR Lab, вышла версия \(update.version)" : "DAYMAYR Lab")
+    }
+
+    @objc func startUpdate() {
+        show()
+        guard hasCourse, state != "installing", [.available, .failed].contains(update.step) else { return }
+        guard Swap.possible(Bundle.main.bundleURL) else { update.step = .blocked; return }
+        update.done = 0
+        update.step = .loading
+        send("update")
+    }
+
+    func copyCommand() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("curl -fsSL https://cyberobarg.ru/install | sh", forType: .string)
+    }
+
+    func cancelUpdate() { send("cancel-update") }
+
+    @objc func restart() { leave(byHand: true) }
+
+    private func leave(byHand: Bool) {
+        guard hasCourse, state != "installing", update.step == .ready, !leaving, !quitting else { return }
+        self.byHand = byHand
+        leaving = true
+        send("leave")
+    }
+
+    private func receive(update value: [String: Any], _ kind: String) {
+        if kind == "ask" {
+            guard leaving else { return }
+            leaving = false
+            let names = (value["terminals"] as? [String] ?? []).joined(separator: ", ")
+            let dialog = NSAlert()
+            dialog.messageText = "Перезапустить Lab сейчас?"
+            dialog.informativeText = names.isEmpty ? "Учебный звонок прервётся. Сам сервер продолжит работать." :
+                "В уроке открыт терминал \(names), он отключится. Сохрани файл, если редактируешь. Сам сервер продолжит работать."
+            dialog.addButton(withTitle: "Перезапустить")
+            dialog.addButton(withTitle: "Потом, когда выйду")
+            NSApp.activate(ignoringOtherApps: true)
+            if dialog.runModal() == .alertFirstButtonReturn, hasCourse {
+                leaving = true
+                send("leave-now")
+            }
+            return
+        }
+        guard let version = value["version"] as? String else { return }
+        var next = update
+        next.version = version
+        next.note = (value["notes"] as? [String])?.first ?? next.note
+        next.bytes = value["bytes"] as? Int ?? next.bytes
+        next.done = value["done"] as? Int ?? next.done
+        next.space = value["space"] as? Bool == true
+        next.app = value["app"] as? String ?? ""
+        let steps: [String: Update.Step] = ["available": .available, "loading": .loading, "ready": .ready, "failed": .failed]
+        guard let step = steps[kind] else { return }
+        next.step = step
+        update = next
+        // The learner has already asked for this version, so the restart follows by itself.
+        if step == .ready, value["asked"] as? Bool == true { leave(byHand: false) }
+    }
+
+    // The course has stopped. Either the new version is in place, or the old one starts again.
+    private func replaceSelf() -> Bool {
+        let done = Swap.replace(Bundle.main.bundleURL, with: URL(fileURLWithPath: update.app), version: update.version)
+        if !done { update.step = .blocked }
+        return done
+    }
+
+    private func finishRestart() {
+        leaving = false
+        guard replaceSelf() else { check(); show(); return }
+        update.step = .swapping
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            Swap.reopen(Bundle.main.bundleURL)
+            NSApp.terminate(nil)
+        }
     }
 
     func check() {
@@ -153,9 +275,13 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
                 guard let self, self.child === task else { return }
                 self.child = nil
                 self.commands = nil
-                if self.quitting && task.terminationStatus == 0 {
+                if self.leaving && task.terminationStatus == 0 {
+                    self.finishRestart()
+                } else if self.quitting && task.terminationStatus == 0 {
+                    if self.update.step == .ready { _ = self.replaceSelf() }
                     NSApp.reply(toApplicationShouldTerminate: true)
                 } else {
+                    self.leaving = false
                     if self.quitting { self.cancelExit() }
                     self.state = task.terminationStatus == 2 ? "occupied" : "broken"
                     self.show()
@@ -183,11 +309,16 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
         while let end = messages.firstIndex(of: 10) {
             let frame = messages.prefix(upTo: end)
             messages.removeSubrange(...end)
-            guard let value = try? JSONSerialization.jsonObject(with: frame) as? [String: Any],
-                  let status = value["status"] as? String else { continue }
+            guard let value = try? JSONSerialization.jsonObject(with: frame) as? [String: Any] else { continue }
+            if let kind = value["update"] as? String { receive(update: value, kind); continue }
+            guard let status = value["status"] as? String else { continue }
             if status == "busy" {
+                // After a download the restart is only a suggestion: it can wait for the exit.
+                let silent = leaving && !byHand
+                leaving = false
                 cancelExit()
-                alert("Лаборатория ещё работает", "Дождись завершения операции в уроке и попробуй выйти ещё раз.")
+                if silent { continue }
+                alert("Лаборатория ещё работает", "Дождись завершения операции в уроке и попробуй ещё раз.")
             } else if status == "confirm" {
                 cancelExit()
                 let running = value["running"] as? [String] ?? []
@@ -205,7 +336,10 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
                 NSApp.activate(ignoringOtherApps: true)
                 switch dialog.runModal() {
                 case .alertFirstButtonReturn: openDesk()
-                case .alertThirdButtonReturn: confirmed = true; quit()
+                case .alertThirdButtonReturn:
+                    confirmed = true
+                    // The first request to quit must end before the second one, or its answer never arrives.
+                    perform(#selector(quit), with: nil, afterDelay: 0)
                 default: break
                 }
             } else if status == "installing" {
@@ -247,6 +381,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
             return .terminateCancel
         }
         if !quitting {
+            leaving = false
             quitting = true
             send(confirmed ? "confirm" : "quit")
             confirmed = false
