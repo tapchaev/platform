@@ -82,7 +82,7 @@ test('28 · дата MySQL-копии, работающий сценарий и 
 asroot(){ "$@"; }
 active(){ return 0; }
 timeout(){ shift; "$@"; }
-sql(){ [[ $1 == saad_store_db || -f restored ]] && echo skus; }`,s=>s.replace('/var/backups/saad_store','copies').replace('/var/www/saad_store','site'))
+sql(){ [[ $1 == saad_store_db || -f restored ]] || return 1; case $2 in *EXISTS*) [[ $1 == saad_store_db ]] && { [[ ! -f nothing ]]; echo $((1-$?)); } || cat restored;; *) echo skus;; esac; }`,s=>s.replace('/var/backups/saad_store','copies').replace('/var/www/saad_store','site'))
  for(const name of ['index.html','config.php']) put('site/'+name,'one\n')
  put('backup.sh','# mysqldump\n# find -mtime +7\n')
  put('site/test.sql','-- CREATE TABLE example (name INT);\n')
@@ -92,12 +92,25 @@ sql(){ [[ $1 == saad_store_db || -f restored ]] && echo skus; }`,s=>s.replace('/
  assert.deepEqual(check(),['mysql'])
  pack('2026-01-02')
  assert.deepEqual(check(),['mysql','files','age'])
- put('site/test.sql','-- Comment\nCREATE TABLE `skus` (id INT);\n')
+ const row="INSERT INTO `skus` VALUES (1,'go into town');\n"
+ put('site/test.sql','-- Comment\nCREATE TABLE `skus` (id INT);\n'+row)
  put('backup.sh','mysqldump saad_store_db > store.sql\nfind copies -type f \\\n  -name "saad_store-backup-*" -mtime +7 -delete\n')
  pack('2026-01-02')
  assert.deepEqual(check(),['mysql','script','files','dump','age'])
- put('restored','')
+ put('restored','1\n')
  assert.deepEqual(check(),['mysql','restore','script','files','dump','age'])
+ // The tables came back, the orders did not.
+ put('restored','0\n')
+ assert.deepEqual(check(),['mysql','empty-restore','script','files','dump','age'])
+ put('site/test.sql','CREATE TABLE `skus` (id INT);\n')
+ pack('2026-01-02')
+ assert.deepEqual(check(),['mysql','empty-restore','script','files','empty-dump','age'])
+ // An empty live table has nothing to lose.
+ put('nothing','')
+ assert.deepEqual(check(),['mysql','restore','script','files','dump','age'])
+ rmSync(join(cwd,'nothing'))
+ put('site/test.sql','CREATE TABLE `skus` (id INT);\n'+row)
+ pack('2026-01-02')
  rmSync(join(cwd,'restored'))
  // Without a name the command would delete everybody's old copies.
  put('backup.sh','mysqldump saad_store_db > store.sql\nfind /var/backups -mtime +7 -delete\n')
@@ -106,7 +119,7 @@ sql(){ [[ $1 == saad_store_db || -f restored ]] && echo skus; }`,s=>s.replace('/
  put('backup.sh','mysqldump saad_store_db > store.sql\nfind copies -mtime +7 -print\nrm store.sql\n')
  pack('2026-01-02')
  assert.deepEqual(check(),['mysql','files','age'])
- put('site/test.sql','CREATE TABLE IF NOT EXISTS `skus` (id INT);\n')
+ put('site/test.sql','CREATE TABLE IF NOT EXISTS `skus` (id INT);\n'+row)
  put('backup.sh','mysqldump saad_store_db > store.sql\nfind "$DIR" -name "$NAME-*.tar.gz" -mtime "+7" -exec rm {} +\n')
  pack('2026-01-02')
  assert.deepEqual(check(),['mysql','script','files','dump','age'])
@@ -467,11 +480,12 @@ test('9 · блокировка нужна настоящая: был парол
 test('49 · пароль из примера и открытый файл не проходят, свой пароль с правами 640 проходит',async()=>{
  const script=readFileSync(new URL('../lab/pilot/scripts/check49.sh',import.meta.url),'utf8')
  const part=script.slice(script.indexOf('app=/var/www'),script.indexOf('# Есть журналы'))
- const run=(example,nobody,write,web)=>execFileSync('/bin/bash',['--noprofile','--norc'],{encoding:'utf8',input:`
+ const run=(example,nobody,write,web,folder=0)=>execFileSync('/bin/bash',['--noprofile','--norc'],{encoding:'utf8',input:`
 asroot(){ case "$*" in
  'test -f '*) return 0;;
  'grep '*) return ${example?0:1};;
  '-u nobody '*) return ${nobody?0:1};;
+ '-u www-data test -w /var/www/daymayr') return ${folder?0:1};;
  '-u www-data test -w '*) return ${write?0:1};;
  '-u www-data test -r '*) return ${web?0:1};;
 esac; return 1; }
@@ -481,10 +495,12 @@ esac; return 1; }
  assert.equal(run(0,0,1,1),'open-password')
  assert.equal(run(0,0,0,0),'')
  assert.equal(run(0,0,0,1),'secret')
+ assert.equal(run(0,0,0,1,1),'open-folder')
  const {checkResult}=await import('../lab/pilot/grading.mjs'),lesson=lessons.find(x=>x.n===49)
  const hint=async line=>(await checkResult(lesson,async()=>line+'\ndomain-ok')).details?.secret
  assert.match(await hint('default-password'),/пароль из примера/)
  assert.match(await hint('open-password'),/права 640/)
+ assert.match(await hint('open-folder'),/правами 750/)
  assert.equal(await hint('secret'),undefined)
 })
 
@@ -614,6 +630,16 @@ test('45 · расписание по UTC засчитано, но с подск
  assert.equal(run('','Etc/UTC'),'utc-clock')
  assert.equal(run('Europe/Moscow','Etc/UTC').includes('utc-clock'),false)
  assert.equal(run('default','Europe/Moscow').includes('utc-clock'),false)
+})
+
+test('45 · конец дня 19:59 и 20:00 одинаково верны, другое время получает подсказку',async()=>{
+ const sql=read('scripts/check45.sh').match(/LOWER\(g\.time\) REGEXP '([^']+)'/)[1]
+ const ok=time=>new RegExp(sql).test(time)
+ assert.ok(ok('10:00-19:59|mon-sat|*|*'))
+ assert.ok(ok('10:00-20:00|mon-sat|*|*'))
+ for(const time of ['10:00-20:59|mon-sat|*|*','09:00-19:59|mon-sat|*|*','10:00-19:59|mon-fri|*|*'])assert.ok(!ok(time),time)
+ assert.match((await hints(45,'debian\nivr')).details.hours,/19:59/)
+ assert.equal((await hints(45,'debian')).details,undefined)
 })
 
 test('48 · тревога по ERROR с nodata() закрывается сама и засчитывается, чужое условие нет',t=>{

@@ -31,9 +31,11 @@ export const backups={
         {code:'tmp=$(mktemp -d)\nsudo tar -xzf /var/backups/saad_store/saad_store-backup-$(date +%F).tar.gz -C "$tmp"\nsudo find "$tmp" -name "*.sql"'},
         'Загрузи дамп в новую базу. Настоящую не трогай.',
         {code:'sudo mysql -e "CREATE DATABASE saad_store_restore"\nsudo find "$tmp" -name "*.sql" -exec cat {} + | sudo mysql saad_store_restore\nsudo mysql saad_store_restore -e "SHOW TABLES"'},
-        'Видишь те же таблицы, что в `saad_store_db`? Значит, магазин можно вернуть.']
+        'Таблицы на месте. Теперь посмотри, что внутри. Если таблица у тебя своя, подставь её имя вместо `orders`.',
+        {code:'sudo mysql saad_store_restore -e "SELECT * FROM orders LIMIT 5"'},
+        'Видишь те же строки, что в `saad_store_db`? В примере это `1` и `Linux`. Значит, магазин можно вернуть вместе с заказами.']
     ],
-    checks:['В архиве с датой лежат `index.html` и `config.php`.','Внутри есть SQL-дамп с описанием таблицы. Для примера выше поищи в нём `CREATE TABLE` и заказ `Linux`.','В папке этого сайта не осталось копий старше семи дней.','В базе `saad_store_restore` видны таблицы из копии.']
+    checks:['В архиве с датой лежат `index.html` и `config.php`.','Внутри есть SQL-дамп с описанием таблицы. Для примера выше поищи в нём `CREATE TABLE` и заказ `Linux`.','В папке этого сайта не осталось копий старше семи дней.','В базе `saad_store_restore` видны таблицы и строки из копии.']
   },
   47:{
     title:'Поймай предупреждение в Bash',

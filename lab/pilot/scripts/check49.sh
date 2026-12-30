@@ -28,9 +28,11 @@ first=$(visit); middle=$(count); second=$(visit); after=$(count)
 ( [[ $before =~ ^[0-9]+$ && $middle =~ ^[0-9]+$ && $after =~ ^[0-9]+$ && $first == *"Всего визитов: $middle<"* && $second == *"Всего визитов: $after<"* ]] && ((middle>before && after>middle)) ) >/dev/null 2>&1 && echo counter
 # Пароль базы свой, посторонние его не читают
 app=/var/www/daymayr/index.php
+# Whoever may write to the folder can replace any file in it, even a read-only one.
 if asroot test -f "$app"; then
   if asroot grep -Fq 'Secure_DB_Pass_2024' "$app"; then echo default-password
   elif asroot -u nobody test -r "$app" || asroot -u www-data test -w "$app"; then echo open-password
+  elif asroot -u www-data test -w "${app%/*}"; then echo open-folder
   elif asroot -u www-data test -r "$app"; then echo secret; fi
 fi
 # Есть журналы запросов и ошибок магазина

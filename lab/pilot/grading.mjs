@@ -25,10 +25,13 @@ export async function checkResult(lesson,exec=guest,request=fetch){
  if(lesson.n===25&&passed.has('design')&&passed.has('own-files'))details.design='Засчитано, но файл одного дизайнера другой пока не изменит. Поставь папке права 2770, а в секцию [design] добавь force group, create mask и directory mask из задания.'
  if(lesson.n===26&&passed.has('no-stop'))details.args='Скрипт сообщает об ошибке, но идёт дальше и собирает архив. После каждого такого сообщения останови его через exit 1.'
  if(lesson.n===32&&passed.has('libs')&&passed.has('loose-libs'))details.libs='Засчитано, но библиотеки принадлежат обычному пользователю, и он может их подменить. Отдай обе root с правами 644.'
+ if(lesson.n===45&&passed.has('ivr')&&!passed.has('hours'))details.hours='Нужна группа времени с понедельника по субботу, с 10:00 до 19:59. Последняя минута входит в интервал. При совпадении времени звонок идёт в твоё меню.'
  if(lesson.n===45&&passed.has('hours')&&passed.has('utc-clock'))details.hours='Расписание есть, но часы АТС идут по UTC. В Москве магазин откроется в 13:00 вместо 10:00. Поставь свой часовой пояс.'
  if(lesson.n===28){
   if(passed.has('loose-rotation'))details.script='Команда удаления не смотрит на имя файла и сотрёт чужие копии. Добавь в неё -name "saad_store-backup-*.tar.gz".'
-  if(passed.has('dump')&&!passed.has('restore'))details.restore='Загрузи дамп из архива в отдельную базу saad_store_restore. В ней должны появиться те же таблицы.'
+  if(passed.has('empty-dump')&&!passed.has('dump'))details.dump='В дампе есть таблицы, но нет строк. Из такой копии вернётся пустой магазин. Убери --no-data из mysqldump и собери архив заново.'
+  if(passed.has('empty-restore'))details.restore='Таблицы вернулись, а строк в них нет. Открой дамп, найди INSERT INTO и загрузи его в saad_store_restore ещё раз.'
+  else if(passed.has('dump')&&!passed.has('restore'))details.restore='Загрузи дамп из архива в отдельную базу saad_store_restore. В ней должны появиться те же таблицы и строки.'
  }
  if(lesson.n===29&&passed.has('ssh-false-alarm'))details.report='Сейчас ssh работает, а в отчёте тревога. Сверь имя службы ssh, затем заново сохрани /tmp/my_report.txt.'
  if(lesson.n===47&&passed.has('wrong-interval')&&!passed.has('item'))details.item='Метрика есть. Открой её настройки, поставь интервал опроса 15 секунд и сохрани изменения.'
@@ -49,6 +52,7 @@ export async function checkResult(lesson,exec=guest,request=fetch){
  if(lesson.n===49){
   if(passed.has('default-password'))details.secret='В index.php остался пароль из примера, его знает каждый, кто открыл урок. Придумай свой и смени его и в базе, и в файле.'
   if(passed.has('open-password'))details.secret='Файл index.php с паролем открыт лишним людям. Поставь владельца root, группу www-data и права 640.'
+  if(passed.has('open-folder'))details.secret='Файл закрыт, но папка /var/www/daymayr доступна веб-серверу для записи. Он сможет удалить index.php и положить свой. Отдай папку root, группе www-data, с правами 750.'
  }
  if(lesson.n===49&&!passed.has('domain-ok')){
   details.redirect='На final-01 имя daymayr.test должно вести на 127.0.0.1. Проверь запись в /etc/hosts внутри ВМ. '+(passed.has('redirect')?'Сам Nginx отдаёт 301.':'Проверь также перенаправление Nginx.')
