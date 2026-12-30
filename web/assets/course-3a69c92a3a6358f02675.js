@@ -1545,13 +1545,13 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   const {createElement:h,Fragment}=React
   const {chapterOf}=path
   const meta={
-    train:{title:'Тренировки',name:'Тренировка с Асланом',label:'Тренировка',offer:'Повторить на своём сервере',why:'По желанию. Те же команды, но на настоящем Linux внутри твоего компьютера.',action:'К тренировке',success:'Тренировка пройдена',
+    train:{title:'Тренировки',name:'Тренировка с Асланом',label:'Тренировка',offer:'Сделать на своём сервере',why:'Те же команды, но на настоящем Linux внутри твоего компьютера.',action:'К тренировке',success:'Тренировка пройдена',
       what:'Аслан ведёт по шагам, команды перед глазами. Так руки запоминают новое.',proof:'Засчитывается, когда пройден разбор урока или сошлась проверка на сервере.',
       note:'Тренируйся с Асланом прямо в уроке. Если разбор уже пройден, отдельно сдавать эту работу не нужно.'},
-    exam:{title:'Зачёты',name:'Самостоятельный зачёт',label:'Зачёт',offer:'Сдать зачёт на своём сервере',why:'По желанию. Задача без подсказок, сервер сам покажет, получилось ли.',action:'Открыть зачёт',success:'Зачёт сдан',
+    exam:{title:'Зачёты',name:'Самостоятельный зачёт',label:'Зачёт',offer:'Сдать зачёт на своём сервере',why:'Задача без подсказок, сервер сам покажет, получилось ли.',action:'Открыть зачёт',success:'Зачёт сдан',
       what:'Есть задача и условия, шагов нет. Как решить, выбираешь ты.',proof:'Засчитывается, когда на твоём сервере выполнены все условия.',
       note:'Выполни задание на своём сервере и нажми «Проверить работу». После попытки можно разобрать ошибки с Асланом и попробовать снова.'},
-    project:{title:'Проект',name:'Этап проекта DAYMAYR',label:'Этап проекта',offer:'Сделать на своём сервере',why:'По желанию. Настраиваешь настоящую службу магазина и проверяешь, что она работает.',action:'К проекту',success:'Этап пройден',
+    project:{title:'Проект',name:'Этап проекта DAYMAYR',label:'Этап проекта',offer:'Сделать на своём сервере',why:'Настраиваешь настоящую службу магазина и проверяешь, что она работает.',action:'К проекту',success:'Этап пройден',
       what:'Настраиваешь настоящую службу магазина: сайт, почту, телефонию, мониторинг.',proof:'Засчитывается, когда служба на твоём сервере работает как нужно.',
       note:'Все этапы входят в один проект DAYMAYR. В каждом проверяется результат на твоём сервере.'}
   }
@@ -2008,7 +2008,7 @@ function createCourseLab(React,path,work,labCards){
       h(plan.Install),
       h('div',{className:'bench-act'},h(carryUI.Enter,{className:'vm-entry',to:target},'Lab стоит, открыть урок в ней')),
       carry.partner&&h('p',{className:'bench-note'},'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.'),
-      h('p',{className:'bench-note'},kind==='train'?'Урок уже засчитан в браузере, здесь его можно закрепить. ':(kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' на сервере: Lab проверит то, что ты на нём настроишь. ',skip),
+      h('p',{className:'bench-note'},kind==='train'?'Разбор показал, как это делается. Здесь это делаешь ты, а Lab проверяет. ':(kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' на сервере: Lab проверит то, что ты на нём настроишь. ',skip),
       h('details',{className:'ssh-how'},h('summary',null,'Что будет дальше'),
         h('p',null,'Открой Lab: ',howToLaunch,' Там на этом же месте будет кнопка «Включить сервер». Первый запуск скачает диск с Linux, это около 600 МБ.'),
         h('p',null,requirements),
@@ -2038,7 +2038,7 @@ function createCourseLab(React,path,work,labCards){
     if(!byID(id))return null
     return h('div',{className:'vm-modes',role:'group','aria-label':'Режим урока'},
       h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'Разбор',h('small',null,'в браузере')),
-      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label,h('small',null,'на сервере, по желанию')))
+      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label,h('small',null,'на настоящем сервере')))
   }
   // The reader and the trusted SSH frame stay mounted when the learner switches modes.
   function Workspace({id}){
@@ -3862,7 +3862,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
         h('span',{className:'co-number'},passed?'✓':number(id)),
         div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),(current||begun)&&h('small',null,current?'Ты здесь':'Начат'))),
       div('co-marks',h('span',null,passed?'Пройден':format(talk[id])),
-        info?h('a',{href:courseLab.href(id),'data-pass':credit,'aria-label':'Урок '+number(id)+' на сервере: '+info.label.toLowerCase()+(credit?', сдано':', по желанию')},credit?'✓ сервер':'+ сервер'):h('i',{'aria-hidden':true})))
+        info?h('a',{href:courseLab.href(id),'data-pass':credit,'aria-label':'Урок '+number(id)+' на сервере: '+info.label.toLowerCase()+(credit?', сдано':', ещё не сделано')},credit?'✓ сервер':'+ сервер'):h('i',{'aria-hidden':true})))
   }
   function Group({item,done,active}){
     const {id,ids,title:name}=item,n=ids.filter(done).length
@@ -3921,7 +3921,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
         query&&h('button',{type:'button',onClick:()=>{set('');field.current.focus()}},'Сбросить')),
       shown&&h('p',{className:'co-about'},shown.what,' ',shown.proof,' ',h('b',null,'Готово '+courseLab.total(shown.tasks)+' из '+shown.tasks.length+'.')),
       !search&&h('details',{className:'co-notes tr-long',open:!!shown||left||undefined},h('summary',null,'Сколько это займёт и что делать на сервере'),
-        h('p',null,'Знак «+ сервер» ведёт к тому же уроку на настоящем Linux, это по желанию. Разборы в браузере — около '+Math.round(path.talkTime(order)/60)+' часов, этого хватает, чтобы пройти курс. Если повторять всё на настоящем Linux, выйдет около '+Math.round(path.time(order)/60)+' часов.'),
+        h('p',null,'Знак «+ сервер» ведёт к работе урока на настоящем Linux. Разбор объясняет, а руки учатся на сервере, поэтому лучше делать и то и другое. Разборы займут около '+Math.round(path.talkTime(order)/60)+' часов, вместе с работой на сервере выйдет около '+Math.round(path.time(order)/60)+' часов.'),
         h('label',{className:'co-kind'},h('span',null,'Показать'),h('select',{value:shown?.kind||(left?'left':''),onChange:e=>courseNavigation.save('kind',e.target.value)},
           h('option',{value:''},'все уроки'),...courseLab.groups.map(g=>h('option',{key:g.kind,value:g.kind},(g.kind==='project'?'этапы проекта':g.title.toLowerCase())+' на сервере, '+g.tasks.length)),
           h('option',{value:'left'},'что осталось на сервере')))),
@@ -4044,8 +4044,8 @@ function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
       h(reviewUI.AtFinish,{key:id,id,next:next&&h(studioUI.Next,{id})}),
       whole&&h('section',{className:'tf-thought','aria-label':'Мысль на привале'},h('h2',null,thought),h('p',null,words)),
       whole&&h(netUI.Before,{chapter:c.id+1}),
-      h('section',{className:'tf-more','aria-label':'По желанию'},
-        h('h2',null,'Можно ещё'),
+      h('section',{className:'tf-more','aria-label':'Продолжение урока'},
+        h('h2',null,'К этому уроку'),
         h(studioUI.OnServer,{id}),
         whole&&h(studioUI.Ticket,{c}),
         h(shopUI.Result,{id}),

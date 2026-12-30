@@ -21,7 +21,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
         h('span',{className:'co-number'},passed?'✓':number(id)),
         div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),(current||begun)&&h('small',null,current?'Ты здесь':'Начат'))),
       div('co-marks',h('span',null,passed?'Пройден':format(talk[id])),
-        info?h('a',{href:courseLab.href(id),'data-pass':credit,'aria-label':'Урок '+number(id)+' на сервере: '+info.label.toLowerCase()+(credit?', сдано':', по желанию')},credit?'✓ сервер':'+ сервер'):h('i',{'aria-hidden':true})))
+        info?h('a',{href:courseLab.href(id),'data-pass':credit,'aria-label':'Урок '+number(id)+' на сервере: '+info.label.toLowerCase()+(credit?', сдано':', ещё не сделано')},credit?'✓ сервер':'+ сервер'):h('i',{'aria-hidden':true})))
   }
   function Group({item,done,active}){
     const {id,ids,title:name}=item,n=ids.filter(done).length
@@ -80,7 +80,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer})
         query&&h('button',{type:'button',onClick:()=>{set('');field.current.focus()}},'Сбросить')),
       shown&&h('p',{className:'co-about'},shown.what,' ',shown.proof,' ',h('b',null,'Готово '+courseLab.total(shown.tasks)+' из '+shown.tasks.length+'.')),
       !search&&h('details',{className:'co-notes tr-long',open:!!shown||left||undefined},h('summary',null,'Сколько это займёт и что делать на сервере'),
-        h('p',null,'Знак «+ сервер» ведёт к тому же уроку на настоящем Linux, это по желанию. Разборы в браузере — около '+Math.round(path.talkTime(order)/60)+' часов, этого хватает, чтобы пройти курс. Если повторять всё на настоящем Linux, выйдет около '+Math.round(path.time(order)/60)+' часов.'),
+        h('p',null,'Знак «+ сервер» ведёт к работе урока на настоящем Linux. Разбор объясняет, а руки учатся на сервере, поэтому лучше делать и то и другое. Разборы займут около '+Math.round(path.talkTime(order)/60)+' часов, вместе с работой на сервере выйдет около '+Math.round(path.time(order)/60)+' часов.'),
         h('label',{className:'co-kind'},h('span',null,'Показать'),h('select',{value:shown?.kind||(left?'left':''),onChange:e=>courseNavigation.save('kind',e.target.value)},
           h('option',{value:''},'все уроки'),...courseLab.groups.map(g=>h('option',{key:g.kind,value:g.kind},(g.kind==='project'?'этапы проекта':g.title.toLowerCase())+' на сервере, '+g.tasks.length)),
           h('option',{value:'left'},'что осталось на сервере')))),

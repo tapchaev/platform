@@ -168,7 +168,7 @@ function createCourseLab(React,path,work,labCards){
       h(plan.Install),
       h('div',{className:'bench-act'},h(carryUI.Enter,{className:'vm-entry',to:target},'Lab стоит, открыть урок в ней')),
       carry.partner&&h('p',{className:'bench-note'},'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.'),
-      h('p',{className:'bench-note'},kind==='train'?'Урок уже засчитан в браузере, здесь его можно закрепить. ':(kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' на сервере: Lab проверит то, что ты на нём настроишь. ',skip),
+      h('p',{className:'bench-note'},kind==='train'?'Разбор показал, как это делается. Здесь это делаешь ты, а Lab проверяет. ':(kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' на сервере: Lab проверит то, что ты на нём настроишь. ',skip),
       h('details',{className:'ssh-how'},h('summary',null,'Что будет дальше'),
         h('p',null,'Открой Lab: ',howToLaunch,' Там на этом же месте будет кнопка «Включить сервер». Первый запуск скачает диск с Linux, это около 600 МБ.'),
         h('p',null,requirements),
@@ -198,7 +198,7 @@ function createCourseLab(React,path,work,labCards){
     if(!byID(id))return null
     return h('div',{className:'vm-modes',role:'group','aria-label':'Режим урока'},
       h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'Разбор',h('small',null,'в браузере')),
-      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label,h('small',null,'на сервере, по желанию')))
+      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'')+plan.info(id).label,h('small',null,'на настоящем сервере')))
   }
   // The reader and the trusted SSH frame stay mounted when the learner switches modes.
   function Workspace({id}){
