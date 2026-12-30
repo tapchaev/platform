@@ -100,8 +100,8 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     return h('button',{type:'button',className:quiet?'tr-calm':'tr-go vm-entry',onClick:copy,'aria-live':'polite'},done||'Скопировать команду')
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
-  // A page packed inside Lab only knows its own version and stays silent about it.
-  const newest=LAB_RELEASE,labNews=()=>carry.inLab?'':'последняя версия '+newest.version
+  // A page packed inside Lab knows the opposite: which one the student has.
+  const newest=LAB_RELEASE,labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
