@@ -5,17 +5,14 @@
 ## Один раз перед первым запуском
 
 1. Владелец создаёт приложение в [Яндекс OAuth](https://oauth.yandex.ru/client/new/id/) с адресом возврата `https://cyberobarg.ru/api/login/done`.
-2. На своём компьютере, вне репозитория, создаёт ключ для копий. `backup.key` остаётся только у владельца и хранится в двух местах: без него копию не открыть.
+   Из доступов нужен только вход: почту, телефон и портрет не отмечай.
+2. На своём компьютере выполняет одну команду. Она спросит ID и секрет приложения, создаст случайный `pepper` и ключ для копий, положит на сервер `accounts.json` и `backup.crt`.
 
    ```sh
-   openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -subj /CN=cyberobarg-backup -keyout backup.key -out backup.crt
+   bash deploy/accounts/keys.sh root@СЕРВЕР
    ```
 
-3. На сервере в `/opt/daymayr-linux/accounts/keys` кладёт `backup.crt` и `accounts.json` с правами `0600`. `pepper` это случайная строка: `openssl rand -base64 48`. Её тоже нужно сохранить у себя, при потере все аккаунты станут чужими.
-
-   ```json
-   {"client":"ID приложения","secret":"пароль приложения","pepper":"случайная строка"}
-   ```
+3. Папку `~/cyberobarg-keys` хранит в двух местах. Без `backup.key` не открыть копию базы, без `pepper` из `accounts.json` все аккаунты станут чужими. На сервер `backup.key` не попадает.
 
 ## Запуск
 
@@ -29,3 +26,19 @@
 openssl cms -decrypt -binary -inform DER -in accounts-*.cms -inkey backup.key -out accounts.db
 sqlite3 accounts.db 'PRAGMA integrity_check; SELECT count(*) FROM users;'
 ```
+
+## Восстановление из копии
+
+Проверить порядок нужно один раз сразу после запуска, на свежей копии: тогда в день аварии останутся знакомые шаги.
+
+1. На сервере посмотри копии и выбери нужную: `ls -l /opt/daymayr-linux/accounts/backups`.
+2. Забери её к себе и открой командой `openssl cms` из раздела выше. Ключ `backup.key` на сервер не попадает.
+3. Передай открытую базу на сервер и поставь на место:
+
+   ```sh
+   scp accounts.db root@СЕРВЕР:/root/accounts.db
+   ssh root@СЕРВЕР '/opt/daymayr-linux/accounts/restore /root/accounts.db && shred -u /root/accounts.db'
+   ```
+
+Скрипт проверяет файл до остановки программы. Если с новой базой она не ответит за полминуты, прежняя вернётся сама. Старая база остаётся рядом в `before-restore-…`: проверь вход и удали её в тот же день, в ней данные учеников. Уроки во время замены работают, прогресс ждёт в браузерах и уходит в аккаунт потом.
+

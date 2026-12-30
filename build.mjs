@@ -1,5 +1,5 @@
 // Build a standalone landing page with the user's preview and its original hash routes.
-import {readFileSync, writeFileSync} from 'node:fs'
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {ascentBundle} from './school/ascent/build.mjs'
@@ -31,6 +31,11 @@ import {createBackup} from './school/backup.mjs'
 import {createCarry} from './school/carry.mjs'
 import {createAccount} from './school/account.mjs'
 import {author,owner,checkOwner} from './school/owner.mjs'
+// A trial build, for example with the accounts on, never touches the files of the site:
+// TRIAL='{"owner":{"accounts":true,"name":"Иван Иванов","since":"1 января 2027"},"out":"/tmp/trial"}' node build.mjs
+const trial=process.env.TRIAL?JSON.parse(process.env.TRIAL):null
+if(trial&&!trial.out?.startsWith('/'))throw Error('TRIAL: out must be a full path')
+Object.assign(owner,trial?.owner)
 checkOwner(owner)
 import {netModule} from './school/net/build.mjs'
 import {entryModule,entryMarkup,personaStyle,personaScript} from './school/zahod/build.mjs'
@@ -44,7 +49,9 @@ const dir = fileURLToPath(new URL('.', import.meta.url))
 const file = name => readFileSync(join(dir,name),'utf8')
 const ascent = ascentBundle(file)
 const source = join(dir,'school/platform.html')
-const output = join(dir, 'index.html')
+const out = trial?.out||dir
+mkdirSync(out,{recursive:true})
+const output = join(out, 'index.html')
 let html = editCourse(readFileSync(source,'utf8'))
 function change(marker, value) {
   if (html.split(marker).length !== 2) throw Error('Expected a unique marker: ' + marker)
@@ -80,8 +87,8 @@ change('Готово к проверке · Ctrl + Enter','Введи коман
 const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString('base64')
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
-const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
-  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html').replace('TRAIL_PROGRAM',()=>program(netLessons.length,appLessons.length,vmLessons.length)))
+const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length,owner.accounts)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
+  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html').replace('KEEP_PROGRESS',()=>owner.accounts?'Без входа он хранится в этом браузере. Войди через Яндекс ID, и продолжишь на любом устройстве.':'Он хранится в этом браузере. На другое устройство его можно перенести файлом из кабинета.').replace('TRAIL_PROGRAM',()=>program(netLessons.length,appLessons.length,vmLessons.length)))
   .replaceAll('AUTHOR_NAME',author.name).replaceAll('AUTHOR_MAIL',author.email).replaceAll('AUTHOR_INSTAGRAM',author.instagram) + lab + entryMarkup(file)
 const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + personaStyle(file) + file('school/trail/landing.css')
 const logic = entryModule(file) + '\n' + ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>[l.id,l.title])))
@@ -308,10 +315,12 @@ change('    <div id="root"></div>', `    <div id="root"></div>
 writeFileSync(output, html)
 console.log('Built index.html')
 // The Lab shows the same character while its server sleeps and starts.
-writeFileSync(join(dir,'lab/pilot/desk/persona.js'),personaScript(file))
-writeFileSync(join(dir,'lab/pilot/desk/persona.css'),personaStyle(file))
-console.log('Built web/index.html ·',buildWeb(html,dir),'assets')
+if(!trial){
+  writeFileSync(join(dir,'lab/pilot/desk/persona.js'),personaScript(file))
+  writeFileSync(join(dir,'lab/pilot/desk/persona.css'),personaStyle(file))
+}
+console.log('Built web/index.html ·',buildWeb(html,dir,out),'assets')
 // What curl gets from cyberobarg.ru/install. The archives themselves are not in Git.
-writeFileSync(join(dir,'web/install'),installer(file('lab/install.sh'),JSON.parse(file('lab/release.json'))))
+writeFileSync(join(out,'web/install'),installer(file('lab/install.sh'),JSON.parse(file('lab/release.json'))))
 // The same release in a form the installed Lab reads to learn about a new version.
-writeFileSync(join(dir,'web/latest.json'),JSON.stringify(JSON.parse(file('lab/release.json')))+'\n')
+writeFileSync(join(out,'web/latest.json'),JSON.stringify(JSON.parse(file('lab/release.json')))+'\n')

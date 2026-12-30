@@ -342,6 +342,8 @@ zahod.hello($('#start-table'),who.firstChild)
 function updateAccount(){
   const name=window.studentDisplay.values().name
   const passed=window.linuxPath.mine().text
+  // The Lab and a saved file have no accounts, and whoever is in needs no door.
+  if($('.tr-in'))try{$('.tr-in').hidden=!!localStorage.getItem('cyborg.account.v1')||location.host==='127.0.0.1:58618'||location.protocol==='file:'}catch{}
   $('.tr-ava').textContent=Array.from(name||'Я')[0].toUpperCase()
   $('.tr-who b').textContent=name||'Мой прогресс'
   $('.tr-who small').textContent=passed

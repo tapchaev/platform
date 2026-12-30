@@ -28,16 +28,34 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   // Networks are the second course. The name form and the interview practice belong to the cabinet.
   const parent={register:'profile',review:'profile',net:'courses'}
 
+  // Signed in: the way to the Cabinet and the way out are both here, on every page.
+  function Me({name,count,state,here}){
+    const box=React.useRef(null),close=()=>{box.current.open=false}
+    React.useEffect(()=>{
+      const away=e=>{if(!box.current.contains(e.target))close()}
+      document.addEventListener('pointerdown',away)
+      return ()=>document.removeEventListener('pointerdown',away)
+    },[])
+    return h('details',{className:'tr-menu',ref:box,onKeyDown:e=>{if(e.key==='Escape'){close();box.current.firstChild.focus()}}},
+      h('summary',{className:'tr-me','aria-label':(name||'Аккаунт')+', меню','data-here':here==='profile'||undefined},
+        h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
+        h('span',{className:'tr-who'},h('b',null,name||'Аккаунт'),h('small',null,count))),
+      div('tr-drop',h('p',null,state.now==='in'?'Прогресс сохранён в аккаунте':'Нет связи, прогресс ждёт в браузере'),
+        h('a',{href:'#/profile',onClick:close},'Мой прогресс'),
+        h('a',{href:'#/profile?leave=1',onClick:close},'Выйти')))
+  }
   function Header({section='home',over}){
     const {name}=viewSettings.values()
     const here=parent[section]||section,count=path.mine().text
+    const state=accountUI.use(false),inside=['in','late'].includes(state.now)
     const links=(mobile)=>sections.map(([id,href,text,glyph])=>h('a',{key:id,href,'aria-current':here===id?'page':undefined},
       mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text)))
     return h(React.Fragment,null,
       h('header',{className:'tr-head'+(over?' tr-over':'')},
         h('a',{href:'#start',className:'tr-logo','aria-label':'CyberObarg, на главную'},brand,h('span',null,'CyberObarg')),
         h('nav',{className:'tr-nav','aria-label':'Разделы курса'},...links(false)),
-        h('a',{href:'#/profile',className:'tr-me','aria-label':'Мой прогресс, пройдено '+count,'aria-current':here==='profile'?'page':undefined},
+        accountUI.on&&state.now!=='ask'&&!inside&&h('a',{href:'#/account',className:'tr-in','aria-current':section==='account'?'page':undefined},'Войти'),
+        inside?h(Me,{name,count,state,here}):h('a',{href:'#/profile',className:'tr-me','aria-label':'Мой прогресс, пройдено '+count,'aria-current':here==='profile'?'page':undefined},
           h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
           h('span',{className:'tr-who'},h('b',null,name||'Мой прогресс'),h('small',null,count)))),
       h('nav',{className:'tr-tabs','aria-label':'Разделы'},...links(true)))

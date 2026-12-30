@@ -11,10 +11,11 @@ export const sections=[
 const links=mobile=>sections.map(([,href,text,glyph])=>'<a href="'+href+'">'+
   (mobile?'<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyph+'"/></svg>':'')+
   '<span>'+text+'</span></a>').join('')
-export function headerMarkup(total){
+export function headerMarkup(total,accounts=false){
   return '<header class="tr-head"><a class="tr-logo" href="#start" aria-label="CyberObarg, на главную">'+
     '<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">'+brandMark+'</svg><span>CyberObarg</span></a>'+
     '<nav class="tr-nav" aria-label="Разделы курса">'+links(false)+'</nav>'+
+    (accounts?'<a class="tr-in" href="#/account">Войти</a>':'')+
     '<a class="tr-me" href="#/profile" aria-label="Мой прогресс"><span class="tr-ava" aria-hidden="true">Я</span>'+
     '<span class="tr-who"><b>Мой прогресс</b><small>0 из '+total+'</small></span></a></header>'+
     '<nav class="tr-tabs" aria-label="Разделы">'+links(true)+'</nav>'

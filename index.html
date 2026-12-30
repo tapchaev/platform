@@ -3590,7 +3590,10 @@ function createAccountUI(React,account,owner,amount){
   // The first line of the Cabinet: where the progress is, and the way in or out.
   function Status(){
     const state=use(true),[step,go]=React.useState('')
-    const inside=['in','late'].includes(state.now)
+    const inside=['in','late'].includes(state.now),{search}=yn()
+    // «Выйти» of the header leads here, where the same question is asked.
+    React.useEffect(()=>{if(/[?&]leave=1\b/.test(search))go('ask')},[search])
+    const stay=()=>{go('');if(search)location.replace('#/profile')}
     const text=state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
       state.now==='late'?'Нет связи. Прогресс уйдёт в аккаунт сам, когда она вернётся':
       !schoolPath.saved()||!viewSettings.stored()?'Браузер не даёт сохранить прогресс. Он пропадёт, когда закроешь страницу':
@@ -3607,7 +3610,7 @@ function createAccountUI(React,account,owner,amount){
         h('p',null,h('b',null,step==='stuck'?'Последние шаги ещё не в аккаунте.':'Выйти из аккаунта?')),
         h('p',null,step==='stuck'?'Если выйти сейчас, они пропадут.':'Прогресс останется в аккаунте. Из этого браузера уберём имя и уроки.'),
         div('tr-move-act',h('button',{type:'button',className:'tr-calm'+(step==='stuck'?' tr-erase':''),disabled:step==='leaving',onClick:()=>leave(step==='stuck')},step==='stuck'?'Выйти и потерять':step==='leaving'?'Сохраняю…':'Выйти'),
-          h('button',{type:'button',className:'tr-quiet',disabled:step==='leaving',onClick:()=>go('')},'Остаться'))))
+          h('button',{type:'button',className:'tr-quiet',disabled:step==='leaving',onClick:stay},'Остаться'))))
   }
   // The last row of the settings. Without an account it is the file and erasing.
   function Settings({children}){
@@ -3642,6 +3645,8 @@ function createAccountUI(React,account,owner,amount){
   }
   const text=(...rows)=>rows.map((row,i)=>Array.isArray(row)?h('ul',{key:i},row.map(x=>h('li',{key:x},x))):row.startsWith('# ')?h('h2',{key:i},row.slice(2)):h('p',{key:i},row))
   const kept=['номер ученика: необратимый отпечаток идентификатора, который Яндекс выдаёт только для этого сайта','имя, которое ты вводишь в курсе, если вводишь','прогресс: пройденные уроки, ответы на вопросы, результаты проверок и время этих событий','технические отметки входа: отпечаток сессии и срок её действия']
+  // Nothing of this exists before the student's own click, the documents name it in advance.
+  const deals=['отметка «Занять цену» и её дата, если ты её поставишь','покупка, если ты купишь курс: номер заказа, сумма, даты оплаты и возврата']
   const back=h('a',{className:'co-back',href:'#/account'},'← Вход')
   const who=owner.name+', физическое лицо, адрес для обращений: '+owner.email
   function Privacy(){
@@ -3652,19 +3657,20 @@ function createAccountUI(React,account,owner,amount){
     return h('section',{className:'ac-page ac-text'},back,h('h1',null,'Политика обработки данных'),...text(
       'Действует с '+owner.since+'. Оператор: '+who+'. Сайт: cyberobarg.ru.',
       '# Коротко','Без аккаунта сайт ничего о тебе не получает: имя и прогресс лежат в твоём браузере. С аккаунтом прогресс хранится ещё и на сервере, чтобы ты мог продолжить с другого устройства.',
-      '# Что хранится в аккаунте',kept,
-      '# Чего мы не храним','Почту, логин, телефон, фотографию и пароль Яндекса. Ключ, который Яндекс выдаёт при входе, используется один раз и не записывается. Адрес в сети (IP) нужен, чтобы остановить поток ложных входов: в аккаунт и в базу он не записывается.',
-      '# Зачем и на каком основании','Чтобы хранить твой прогресс и открывать его там, где ты вошёл. Основание: твоё согласие. Других целей нет: рекламы, рассылок и передачи данных другим людям тоже.',
-      '# Где и сколько','На сервере в России, у хостинга Timeweb. Аккаунт хранится, пока ты его не удалишь. Если в него не входить три года, он удаляется. В резервных копиях удалённые данные исчезают в течение 30 дней.',
+      '# Что хранится в аккаунте',kept.concat(deals),'Последние две строки появятся, когда откроются предзапись и продажи, и только если ты сам нажмёшь кнопку.',
+      '# Чего мы не храним','Почту, логин, телефон, фотографию и пароль Яндекса. Ключ, который Яндекс выдаёт при входе, используется один раз и не записывается. Адрес в сети (IP) нужен, чтобы остановить поток ложных входов: в аккаунт и в базу он не записывается. Номер карты сайт не видит.',
+      '# Зачем и на каком основании','Прогресс храним, чтобы открывать его там, где ты вошёл, отметку «Занять цену» — чтобы продать курс по этой цене. Основание: твоё согласие. Запись о покупке нужна, чтобы открыть курс, вернуть деньги и отчитаться о продаже. Основание: договор с тобой и закон. Рекламы и рассылок нет.',
+      '# Оплата','Платёж пройдёт на странице платёжного сервиса. Карту и почту для чека ты вводишь там, сервис отвечает за них сам. Мы передаём ему только номер заказа, сумму и название курса, а получаем ответ, что заказ оплачен. Если в ответе придёт почта для чека, мы её не записываем.',
+      '# Где и сколько','На сервере в России, у хостинга Timeweb. Аккаунт хранится, пока ты его не удалишь. Если в него не входить три года, он удаляется. Запись о покупке остаётся и после удаления аккаунта, без имени и прогресса: пока действует доступ и ещё три года, это срок для споров по закону. В резервных копиях удалённые данные исчезают в течение 30 дней.',
       '# Файлы cookie','Одна запись нужна, чтобы ты оставался в аккаунте 90 дней, вторая живёт десять минут во время входа. Счётчиков посещений и рекламы нет.',
-      '# Твои права','Узнать, что о тебе хранится, исправить это, отозвать согласие и удалить данные. Быстрее всего в Кабинете: «Удалить аккаунт». Или напиши на '+owner.email+', ответ придёт в течение десяти рабочих дней. Жалобу можно подать в Роскомнадзор.'))
+      '# Твои права','Узнать, что о тебе хранится, исправить это, отозвать согласие и удалить данные. Быстрее всего в «Моём прогрессе», строка «Аккаунт». Или напиши на '+owner.email+', ответ придёт в течение десяти рабочих дней. Жалобу можно подать в Роскомнадзор.'))
   }
   function Consent(){
     return h('section',{className:'ac-page ac-text'},back,h('h1',null,'Согласие на обработку данных'),...text(
       'Я свободно, своей волей и в своём интересе даю согласие оператору ('+who+') на обработку моих персональных данных на сайте cyberobarg.ru.',
-      '# Какие данные',kept,'# Для чего','Завести аккаунт, хранить мой прогресс в обучении и показывать его на устройствах, где я вошёл.',
-      '# Что с ними делают','Записывают, хранят, обновляют, читают, копируют в резерв и удаляют. С помощью программ, без передачи третьим лицам. Сервер предоставляет хостинг Timeweb в России.',
-      '# Срок','Пока существует аккаунт. Согласие можно отозвать в любой момент: удалить аккаунт в Кабинете или написать на '+owner.email+'. После отзыва данные удаляются, в резервных копиях в течение 30 дней.'))
+      '# Какие данные',kept.concat(deals[0]),'# Для чего','Завести аккаунт, хранить мой прогресс в обучении и показывать его на устройствах, где я вошёл, запомнить за мной цену курса, если я об этом попрошу.',
+      '# Что с ними делают','Записывают, хранят, обновляют, читают, копируют в резерв и удаляют. С помощью программ, без передачи другим людям. Хранятся данные на сервере хостинга Timeweb в России.',
+      '# Срок','Пока существует аккаунт. Согласие можно отозвать в любой момент: удалить аккаунт в «Моём прогрессе» или написать на '+owner.email+'. После отзыва данные удаляются, в резервных копиях в течение 30 дней.'))
   }
   return {on,returned:!!returned,mail:owner.email,Door,Saved,Status,Settings,SignIn,Privacy,Consent,use}
 }
@@ -4752,16 +4758,34 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   // Networks are the second course. The name form and the interview practice belong to the cabinet.
   const parent={register:'profile',review:'profile',net:'courses'}
 
+  // Signed in: the way to the Cabinet and the way out are both here, on every page.
+  function Me({name,count,state,here}){
+    const box=React.useRef(null),close=()=>{box.current.open=false}
+    React.useEffect(()=>{
+      const away=e=>{if(!box.current.contains(e.target))close()}
+      document.addEventListener('pointerdown',away)
+      return ()=>document.removeEventListener('pointerdown',away)
+    },[])
+    return h('details',{className:'tr-menu',ref:box,onKeyDown:e=>{if(e.key==='Escape'){close();box.current.firstChild.focus()}}},
+      h('summary',{className:'tr-me','aria-label':(name||'Аккаунт')+', меню','data-here':here==='profile'||undefined},
+        h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
+        h('span',{className:'tr-who'},h('b',null,name||'Аккаунт'),h('small',null,count))),
+      div('tr-drop',h('p',null,state.now==='in'?'Прогресс сохранён в аккаунте':'Нет связи, прогресс ждёт в браузере'),
+        h('a',{href:'#/profile',onClick:close},'Мой прогресс'),
+        h('a',{href:'#/profile?leave=1',onClick:close},'Выйти')))
+  }
   function Header({section='home',over}){
     const {name}=viewSettings.values()
     const here=parent[section]||section,count=path.mine().text
+    const state=accountUI.use(false),inside=['in','late'].includes(state.now)
     const links=(mobile)=>sections.map(([id,href,text,glyph])=>h('a',{key:id,href,'aria-current':here===id?'page':undefined},
       mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text)))
     return h(React.Fragment,null,
       h('header',{className:'tr-head'+(over?' tr-over':'')},
         h('a',{href:'#start',className:'tr-logo','aria-label':'CyberObarg, на главную'},brand,h('span',null,'CyberObarg')),
         h('nav',{className:'tr-nav','aria-label':'Разделы курса'},...links(false)),
-        h('a',{href:'#/profile',className:'tr-me','aria-label':'Мой прогресс, пройдено '+count,'aria-current':here==='profile'?'page':undefined},
+        accountUI.on&&state.now!=='ask'&&!inside&&h('a',{href:'#/account',className:'tr-in','aria-current':section==='account'?'page':undefined},'Войти'),
+        inside?h(Me,{name,count,state,here}):h('a',{href:'#/profile',className:'tr-me','aria-label':'Мой прогресс, пройдено '+count,'aria-current':here==='profile'?'page':undefined},
           h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
           h('span',{className:'tr-who'},h('b',null,name||'Мой прогресс'),h('small',null,count)))),
       h('nav',{className:'tr-tabs','aria-label':'Разделы'},...links(true)))
@@ -9319,6 +9343,13 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 .tr-who{line-height:1.2}
 .tr-who b{display:block;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .tr-who small{font-size:14px;color:var(--soft)}
+.tr-in{margin-left:auto;display:flex;align-items:center;min-height:40px;padding:0 18px;border-radius:6px;background:var(--hover);font-weight:600}
+.tr-in[hidden]{display:none}.tr-in:hover{box-shadow:inset 0 0 0 1px var(--soft)}.tr-in:not([hidden])+.tr-me{margin-left:0}
+.tr-menu{position:relative;margin-left:auto}
+.tr-menu summary{list-style:none;cursor:pointer}.tr-menu summary::-webkit-details-marker{display:none}.tr-menu summary[data-here]{border-bottom-color:var(--jacket)}
+.tr-drop{position:absolute;right:0;top:100%;width:270px;padding:8px 0;background:var(--snow);color:var(--ink);border:1px solid var(--rule-2);border-radius:12px;box-shadow:0 14px 34px #060e12cc}
+.tr-drop p{margin:0;padding:8px 18px 10px;color:var(--soft);font-size:16px;line-height:1.4}
+.tr-drop a{display:flex;align-items:center;min-height:48px;padding:0 18px;font-size:18px;font-weight:600}.tr-drop a:hover{background:var(--hover)}
 .tr-tabs{display:none}
 /* Over a painting the bar is a part of the picture. */
 .tr-head.tr-over{position:absolute;inset:0 0 auto;background:linear-gradient(#071419e0,#07141900);border:0;color:#fff;padding-block:8px 18px}
@@ -9337,7 +9368,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   .tr-head{min-height:58px;gap:14px}
   .tr-head.tr-over{padding-block:6px 8px}
   .tr-logo{font-size:21px;margin-right:auto}
-  .tr-me{margin-left:0}
+  .tr-me,.tr-in,.tr-menu{margin-left:0}
   .tr-ava{width:36px;height:36px;font-size:18px}
   /* A phone may enlarge the text twice: then the tabs take a second row. */
   .tr-tabs{position:fixed;z-index:40;inset:auto 0 0;display:flex;flex-wrap:wrap;background:var(--snow);border-top:1px solid var(--rule-2);padding-bottom:env(safe-area-inset-bottom)}
@@ -11500,6 +11531,13 @@ dialog h3 { margin:24px 0 0; font-weight:550; font-size:18px; letter-spacing:-.3
 .tr-who{line-height:1.2}
 .tr-who b{display:block;max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .tr-who small{font-size:14px;color:var(--soft)}
+.tr-in{margin-left:auto;display:flex;align-items:center;min-height:40px;padding:0 18px;border-radius:6px;background:var(--hover);font-weight:600}
+.tr-in[hidden]{display:none}.tr-in:hover{box-shadow:inset 0 0 0 1px var(--soft)}.tr-in:not([hidden])+.tr-me{margin-left:0}
+.tr-menu{position:relative;margin-left:auto}
+.tr-menu summary{list-style:none;cursor:pointer}.tr-menu summary::-webkit-details-marker{display:none}.tr-menu summary[data-here]{border-bottom-color:var(--jacket)}
+.tr-drop{position:absolute;right:0;top:100%;width:270px;padding:8px 0;background:var(--snow);color:var(--ink);border:1px solid var(--rule-2);border-radius:12px;box-shadow:0 14px 34px #060e12cc}
+.tr-drop p{margin:0;padding:8px 18px 10px;color:var(--soft);font-size:16px;line-height:1.4}
+.tr-drop a{display:flex;align-items:center;min-height:48px;padding:0 18px;font-size:18px;font-weight:600}.tr-drop a:hover{background:var(--hover)}
 .tr-tabs{display:none}
 /* Over a painting the bar is a part of the picture. */
 .tr-head.tr-over{position:absolute;inset:0 0 auto;background:linear-gradient(#071419e0,#07141900);border:0;color:#fff;padding-block:8px 18px}
@@ -11518,7 +11556,7 @@ dialog h3 { margin:24px 0 0; font-weight:550; font-size:18px; letter-spacing:-.3
   .tr-head{min-height:58px;gap:14px}
   .tr-head.tr-over{padding-block:6px 8px}
   .tr-logo{font-size:21px;margin-right:auto}
-  .tr-me{margin-left:0}
+  .tr-me,.tr-in,.tr-menu{margin-left:0}
   .tr-ava{width:36px;height:36px;font-size:18px}
   /* A phone may enlarge the text twice: then the tabs take a second row. */
   .tr-tabs{position:fixed;z-index:40;inset:auto 0 0;display:flex;flex-wrap:wrap;background:var(--snow);border-top:1px solid var(--rule-2);padding-bottom:env(safe-area-inset-bottom)}
@@ -14072,6 +14110,8 @@ zahod.hello($('#start-table'),who.firstChild)
 function updateAccount(){
   const name=window.studentDisplay.values().name
   const passed=window.linuxPath.mine().text
+  // The Lab and a saved file have no accounts, and whoever is in needs no door.
+  if($('.tr-in'))try{$('.tr-in').hidden=!!localStorage.getItem('cyborg.account.v1')||location.host==='127.0.0.1:58618'||location.protocol==='file:'}catch{}
   $('.tr-ava').textContent=Array.from(name||'Я')[0].toUpperCase()
   $('.tr-who b').textContent=name||'Мой прогресс'
   $('.tr-who small').textContent=passed

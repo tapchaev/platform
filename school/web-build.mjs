@@ -100,8 +100,8 @@ export function cssRules(css){
 // styles React screens and travels with their script.
 const shared=/^(?:@font-face|:root(?:\[[^\]]*\])?\s*\{|(?:html|body)(?:\[data-school\]|:not\(\[data-school\]\) #school|\s*\{))/
 
-export function buildWeb(html,dir){
-  const base=join(dir,'web'),folder=join(base,'assets'),generated=new Set()
+export function buildWeb(html,dir,out=dir){
+  const base=join(out,'web'),folder=join(base,'assets'),generated=new Set()
   mkdirSync(folder,{recursive:true})
   const put=(target,data)=>{
     const temp=target+'.'+process.pid+'.tmp'

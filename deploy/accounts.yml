@@ -70,6 +70,12 @@
         dest: "{{ home }}/backup"
         mode: "0755"
         validate: /bin/bash -n %s
+    - name: Install the way back from a copy
+      ansible.builtin.template:
+        src: accounts/restore.sh.j2
+        dest: "{{ home }}/restore"
+        mode: "0755"
+        validate: /bin/bash -n %s
     - name: Install its schedule
       ansible.builtin.template:
         src: "accounts/{{ item }}.j2"

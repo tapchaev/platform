@@ -1,0 +1,31 @@
+#!/bin/bash
+# Puts an opened copy of the base in place of the working one: restore /root/accounts.db
+# The copy is opened on the owner's computer, see deploy/accounts/README.md.
+# The base that was here stays next to it, and comes back if the program does not start.
+set -euo pipefail
+umask 077
+home={{ home }} owner={{ account_id }}
+copy=${1:?usage: restore FILE}
+data=$home/data old=$home/before-restore-$(date -u +%Y%m%dT%H%M%SZ) next=$home/data.next
+health(){ for _ in $(seq 30); do curl -fsS --max-time 2 http://127.0.0.1:{{ accounts_port }}/api/healthz >/dev/null 2>&1 && return; sleep 1; done; return 1; }
+trap 'rm -rf "$next"' EXIT
+rm -rf "$next"
+install -d -m 700 "$next"
+install -m 600 "$copy" "$next/accounts.db"
+chown -R "$owner:$owner" "$next"
+# The program itself may be down, so its image checks the file in a container of its own.
+docker run --rm --network none --user "$owner" -v "$next:/copy" {{ accounts_image }} node --input-type=commonjs -e '
+  const {DatabaseSync}=require("node:sqlite"),db=new DatabaseSync("/copy/accounts.db",{readOnly:true})
+  if(db.prepare("PRAGMA integrity_check").get().integrity_check!=="ok")throw Error("the copy is damaged")
+  console.log("accounts in the copy: "+db.prepare("SELECT count(*) n FROM users").get().n)'
+docker stop daymayr-accounts >/dev/null
+mv "$data" "$old"
+mv "$next" "$data"
+docker start daymayr-accounts >/dev/null
+if health; then echo "restored, the previous base is in $old"; exit; fi
+docker stop daymayr-accounts >/dev/null
+mv "$data" "$old-failed"
+mv "$old" "$data"
+docker start daymayr-accounts >/dev/null
+echo 'the copy did not start, the previous base is back' >&2
+exit 1

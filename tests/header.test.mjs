@@ -13,6 +13,9 @@ test('витрина и курс берут одни и те же разделы
   assert.ok(page.includes(markup.slice(0,200)))
   assert.doesNotMatch(read('school/landing.css')+read('school/trail/landing.css')+read('school/trail/theme.css'),/\.tr-nav\s*\{|\.tr-logo\s*\{/)
 })
+test('«Войти» есть в шапке, только когда вход включён',()=>{
+  assert.match(headerMarkup(49,true),/class="tr-in" href="#\/account">Войти</);assert.doesNotMatch(headerMarkup(49),/Войти/)
+})
 test('старое правило выгрузки для nav не двигает меню на средних экранах',()=>{
   const nav=read('school/strict/header.css').match(/^\.tr-nav\{([^}]*)\}/m)[1]
   for(const rule of ['order:0','width:auto','height:auto'])assert.ok(nav.includes(rule),rule)
