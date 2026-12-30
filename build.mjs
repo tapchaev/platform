@@ -137,7 +137,7 @@ const courseTitles=${JSON.stringify(courseTitles).replaceAll('<','\\u003c')}
 const lessonAliases=new Map(e0.flatMap(c=>c.lessons.map(l=>[l.id,l.title])))
 for(const c of e0)for(const l of c.lessons)l.title=courseTitles[l.id]||l.title
 schoolPath.initialize(e0,Wn)
-${file('school/virtualbox/plan.js')}
+${file('school/virtualbox/plan.js').replace('LAB_RELEASE',()=>file('lab/pilot/version.json').trim())}
 ${file('school/virtualbox/exam.js')}
 ${file('school/virtualbox/things.mjs').replace(/^export /gm,'')}
 ${file('school/virtualbox/thing.js')}

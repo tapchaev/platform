@@ -2,7 +2,7 @@ import AppKit
 
 // What the window, the menu and the icon know about a new version of Lab.
 struct Update: Equatable {
-    enum Step { case none, available, loading, ready, failed, blocked, swapping }
+    enum Step { case none, checking, fresh, offline, available, loading, ready, failed, blocked, swapping }
     var step = Step.none
     var version = ""
     var note = ""
@@ -14,6 +14,7 @@ struct Update: Equatable {
     var size: Int { max(1, Int((Double(bytes) / 1e6).rounded())) }
     var loaded: Int { min(size, Int(Double(done) / 1e6)) }
     var checking: Bool { bytes > 0 && done >= bytes }
+    var idle: Bool { [.none, .fresh, .offline].contains(step) }
     var waits: Bool { [.available, .ready, .failed, .blocked].contains(step) }
 }
 

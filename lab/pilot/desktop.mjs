@@ -10,6 +10,7 @@ export async function desktop(diagnose,usage,input=process.stdin,send=msg=>conso
  for await(const command of lines){
   // Lab itself downloads beside any other work and never holds up the course.
   if(command==='update'){updates?.update();continue}
+  if(command==='check-update'){updates?.check(true);continue}
   if(command==='cancel-update'){updates?.cancel();continue}
   if(pending){
    if(command==='cancel-download')cancel?.abort()

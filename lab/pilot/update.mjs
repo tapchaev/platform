@@ -1,4 +1,4 @@
-// A new version of Lab: found once a day, downloaded only when the learner asks for it.
+// A new version of Lab: found once a day or on request, downloaded only when the learner asks for it.
 // The request carries nothing about the learner. The address never comes from the answer:
 // a manifest can only name a version, its archive on the same site and the expected checksum.
 import {readFileSync} from 'node:fs'
@@ -57,14 +57,18 @@ export function createUpdates({send,version=own.version,kind='mac',request=fetch
   if(staged&&newer(staged,version)){ready=staged;send({update:'ready',version:staged,app})}
   else await rm(dir,{recursive:true,force:true})
  }
- async function check(){
-  if(loading||looking||now()-checked<day)return
+ // The daily check is silent. A learner who asked gets an answer in any case.
+ async function check(asked=false){
+  if(loading)return
+  if(looking){await looking;if(!asked)return}
+  if(!asked&&now()-checked<day)return
   looking=latest(kind,request).then(next=>{
    checked=now()
-   if(!next||!newer(next.version,ready||version))return
+   if(!next)throw Error('No manifest')
+   if(!newer(next.version,ready||version))return asked&&send({update:'fresh'})
    found=next
    send({update:'available',...about()})
-  }).catch(()=>{}).finally(()=>{looking=null})
+  }).catch(()=>{if(asked)send({update:'offline'})}).finally(()=>{looking=null})
   await looking
  }
  async function load(signal){
@@ -108,7 +112,7 @@ export function createUpdates({send,version=own.version,kind='mac',request=fetch
    await waiting()
    await check()
    // The clock stops while a Mac sleeps, so the date is compared every hour.
-   timer=setInterval(check,3600*1000);timer.unref?.()
+   timer=setInterval(()=>check(),3600*1000);timer.unref?.()
   },
   check,
   update(){

@@ -99,6 +99,18 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     }
     return h('button',{type:'button',className:quiet?'tr-calm':'tr-go vm-entry',onClick:copy,'aria-live':'polite'},done||'Скопировать команду')
   }
+  // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
+  // A page packed inside Lab only knows its own version and stays silent about it.
+  const newest=LAB_RELEASE,labNews=()=>carry.inLab?'':'последняя версия '+newest.version
+  function Update(){
+    return box('lab-get lab-update',
+      !carry.inLab&&h('p',null,'Что нового в '+newest.version+': '+newest.notes.join('. ')+'.'),
+      mac&&h('p',null,'Открой DAYMAYR Lab из папки «Программы». В окне видна твоя версия. Нажми «Проверить обновления», а если вышла новая, «Обновить».'),
+      h('p',null,mac?'Кнопки «Проверить обновления» нет? Это прежняя Lab, её обновит команда. ':'Lab обновляется той же командой, которой ставилась. ',
+        'Выйди из Lab, вставь строку в '+(mac?'программу «Терминал»':'терминал')+' и нажми Enter:'),
+      h(bx,{value:command}),box('bench-act',h(Copy,{quiet:true})),
+      h('p',null,'Прогресс, серверы и файлы на них останутся.'))
+  }
   function Infrastructure(){
     const {company}=labInventory
     return h('section',{className:'lp-company'},
@@ -115,6 +127,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     const fold=(title,...children)=>h('details',{className:'ssh-how'},h('summary',null,title),...children)
     return h('section',{className:'srv-more','aria-label':'Подробнее о сервере'},h('h2',null,'Подробнее'),
       h(Ssh,{ids}),
+      canInstall&&fold('Как обновить DAYMAYR Lab',h(Update)),
       fold('Что это за '+(ids.length>1?'машины':'машина'),h('p',null,'Виртуальная машина: отдельный компьютер, который живёт в программе VirtualBox. У неё своя память, свой диск и свой адрес в учебной сети.'),
         h('ul',{className:'srv-list'},...ids.map(id=>{const vm=machine(id);return h('li',{key:id},h('code',null,id),h('b',null,vm.title),h('span',null,system(vm)+', '+vm.ram+' ГиБ памяти, диск '+vm.size+' ГиБ, адрес '+vm.ip))}))),
       fold('Как проверяется работа',h('p',null,'Программа не читает твои команды и не сверяет их с ответом. Она заходит на сервер и смотрит, что получилось: какие файлы лежат, какие права стоят, отвечает ли служба. Поэтому решить можно по-своему.'),
@@ -151,5 +164,5 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       h(Install,{ids,to:project?'#/lab?project=daymayr':'#/lab?lesson='+task.id}),
       canInstall?carry.partner&&h('p',null,'Прогресс перейдёт в Lab вместе с тобой.'):box('srv-act',onward)),h(More,{ids}))
   }
-  return {Overview,Route,Ssh,Install,canInstall,machine,system,Infrastructure,groups,info,kind,finished,duty,ordinal,url,total}
+  return {Overview,Route,Ssh,Install,Update,labNews,canInstall,machine,system,Infrastructure,groups,info,kind,finished,duty,ordinal,url,total}
 }

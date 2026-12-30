@@ -19,7 +19,7 @@ function room(t,{news=offer(),archive=body,look,now}={}){
   const state={news,archive}
   const request=async(url,options)=>{
     asked.push({url,options})
-    const value=url.endsWith('.json')?JSON.stringify(state.news):state.archive
+    const value=url.endsWith('.json')?state.news instanceof Error?state.news:JSON.stringify(state.news):state.archive
     if(value instanceof Error)throw value
     return value instanceof Response?value:new Response(value)
   }
@@ -88,6 +88,16 @@ test('Обновление · без интернета тихо, проверк
   await silent.start();await silent.stop()
   assert.deepEqual(quiet.log,[])
 })
+test('Обновление · на просьбу ученика Lab отвечает всегда',async t=>{
+  const {log,asked,state,updates}=room(t,{news:offer('1.0.0')})
+  await updates.start();assert.deepEqual(log,[])
+  await updates.check(true);assert.deepEqual(log,[{update:'fresh'}]);assert.equal(asked.length,2)
+  for(const broken of [Error('offline'),{}]){state.news=broken;await updates.check(true);assert.deepEqual(log.at(-1),{update:'offline'})}
+  // The question may arrive while the daily check is still on its way.
+  state.news=offer('1.0.1');const busy=room(t,{news:offer('1.0.0')}),first=busy.updates.check()
+  await busy.updates.check(true);await first;assert.deepEqual(busy.log,[{update:'fresh'}])
+  await updates.check(true);assert.equal(log.at(-1).version,'1.0.1')
+})
 test('Обновление · отложенная копия ждёт следующего запуска, старая стирается',async t=>{
   const {dir,log,updates}=room(t);mkdirSync(join(dir,appName),{recursive:true})
   await updates.start()
@@ -101,10 +111,10 @@ test('Меню Mac · перезапуск спрашивает только п�
   async function run(commands,states){
     const log=[],calls=[]
     await desktop(async()=>'ready',async()=>states.shift()??{...idle,running:[]},Readable.from(commands.map(c=>c+'\n')),m=>log.push(m),undefined,
-      {update:()=>{calls.push('update');return new Promise(()=>{})},cancel:()=>calls.push('cancel')})
+      {update:()=>{calls.push('update');return new Promise(()=>{})},cancel:()=>calls.push('cancel'),check:asked=>calls.push(asked?'ask':'check')})
     return {log,calls}
   }
-  assert.deepEqual(await run(['update','status','cancel-update','leave','status'],[idle]),{log:[{status:'ready'}],calls:['update','cancel']})
+  assert.deepEqual(await run(['check-update','update','status','cancel-update','leave','status'],[idle]),{log:[{status:'ready'}],calls:['ask','update','cancel']})
   assert.deepEqual((await run(['leave','leave-now','status'],[open,open])).log,[{update:'ask',terminals:['linux-01'],phones:false}])
   assert.deepEqual((await run(['leave','leave-now','quit'],[{...idle,busy:true},{...open,busy:true}])).log,[{status:'busy'},{status:'busy'}])
 })

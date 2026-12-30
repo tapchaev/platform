@@ -152,8 +152,9 @@ async function cabinet(width,theme){
   assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.cb-point')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})&&document.documentElement.scrollWidth<=innerWidth),'карта не помещается')
   const tall=await p.evaluate(()=>{const all=[...document.querySelectorAll('.cb-point')].map(e=>e.getBoundingClientRect());return all.flatMap((a,i)=>all.slice(i+1).filter(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom-1&&b.top<a.bottom-1)).length})
   assert.equal(tall,0,'точки перекрываются')
-  // Five rows of settings, each is opened by its own action.
-  assert.deepEqual(await p.locator('.cb-set .cb-line b').allInnerTexts(),['Имя','Подсказки','Темп','Застрял или нашёл ошибку','Прогресс в этом браузере'])
+  // Six rows of settings, each is opened by its own action.
+  assert.deepEqual(await p.locator('.cb-set .cb-line b').allInnerTexts(),['Имя','Подсказки','Темп','DAYMAYR Lab','Застрял или нашёл ошибку','Прогресс в этом браузере'])
+  assert.match(await p.locator('.cb-set .lab-update').textContent(),/curl -fsSL https:\/\/cyberobarg\.ru\/install \| sh/)
   assert.match(await p.locator('.cb-who .ac-state').innerText(),/^Прогресс только в этом браузере/)
   await p.locator('.cb-set summary',{hasText:'Имя'}).click()
   await p.fill('.cb-set input[name=name]','Марат')

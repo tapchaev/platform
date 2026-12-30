@@ -23,6 +23,7 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
     private var item: NSStatusItem!
     private let news = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let newsLine = NSMenuItem.separator()
+    private let ask = NSMenuItem(title: "Проверить обновления", action: #selector(checkUpdate), keyEquivalent: "")
     private let dot = NSView(frame: .zero)
     private var window: NSWindow!
     private let course = "http://127.0.0.1:58618/#/"
@@ -47,6 +48,8 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
         add("Открыть курс", #selector(openCourse))
         add("Мой сервер", #selector(openDesk))
         menu.addItem(.separator())
+        ask.target = self
+        menu.addItem(ask)
         add("Завершить DAYMAYR Lab", #selector(quit), "q")
         item.menu = menu
         if let button = item.button {
@@ -155,13 +158,21 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
         case .ready:
             news.title = "Перезапустить и обновить"
             news.action = #selector(restart)
-        case .none, .swapping:
+        case .none, .checking, .fresh, .offline, .swapping:
             break
         }
-        news.isHidden = update.step == .none || update.step == .swapping
+        news.isHidden = update.idle || update.step == .checking || update.step == .swapping
+        ask.isHidden = !news.isHidden
         newsLine.isHidden = news.isHidden
         dot.isHidden = !update.waits
         item?.button?.setAccessibilityLabel(update.waits ? "DAYMAYR Lab, вышла версия \(update.version)" : "DAYMAYR Lab")
+    }
+
+    @objc func checkUpdate() {
+        show()
+        guard hasCourse, update.idle else { return }
+        update.step = .checking
+        send("check-update")
     }
 
     @objc func startUpdate() {
@@ -205,6 +216,10 @@ final class Lab: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableOb
                 leaving = true
                 send("leave-now")
             }
+            return
+        }
+        if kind == "fresh" || kind == "offline" {
+            if update.step == .checking { update.step = kind == "fresh" ? .fresh : .offline }
             return
         }
         guard let version = value["version"] as? String else { return }

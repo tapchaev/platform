@@ -43,7 +43,23 @@ struct Panel: View {
     @ViewBuilder private var news: some View {
         let update = lab.update
         switch update.step {
-        case .none, .swapping: EmptyView()
+        case .swapping: EmptyView()
+        case .none:
+            Divider()
+            Button("Проверить обновления") { lab.checkUpdate() }.buttonStyle(.plain)
+                .font(.system(size: 13, weight: .medium)).foregroundColor(mint).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 29)
+        case .checking:
+            newsRow("arrow.clockwise", "Проверяю обновления", "Спрашиваю сайт курса, это несколько секунд.") {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+            }
+        case .fresh:
+            newsRow("checkmark.circle", "У тебя последняя версия", "Обновлять ничего не нужно.") {
+                Button("Проверить ещё раз") { lab.checkUpdate() }.buttonStyle(.plain).foregroundColor(mint)
+            }
+        case .offline:
+            newsRow("exclamationmark.triangle", "Не получилось проверить", "Проверь интернет. Заниматься можно как обычно.", trouble: true) {
+                Button("Повторить") { lab.checkUpdate() }
+            }
         case .available:
             newsRow("arrow.down.circle", "Вышла версия \(update.version)",
                     (update.note.isEmpty ? "" : update.note + ". ") + "\(update.size) МБ, прогресс и серверы останутся.") {

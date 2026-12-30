@@ -57,7 +57,7 @@ function StudentWelcome(){
       h('small',null,'Имя и прогресс хранятся в этом браузере. '+(accountUI.on?'Чтобы продолжить на другом устройстве, войди в Кабинете.':'На другое устройство их можно перенести файлом из Кабинета.'))))
 }
 
-// Five rows: what it is, how it is now, what can be done.
+// Six rows: what it is, how it is now, what can be done.
 function StudentSettings(){
   const h=P.createElement,{Row,Tempo}=strictUI,[save]=ri(),[note,tell]=P.useState('')
   const {name,hints}=viewSettings.values(),box=P.useRef(null)
@@ -77,6 +77,7 @@ function StudentSettings(){
       h('label',{className:'cb-check'},h('input',{type:'checkbox',defaultChecked:hints!==false,onChange:e=>save({url:'settings',hints:e.target.checked})}),'Сразу показывать кнопки подсказок в самопроверках'),
       h('p',null,kept())),
     h(Tempo),
+    courseLab.canInstall&&h(Row,{name:'DAYMAYR Lab',value:courseLab.labNews(),act:'Обновить'},h(courseLab.Update)),
     h('div',{className:'cb-line'},h('p',null,h('b',null,'Застрял или нашёл ошибку')),h('a',{href:'mailto:'+accountUI.mail},'Написать автору')),
     h(accountUI.Settings,null,
       h(Row,{name:'Прогресс в этом браузере',act:'Перенести или стереть',open:movedHere},
