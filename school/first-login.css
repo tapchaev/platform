@@ -61,6 +61,12 @@ body:has(.fl) { background:var(--ed-panel,#081312) }
   .fl-progress {width:140px}
   .fl p {font-size:16px}
   .fl-bar,.fl-status,.fl-foot {padding:13px 15px}
+  /* The answer stands above the line being typed: the keyboard hides everything below it. */
+  .fl:not(.pilot) .fl-desk {display:flex;flex-direction:column}
+  .fl:not(.pilot) .fl-desk>* {order:3}
+  .fl:not(.pilot) .fl-desk>:is(.fl-bar,.ridge-signal,.fl-log) {order:0}
+  .fl:not(.pilot) .fl-desk>.fl-status {order:1}
+  .fl:not(.pilot) .fl-desk>form {order:2}
 }
 @media(max-width:580px){
   body:has(.fl) #lesson-banner {font-size:0!important}

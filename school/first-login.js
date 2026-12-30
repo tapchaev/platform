@@ -197,7 +197,8 @@ function createChapter(React,useAction,profile){
     React.useEffect(()=>{action({url:'open',id,step:s.step,choices:''})},[id,s.step,action])
     React.useLayoutEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[s])
     async function submit(raw){
-      if(busy||!raw.trim())return
+      if(busy)return
+      if(!raw.trim()){set({...s,error:'Строка пустая. Набери команду из задания и нажми Enter.'});field.current?.focus();return}
       const next=attempt(s,raw)
       if(finished(next)){
         wait(true)

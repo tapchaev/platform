@@ -28,11 +28,11 @@ export const changes={
     'Слева от двоеточия имя пакета: curl. Теперь понятно, что обновлять, если с этой программой что-то не так.'),
   3:exercise(
     'Саид, дизайнер спрашивает, куда складывать логотипы. Ты в ~/daymayr_project. Покажи, что лежит внутри assets, прямо отсюда.',
-    'ls assets','images  styles',
+    'ls assets','fonts  images  styles',
     'Вспомни, как мы смотрели список файлов. Для этого можно остаться в папке проекта.',
     'Набери ls, поставь пробел и допиши имя папки, в которую хочешь заглянуть.',
-    'Видишь обе папки? Дизайнеру можно ответить «Логотипы клади в assets/images, стили у нас отдельно».',
-    folder('assets','images  styles','~/daymayr_project/assets')),
+    'Видишь папку fonts? Она появилась минуту назад. Дизайнеру можно ответить «Логотипы клади в assets/images, шрифты в assets/fonts».',
+    folder('assets','fonts  images  styles','~/daymayr_project/assets')),
   4:exercise(
     'Амина пишет «Все три снимка на месте?» В симуляторе ты уже в ~/project_catalog. Покажи, что лежит в images.',
     'ls images','photo1.jpg  photo2.png  photo3.gif',

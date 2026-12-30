@@ -68,7 +68,8 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     function send(e){
       e.preventDefault()
       const line=value.trim()
-      if(!line)return
+      field.current?.setCustomValidity(line?'':'Строка пустая. Набери команду и нажми Enter.')
+      if(!line)return field.current?.reportValidity()
       if(past.current.at(-1)!==line)past.current.push(line)
       at.current=past.current.length
       set('')
@@ -83,7 +84,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
       next||(done?h('p',{className:'nt-rest'},'Сейчас прочитай Аслана и ответь ему.'):h('form',{onSubmit:send,'data-ask':true},
         h('label',{htmlFor:'net-command'},wanted?h(React.Fragment,null,'Набери ',h('code',null,wanted)):'Вспомни команду и набери её'),
         h('span',{className:'nt-at','aria-hidden':true},name(seat)+' #'),
-        h('input',{id:'net-command',ref:field,value,onChange:e=>set(e.target.value),'aria-label':'Команда. Ты здесь: '+name(seat),
+        h('input',{id:'net-command',ref:field,value,onChange:e=>{e.target.setCustomValidity('');set(e.target.value)},'aria-label':'Команда. Ты здесь: '+name(seat),
           autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,maxLength:240,
           onKeyDown:e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();recall(e.key==='ArrowUp'?-1:1)}}}),
         h('button',{type:'button',className:'nt-back',disabled:!log.length,onClick:()=>{recall(-1);field.current?.focus()},'aria-label':'Вернуть прошлую команду'},'↑'),
