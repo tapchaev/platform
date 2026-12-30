@@ -124,6 +124,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .bench-steps li:first-child:before{background:var(--jacket);color:var(--on-jacket)}
 #root .bench-steps li:not(:last-child):after{content:"";position:absolute;left:15px;top:33px;bottom:7px;border-left:2px dotted #35505a}
 #root .bench-steps b{display:block;font:600 18px/1.4 var(--ed-font);color:#fff}#root .bench-steps span{color:#a9c0c4;font-size:16px;line-height:1.5}
+#root .bench-who{align-self:start}#root .bench-body>.lab-get{margin-top:14px}
 #root .bench-act{margin-top:22px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}#root main.wrap:has(.ed-links) .bench-act p{flex:1 1 16em;margin:0;font-size:16px;color:#9db7bc}
 #root main.wrap:has(.ed-links) .bench-act .vm-entry{display:inline-flex;align-items:center;min-height:56px;padding:10px 24px;margin:0;border:0;background:var(--jacket);color:var(--on-jacket);font:680 21px/1.15 var(--sign);text-decoration:none;max-width:100%;box-sizing:border-box;white-space:normal}
 #root main.wrap:has(.ed-links) .bench-act .vm-entry:hover{background:var(--jacket-hi);color:var(--on-jacket)}
@@ -465,13 +466,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .tr-calm{min-height:44px;padding:8px 20px;border-radius:var(--key);font-size:18px}
 
 /* Кабинет */
-#root .tr-results{display:grid;grid-template-columns:repeat(2,1fr);gap:0 48px}
 #root .tr-results li{border:0;padding:12px 0}#root .tr-results a{color:var(--ink);font-size:18px;min-height:32px;text-decoration:none;border-bottom:1px solid var(--rule-2);justify-self:start}
-#root .tr-results a:hover{border-color:currentColor}
-@media(min-width:1001px){#root .co-profile .co-settings,#root .co-profile .co-settings>div{display:block;max-width:none}#root .co-profile .co-settings>div{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}#root .co-profile .co-settings>div>*{margin:0;box-sizing:border-box}#root .co-profile .co-settings .local-profile{grid-column:1/-1}}
-#root .co-profile .co-settings .panel{padding:28px;border-radius:18px}
-#root .tr-look{display:grid;align-content:start;gap:12px;justify-items:start}#root .tr-look h3{margin:0}#root .tr-look .sp-pace{width:100%;box-shadow:none;margin:0;padding:0;background:none;border:0}
-#root .co-profile .co-settings h3{font-size:21px}
 @media(max-width:760px){#root .tr-results{grid-template-columns:1fr}}
 #root main.wrap:has(.ed-links) .fl .fl-main{min-height:44px;border-radius:var(--key)}
 #root .co-heading:has(>h1){display:grid;justify-content:start;gap:14px;margin-bottom:32px}#root .co-heading:has(>h1) p{margin:0;max-width:38em}

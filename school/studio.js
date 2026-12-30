@@ -42,7 +42,6 @@ function createStudio(React,path){
     // The plan has total lesson minutes, not separate theory/lab estimates.
     // Keep the full budget until both parts are finished; never guess a split.
     const pending=practices.filter(id=>!courseLab.finished(id))
-    const partial=pending.filter(done)
     const left=time(order.filter(id=>!done(id)||pending.includes(id)))+
       chapters.filter(c=>c.ticket&&!path.solved(c.ticket)).length*25
     const weekly=daily*days
@@ -53,13 +52,10 @@ function createStudio(React,path){
         try{localStorage.setItem('cyborg.linux.pace.v1',JSON.stringify(state))}catch{}
       }},...values.map(n=>h('option',{key:n,value:n},key==='daily'?format(n):n))))
     }
-    return h('details',cls('sp-vm sp-pace'),h('summary',null,'Мой темп: '+format(daily)+' в день, '+days+' '+strictUI.plural(days,'день','дня','дней')+' в неделю'),
+    return h(strictUI.Row,{name:'Темп',value:format(daily)+' в день, '+days+' '+strictUI.plural(days,'день','дня','дней')+' в неделю',act:'Изменить'},
       box('sp-line',choice('На занятие','daily',[60,90,100,120]),choice('Дней в неделю','days',[5,6,7])),
       h('p',{'aria-live':'polite'},left?'Разборы, работы на сервере и заявки займут ещё '+format(left)+'. При твоём темпе это около '+Math.ceil(left/weekly)+' нед.':'Уроки, работы на серверах и заявки пройдены.'),
-      h('p',{className:'sp-pace-pending'},courseLab.groups.map(g=>g.title+' · '+courseLab.total(g.tasks)+' из '+g.tasks.length).join(' / ')+' ',
-        partial.length>0&&link(lesson(partial[0])+'?practice=1','Продолжить практику · урок '+number(partial[0])+' →','sp-text')),
-      partial.length>0&&small('Уроков, где осталась только работа на сервере, — '+partial.length+'. На каждый пока заложено полное время, включая уже пройденный разбор.'),
-      small('Считаем целые уроки с запасом 20%, заявки по 25 минут и восстановление файла за 15 минут. Личная галочка не заменяет проверку на сервере.'),
+      h('p',null,'Это с запасом: целые уроки, заявки по 25 минут и повторы.'),
       pending.includes(9)&&small('Отдельно оставь время на установку FreePBX в уроке 45. На тестовом Mac она заняла 2 ч 32 мин.'))
   }
   const practices=order.filter(courseLab.supports)

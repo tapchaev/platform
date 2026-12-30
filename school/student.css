@@ -13,5 +13,3 @@
 @media(max-width:760px){#root .ed-home .student-welcome p{font-size:16px;margin-top:8px}#root .student-welcome .field{margin-top:12px}#root .ed-home .student-welcome small{font-size:14px}.student-who .pz{height:clamp(130px,calc(100svh - 500px),300px)}}
 .turn.learner b,.pilot-turn b,.fl-instruction p,.recall-task,.student-welcome,.header .user b {overflow-wrap:anywhere}
 .header .user b {display:block;max-width:16ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
-.local-profile p{line-height:1.55}

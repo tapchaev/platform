@@ -760,22 +760,30 @@ function StudentWelcome(){
       h('small',null,'Имя и прогресс хранятся в этом браузере. '+(accountUI.on?'Чтобы продолжить на другом устройстве, войди в Кабинете.':'На другое устройство их можно перенести файлом из Кабинета.'))))
 }
 
-function LocalProfile(){
-  const h=P.createElement
-  return h(P.Fragment,null,h('section',{className:'panel pad tr-look'},h('h3',null,'Темп'),h(strictUI.Tempo)),
-   h('section',{className:'panel pad local-profile'},
-    h(accountUI.Panel,null,h(ThisBrowser)),
-    h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.')))
-}
-function ThisBrowser(){
-  const h=P.createElement
-  return h(P.Fragment,null,
-    h('h3',null,'Этот браузер'),
-    h('p',null,viewSettings.stored()&&schoolPath.saved()?
-      'Имя и прогресс лежат только здесь. Чтобы продолжить на другом устройстве, перенеси их файлом.':
-      'Браузер не даёт сохранить данные. Если перезагрузить страницу, часть прогресса может пропасть.'),
-    h(MoveProgress),
-    h(Forget))
+// Five rows: what it is, how it is now, what can be done.
+function StudentSettings(){
+  const h=P.createElement,{Row,Tempo}=strictUI,[save]=ri(),[note,tell]=P.useState('')
+  const {name,hints}=viewSettings.values(),box=P.useRef(null)
+  const kept=()=>viewSettings.stored()?'':'Браузер не даёт сохранить. Это пропадёт, когда закроешь страницу.'
+  async function rename(event){
+    event.preventDefault()
+    const next=viewSettings.normalize(box.current.value)
+    if(!next)return box.current.focus()
+    const saved=await save({url:'settings',name:next})
+    tell(saved.error?'Не получилось сохранить. Попробуй ещё раз.':kept()||'Готово, '+next+'.')
+  }
+  return h('section',{className:'cb-set','aria-labelledby':'cb-set'},h('h2',{id:'cb-set'},'Настройки'),
+    h(Row,{name:'Имя',value:name||'не названо',act:name?'Изменить':'Назвать'},
+      h('form',{onSubmit:rename},h('input',{...studentNameField,'aria-label':'Имя',ref:box,defaultValue:name}),h('button',{className:'tr-calm'},'Сохранить')),
+      h('p',{role:'status'},note)),
+    h(Row,{name:'Подсказки',value:hints===false?'по кнопке':'сразу видны',act:'Изменить'},
+      h('label',{className:'cb-check'},h('input',{type:'checkbox',defaultChecked:hints!==false,onChange:e=>save({url:'settings',hints:e.target.checked})}),'Сразу показывать кнопки подсказок в самопроверках'),
+      h('p',null,kept())),
+    h(Tempo),
+    h('div',{className:'cb-line'},h('p',null,h('b',null,'Застрял или нашёл ошибку')),h('a',{href:'mailto:'+accountUI.mail},'Написать автору')),
+    h(accountUI.Settings,null,
+      h(Row,{name:'Прогресс в этом браузере',act:'Перенести или стереть',open:movedHere},
+        h(MoveProgress),h(Forget),h('p',null,'Файлы учебных серверов хранятся отдельно, в VirtualBox.'))))
 }
 // For a shared computer. Other open tabs reload too, or they would write everything back.
 const forgotten='cyborg.forgotten'
@@ -1224,7 +1232,6 @@ function createStudio(React,path){
     // The plan has total lesson minutes, not separate theory/lab estimates.
     // Keep the full budget until both parts are finished; never guess a split.
     const pending=practices.filter(id=>!courseLab.finished(id))
-    const partial=pending.filter(done)
     const left=time(order.filter(id=>!done(id)||pending.includes(id)))+
       chapters.filter(c=>c.ticket&&!path.solved(c.ticket)).length*25
     const weekly=daily*days
@@ -1235,13 +1242,10 @@ function createStudio(React,path){
         try{localStorage.setItem('cyborg.linux.pace.v1',JSON.stringify(state))}catch{}
       }},...values.map(n=>h('option',{key:n,value:n},key==='daily'?format(n):n))))
     }
-    return h('details',cls('sp-vm sp-pace'),h('summary',null,'Мой темп: '+format(daily)+' в день, '+days+' '+strictUI.plural(days,'день','дня','дней')+' в неделю'),
+    return h(strictUI.Row,{name:'Темп',value:format(daily)+' в день, '+days+' '+strictUI.plural(days,'день','дня','дней')+' в неделю',act:'Изменить'},
       box('sp-line',choice('На занятие','daily',[60,90,100,120]),choice('Дней в неделю','days',[5,6,7])),
       h('p',{'aria-live':'polite'},left?'Разборы, работы на сервере и заявки займут ещё '+format(left)+'. При твоём темпе это около '+Math.ceil(left/weekly)+' нед.':'Уроки, работы на серверах и заявки пройдены.'),
-      h('p',{className:'sp-pace-pending'},courseLab.groups.map(g=>g.title+' · '+courseLab.total(g.tasks)+' из '+g.tasks.length).join(' / ')+' ',
-        partial.length>0&&link(lesson(partial[0])+'?practice=1','Продолжить практику · урок '+number(partial[0])+' →','sp-text')),
-      partial.length>0&&small('Уроков, где осталась только работа на сервере, — '+partial.length+'. На каждый пока заложено полное время, включая уже пройденный разбор.'),
-      small('Считаем целые уроки с запасом 20%, заявки по 25 минут и восстановление файла за 15 минут. Личная галочка не заменяет проверку на сервере.'),
+      h('p',null,'Это с запасом: целые уроки, заявки по 25 минут и повторы.'),
       pending.includes(9)&&small('Отдельно оставь время на установку FreePBX в уроке 45. На тестовом Mac она заняла 2 ч 32 мин.'))
   }
   const practices=order.filter(courseLab.supports)
@@ -1609,19 +1613,34 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   const site='https://cyberobarg.ru/install',command='curl -fsSL '+site+' | sh'
   const platform=globalThis.navigator?.platform||'',phone=/iPhone|iPad|Android/.test(globalThis.navigator?.userAgent||'')
   const canInstall=!phone&&!/^Win/.test(platform)
-  function Install(){
+  function Install({ids=['linux-01'],to}){
     if(!canInstall)return h('div',{className:'lab-get'},h('p',null,phone?
       'С телефона сервер не запустить, ему нужен компьютер с macOS или Linux. Уроки это не задерживает: они идут прямо здесь.':
       'Для Windows программа с серверами ещё готовится. Уроки это не задерживает: они идут в браузере, а практика останется в курсе.'))
-    return h('div',{className:'lab-get'},
+    const known=carryUI.hasLab(),enter=className=>h(carryUI.Enter,{className,to},known?'Открыть в Lab':'Lab уже стоит, открыть')
+    const ram=ids.reduce((n,id)=>n+machine(id).ram,0)
+    const steps=h(Fragment,null,
+      h('p',null,h('b',null,'Что понадобится. '),'8 ГБ на диске и '+ram+' ГБ свободной памяти. В первый раз скачается около 850 МБ. Каждый следующий сервер займёт ещё примерно 3 ГБ.'),
+      h('p',null,h('b',null,'Зачем VirtualBox. '),'Внутри этой бесплатной программы живёт сервер. Lab сама предложит её поставить, тогда '+(mac?'macOS':'система')+' один раз спросит пароль.'),
+      h('p',null,h('b',null,'Что делает строка. '),'Скачивает Lab с нашего сайта и кладёт '+(mac?'в «Программы»':'в твою домашнюю папку')+'. Настройки не трогает и ничего не отправляет.'),
       h('p',null,mac?'Нажми ⌘ и пробел, набери «Терминал» и открой его. Вставь команду и нажми Enter:':'Открой терминал, вставь команду и нажми Enter:'),
       h(bx,{value:command}),
-      h('details',null,h('summary',null,'Что делает эта команда'),
+      box('bench-act',h(Copy,{quiet:known}),!known&&enter('tr-quiet')),
+      h('details',null,h('summary',null,'Разобрать команду по словам'),
         h('dl',null,...[['curl',' скачивает маленький скрипт с нашего сайта'],['|','передаёт его следующей программе, не сохраняя на диск'],['sh','выполняет скрипт: он скачивает DAYMAYR Lab, сверяет контрольную сумму и кладёт программу на место']]
           .flatMap(([word,text])=>[h('dt',{key:word},h('code',null,word)),h('dd',{key:word+'-'},text)])),
         h('p',null,'Инженер не запускает чужую команду вслепую: сначала смотрит, что внутри. ',h('a',{href:site,target:'_blank',rel:'noopener noreferrer'},'Прочитать скрипт'),'.'),
-        h('p',null,'Lab бесплатная и для установки пароль не просит. Пароль понадобится один раз, когда Lab предложит поставить VirtualBox: в нём работают серверы.'),
         h('p',null,'Удалить программу можно так же, серверы и файлы останутся:'),h(bx,{value:'curl -fsSL '+site+' | sh -s -- --uninstall'})))
+    return box('lab-get',known&&box('bench-act',enter('tr-go vm-entry')),
+      known?h('details',null,h('summary',null,'Поставить Lab на этот компьютер'),box('lab-steps',steps)):steps)
+  }
+  function Copy({quiet}){
+    const [done,set]=React.useState('')
+    async function copy(){
+      try{await navigator.clipboard.writeText(command);set('Скопировано, теперь в терминал')}
+      catch{set('Не вышло. Выдели строку и скопируй сам')}
+    }
+    return h('button',{type:'button',className:quiet?'tr-calm':'tr-go vm-entry',onClick:copy,'aria-live':'polite'},done||'Скопировать команду')
   }
   function Infrastructure(){
     const {company}=labInventory
@@ -1670,11 +1689,10 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     if(local)return h(Fragment,null,head,lesson,
       h(DeskFrame,{key:task.n+(project?'-project':''),taskNumber:task.n,machine:project?'daymayr':null,onAction:navigate}),h(More,{ids}))
     return h(Fragment,null,head,h('section',{className:'srv-card'},lesson,
-      h('h2',null,canInstall?'Поставь DAYMAYR Lab, один раз':phone?'Сервер живёт на компьютере':'На Windows сервера пока нет'),
+      h('h2',null,canInstall?carryUI.hasLab()?'Сервер ждёт в DAYMAYR Lab':'Поставь DAYMAYR Lab, один раз':phone?'Сервер живёт на компьютере':'На Windows сервера пока нет'),
       canInstall&&h('p',null,'Эта программа включает '+names+', открывает к '+(ids.length>1?'ним':'нему')+' терминал и проверяет работу. Сайту самому это делать нельзя.'),
-      h(Install),
-      canInstall?box('srv-act',h(carryUI.Enter,{className:'tr-calm',to:project?'#/lab?project=daymayr':'#/lab?lesson='+task.id},'Lab уже стоит, открыть'),
-        carry.partner&&h('span',null,'Прогресс перейдёт вместе с тобой.')):box('srv-act',onward)),h(More,{ids}))
+      h(Install,{ids,to:project?'#/lab?project=daymayr':'#/lab?lesson='+task.id}),
+      canInstall?carry.partner&&h('p',null,'Прогресс перейдёт в Lab вместе с тобой.'):box('srv-act',onward)),h(More,{ids}))
   }
   return {Overview,Route,Ssh,Install,canInstall,machine,system,Infrastructure,groups,info,kind,finished,duty,ordinal,url,total}
 }
@@ -2450,8 +2468,7 @@ function createCourseLab(React,path,work,labCards){
     return room('sleep','',
       h('h2',null,sleeping),
       h('p',null,what,' Будит '+(ids.length>1?'их':'его')+' программа DAYMAYR Lab, ставится она один раз.'),
-      h(plan.Install),
-      h('div',{className:'bench-act'},h(carryUI.Enter,{className:'vm-entry',to:target},'Lab стоит, открыть урок в ней')),
+      h(plan.Install,{ids,to:target}),
       carry.partner&&h('p',{className:'bench-note'},'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.'),
       h('p',{className:'bench-note'},kind==='train'?'Разбор показал, как это делается. Здесь это делаешь ты, а Lab проверяет. ':(kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' на сервере: Lab проверит то, что ты на нём настроишь. ',skip),
       h('details',{className:'ssh-how'},h('summary',null,'Что будет дальше'),
@@ -3347,6 +3364,10 @@ function createCarryUI(React,carry,plural){
   const there=carry.inLab?'На сайте':'В DAYMAYR Lab'
   const amount=({lessons,net,app,works})=>[(lessons||!net&&!app&&!works)&&lessons+' '+plural(lessons,'урок','урока','уроков')+' Linux',
     net&&net+' '+plural(net,'урок','урока','уроков')+' по сетям',app&&app+' '+plural(app,'урок','урока','уроков')+' о своём приложении',works&&works+' '+plural(works,'работа','работы','работ')+' на сервере'].filter(Boolean).join(', ')
+  // Whoever has opened Lab once needs the way into it, not the way to install it.
+  const seen='cyborg.lab.seen.v1'
+  const remember=()=>{try{localStorage.setItem(seen,'1')}catch{}}
+  const hasLab=()=>{try{return !!localStorage.getItem(seen)}catch{return false}}
   carry.answer()
   const arrival=carry.receive()
   function Door(){
@@ -3363,7 +3384,7 @@ function createCarryUI(React,carry,plural){
     }
     React.useEffect(()=>{
       let live=true
-      arrival.then(opened=>{if(live&&opened)carry.trusted(opened)?add(opened):set(opened)})
+      arrival.then(opened=>{if(!opened)return;if(!carry.inLab)remember();if(live)carry.trusted(opened)?add(opened):set(opened)})
       return ()=>{live=false}
     },[])
     React.useEffect(()=>{if(found&&!dialog.current.open)dialog.current.showModal()},[found])
@@ -3398,6 +3419,7 @@ function createCarryUI(React,carry,plural){
       const there=await carry.reach(tab)
       if(!there&&!tab.closed)tab.close()
       if(!there)window.focus()
+      if(there)remember()
       set(there?'':'silent')
     }
     return h(React.Fragment,null,h('a',{className,...link,onClick:open},children),
@@ -3410,7 +3432,7 @@ function createCarryUI(React,carry,plural){
         h('p',null,'Lab была открыта, а вкладка закрылась? Значит, у тебя старая версия, она не умеет отвечать сайту. ',
           h('a',link,'Открыть без проверки'),'.')))
   }
-  return {Door,amount,Enter}
+  return {hasLab,Door,amount,Enter}
 }
 
 const carryUI=createCarryUI(P,carry,(...forms)=>strictUI.plural(...forms))
@@ -3565,32 +3587,41 @@ function createAccountUI(React,account,owner,amount){
     if(/^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))return h(React.Fragment,null,'Результат сохранён в этом браузере. Safari может стереть его, если не заходить неделю. ',h('a',{href:'#/profile'},'Сохранить файл прогресса'))
     return 'Результат сохранён в этом браузере.'
   }
-  function Panel({children}){
-    const state=use(true),[step,go]=React.useState(''),[failed,fail]=React.useState('')
-    if(state.now==='off'||state.now==='ask')return children
-    if(state.now==='out')return h(React.Fragment,null,h('h3',null,'Аккаунт'),
-      h('p',null,state.lost?'Вход закончился. Войди снова, прогресс в этом браузере на месте.':'Сейчас прогресс лежит только в этом браузере. Войди, и он будет с тобой на любом устройстве.'),
-      div('tr-move-act',h('a',{className:'tr-calm',href:'#/account'},'Войти с Яндекс ID')),
-      h('details',{className:'co-notes'},h('summary',null,'Без аккаунта: файл или стирание'),children))
+  // The first line of the Cabinet: where the progress is, and the way in or out.
+  function Status(){
+    const state=use(true),[step,go]=React.useState('')
+    const inside=['in','late'].includes(state.now)
+    const text=state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
+      state.now==='late'?'Нет связи. Прогресс уйдёт в аккаунт сам, когда она вернётся':
+      !schoolPath.saved()||!viewSettings.stored()?'Браузер не даёт сохранить прогресс. Он пропадёт, когда закроешь страницу':
+      state.lost?'Вход закончился. Прогресс в этом браузере на месте':'Прогресс только в этом браузере'
     async function leave(anyway){
-      go('leaving');fail('')
-      if(!await account.leave(anyway)){go('stuck')}
+      go('leaving')
+      if(!await account.leave(anyway))go('stuck')
     }
+    return h(React.Fragment,null,
+      h('p',{className:'ac-state','data-now':state.now,role:'status'},text),
+      state.now==='out'&&h('a',{className:'tr-calm',href:'#/account'},'Войти и сохранить'),
+      inside&&!step&&h('button',{type:'button',className:'tr-calm',onClick:()=>go('ask')},'Выйти'),
+      inside&&!!step&&h('div',{className:'tr-found',role:'group','aria-label':'Выход'},
+        h('p',null,h('b',null,step==='stuck'?'Последние шаги ещё не в аккаунте.':'Выйти из аккаунта?')),
+        h('p',null,step==='stuck'?'Если выйти сейчас, они пропадут.':'Прогресс останется в аккаунте. Из этого браузера уберём имя и уроки.'),
+        div('tr-move-act',h('button',{type:'button',className:'tr-calm'+(step==='stuck'?' tr-erase':''),disabled:step==='leaving',onClick:()=>leave(step==='stuck')},step==='stuck'?'Выйти и потерять':step==='leaving'?'Сохраняю…':'Выйти'),
+          h('button',{type:'button',className:'tr-quiet',disabled:step==='leaving',onClick:()=>go('')},'Остаться'))))
+  }
+  // The last row of the settings. Without an account it is the file and erasing.
+  function Settings({children}){
+    const state=use(true),[busy,wait]=React.useState(false),[failed,fail]=React.useState('')
+    if(!['in','late'].includes(state.now))return children
     async function remove(){
-      go('removing')
-      if(await account.forget())go('');else{go('remove');fail('Нет связи с сервером. Аккаунт на месте, попробуй ещё раз.')}
+      wait(true);fail('')
+      if(!await account.forget()){wait(false);fail('Нет связи с сервером. Аккаунт на месте, попробуй ещё раз.')}
     }
-    return h(React.Fragment,null,h('h3',null,'Аккаунт'),
-      h('p',{className:'ac-state','data-now':state.now,role:'status'},state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):'')+'.':'Нет связи. Прогресс в этом браузере и уйдёт в аккаунт сам, когда связь вернётся.'),
-      step==='stuck'?h('div',{className:'tr-found',role:'alert'},h('p',null,h('b',null,'Последние шаги ещё не в аккаунте.')),h('p',null,'Если выйти сейчас, они пропадут.'),
-          div('tr-move-act',h('button',{type:'button',className:'tr-calm',onClick:()=>go('')},'Остаться'),h('button',{type:'button',className:'tr-calm tr-erase',onClick:()=>leave(true)},'Выйти и потерять'))):
-      ['remove','removing'].includes(step)?h('div',{className:'tr-found',role:'group','aria-label':'Удалить аккаунт'},h('p',null,h('b',null,'Удалить аккаунт и всё, что в нём сохранено?')),
-          h('p',null,'Вернуть его будет нельзя. Прогресс останется только в этом браузере.'),
-          div('tr-move-act',h('button',{type:'button',className:'tr-calm',disabled:step==='removing',onClick:()=>go('')},'Отмена'),h('button',{type:'button',className:'tr-calm tr-erase',disabled:step==='removing',onClick:remove},'Удалить')),
-          failed&&h('p',{role:'alert'},failed)):
-      div('tr-move-act',h('button',{type:'button',className:'tr-calm',disabled:step==='leaving',onClick:()=>leave()},step==='leaving'?'Сохраняю…':'Выйти'),
-        h('button',{type:'button',className:'tr-quiet',onClick:()=>go('remove')},'Удалить аккаунт')),
-      h('p',{className:'ac-small'},'При выходе имя и прогресс сотрутся из этого браузера и останутся в аккаунте.'))
+    return h(strictUI.Row,{name:'Аккаунт',act:'Удалить'},
+      h('p',null,h('b',null,'Удалить аккаунт и всё, что в нём сохранено?')),
+      h('p',null,'Вернуть его будет нельзя. Прогресс останется только в этом браузере.'),
+      div('tr-move-act',h('button',{type:'button',className:'tr-calm tr-erase',disabled:busy,onClick:remove},'Удалить')),
+      failed&&h('p',{role:'alert'},failed))
   }
   // A page of its own: one decision, and the consent is a separate act.
   function SignIn(){
@@ -3635,7 +3666,7 @@ function createAccountUI(React,account,owner,amount){
       '# Что с ними делают','Записывают, хранят, обновляют, читают, копируют в резерв и удаляют. С помощью программ, без передачи третьим лицам. Сервер предоставляет хостинг Timeweb в России.',
       '# Срок','Пока существует аккаунт. Согласие можно отозвать в любой момент: удалить аккаунт в Кабинете или написать на '+owner.email+'. После отзыва данные удаляются, в резервных копиях в течение 30 дней.'))
   }
-  return {on,returned:!!returned,Door,Saved,Panel,SignIn,Privacy,Consent,use}
+  return {on,returned:!!returned,mail:owner.email,Door,Saved,Status,Settings,SignIn,Privacy,Consent,use}
 }
 
 const accountUI=createAccountUI(P,account,{"accounts":false,"name":"","email":"tapchaev.kira@mail.ru","since":""},carryUI.amount)
@@ -4544,7 +4575,7 @@ function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
 }
 
 // The Cabinet: what to do first, the map of skills and the last thought.
-function createCabinet(React,path,topicMap,{plural,Thought}){
+function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
   const h=React.createElement,{chapters,order,number}=path
   const div=(className,...children)=>h('div',{className},...children)
   const link=(href,className,...children)=>h('a',{href,className},...children)
@@ -4571,11 +4602,18 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
       !unlocked&&h('p',null,'После первого урока здесь появится собеседование с Асланом.'))
   }
   function Map({topics,chosen,choose}){
-    return h('section',{className:'cb-map','aria-label':'Карта тем'},
-      div('cb-paint',...topics.map(t=>h('button',{key:t.id,type:'button',className:'cb-point'+(t.left?' left':''),'data-topic':t.id,'data-is':t.is,
+    const [whole,show]=React.useState(false),view=React.useRef(null)
+    // On a phone the painting is taller than the screen: open it at the student's place.
+    React.useLayoutEffect(()=>{
+      const box=view.current
+      box.scrollTop=whole?0:chosen.y/1200*box.scrollHeight-box.clientHeight*.62
+    },[whole])
+    return h('section',{className:'cb-map'+(whole?' whole':''),'aria-label':'Карта тем'},
+      h('div',{className:'cb-view',ref:view},div('cb-paint',...topics.map(t=>h('button',{key:t.id,type:'button',className:'cb-point'+(t.left?' left':''),'data-topic':t.id,'data-is':t.is,
         'aria-pressed':t===chosen,'aria-label':t.name+': '+label[t.is].toLowerCase(),
         style:{left:t.x/6.75+'%',top:t.y/12+'%'},onClick:()=>choose(t.id)},h('i',null),h('span',null,t.name))),
-        h('h2',null,'Дорога из города')),
+        h('h2',null,'Дорога из города'))),
+      h('button',{type:'button',className:'tr-quiet cb-whole','aria-expanded':whole,onClick:()=>show(!whole)},whole?'Свернуть карту':'Вся дорога до вершины'),
       h('ul',{className:'cb-key','aria-hidden':true},...legend.filter(([is])=>topics.some(t=>t.is===is)).map(([is,text])=>h('li',{key:is,'data-is':is},text))))
   }
   function Topic({topic:t,done}){
@@ -4599,19 +4637,27 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
       t.cards.length>0&&link(talk(t),'tr-quiet',t.missed.length?'Ответить ещё раз':t.fresh.length?'Ответить на вопросы':'Проверить себя ещё раз'))
   }
   const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'
-  // A closed row of the page. The file with the progress reloads it and must show the answer.
-  function Fold({name,open,children}){
+  // One row of the settings: the name, how it is now, what can be done.
+  function Row({name,value,act,open,children}){
     const [initial]=React.useState(!!open)
-    return h('details',{className:'co-notes cb-fold',open:initial||undefined},h('summary',null,name),children)
+    return h('details',{className:'cb-line',open:initial||undefined},
+      h('summary',null,h('p',null,h('b',null,name),value&&h('span',null,value)),h('span',{className:'cb-act'},act)),div('cb-in',children))
   }
   function Meter({name,value,max,href}){
     return h('li',null,link(href,'',name),h('b',null,value+' из '+max),h('progress',{value,max,'aria-label':name}))
   }
-  function Results({done}){
-    return h(Fold,{name:'Результаты'},h('ul',{className:'tr-results'},
-      h(Meter,{name:'Сети руками',value:netUI.count(),max:netUI.total,href:'#/net'}),
-      h(Meter,{name:'Заявки Амины',value:chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,max:6,href:'#linux-lab'}),
-      ...courseLab.groups.map(g=>h(Meter,{key:g.kind,name:(g.kind==='project'?'Этапы проекта':g.title)+' на сервере',value:g.tasks.filter(t=>courseLab.credited(t.id)).length,max:g.tasks.length,href:courseLab.url(g.kind)}))))
+  // The free start until the student goes further, then everything there is.
+  function Course({done}){
+    const free=chapters[0].ids,nets=[1,2,3].filter(netUI.passed).length,started=free.filter(id=>done.has(id)).length
+    const whole=done.size>started||netUI.count()>nets||started+nets===free.length+3
+    const served=ids=>[ids.filter(courseLab.supports).filter(courseLab.finished).length,ids.filter(courseLab.supports).length]
+    const rows=whole?[['Уроки Linux',done.size,order.length,'#/courses'],['Работы на сервере',courseLab.served(),order.filter(courseLab.supports).length,'#/courses?kind=left'],
+        ['Сети руками',netUI.count(),netUI.total,'#/net'],['Заявки Амины',chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,chapters.filter(c=>c.ticket).length,'#linux-lab']]:
+      [['Уроки',started+nets,free.length+3,'#/courses'],['Работы на сервере',...served(free),'#/courses?kind=left']]
+    return h('section',{className:'cb-course','aria-labelledby':'cb-course'},h('h2',{id:'cb-course'},whole?'Весь курс':'Бесплатный модуль'),
+      h('ul',{className:'cb-two'},...rows.map(([name,value,max,href])=>h(Meter,{key:name,name,value,max,href}))),
+      h('h2',null,'Задания на пять минут'),
+      h('p',{className:'cb-tasks'},...freeTasks.map(([id,name])=>link('#'+id,'',name))))
   }
   function Cabinet({children}){
     shopUI.useRefresh()
@@ -4623,19 +4669,17 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
     const all=topicMap.read(done,next,plan),topics=all.filter(t=>t.x)
     const chosen=topics.find(t=>t.id===picked)||topics.find(t=>t.is==='weak')||topics.find(t=>t.is==='here')||topics.at(-1)
     const rest=chapters.filter(c=>c.ids.every(id=>done.has(id))).at(-1)
-    const count=own.dev&&'Маршрут разработчика: '+own.text
     return h(React.Fragment,null,
       div('cb-room',
-        div('cb-who',h('h1',null,name||'Личный кабинет'),h('p',null,[count,netUI.count()&&'Сети: '+netUI.count()+' из '+netUI.total].filter(Boolean).join('. ')),
-          h('ul',{className:'cb-two','aria-label':'Linux'},h(Meter,{name:'Разобрано',value:done.size,max:order.length,href:'#/courses'}),
-            h(Meter,{name:'Сделано на сервере',value:courseLab.served(),max:order.filter(courseLab.supports).length,href:'#/courses?kind=left'}))),
+        div('cb-who',h('h1',null,name||'Мой прогресс'),h(accountUI.Status),own.dev&&h('p',null,'Маршрут разработчика: '+own.text)),
         h(Steps,{next,choices,topics:all,unlocked:plan.unlocked.length,exam:next?null:reviewUI.exam()}),
+        h(Course,{done}),
         h(Map,{topics,chosen,choose}),
         h(Topic,{topic:chosen,done})),
       rest&&div('cb-rest',h(Thought,{c:rest})),
-      div('cb-more',h(Results,{done}),children))
+      children)
   }
-  return {Cabinet,Fold}
+  return {Cabinet,Row}
 }
 
 // The installed Lab tells its own pages which version is running and whether a newer one is out.
@@ -4703,7 +4747,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   const plural=(n,one,few,many)=>({one,few})[new Intl.PluralRules('ru').select(n)]||many
   const scene=id=>'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
   const catalog=createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer,freeTasks})
-  const {Cabinet,Fold}=createCabinet(React,path,topicMap,{plural,Thought})
+  const {Cabinet,Row}=createCabinet(React,path,topicMap,{plural,Thought,freeTasks})
   const Finish=createFinish(React,path,{plural,scene,freedom,thoughts,title})
   // Networks are the second course. The name form and the interview practice belong to the cabinet.
   const parent={register:'profile',review:'profile',net:'courses'}
@@ -4844,7 +4888,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       courseLab.info(id)&&a(courseLab.href(id),'ed-train',icon('go'),courseLab.info(id).label+' на сервере'),
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы')))
   }
-  return {Home,Level,Missing,Cabinet,Fold,Tempo,Courses,Top,LessonLinks,title,goal,Frame,icon,plural,scene,Thought,Finish,...catalog}
+  return {Home,Level,Missing,Cabinet,Row,Tempo,Courses,Top,LessonLinks,title,goal,Frame,icon,plural,scene,Thought,Finish,...catalog}
 }
 
 const {netLessons,labStart,labStop,shopSetup,shopRoads,place,run,begin,advance,seat,explain,explainer,layers,createNetBook}=(()=>{
@@ -7032,7 +7076,7 @@ function LinuxRoute({courses}) {
   return p.jsxs(P.Fragment,{children:[training,p.jsx(courseLab.Workspace,{id},'vm-'+id)]})
 }
 function UE({courses:o}){const l=Number($x().id),{lessons:c,choices:i,done:u,next:d,n:h,level:y}=Ea(o),f=c.find(X=>X.id===l),v=o.find(X=>X.lessons.some(V=>V.id===l)),{data:b,isError:m,refetch:S}=Q1(l,{skip:!f}),[T,D]=P.useState((i?.[l]||"").replace(/[^n]/g,"")),U=b&&f?Cv(b.dialogue,T).index:0,[k,E]=P.useState(()=>{try{return readPracticeDraft(l)}catch{return""}}),[H,R]=P.useState(""),[C,j]=P.useState(""),[w,_]=P.useState(),[M,Y]=ri(),[K,L]=ri();if(P.useEffect(()=>{b&&K({url:"open",id:l,step:U,choices:T})},[l,b,U,T,K]),!f||!v)return p.jsx(ch,{});if(m)return p.jsx("button",{onClick:()=>S(),children:"Повторить загрузку"});if(!b)return p.jsx("p",{children:"Открываем урок…"});const O=b.dialogue,W=v.lessons.find(X=>X.id!==l&&!u(X.id))??(d?.id!==l?d:c.find(X=>X.id!==l&&!u(X.id))),J=p.jsx(studioUI.LessonHeader,{id:l});return w!==void 0?p.jsxs(p.Fragment,{children:[J,p.jsx(strictUI.Finish,{id:l,repeated:!w,again:()=>{schoolPath.restart(l),D(""),j(""),R(""),_(void 0),window.scrollTo(0,0)}})]}):p.jsxs(p.Fragment,{children:[J,p.jsxs("div",{className:"between heading",children:[p.jsx(boutiqueStory.Heading,{id:l,title:f.title}),u(l)&&!C?p.jsx(studioUI.Done,{id:l}):null]}),p.jsx(zE,{turns:O,path:T,change:D,lesson:f,input:k,setInput:X=>{E(X),j(""),R("")},log:H,setLog:R,passed:!!C,checking:Y.isLoading,run:async()=>{const X=k.trim();if(X){j("");try{const V=await M({url:"run",id:l,command:X}).unwrap();V.first?(E(""),R(recallFirst.mark+V.output)):(R("$ "+X+`
-`+V.output),j(X))}catch(V){R(oi(V))}}},complete:async()=>{try{const X=await M({url:"complete",id:l,command:C}).unwrap();recallFirst.reset(l),_(X.xp),window.scrollTo(0,0)}catch(X){R(oi(X))}},project:b.project,brief:b.brief,busy:L.isLoading,failed:L.isError})]})}function YE({courses:o}){const{name:l,hints:c,history:i,n:d,count:h,lessons:y}=Ea(o),[f,v]=ri(),[b,m]=P.useState(!1);return p.jsxs(p.Fragment,{children:[p.jsxs(strictUI.Fold,{name:"Настройки",open:movedHere||accountUI.returned,children:[p.jsxs("div",{className:"co-settings",children:[p.jsxs("div",{children:[p.jsx(LocalProfile,{}),p.jsxs("form",{className:"panel pad",onChange:()=>m(!1),onSubmit:async T=>{T.preventDefault();const D=new FormData(T.currentTarget),U=await f({url:"settings",name:String(D.get("name")).trim()||"Ученик",hints:D.has("hints")});m(!U.error)},children:[p.jsx("h3",{children:"Имя и подсказки"}),v.isError&&p.jsx("p",{children:"Ошибка сохранения"}),p.jsxs("label",{className:"field",children:["Имя",p.jsx("input",{...studentNameField,defaultValue:l})]}),p.jsxs("label",{className:"check",children:[p.jsx("input",{type:"checkbox",name:"hints",defaultChecked:c}),"Сразу показывать кнопки подсказок в уроках 3–49"]}),p.jsx("button",{className:"primary",children:b?(viewSettings.stored()?"Сохранено в этом браузере ✓":"До перезагрузки · хранилище недоступно"):"Сохранить"})]})] })]})]}),p.jsxs(strictUI.Fold,{name:"История обучения",children:[!d&&p.jsx("p",{children:"Здесь появятся пройденные уроки."}),i.slice().reverse().map(T=>p.jsxs(st,{className:"courseRow panel",to:"/lesson/"+T.id,children:[p.jsx(AE,{}),p.jsx("b",{className:"grow",children:y.find(D=>D.id===T.id)?.title}),p.jsx("small",{children:new Date(T.time).toLocaleDateString("ru-RU")}),p.jsx(ah,{})]},T.id))]})]})}function FE(){const{currentData:c,isFetching:i,refetch:u}=WA(),{pathname:d}=yn();return P.useEffect(()=>{window.scrollTo(0,0)},[d]),p.jsxs(p.Fragment,{children:[p.jsx(courseNavigation.Keeper,{}),p.jsx("main",{className:"wrap",children:c?p.jsxs(s_,{children:[p.jsx(Jn,{path:"/",element:p.jsx(studioUI.Board,{courses:c,mode:"home"})}),p.jsx(Jn,{path:"/courses",element:p.jsx(studioUI.Board,{courses:c,mode:"all"})}),p.jsx(Jn,{path:"/courses/:id",element:p.jsx(studioUI.Board,{courses:c,mode:"chapter"})}),p.jsx(Jn,{path:"/lesson/:id",element:p.jsxs(P.Fragment,{children:[p.jsx(LinuxRoute,{courses:c},d),p.jsx(strictUI.LessonLinks,{})]})}),p.jsx(Jn,{path:"/account",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.SignIn,{})})}),p.jsx(Jn,{path:"/privacy",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Privacy,{})})}),p.jsx(Jn,{path:"/consent",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Consent,{})})}),p.jsx(Jn,{path:"/dev",element:p.jsx(strictUI.Dev,{courses:c})}),p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/app",element:p.jsx(appUI.Page,{})}),p.jsx(Jn,{path:"/app/:id",element:p.jsx(appUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",element:p.jsx(strictUI.Frame,{section:"register",children:p.jsx(StudentWelcome,{})})}),p.jsx(Jn,{path:"/profile",element:p.jsx(strictUI.Frame,{section:"profile",children:p.jsx(strictUI.Cabinet,{children:p.jsx(YE,{courses:c})})})}),p.jsx(Jn,{path:"*",element:p.jsx(ch,{})})]}):i?p.jsx("p",{children:"Загрузка курсов…"}):p.jsx("button",{onClick:()=>u(),children:"Загрузить курсы заново"})})]})}z2.createRoot(document.getElementById("root")).render(p.jsx(W2,{store:JA,children:p.jsx(H_,{children:p.jsx(CE,{children:p.jsx(FE,{})})})}));</script>
+`+V.output),j(X))}catch(V){R(oi(V))}}},complete:async()=>{try{const X=await M({url:"complete",id:l,command:C}).unwrap();recallFirst.reset(l),_(X.xp),window.scrollTo(0,0)}catch(X){R(oi(X))}},project:b.project,brief:b.brief,busy:L.isLoading,failed:L.isError})]})}function FE(){const{currentData:c,isFetching:i,refetch:u}=WA(),{pathname:d}=yn();return P.useEffect(()=>{window.scrollTo(0,0)},[d]),p.jsxs(p.Fragment,{children:[p.jsx(courseNavigation.Keeper,{}),p.jsx("main",{className:"wrap",children:c?p.jsxs(s_,{children:[p.jsx(Jn,{path:"/",element:p.jsx(studioUI.Board,{courses:c,mode:"home"})}),p.jsx(Jn,{path:"/courses",element:p.jsx(studioUI.Board,{courses:c,mode:"all"})}),p.jsx(Jn,{path:"/courses/:id",element:p.jsx(studioUI.Board,{courses:c,mode:"chapter"})}),p.jsx(Jn,{path:"/lesson/:id",element:p.jsxs(P.Fragment,{children:[p.jsx(LinuxRoute,{courses:c},d),p.jsx(strictUI.LessonLinks,{})]})}),p.jsx(Jn,{path:"/account",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.SignIn,{})})}),p.jsx(Jn,{path:"/privacy",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Privacy,{})})}),p.jsx(Jn,{path:"/consent",element:p.jsx(strictUI.Frame,{section:"account",children:p.jsx(accountUI.Consent,{})})}),p.jsx(Jn,{path:"/dev",element:p.jsx(strictUI.Dev,{courses:c})}),p.jsx(Jn,{path:"/level",element:p.jsx(strictUI.Level,{})}),p.jsx(Jn,{path:"/net",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/app",element:p.jsx(appUI.Page,{})}),p.jsx(Jn,{path:"/app/:id",element:p.jsx(appUI.Page,{})}),p.jsx(Jn,{path:"/net/:id",element:p.jsx(netUI.Page,{})}),p.jsx(Jn,{path:"/project",element:p.jsx(studioUI.Board,{courses:c,mode:"project"})}),p.jsx(Jn,{path:"/lab",element:p.jsx(strictUI.Frame,{section:"lab",children:p.jsx(courseLab.LabRoute,{})})}),p.jsx(Jn,{path:"/shop",element:p.jsx(shopUI.Page,{})}),p.jsx(Jn,{path:"/review",element:p.jsx(strictUI.Frame,{section:"review",children:p.jsx(reviewUI.Page,{})})}),p.jsx(Jn,{path:"/register",element:p.jsx(strictUI.Frame,{section:"register",children:p.jsx(StudentWelcome,{})})}),p.jsx(Jn,{path:"/profile",element:p.jsx(strictUI.Frame,{section:"profile",children:p.jsx(strictUI.Cabinet,{children:p.jsx(StudentSettings,{})})})}),p.jsx(Jn,{path:"*",element:p.jsx(ch,{})})]}):i?p.jsx("p",{children:"Загрузка курсов…"}):p.jsx("button",{onClick:()=>u(),children:"Загрузить курсы заново"})})]})}z2.createRoot(document.getElementById("root")).render(p.jsx(W2,{store:JA,children:p.jsx(H_,{children:p.jsx(CE,{children:p.jsx(FE,{})})})}));</script>
     <style rel="stylesheet" crossorigin>.chat{background:#12171c;color:#edf2f4;color-scheme:dark;overflow:hidden;border-radius:20px;max-width:1040px;margin:auto}.thread{position:relative;overflow-y:auto;height:clamp(380px,60dvh,780px);padding:24px 3%;scrollbar-color:#44545a transparent;overflow-anchor:none}.turn{display:flex;align-items:flex-start;gap:14px}.turn+.turn{margin-top:22px}.face{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;font-size:30px;background:#222b32}.talk{max-width:80%;min-width:0;overflow-wrap:anywhere}.talk b{font-size:12px;letter-spacing:1px;color:var(--green);text-transform:uppercase;display:block;margin-bottom:6px}.mentor .talk{background:#222b32;padding:15px 22px 19px;border-radius:18px 18px 18px 3px}.rich{line-height:1.75;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}.rich .gapLine{height:.64em}.rich code{color:#95f4ce;background:#0c1115;padding:2px 6px;border-radius:6px;font-size:.92em;white-space:pre-wrap;overflow-wrap:anywhere}.learner{flex-direction:row-reverse}.learner b{text-align:right}.learner .rich{padding:13px 20px;background:#174539;color:#fff;border-radius:17px 17px 3px}.rich .snippet{background:#0c1115;position:relative;border-radius:12px;margin:12px 0 3px;padding:17px 60px 17px 18px;min-height:60px}.snippet code{color:#d5e0e5;background:none;padding:0;display:block}.snippet button{position:absolute;right:10px;top:10px;width:39px;height:39px;display:grid;place-items:center;background:#222b32;border:none;padding:0;color:#edf2f4}.snippet button:hover{background:#213c35}.snippet span{background:#222b32;color:#fff;font-size:12px;border-radius:7px;display:inline-block;padding:3px 9px}.chatTools{display:flex;align-items:center;gap:12px;background:var(--surface);border-top:1px solid var(--line);padding:14px 3%}.chatTools small{color:#a3afbd;white-space:nowrap}.chatTools button{background:#222b32;border:none;display:flex;align-items:center;color:var(--green);gap:10px;padding:12px;font-size:15px}.chatTools .advance{margin-left:auto;background:#174539;color:#fff;padding:12px 18px;text-align:left}.chatTools .advance:hover{background:#1f594a}.chat button:focus-visible{outline:3px solid var(--green)}@media(max-width:640px){.thread{padding:16px 10px;height:58dvh;min-height:280px}.turn{gap:7px}.face{width:32px;height:32px;font-size:19px}.talk{max-width:calc(100% - 44px)}.mentor .talk,.learner .rich{padding:11px 13px}.rich{font-size:15px;line-height:1.6}.talk b{font-size:11px}.chatTools{gap:6px;padding:10px}.chatTools button,.chatTools .advance{font-size:13px;padding:10px}.chatTools small{font-size:11px}.rich .snippet{padding:13px 44px 12px 10px;min-height:48px}.snippet button{width:31px;height:31px;right:6px;top:7px}}main.wrap:has(.studyDesk){width:97%;max-width:1780px;padding-top:16px;padding-bottom:18px}main:has(.studyDesk) .heading{margin-bottom:14px}main:has(.studyDesk) .heading h1{font-size:clamp(20px,2.1vw,30px)}main:has(.studyDesk) .back{margin-bottom:8px}main:has(.studyDesk) .tabs{margin-bottom:12px}.studyDesk{display:grid;grid-template-columns:52% 48%;border-radius:16px;overflow:hidden;height:max(560px,calc(100dvh - 226px));background:var(--surface)}.studyDesk .chat{display:flex;flex-direction:column;max-width:none;min-width:0;width:100%;margin:0;border-radius:0;min-height:0}.studyDesk .thread{height:auto;min-height:0;flex:1;padding:20px}.studyDesk .face{width:38px;height:38px;font-size:23px}.studyDesk .turn{gap:10px}.studyDesk .talk{max-width:86%}.studyDesk .rich{font-size:16px;line-height:1.55}.studyDesk .mentor .talk{padding:14px 18px}.chatTop,.editorHead,.chatTop>div,.editorHead>div,.tips,.responses>div{display:flex;align-items:center;gap:8px}.chatTop,.editorHead{justify-content:space-between;padding:11px 16px;min-height:58px;font-size:15px}.chatTop{border-bottom:1px solid var(--line);background:var(--surface)}.studyDesk button{font-size:14px;display:inline-flex;align-items:center;gap:6px;padding:9px 12px}.studyDesk button svg{width:16px;height:16px}.chatTop button,.restart button{color:var(--green);background:#19342e;border:none}.restart{padding:10px 16px;background:#413523}.responses{background:#12171c;padding:8px 20px 20px;max-height:36%;overflow:auto}.responses .turn{flex-wrap:nowrap}.studyDesk .responses button{display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;text-align:left;background:#174539;color:#fff;border:0;border-radius:16px 16px 3px;font-size:16px;line-height:1.55;padding:13px 20px;box-shadow:0 4px 12px #22de9726}.responses button:hover{background:#1f594a}.responses button:disabled{opacity:.82}.finalProject{padding:20px;margin-top:20px;background:#222b32;border-radius:16px}.finalProject b{display:block;margin-bottom:12px}.workbench{min-width:0;min-height:0;display:flex;flex-direction:column;background:#12171c;color:#edf2f4}.editorHead,.consoleTitle{background:var(--surface)}.editorHead button,.tips button{background:#222b32;color:#edf2f4;border:1px solid #44545a}.editorHead .execute{background:var(--green);color:#142e27;font-weight:650}.practicePrompt{padding:14px 16px;font-size:15px;line-height:1.6;border-bottom:1px solid var(--line)}.practicePrompt small{color:#99dac6}.codeArea{flex:1;display:flex;padding:16px 0 0;overflow:auto;min-height:80px}.codeArea textarea,.codeArea span{font:16px/1.6 monospace;white-space:pre;color:#95f4ce;margin:0;padding:0 12px 8px;resize:none;background:none;border:none}.codeArea span{color:#a3afbd;min-width:40px;text-align:right}.codeArea textarea{flex:1;overflow:auto;outline-offset:-2px;min-width:0}.tips{flex-wrap:wrap;background:var(--surface);padding:12px}.tips button{border-color:#44545a;background:none}.tips button:first-child{border-color:#489e82}.tips button:hover{background:#213c35}.consoleTitle{font-size:14px;padding:10px 16px}.workbench pre{min-height:0;flex:0 1 24%;margin:0;overflow:auto;background:#0c1115;color:#d5e0e5;padding:16px;font:15px/1.55 monospace;white-space:pre-wrap;overflow-wrap:anywhere}.studyDesk .mobileCode{display:none}@media(max-width:900px){.studyDesk{display:flex;flex-direction:column;height:max(560px,calc(100dvh - 230px))}.studyDesk .mobileCode{display:block;background:#12171c;border:0;border-radius:0;color:#fff}.studyDesk .chat,.workbench{flex:1}.studyDesk:not(.showCode) .workbench,.studyDesk.showCode .chat{display:none}.studyDesk .thread{padding:12px}.studyDesk .turn{gap:6px}.studyDesk .face{width:29px;height:29px;font-size:18px}.studyDesk .rich{font-size:15px}.studyDesk .mentor .talk{padding:12px}.chatTop,.editorHead{padding:8px;font-size:14px}.responses{padding:10px}.studyDesk button{padding:8px;font-size:13px}}.studyDesk button{touch-action:manipulation;transition:background-color .18s,border-color .18s,color .18s,box-shadow .18s,transform .15s}.studyDesk button:focus-visible{outline:3px solid #78f6c6;outline-offset:3px}.studyDesk .chat button:focus-visible{outline-color:var(--green)}.studyDesk button svg{flex:none;transition:transform .24s}.studyDesk .responses button{display:flex;color:#081e18;gap:14px;padding:11px 13px 11px 19px;background:linear-gradient(110deg,var(--green),#38d9a2);box-shadow:inset 0 1px #ffffff38,0 5px 13px #22de9726}.responses button span{min-width:0}.studyDesk .responses button svg{background:#102a2426;border-radius:50%;width:30px;height:30px;padding:6px}.editorHead .ack{color:#76fac6;background:#183e37;border-color:#4fc39a}@media(hover:hover){.studyDesk button:enabled:hover{transform:translateY(-2px);box-shadow:0 4px 10px #00000030}.studyDesk .responses button:enabled:hover{background:linear-gradient(110deg,#86ffcf,#57edb7);box-shadow:0 7px 17px #20e19738}.responses button:enabled:hover svg{transform:translate(3px);background:#ffffff38}.chatTop button:enabled:hover,.restart button:enabled:hover{background:#213c35}.chatTop button:enabled:hover .lucide-rotate-ccw{transform:rotate(-60deg)}.chatTop button:enabled:hover .lucide-chevron-left{transform:translate(-3px)}.editorHead button:enabled:hover,.tips button:enabled:hover{background:#213c35;border-color:#79ebc5}.editorHead .execute:enabled:hover{background:#8bffd5;box-shadow:0 3px 14px #51f8bf40}.editorHead button:enabled:hover .lucide-download{transform:translateY(2px)}}.studyDesk button:enabled:active{transform:scale(.97);transition-duration:65ms;box-shadow:inset 0 2px 6px #00000030}@keyframes borz-pop{0%{opacity:.45;transform:scale(.75)}}@keyframes borz-spin{to{transform:rotate(360deg)}}.studyDesk .ack svg,.responses button svg{animation:borz-pop .23s ease-out}.studyDesk button .lucide-loader-circle{animation:borz-spin .8s linear infinite}@media(pointer:coarse){.studyDesk button{min-height:44px;min-width:44px;justify-content:center}}@media(prefers-reduced-motion:reduce){.studyDesk button,.studyDesk button svg{transition:none!important;transform:none!important;animation:none!important}}main.wrap:has(.studyDesk){width:calc(100% - 24px);max-width:none;padding-block:10px}main:has(.studyDesk) .heading{margin-bottom:9px}.studyDesk{height:max(620px,calc(100dvh - 154px));grid-template-rows:minmax(0,1fr)}.studyDesk .mobileTools{display:none}.studyDesk .screenToggle{white-space:nowrap;font-weight:600;color:#081e18;background:var(--green);border:0}.studyDesk .screenToggle:enabled:hover{background:#89ffd3}body:has(.studyDesk.expanded){overflow:hidden}.studyDesk.expanded{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;border-radius:0;z-index:9999;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.studyDesk .workbench{overflow:auto}.studyDesk .workbench>pre{min-height:76px}.studyDesk .chatTop>div{flex-shrink:0}@media(max-width:1050px){.studyDesk .chatTop,.studyDesk .chatTop button{font-size:13px;padding-inline:8px}}@media(max-width:900px){.studyDesk .chatTop .screenToggle{display:none}.studyDesk .mobileTools{display:flex;background:#12171c}.studyDesk .mobileTools button{min-height:44px;border-radius:0;flex:1;padding-inline:4px;justify-content:center}.studyDesk .mobileTools .mobileCode{flex:1.3}.studyDesk .mobileTools .screenToggle{font-size:12px}main.wrap:has(.studyDesk){width:calc(100% - 12px)}}@media(max-height:520px){.studyDesk .chatTop,.studyDesk .editorHead{min-height:40px;padding-block:2px}.studyDesk .responses{padding-block:2px;max-height:40%}.studyDesk .responses .talk b{display:none}.studyDesk .responses button{padding-block:5px}}.studyDesk{outline:1px solid var(--line);scrollbar-color:#44545a transparent}.studyDesk .chat{border-right:1px solid var(--line)}.studyDesk .editorHead,.studyDesk .consoleTitle{border-bottom:1px solid var(--line)}.studyDesk .responses{border-top:1px solid var(--line)}.studyDesk .learner .rich{color:#e0fff3;box-shadow:inset 0 0 0 1px #296553}.studyDesk .mentor .talk,.studyDesk .finalProject{box-shadow:inset 0 0 0 1px #303b43}.studyDesk .snippet{border:1px solid #36434a}.studyDesk .finalProject b{color:var(--green)}.studyDesk textarea::placeholder{color:var(--muted);opacity:1}.studyDesk ::selection{background:#386e5e;color:#fff}.studyDesk .execute:disabled{opacity:1;background:#203931;border-color:#38564d;color:#9ebbb1}*{box-sizing:border-box}:root{color-scheme:dark;--green: #63efba;--line: #2c343b;--muted: #a3afbd;--surface: #191f25;--accent: var(--green)}body{margin:0;background:#101419;color:#f5f7fa;font:16px/1.5 system-ui,sans-serif}a,button,input,select{font:inherit;color:inherit;text-decoration:none}button,input,select{border:1px solid #3a454e;border-radius:10px;padding:12px 16px;background:#232b32;max-width:100%}button,a,select{cursor:pointer;transition:background .18s,border-color .18s,color .18s}button:hover,a.panel:hover{border-color:var(--green);background:#202b30}button:disabled{opacity:.42;cursor:default}:focus-visible{outline:2px solid var(--green);outline-offset:3px}svg{width:20px;height:20px;vertical-align:middle;flex-shrink:0}header{background:#151a20;border-bottom:1px solid var(--line)}.wrap{width:min(1180px,92%);margin:auto}.header,.brand,.user,nav,nav a,.between,.courseRow,.stats>div,.skill,.filters,.text,.back,.primary,.check,.medals>div,.console label{display:flex;align-items:center;gap:12px}.header,.between{justify-content:space-between}.header{min-height:80px}.brand{font-size:20px;font-weight:750;letter-spacing:-.7px;gap:6px;white-space:nowrap}.brand svg{height:36px;width:36px;padding:5px;border:2px solid var(--green);border-radius:10px;color:var(--green);margin-right:5px}em,.text,.earned,.overline,.selected,.reward svg{font-style:normal;color:var(--green)}nav{gap:6px;align-self:stretch}nav a{font-weight:550;font-size:15px;gap:8px;color:var(--muted);height:100%;padding:0 18px;position:relative}nav a.active,nav a:hover,.back:hover{color:var(--green)}nav a.active:after{content:"";position:absolute;bottom:0;left:8px;right:8px;background:var(--green);height:3px;border-radius:3px}.user b{display:block;max-width:135px;text-overflow:ellipsis;overflow:hidden;font-size:14px;white-space:nowrap}.avatar{flex:none;background-position:var(--avatar-pos);background-size:var(--avatar-width) auto;background-repeat:no-repeat;width:48px;height:48px;border-radius:50%;border:2px solid var(--green)}main{padding:34px 0 70px}h1,h2,h3,h4,p{margin:0;overflow-wrap:anywhere}h1,h2{letter-spacing:-.8px;line-height:1.2}h1{font-size:clamp(29px,3vw,37px)}h2{font-size:24px}h3{font-size:18px}h4{margin:18px 0 10px;color:var(--muted)}small,.muted,.back,p{color:var(--muted);font-size:14px}p{margin:14px 0 22px;font-size:16px;line-height:1.65}.heading{margin-bottom:24px;flex-wrap:wrap}.sub{margin:28px 0 15px}.columns{display:grid;grid-template-columns:minmax(0,1.93fr) minmax(320px,1fr);gap:24px;align-items:start}.columns>*{min-width:0}.panel,.banner{border:1px solid var(--line);border-radius:19px;background:var(--surface);overflow:hidden}.pad{padding:24px}.banner{padding:34px;background:linear-gradient(90deg,#0d252bf7,#0b232bd9 37%,#07161908 90%);border-color:#34514d;min-height:258px}.banner h2{margin-top:20px;font-size:clamp(26px,3vw,36px);max-width:80%;text-shadow:0 2px 6px #0006}.banner p{max-width:64%;color:#e0e9ea;margin:10px 0 24px;text-shadow:0 1px 5px #071719}.overline{font-size:12px;font-weight:750;letter-spacing:1.5px;text-transform:uppercase}.dot{display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;box-shadow:0 0 9px #60f7c275;margin-right:9px}.primary,.text,.back{width:fit-content;font-weight:650;font-size:15px;gap:8px}.primary{border:0;background:var(--green);color:#08241b;padding:13px 20px;justify-content:center;border-radius:10px}.primary:not(:disabled):hover{background:#99ffda}.primary svg,.text svg,.back svg{width:17px}.full{width:100%}.back{margin-bottom:20px}.stats,.cards,.medals,.levels{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}.stats{margin-top:18px}.stats>div{padding:17px 20px}.stats svg,.skill svg,.icon{color:var(--accent)}.stats svg{width:27px;height:27px}.stats strong{display:block;font-size:23px}.stats strong small{font-weight:500;font-size:16px}.color1{--accent: #ffcb68}.color2{--accent: #bf9cff}.color3{--accent: #78bbff}.color4{--accent: #ff989d}.courseRow{padding:16px 20px;margin-top:12px;gap:16px;border-radius:14px}.courseRow h3{font-size:17px}.grow{flex:1}.icon{display:inline-grid;place-items:center;min-width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:700}.icon svg{width:24px;height:24px}.mini{width:20%}.bar{margin-top:10px;background:#323d46;height:7px;border-radius:20px;overflow:hidden}.mini .bar{margin:0}.bar>div{background:var(--accent);height:100%;border-radius:inherit;transition:width .5s}.badge{color:var(--green);background:#1b3c34;padding:5px 12px;border-radius:8px;font-size:14px;font-weight:650}.borz .muted{margin-top:10px}.borz .muted b{font:14px monospace;color:#e3e7ed}hr{border:none;border-top:1px solid var(--line);margin:22px 0}.skill{margin-top:16px;font-size:14px}.skill>div{flex:1}.skill small{font-weight:400;font-size:12px}.skill .bar{margin-top:6px;height:5px}.portrait{height:222px;position:relative;background:linear-gradient(#121a2560,#171e22a8)}.portrait div{margin:auto;height:100%;width:min(100%,310px);background-position:calc(50% + var(--offset)) var(--top);background-size:1477px auto;background-repeat:no-repeat;mask-image:linear-gradient(90deg,transparent,#000 21% 67%,transparent 82%)}.portrait.stage5 div{mask-image:linear-gradient(90deg,transparent,#000 21% 79%,transparent)}.stage1{--offset: 542px;--top: -220px;--avatar-width: 488.7px;--avatar-pos: -43.03px -75.73px}.stage2{--offset: 280px;--top: -164px;--avatar-width: 432.23px;--avatar-pos: -112.13px -50.54px}.stage3{--offset: -5px;--top: -109px;--avatar-width: 384.44px;--avatar-pos: -171.46px -30.51px}.stage4{--offset: -287px;--top: -76px;--avatar-width: 360.55px;--avatar-pos: -228.33px -20.41px}.stage5{--offset: -577px;--top: -12px;--avatar-width: 301.91px;--avatar-pos: -246.97px -4px}.portrait:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 85%,var(--surface))}.filters{margin:25px 0}.filters label{position:relative;flex:1}.filters svg{position:absolute;top:15px;left:14px;color:var(--muted)}.filters input{padding-left:45px;width:100%}.card{display:flex;flex-direction:column}.card h2{margin-top:22px}.card p{flex:1}.card .text{margin-top:24px}.evolution{margin:24px 0}.panorama{aspect-ratio:3/1;background-position:center 27%;background-size:100% auto;position:relative;overflow:hidden;border-radius:12px;margin:20px 0 10px}.levels{grid-template-columns:repeat(5,1fr);gap:0;text-align:center;color:var(--muted);font-size:14px}.levels b{display:grid;place-items:center;margin:auto auto 6px;border:1px solid var(--line);border-radius:50%;width:32px;height:32px;background:#263137}.levels .selected b{color:#05281d;background:var(--green)}.levels span{display:block;font-weight:650}.field,.field input{display:block;margin:12px 0 0;width:100%}.check{margin:18px 0}.check input{accent-color:var(--green);width:18px;height:18px}.medals{grid-template-columns:1fr 1fr}.medals>div{padding:16px}.practice{grid-template-columns:1fr 1.15fr}.example,.console{background:#0b0f13;border:1px solid #303940;border-radius:12px;padding:16px;color:var(--green);font:16px/1.6 monospace;display:block;margin:10px 0 16px}.console{cursor:text;margin-top:24px}.console:focus-within{border-color:var(--green)}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d9ebe7;min-height:150px;max-height:300px;overflow:auto;margin:0}.console input{padding:0;min-width:0;flex:1;background:none;border:none;outline:none}.reward svg{color:#ffc86d}.reward>svg{width:48px;height:48px;margin-bottom:20px}.reward .between{padding:18px;background:#24312e;border-radius:12px;flex-wrap:wrap}.warning{display:none}.temporary .warning{display:block;color:#ffcb68}@media(max-width:980px){.header{flex-wrap:wrap;padding-top:14px}.header nav{order:3;width:100%;height:50px;justify-content:center}.columns{gap:16px}.pad,.stats>div,.courseRow{padding:16px}.stats>div{gap:8px}.stats svg{width:20px}.stats strong{font-size:19px}.banner{padding:22px}.cards{grid-template-columns:1fr 1fr}.practice{grid-template-columns:1fr}}@media(max-width:790px){.columns{grid-template-columns:1fr}.filters{flex-wrap:wrap}.filters label{flex-basis:100%}.filters select{flex:1;min-width:0}.levels span{font-size:12px}}@media(max-width:580px){main{padding-top:22px}.user div,.mini,.levels span{display:none}.brand{font-size:18px}.avatar{transform:scale(.85)}nav{justify-content:space-between;gap:0}nav a{padding:0 4px;gap:5px;font-size:14px}nav svg{width:17px}h2{font-size:21px}.banner{background-position:76% center}.banner h2,.banner p{max-width:100%}.banner p{font-size:15px}.stats{gap:7px}.stats>div{padding:10px;display:block}.stats small,.courseRow small,.levels small{font-size:12px}.cards,.medals{grid-template-columns:1fr}.courseRow{gap:8px;padding:12px}.courseRow h3{font-size:15px}.between{flex-wrap:wrap;gap:6px}.filters select{padding-inline:6px;font-size:14px}.console{font-size:14px;padding:10px}.console input{font-size:16px}.panorama{margin-inline:-12px}.skill .between{gap:2px}}.avatar,.portrait div,.panorama{}@media(max-width:580px){.practice .panel{padding:14px}}.gate{padding-top:8vh;max-width:980px}.authPanel{display:grid;grid-template-columns:1.28fr 1fr;margin-top:30px}.authPanel form{padding:40px 32px}.welcome{background:linear-gradient(#0b2228ee,#0a1a2299 46%,#10131711);padding:38px;min-height:500px}.welcome p{color:#d2e8e2;max-width:380px}.welcome h1{margin-top:24px}.switch{display:block;margin:10px auto 0;border:none;background:none;color:var(--green)}[role=alert]{color:#ffb5a2;font-size:14px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.tabs button[aria-pressed=true]{color:var(--green);background:#19362f;border-color:#376758}article{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;margin:24px 0;max-height:54vh;overflow-y:auto;padding-right:8px}input[type=range]{width:100%;padding:0;margin-top:20px;accent-color:var(--green)}@media(max-width:790px){.authPanel{grid-template-columns:1fr}.gate{padding-top:24px}.welcome{padding:22px;min-height:200px}.authPanel form{padding:22px}.tabs button{padding:8px;font-size:14px}.tabs{gap:4px}}.purchase,.membership{margin-bottom:14px;overflow-wrap:anywhere}textarea{width:100%;display:block;padding:14px;background:#11171c;border:1px solid var(--line);border-radius:12px;color:inherit;font:inherit;margin:14px 0}summary{cursor:pointer;color:var(--green)}.price h2{font-size:32px}.price p{line-height:2;font-size:15px}.price button{min-height:48px}.purchase .tabs{margin:0}@media(max-width:1150px){.header{flex-wrap:wrap;padding-top:12px}.header nav{width:100%;order:3;justify-content:center;height:48px}}@media(max-width:650px){nav{flex-wrap:wrap;height:auto;gap:4px;padding-bottom:8px}nav a{height:36px;font-size:13px;padding:4px 6px}nav a svg{display:none}.purchase{flex-wrap:wrap}.price h2{font-size:25px}}</style>
 <style>
   body[data-school] {margin:0;background:#050b0b}
@@ -7615,9 +7659,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 .sp-brief .snippet button svg{width:17px}
 .sp-brief .rich{margin:8px 0}
 .sp-brief .rich:empty{display:none}
-.sp-pace label{flex:1}
-.sp-pace .sp-line{align-items:flex-end;margin:16px 0}
-.sp-pace select{color:var(--ed-ink,#e1f4ef);border:1px solid var(--ed-line,#325047);border-radius:12px;font-size:16px;background:var(--ed-panel,#102720);width:100%;margin-top:5px;padding:8px}
 
 .mentor-brief{margin-top:14px;border-top:1px solid var(--ed-line,#3b4e52);overflow-wrap:anywhere}
 .mentor-brief>summary{cursor:pointer;color:var(--ed-accent,#76eac6);font-weight:600;padding:12px 0 2px}
@@ -7636,7 +7677,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 .sp-inline-practice .sp-practice summary{white-space:normal;scroll-margin-top:12px}
 .columns:has(.sp-inline-practice)>div,.reward:has(.sp-inline-practice){min-width:0}
 .sp-stat .sp-returns a{margin:0}
-.sp-pace small{display:block;margin-top:8px}
 .sp-returns details[open] summary{position:sticky;top:0;background:var(--ed-panel,#0d1c1a);padding:5px 0;z-index:1}
 @media(max-width:500px){
   .sp-stat .sp-line{align-items:flex-start}
@@ -7706,8 +7746,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 @media(max-width:540px){.mail-lab{font-size:14px;gap:4px}.mail-lab summary{padding:5px 0}.mail-lab details{flex-basis:100%}}
 
 #root .sp-suggest{margin:3px;min-height:36px;border:1px solid var(--ed-line,#3d655b);border-radius:12px;padding:4px 10px}
-#root .sp-pace-pending{color:var(--ed-ink,#d8f5e9);font-size:16px;line-height:1.55}
-#root .sp-pace small+small{display:block;margin-top:8px}
 
   /* Знакомство: персонаж рисует себя сам и пишет на полосе имя, пока его набирают. */
 #root:has(.student-welcome)>header,body:has(.student-welcome) #lesson-banner a[href="#linux-lab"]{display:none}
@@ -7724,8 +7762,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 @media(max-width:760px){#root .ed-home .student-welcome p{font-size:16px;margin-top:8px}#root .student-welcome .field{margin-top:12px}#root .ed-home .student-welcome small{font-size:14px}.student-who .pz{height:clamp(130px,calc(100svh - 500px),300px)}}
 .turn.learner b,.pilot-turn b,.fl-instruction p,.recall-task,.student-welcome,.header .user b {overflow-wrap:anywhere}
 .header .user b {display:block;max-width:16ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
-.local-profile p{line-height:1.55}
 
   /* Полоса на глазах это курсор: по ней видно, ждёт он, работает, доволен или спит. */
 .pz{display:block;overflow:visible;width:auto;height:auto;stroke:none}
@@ -8571,10 +8607,6 @@ body:not([data-school]):has(#root :is(.ed-home,.ed-links)) #lesson-banner:has(#p
   & .ed-row:hover{background:var(--ed-cap)}
   & .ed-row:hover strong,& .ed-tabs button:hover,& .ed-options>*:hover{color:var(--a)}
   & .ed-options{gap:22px;min-height:75px;flex-wrap:wrap;font-size:14px;color:var(--quiet);padding-block:14px}
-  & .sp-pace{background:none;border:0;border-radius:0;padding:0}
-  & .sp-pace summary{font:450 14px/1.5 var(--ed-font);color:var(--quiet);padding:8px 0}
-  & .sp-pace[open]{flex-basis:100%}
-  & .sp-pace select{background:var(--ed-floor);border:1px solid var(--line);color:var(--ed-ink)}
   & .dm-story-hero:after{display:none}
   & .ed-options .dm-story-hero{margin-left:auto;background:none;display:flex;align-items:center;gap:10px;min-height:40px;width:auto;border:none;position:relative}
   & .dm-story-hero img{width:32px;height:32px;object-fit:cover;border-radius:6px}
@@ -8969,14 +9001,10 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & :is(.co-profile) :is(.sp-cta,.primary),& .primary{background:var(--a);border:0;border-radius:6px;color:#141324;box-shadow:none}
   & :is(.primary,.sp-cta):hover{background:#d2ceff}
   &.co-profile .ed-content{display:flex;flex-direction:column;max-width:970px}
-  &.co-profile .co-settings{display:block}
-  &.co-profile .co-settings>div{display:flex;flex-direction:column}
   &.co-profile form{order:-1}
   &.co-profile form .primary{padding:10px 19px;min-height:44px}
   &.co-profile .check{min-height:48px;display:flex;align-items:center;gap:12px;line-height:1.4;margin:8px 0}
   &.co-profile input[type=checkbox]{accent-color:var(--a)}
-  &.co-profile :is(.courseRow,.local-profile){padding:17px}
-  &.co-profile .courseRow .grow{overflow-wrap:anywhere;min-width:0}
   &.co-profile :is(.between,.panel){margin-bottom:18px}
   &.co-profile :is(h2,h3){margin-bottom:10px}
   &.co-profile small,&.co-profile .panel p{color:var(--quiet);line-height:1.55}
@@ -9041,7 +9069,6 @@ body:not([data-school]):has(.ed-home)::before{content:none}
     & .co-store .co-tools{margin:0}
     & .co-store h2{font-size:21px}
     & .ed-top .ed-progress{font-size:14px}
-    &.co-profile .courseRow{flex-wrap:wrap}
   }
   #root main.wrap:has(.ed-links) .dm-story-heading h1{font-size:21px;line-height:1.18}
   #root main.wrap:has(.ed-links) .fl-nav>span{display:none}
@@ -9443,15 +9470,12 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 /* Cabinet */
 #root .tr-cab{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px 48px;margin-bottom:44px}
 #root .tr-cab h2{margin:0 0 10px;font-size:28px}
-#root .tr-results{list-style:none;padding:0;margin:0}
-#root .tr-results li{display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--rule-2)}
 #root .tr-results progress{grid-column:1/3}#root .tr-results .tr-quiet{grid-column:1/3;min-height:36px;font-size:16px;color:var(--soft)}
-#root :is(.tr-results,.ed-home) progress{appearance:none;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:var(--rule-2)}
+#root .ed-home progress{appearance:none;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:var(--rule-2)}
 #root .ed-home progress::-webkit-progress-bar{background:var(--rule-2)}#root .ed-home progress::-webkit-progress-value{background:var(--trail)}#root .ed-home progress::-moz-progress-bar{background:var(--trail)}
 #root .tr-card{background:var(--snow);border:1px solid var(--rule-2);border-radius:12px;padding:22px;margin-bottom:18px}
 #root .tr-card p{color:var(--soft);margin:0 0 16px}
 #root .ed-home.co-profile .ed-content{display:block;max-width:none}
-#root .ed-home .sp-pace{background:var(--snow);border:1px solid var(--rule-2);border-radius:12px;padding:8px 22px;margin:0 0 10px}
 #root .ed-home .sp-pace :is(summary,p,small){color:var(--ink);font-size:16px}#root .ed-home .sp-pace select{color:var(--ink);background:var(--snow);min-height:44px;border-radius:6px}
 
 @media(max-width:1000px){
@@ -10215,7 +10239,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 @media(max-width:480px){#root .vm-session:has(.bench-room) .thing{display:none}}
 /* The Cabinet: first steps on the left, the painted map of skills on the right. */
 #root .co-profile .ed-content{display:block}
-#root .cb-room{display:grid;grid-template-columns:minmax(0,1fr) 520px;grid-template-areas:"who map" "steps map" "topic map";grid-template-rows:auto auto 1fr;column-gap:72px;margin-bottom:56px}
+#root .cb-room{display:grid;grid-template-columns:minmax(0,1fr) 520px;grid-template-areas:"who map" "steps map" "course map" "topic map";grid-template-rows:auto auto auto 1fr;column-gap:72px;margin-bottom:56px}
 #root .cb-who{grid-area:who;margin-bottom:36px}
 #root .cb-who h1{margin:0;overflow-wrap:anywhere}
 #root .cb-who p{margin:8px 0 0;color:var(--soft);font-size:18px}#root .cb-who p:empty{display:none}
@@ -10279,14 +10303,23 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 #root .cb-rest .tr-thought{border-radius:10px;padding:clamp(24px,3vw,44px)}
 #root .cb-rest .tr-thought small{color:var(--mint)}
 #root .cb-rest .tr-thought h2{font-size:40px}
-#root .cb-more{margin-top:20px}
-#root .cb-more .cb-fold{margin:0;border-bottom:1px solid var(--rule-2)}
-#root .cb-more .cb-fold>summary{display:flex;align-items:center;justify-content:space-between;min-height:60px;color:var(--ink);font-size:18px;font-weight:600}
-#root .cb-more .cb-fold>summary::-webkit-details-marker{display:none}
-#root .cb-more .cb-fold>summary:after{content:"";flex:none;width:8px;height:8px;margin-right:8px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#root .cb-more .cb-fold[open]>summary:after{content:"";transform:rotate(225deg)}
-#root .cb-more .cb-fold[open]{padding-bottom:28px}
-@media(min-width:1001px){#root .co-profile .cb-more .cb-fold .co-settings>div{display:grid}#root .co-profile .cb-more .cb-fold .co-settings .panel{margin:0}}
+#root .cb-who{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:center}#root .cb-who :is(h1,.tr-found,p:not(.ac-state)){grid-column:1/-1}#root .cb-who .ac-state{margin:0}#root .cb-who .ac-state:before{align-self:center}
+#root .ac-state:is([data-now=off],[data-now=out]):before{background:var(--soft)}
+#root .cb-course{grid-area:course;margin:0 0 48px}#root .cb-course h2{margin:0;font-size:21px}#root .cb-course ul+h2{margin-top:32px}
+#root .cb-tasks{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;max-width:560px;margin:6px 0 0}
+#root .cb-tasks a{display:flex;align-items:center;min-height:44px;color:var(--ink);font-size:18px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:var(--rule-2)}#root .cb-tasks a:hover{text-decoration-color:currentColor}
+#root .cb-whole{display:none}
+#root .cb-set{max-width:820px;margin-top:20px}#root .cb-set>h2{margin:0 0 8px;font-size:28px}
+#root .cb-line{border-bottom:1px solid var(--rule-2)}
+#root div.cb-line,#root .cb-line>summary{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:60px}
+#root .cb-line>summary{list-style:none;cursor:pointer}#root .cb-line>summary::-webkit-details-marker{display:none}
+#root div.cb-line>p,#root .cb-line>summary>p{margin:0;font-size:18px}#root .cb-line b{color:var(--ink);font-weight:650}#root .cb-line>summary>p>span{margin-left:12px;color:var(--soft)}
+#root .cb-act,#root div.cb-line>a{flex:none;color:var(--ink);font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:5px}#root .cb-line[open] .cb-act{font-size:0}#root .cb-line[open] .cb-act:after{content:"Закрыть";font-size:16px}
+#root div.cb-line>a{display:flex;align-items:center;min-height:44px}
+#root .cb-in{padding:4px 0 26px;font-size:18px}#root .cb-in p{margin:12px 0 0;color:var(--soft);font-size:16px}#root .cb-in p:empty{display:none}#root .cb-in .tr-move{margin:0}#root .cb-in .tr-found p{color:var(--ink)}
+#root .cb-in form{display:flex;gap:12px}#root .cb-in form input{min-width:0;width:320px;min-height:46px;box-sizing:border-box;padding:0 14px;border:1px solid var(--rule-2);border-radius:6px;background:none;color:var(--ink);font-size:18px}
+#root .cb-check{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}#root .cb-check input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--jacket)}
+#root .cb-in .sp-line{display:flex;gap:20px;max-width:460px}#root .cb-in .sp-line label{flex:1}#root .cb-in select{width:100%;min-height:46px;margin-top:6px;padding:0 10px;border:1px solid var(--rule-2);border-radius:6px;background:var(--snow);color:var(--ink);font-size:18px}
 @media(max-width:1240px){#root .cb-room{grid-template-columns:minmax(0,1fr) 440px;column-gap:44px}}
 @media(max-width:960px){
   #root .cb-room{display:flex;flex-direction:column}
@@ -10295,6 +10328,8 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 }
 @media(max-width:700px){
   #root .cb-map{align-self:auto;width:auto;max-width:none;margin:0 calc(-1*var(--edge))}
+  #root .cb-view{height:min(440px,62vh);overflow:hidden}#root .cb-map.whole .cb-view{height:auto}#root .cb-whole{display:inline-flex;margin:6px var(--edge) 0}
+  #root .cb-tasks{grid-template-columns:1fr}#root .cb-line>summary>p>span{display:block;margin:2px 0 0;font-size:16px}#root :is(div.cb-line,.cb-line>summary){min-height:68px}
   #root .cb-paint{border-radius:0}#root .cb-key{padding:0 var(--edge)}
   #root .cb-point span{padding:5px 7px}
   #root .cb-step.first{padding:18px 20px}
@@ -10429,6 +10464,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .bench-steps li:first-child:before{background:var(--jacket);color:var(--on-jacket)}
 #root .bench-steps li:not(:last-child):after{content:"";position:absolute;left:15px;top:33px;bottom:7px;border-left:2px dotted #35505a}
 #root .bench-steps b{display:block;font:600 18px/1.4 var(--ed-font);color:#fff}#root .bench-steps span{color:#a9c0c4;font-size:16px;line-height:1.5}
+#root .bench-who{align-self:start}#root .bench-body>.lab-get{margin-top:14px}
 #root .bench-act{margin-top:22px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}#root main.wrap:has(.ed-links) .bench-act p{flex:1 1 16em;margin:0;font-size:16px;color:#9db7bc}
 #root main.wrap:has(.ed-links) .bench-act .vm-entry{display:inline-flex;align-items:center;min-height:56px;padding:10px 24px;margin:0;border:0;background:var(--jacket);color:var(--on-jacket);font:680 21px/1.15 var(--sign);text-decoration:none;max-width:100%;box-sizing:border-box;white-space:normal}
 #root main.wrap:has(.ed-links) .bench-act .vm-entry:hover{background:var(--jacket-hi);color:var(--on-jacket)}
@@ -10770,13 +10806,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .tr-calm{min-height:44px;padding:8px 20px;border-radius:var(--key);font-size:18px}
 
 /* Кабинет */
-#root .tr-results{display:grid;grid-template-columns:repeat(2,1fr);gap:0 48px}
 #root .tr-results li{border:0;padding:12px 0}#root .tr-results a{color:var(--ink);font-size:18px;min-height:32px;text-decoration:none;border-bottom:1px solid var(--rule-2);justify-self:start}
-#root .tr-results a:hover{border-color:currentColor}
-@media(min-width:1001px){#root .co-profile .co-settings,#root .co-profile .co-settings>div{display:block;max-width:none}#root .co-profile .co-settings>div{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}#root .co-profile .co-settings>div>*{margin:0;box-sizing:border-box}#root .co-profile .co-settings .local-profile{grid-column:1/-1}}
-#root .co-profile .co-settings .panel{padding:28px;border-radius:18px}
-#root .tr-look{display:grid;align-content:start;gap:12px;justify-items:start}#root .tr-look h3{margin:0}#root .tr-look .sp-pace{width:100%;box-shadow:none;margin:0;padding:0;background:none;border:0}
-#root .co-profile .co-settings h3{font-size:21px}
 @media(max-width:760px){#root .tr-results{grid-template-columns:1fr}}
 #root main.wrap:has(.ed-links) .fl .fl-main{min-height:44px;border-radius:var(--key)}
 #root .co-heading:has(>h1){display:grid;justify-content:start;gap:14px;margin-bottom:32px}#root .co-heading:has(>h1) p{margin:0;max-width:38em}

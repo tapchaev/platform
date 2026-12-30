@@ -23,7 +23,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   const plural=(n,one,few,many)=>({one,few})[new Intl.PluralRules('ru').select(n)]||many
   const scene=id=>'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
   const catalog=createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer,freeTasks})
-  const {Cabinet,Fold}=createCabinet(React,path,topicMap,{plural,Thought})
+  const {Cabinet,Row}=createCabinet(React,path,topicMap,{plural,Thought,freeTasks})
   const Finish=createFinish(React,path,{plural,scene,freedom,thoughts,title})
   // Networks are the second course. The name form and the interview practice belong to the cabinet.
   const parent={register:'profile',review:'profile',net:'courses'}
@@ -164,5 +164,5 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       courseLab.info(id)&&a(courseLab.href(id),'ed-train',icon('go'),courseLab.info(id).label+' на сервере'),
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы')))
   }
-  return {Home,Level,Missing,Cabinet,Fold,Tempo,Courses,Top,LessonLinks,title,goal,Frame,icon,plural,scene,Thought,Finish,...catalog}
+  return {Home,Level,Missing,Cabinet,Row,Tempo,Courses,Top,LessonLinks,title,goal,Frame,icon,plural,scene,Thought,Finish,...catalog}
 }

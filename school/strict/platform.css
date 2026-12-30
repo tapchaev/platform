@@ -75,14 +75,10 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & :is(.co-profile) :is(.sp-cta,.primary),& .primary{background:var(--a);border:0;border-radius:6px;color:#141324;box-shadow:none}
   & :is(.primary,.sp-cta):hover{background:#d2ceff}
   &.co-profile .ed-content{display:flex;flex-direction:column;max-width:970px}
-  &.co-profile .co-settings{display:block}
-  &.co-profile .co-settings>div{display:flex;flex-direction:column}
   &.co-profile form{order:-1}
   &.co-profile form .primary{padding:10px 19px;min-height:44px}
   &.co-profile .check{min-height:48px;display:flex;align-items:center;gap:12px;line-height:1.4;margin:8px 0}
   &.co-profile input[type=checkbox]{accent-color:var(--a)}
-  &.co-profile :is(.courseRow,.local-profile){padding:17px}
-  &.co-profile .courseRow .grow{overflow-wrap:anywhere;min-width:0}
   &.co-profile :is(.between,.panel){margin-bottom:18px}
   &.co-profile :is(h2,h3){margin-bottom:10px}
   &.co-profile small,&.co-profile .panel p{color:var(--quiet);line-height:1.55}
@@ -147,7 +143,6 @@ body:not([data-school]):has(.ed-home)::before{content:none}
     & .co-store .co-tools{margin:0}
     & .co-store h2{font-size:21px}
     & .ed-top .ed-progress{font-size:14px}
-    &.co-profile .courseRow{flex-wrap:wrap}
   }
   #root main.wrap:has(.ed-links) .dm-story-heading h1{font-size:21px;line-height:1.18}
   #root main.wrap:has(.ed-links) .fl-nav>span{display:none}

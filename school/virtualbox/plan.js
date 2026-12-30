@@ -70,19 +70,34 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   const site='https://cyberobarg.ru/install',command='curl -fsSL '+site+' | sh'
   const platform=globalThis.navigator?.platform||'',phone=/iPhone|iPad|Android/.test(globalThis.navigator?.userAgent||'')
   const canInstall=!phone&&!/^Win/.test(platform)
-  function Install(){
+  function Install({ids=['linux-01'],to}){
     if(!canInstall)return h('div',{className:'lab-get'},h('p',null,phone?
       'С телефона сервер не запустить, ему нужен компьютер с macOS или Linux. Уроки это не задерживает: они идут прямо здесь.':
       'Для Windows программа с серверами ещё готовится. Уроки это не задерживает: они идут в браузере, а практика останется в курсе.'))
-    return h('div',{className:'lab-get'},
+    const known=carryUI.hasLab(),enter=className=>h(carryUI.Enter,{className,to},known?'Открыть в Lab':'Lab уже стоит, открыть')
+    const ram=ids.reduce((n,id)=>n+machine(id).ram,0)
+    const steps=h(Fragment,null,
+      h('p',null,h('b',null,'Что понадобится. '),'8 ГБ на диске и '+ram+' ГБ свободной памяти. В первый раз скачается около 850 МБ. Каждый следующий сервер займёт ещё примерно 3 ГБ.'),
+      h('p',null,h('b',null,'Зачем VirtualBox. '),'Внутри этой бесплатной программы живёт сервер. Lab сама предложит её поставить, тогда '+(mac?'macOS':'система')+' один раз спросит пароль.'),
+      h('p',null,h('b',null,'Что делает строка. '),'Скачивает Lab с нашего сайта и кладёт '+(mac?'в «Программы»':'в твою домашнюю папку')+'. Настройки не трогает и ничего не отправляет.'),
       h('p',null,mac?'Нажми ⌘ и пробел, набери «Терминал» и открой его. Вставь команду и нажми Enter:':'Открой терминал, вставь команду и нажми Enter:'),
       h(bx,{value:command}),
-      h('details',null,h('summary',null,'Что делает эта команда'),
+      box('bench-act',h(Copy,{quiet:known}),!known&&enter('tr-quiet')),
+      h('details',null,h('summary',null,'Разобрать команду по словам'),
         h('dl',null,...[['curl',' скачивает маленький скрипт с нашего сайта'],['|','передаёт его следующей программе, не сохраняя на диск'],['sh','выполняет скрипт: он скачивает DAYMAYR Lab, сверяет контрольную сумму и кладёт программу на место']]
           .flatMap(([word,text])=>[h('dt',{key:word},h('code',null,word)),h('dd',{key:word+'-'},text)])),
         h('p',null,'Инженер не запускает чужую команду вслепую: сначала смотрит, что внутри. ',h('a',{href:site,target:'_blank',rel:'noopener noreferrer'},'Прочитать скрипт'),'.'),
-        h('p',null,'Lab бесплатная и для установки пароль не просит. Пароль понадобится один раз, когда Lab предложит поставить VirtualBox: в нём работают серверы.'),
         h('p',null,'Удалить программу можно так же, серверы и файлы останутся:'),h(bx,{value:'curl -fsSL '+site+' | sh -s -- --uninstall'})))
+    return box('lab-get',known&&box('bench-act',enter('tr-go vm-entry')),
+      known?h('details',null,h('summary',null,'Поставить Lab на этот компьютер'),box('lab-steps',steps)):steps)
+  }
+  function Copy({quiet}){
+    const [done,set]=React.useState('')
+    async function copy(){
+      try{await navigator.clipboard.writeText(command);set('Скопировано, теперь в терминал')}
+      catch{set('Не вышло. Выдели строку и скопируй сам')}
+    }
+    return h('button',{type:'button',className:quiet?'tr-calm':'tr-go vm-entry',onClick:copy,'aria-live':'polite'},done||'Скопировать команду')
   }
   function Infrastructure(){
     const {company}=labInventory
@@ -131,11 +146,10 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     if(local)return h(Fragment,null,head,lesson,
       h(DeskFrame,{key:task.n+(project?'-project':''),taskNumber:task.n,machine:project?'daymayr':null,onAction:navigate}),h(More,{ids}))
     return h(Fragment,null,head,h('section',{className:'srv-card'},lesson,
-      h('h2',null,canInstall?'Поставь DAYMAYR Lab, один раз':phone?'Сервер живёт на компьютере':'На Windows сервера пока нет'),
+      h('h2',null,canInstall?carryUI.hasLab()?'Сервер ждёт в DAYMAYR Lab':'Поставь DAYMAYR Lab, один раз':phone?'Сервер живёт на компьютере':'На Windows сервера пока нет'),
       canInstall&&h('p',null,'Эта программа включает '+names+', открывает к '+(ids.length>1?'ним':'нему')+' терминал и проверяет работу. Сайту самому это делать нельзя.'),
-      h(Install),
-      canInstall?box('srv-act',h(carryUI.Enter,{className:'tr-calm',to:project?'#/lab?project=daymayr':'#/lab?lesson='+task.id},'Lab уже стоит, открыть'),
-        carry.partner&&h('span',null,'Прогресс перейдёт вместе с тобой.')):box('srv-act',onward)),h(More,{ids}))
+      h(Install,{ids,to:project?'#/lab?project=daymayr':'#/lab?lesson='+task.id}),
+      canInstall?carry.partner&&h('p',null,'Прогресс перейдёт в Lab вместе с тобой.'):box('srv-act',onward)),h(More,{ids}))
   }
   return {Overview,Route,Ssh,Install,canInstall,machine,system,Infrastructure,groups,info,kind,finished,duty,ordinal,url,total}
 }

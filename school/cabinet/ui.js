@@ -1,5 +1,5 @@
 // The Cabinet: what to do first, the map of skills and the last thought.
-function createCabinet(React,path,topicMap,{plural,Thought}){
+function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
   const h=React.createElement,{chapters,order,number}=path
   const div=(className,...children)=>h('div',{className},...children)
   const link=(href,className,...children)=>h('a',{href,className},...children)
@@ -26,11 +26,18 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
       !unlocked&&h('p',null,'После первого урока здесь появится собеседование с Асланом.'))
   }
   function Map({topics,chosen,choose}){
-    return h('section',{className:'cb-map','aria-label':'Карта тем'},
-      div('cb-paint',...topics.map(t=>h('button',{key:t.id,type:'button',className:'cb-point'+(t.left?' left':''),'data-topic':t.id,'data-is':t.is,
+    const [whole,show]=React.useState(false),view=React.useRef(null)
+    // On a phone the painting is taller than the screen: open it at the student's place.
+    React.useLayoutEffect(()=>{
+      const box=view.current
+      box.scrollTop=whole?0:chosen.y/1200*box.scrollHeight-box.clientHeight*.62
+    },[whole])
+    return h('section',{className:'cb-map'+(whole?' whole':''),'aria-label':'Карта тем'},
+      h('div',{className:'cb-view',ref:view},div('cb-paint',...topics.map(t=>h('button',{key:t.id,type:'button',className:'cb-point'+(t.left?' left':''),'data-topic':t.id,'data-is':t.is,
         'aria-pressed':t===chosen,'aria-label':t.name+': '+label[t.is].toLowerCase(),
         style:{left:t.x/6.75+'%',top:t.y/12+'%'},onClick:()=>choose(t.id)},h('i',null),h('span',null,t.name))),
-        h('h2',null,'Дорога из города')),
+        h('h2',null,'Дорога из города'))),
+      h('button',{type:'button',className:'tr-quiet cb-whole','aria-expanded':whole,onClick:()=>show(!whole)},whole?'Свернуть карту':'Вся дорога до вершины'),
       h('ul',{className:'cb-key','aria-hidden':true},...legend.filter(([is])=>topics.some(t=>t.is===is)).map(([is,text])=>h('li',{key:is,'data-is':is},text))))
   }
   function Topic({topic:t,done}){
@@ -54,19 +61,27 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
       t.cards.length>0&&link(talk(t),'tr-quiet',t.missed.length?'Ответить ещё раз':t.fresh.length?'Ответить на вопросы':'Проверить себя ещё раз'))
   }
   const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'
-  // A closed row of the page. The file with the progress reloads it and must show the answer.
-  function Fold({name,open,children}){
+  // One row of the settings: the name, how it is now, what can be done.
+  function Row({name,value,act,open,children}){
     const [initial]=React.useState(!!open)
-    return h('details',{className:'co-notes cb-fold',open:initial||undefined},h('summary',null,name),children)
+    return h('details',{className:'cb-line',open:initial||undefined},
+      h('summary',null,h('p',null,h('b',null,name),value&&h('span',null,value)),h('span',{className:'cb-act'},act)),div('cb-in',children))
   }
   function Meter({name,value,max,href}){
     return h('li',null,link(href,'',name),h('b',null,value+' из '+max),h('progress',{value,max,'aria-label':name}))
   }
-  function Results({done}){
-    return h(Fold,{name:'Результаты'},h('ul',{className:'tr-results'},
-      h(Meter,{name:'Сети руками',value:netUI.count(),max:netUI.total,href:'#/net'}),
-      h(Meter,{name:'Заявки Амины',value:chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,max:6,href:'#linux-lab'}),
-      ...courseLab.groups.map(g=>h(Meter,{key:g.kind,name:(g.kind==='project'?'Этапы проекта':g.title)+' на сервере',value:g.tasks.filter(t=>courseLab.credited(t.id)).length,max:g.tasks.length,href:courseLab.url(g.kind)}))))
+  // The free start until the student goes further, then everything there is.
+  function Course({done}){
+    const free=chapters[0].ids,nets=[1,2,3].filter(netUI.passed).length,started=free.filter(id=>done.has(id)).length
+    const whole=done.size>started||netUI.count()>nets||started+nets===free.length+3
+    const served=ids=>[ids.filter(courseLab.supports).filter(courseLab.finished).length,ids.filter(courseLab.supports).length]
+    const rows=whole?[['Уроки Linux',done.size,order.length,'#/courses'],['Работы на сервере',courseLab.served(),order.filter(courseLab.supports).length,'#/courses?kind=left'],
+        ['Сети руками',netUI.count(),netUI.total,'#/net'],['Заявки Амины',chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,chapters.filter(c=>c.ticket).length,'#linux-lab']]:
+      [['Уроки',started+nets,free.length+3,'#/courses'],['Работы на сервере',...served(free),'#/courses?kind=left']]
+    return h('section',{className:'cb-course','aria-labelledby':'cb-course'},h('h2',{id:'cb-course'},whole?'Весь курс':'Бесплатный модуль'),
+      h('ul',{className:'cb-two'},...rows.map(([name,value,max,href])=>h(Meter,{key:name,name,value,max,href}))),
+      h('h2',null,'Задания на пять минут'),
+      h('p',{className:'cb-tasks'},...freeTasks.map(([id,name])=>link('#'+id,'',name))))
   }
   function Cabinet({children}){
     shopUI.useRefresh()
@@ -78,17 +93,15 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
     const all=topicMap.read(done,next,plan),topics=all.filter(t=>t.x)
     const chosen=topics.find(t=>t.id===picked)||topics.find(t=>t.is==='weak')||topics.find(t=>t.is==='here')||topics.at(-1)
     const rest=chapters.filter(c=>c.ids.every(id=>done.has(id))).at(-1)
-    const count=own.dev&&'Маршрут разработчика: '+own.text
     return h(React.Fragment,null,
       div('cb-room',
-        div('cb-who',h('h1',null,name||'Личный кабинет'),h('p',null,[count,netUI.count()&&'Сети: '+netUI.count()+' из '+netUI.total].filter(Boolean).join('. ')),
-          h('ul',{className:'cb-two','aria-label':'Linux'},h(Meter,{name:'Разобрано',value:done.size,max:order.length,href:'#/courses'}),
-            h(Meter,{name:'Сделано на сервере',value:courseLab.served(),max:order.filter(courseLab.supports).length,href:'#/courses?kind=left'}))),
+        div('cb-who',h('h1',null,name||'Мой прогресс'),h(accountUI.Status),own.dev&&h('p',null,'Маршрут разработчика: '+own.text)),
         h(Steps,{next,choices,topics:all,unlocked:plan.unlocked.length,exam:next?null:reviewUI.exam()}),
+        h(Course,{done}),
         h(Map,{topics,chosen,choose}),
         h(Topic,{topic:chosen,done})),
       rest&&div('cb-rest',h(Thought,{c:rest})),
-      div('cb-more',h(Results,{done}),children))
+      children)
   }
-  return {Cabinet,Fold}
+  return {Cabinet,Row}
 }

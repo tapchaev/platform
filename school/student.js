@@ -57,22 +57,30 @@ function StudentWelcome(){
       h('small',null,'Имя и прогресс хранятся в этом браузере. '+(accountUI.on?'Чтобы продолжить на другом устройстве, войди в Кабинете.':'На другое устройство их можно перенести файлом из Кабинета.'))))
 }
 
-function LocalProfile(){
-  const h=P.createElement
-  return h(P.Fragment,null,h('section',{className:'panel pad tr-look'},h('h3',null,'Темп'),h(strictUI.Tempo)),
-   h('section',{className:'panel pad local-profile'},
-    h(accountUI.Panel,null,h(ThisBrowser)),
-    h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.')))
-}
-function ThisBrowser(){
-  const h=P.createElement
-  return h(P.Fragment,null,
-    h('h3',null,'Этот браузер'),
-    h('p',null,viewSettings.stored()&&schoolPath.saved()?
-      'Имя и прогресс лежат только здесь. Чтобы продолжить на другом устройстве, перенеси их файлом.':
-      'Браузер не даёт сохранить данные. Если перезагрузить страницу, часть прогресса может пропасть.'),
-    h(MoveProgress),
-    h(Forget))
+// Five rows: what it is, how it is now, what can be done.
+function StudentSettings(){
+  const h=P.createElement,{Row,Tempo}=strictUI,[save]=ri(),[note,tell]=P.useState('')
+  const {name,hints}=viewSettings.values(),box=P.useRef(null)
+  const kept=()=>viewSettings.stored()?'':'Браузер не даёт сохранить. Это пропадёт, когда закроешь страницу.'
+  async function rename(event){
+    event.preventDefault()
+    const next=viewSettings.normalize(box.current.value)
+    if(!next)return box.current.focus()
+    const saved=await save({url:'settings',name:next})
+    tell(saved.error?'Не получилось сохранить. Попробуй ещё раз.':kept()||'Готово, '+next+'.')
+  }
+  return h('section',{className:'cb-set','aria-labelledby':'cb-set'},h('h2',{id:'cb-set'},'Настройки'),
+    h(Row,{name:'Имя',value:name||'не названо',act:name?'Изменить':'Назвать'},
+      h('form',{onSubmit:rename},h('input',{...studentNameField,'aria-label':'Имя',ref:box,defaultValue:name}),h('button',{className:'tr-calm'},'Сохранить')),
+      h('p',{role:'status'},note)),
+    h(Row,{name:'Подсказки',value:hints===false?'по кнопке':'сразу видны',act:'Изменить'},
+      h('label',{className:'cb-check'},h('input',{type:'checkbox',defaultChecked:hints!==false,onChange:e=>save({url:'settings',hints:e.target.checked})}),'Сразу показывать кнопки подсказок в самопроверках'),
+      h('p',null,kept())),
+    h(Tempo),
+    h('div',{className:'cb-line'},h('p',null,h('b',null,'Застрял или нашёл ошибку')),h('a',{href:'mailto:'+accountUI.mail},'Написать автору')),
+    h(accountUI.Settings,null,
+      h(Row,{name:'Прогресс в этом браузере',act:'Перенести или стереть',open:movedHere},
+        h(MoveProgress),h(Forget),h('p',null,'Файлы учебных серверов хранятся отдельно, в VirtualBox.'))))
 }
 // For a shared computer. Other open tabs reload too, or they would write everything back.
 const forgotten='cyborg.forgotten'

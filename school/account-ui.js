@@ -46,32 +46,41 @@ function createAccountUI(React,account,owner,amount){
     if(/^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))return h(React.Fragment,null,'Результат сохранён в этом браузере. Safari может стереть его, если не заходить неделю. ',h('a',{href:'#/profile'},'Сохранить файл прогресса'))
     return 'Результат сохранён в этом браузере.'
   }
-  function Panel({children}){
-    const state=use(true),[step,go]=React.useState(''),[failed,fail]=React.useState('')
-    if(state.now==='off'||state.now==='ask')return children
-    if(state.now==='out')return h(React.Fragment,null,h('h3',null,'Аккаунт'),
-      h('p',null,state.lost?'Вход закончился. Войди снова, прогресс в этом браузере на месте.':'Сейчас прогресс лежит только в этом браузере. Войди, и он будет с тобой на любом устройстве.'),
-      div('tr-move-act',h('a',{className:'tr-calm',href:'#/account'},'Войти с Яндекс ID')),
-      h('details',{className:'co-notes'},h('summary',null,'Без аккаунта: файл или стирание'),children))
+  // The first line of the Cabinet: where the progress is, and the way in or out.
+  function Status(){
+    const state=use(true),[step,go]=React.useState('')
+    const inside=['in','late'].includes(state.now)
+    const text=state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
+      state.now==='late'?'Нет связи. Прогресс уйдёт в аккаунт сам, когда она вернётся':
+      !schoolPath.saved()||!viewSettings.stored()?'Браузер не даёт сохранить прогресс. Он пропадёт, когда закроешь страницу':
+      state.lost?'Вход закончился. Прогресс в этом браузере на месте':'Прогресс только в этом браузере'
     async function leave(anyway){
-      go('leaving');fail('')
-      if(!await account.leave(anyway)){go('stuck')}
+      go('leaving')
+      if(!await account.leave(anyway))go('stuck')
     }
+    return h(React.Fragment,null,
+      h('p',{className:'ac-state','data-now':state.now,role:'status'},text),
+      state.now==='out'&&h('a',{className:'tr-calm',href:'#/account'},'Войти и сохранить'),
+      inside&&!step&&h('button',{type:'button',className:'tr-calm',onClick:()=>go('ask')},'Выйти'),
+      inside&&!!step&&h('div',{className:'tr-found',role:'group','aria-label':'Выход'},
+        h('p',null,h('b',null,step==='stuck'?'Последние шаги ещё не в аккаунте.':'Выйти из аккаунта?')),
+        h('p',null,step==='stuck'?'Если выйти сейчас, они пропадут.':'Прогресс останется в аккаунте. Из этого браузера уберём имя и уроки.'),
+        div('tr-move-act',h('button',{type:'button',className:'tr-calm'+(step==='stuck'?' tr-erase':''),disabled:step==='leaving',onClick:()=>leave(step==='stuck')},step==='stuck'?'Выйти и потерять':step==='leaving'?'Сохраняю…':'Выйти'),
+          h('button',{type:'button',className:'tr-quiet',disabled:step==='leaving',onClick:()=>go('')},'Остаться'))))
+  }
+  // The last row of the settings. Without an account it is the file and erasing.
+  function Settings({children}){
+    const state=use(true),[busy,wait]=React.useState(false),[failed,fail]=React.useState('')
+    if(!['in','late'].includes(state.now))return children
     async function remove(){
-      go('removing')
-      if(await account.forget())go('');else{go('remove');fail('Нет связи с сервером. Аккаунт на месте, попробуй ещё раз.')}
+      wait(true);fail('')
+      if(!await account.forget()){wait(false);fail('Нет связи с сервером. Аккаунт на месте, попробуй ещё раз.')}
     }
-    return h(React.Fragment,null,h('h3',null,'Аккаунт'),
-      h('p',{className:'ac-state','data-now':state.now,role:'status'},state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):'')+'.':'Нет связи. Прогресс в этом браузере и уйдёт в аккаунт сам, когда связь вернётся.'),
-      step==='stuck'?h('div',{className:'tr-found',role:'alert'},h('p',null,h('b',null,'Последние шаги ещё не в аккаунте.')),h('p',null,'Если выйти сейчас, они пропадут.'),
-          div('tr-move-act',h('button',{type:'button',className:'tr-calm',onClick:()=>go('')},'Остаться'),h('button',{type:'button',className:'tr-calm tr-erase',onClick:()=>leave(true)},'Выйти и потерять'))):
-      ['remove','removing'].includes(step)?h('div',{className:'tr-found',role:'group','aria-label':'Удалить аккаунт'},h('p',null,h('b',null,'Удалить аккаунт и всё, что в нём сохранено?')),
-          h('p',null,'Вернуть его будет нельзя. Прогресс останется только в этом браузере.'),
-          div('tr-move-act',h('button',{type:'button',className:'tr-calm',disabled:step==='removing',onClick:()=>go('')},'Отмена'),h('button',{type:'button',className:'tr-calm tr-erase',disabled:step==='removing',onClick:remove},'Удалить')),
-          failed&&h('p',{role:'alert'},failed)):
-      div('tr-move-act',h('button',{type:'button',className:'tr-calm',disabled:step==='leaving',onClick:()=>leave()},step==='leaving'?'Сохраняю…':'Выйти'),
-        h('button',{type:'button',className:'tr-quiet',onClick:()=>go('remove')},'Удалить аккаунт')),
-      h('p',{className:'ac-small'},'При выходе имя и прогресс сотрутся из этого браузера и останутся в аккаунте.'))
+    return h(strictUI.Row,{name:'Аккаунт',act:'Удалить'},
+      h('p',null,h('b',null,'Удалить аккаунт и всё, что в нём сохранено?')),
+      h('p',null,'Вернуть его будет нельзя. Прогресс останется только в этом браузере.'),
+      div('tr-move-act',h('button',{type:'button',className:'tr-calm tr-erase',disabled:busy,onClick:remove},'Удалить')),
+      failed&&h('p',{role:'alert'},failed))
   }
   // A page of its own: one decision, and the consent is a separate act.
   function SignIn(){
@@ -116,5 +125,5 @@ function createAccountUI(React,account,owner,amount){
       '# Что с ними делают','Записывают, хранят, обновляют, читают, копируют в резерв и удаляют. С помощью программ, без передачи третьим лицам. Сервер предоставляет хостинг Timeweb в России.',
       '# Срок','Пока существует аккаунт. Согласие можно отозвать в любой момент: удалить аккаунт в Кабинете или написать на '+owner.email+'. После отзыва данные удаляются, в резервных копиях в течение 30 дней.'))
   }
-  return {on,returned:!!returned,Door,Saved,Panel,SignIn,Privacy,Consent,use}
+  return {on,returned:!!returned,mail:owner.email,Door,Saved,Status,Settings,SignIn,Privacy,Consent,use}
 }

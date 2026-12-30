@@ -152,13 +152,20 @@ async function cabinet(width,theme){
   assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.cb-point')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})&&document.documentElement.scrollWidth<=innerWidth),'карта не помещается')
   const tall=await p.evaluate(()=>{const all=[...document.querySelectorAll('.cb-point')].map(e=>e.getBoundingClientRect());return all.flatMap((a,i)=>all.slice(i+1).filter(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom-1&&b.top<a.bottom-1)).length})
   assert.equal(tall,0,'точки перекрываются')
-  // The settings and the log are closed rows, their contents are in place.
-  assert.deepEqual(await p.locator('.cb-more .cb-fold>summary').allInnerTexts(),['Результаты','Настройки','История обучения'])
-  assert.equal(await p.locator('.local-profile').isVisible(),false)
-  await p.getByText('Настройки',{exact:true}).click()
-  assert.equal(await p.locator('.local-profile').isVisible(),true)
-  await p.getByText('История обучения',{exact:true}).click()
-  assert.equal(await p.locator('.cb-fold .courseRow').count(),16)
+  // Five rows of settings, each is opened by its own action.
+  assert.deepEqual(await p.locator('.cb-set .cb-line b').allInnerTexts(),['Имя','Подсказки','Темп','Застрял или нашёл ошибку','Прогресс в этом браузере'])
+  assert.match(await p.locator('.cb-who .ac-state').innerText(),/^Прогресс только в этом браузере/)
+  await p.locator('.cb-set summary',{hasText:'Имя'}).click()
+  await p.fill('.cb-set input[name=name]','Марат')
+  await p.locator('.cb-set form button').click()
+  await p.waitForFunction(()=>document.querySelector('.cb-who h1').innerText==='Марат')
+  await p.locator('.cb-set summary',{hasText:'Подсказки'}).click()
+  await p.uncheck('.cb-check input')
+  await p.waitForFunction(()=>JSON.parse(localStorage.getItem('cyborg.linux.display.v1')).hints===false)
+  await p.locator('.cb-set summary',{hasText:'Прогресс в этом'}).click()
+  assert.equal(await p.getByText('Стереть мои данные здесь').isVisible(),true)
+  // On a phone the map opens at the student's place.
+  if(width<700)assert.ok(await p.evaluate(()=>{const v=document.querySelector('.cb-view').getBoundingClientRect(),i=document.querySelector('.cb-point[data-is=here]').getBoundingClientRect();return i.top>=v.top&&i.bottom<=v.bottom}),'точка ученика не видна')
   await snap(p,'folds-'+width+'-'+theme)
   return 'Карта и собеседование, '+width+' px, в браузере записана тема '+theme
 }

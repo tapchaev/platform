@@ -131,9 +131,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 .sp-brief .snippet button svg{width:17px}
 .sp-brief .rich{margin:8px 0}
 .sp-brief .rich:empty{display:none}
-.sp-pace label{flex:1}
-.sp-pace .sp-line{align-items:flex-end;margin:16px 0}
-.sp-pace select{color:var(--ed-ink,#e1f4ef);border:1px solid var(--ed-line,#325047);border-radius:12px;font-size:16px;background:var(--ed-panel,#102720);width:100%;margin-top:5px;padding:8px}
 
 .mentor-brief{margin-top:14px;border-top:1px solid var(--ed-line,#3b4e52);overflow-wrap:anywhere}
 .mentor-brief>summary{cursor:pointer;color:var(--ed-accent,#76eac6);font-weight:600;padding:12px 0 2px}
@@ -152,7 +149,6 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 .sp-inline-practice .sp-practice summary{white-space:normal;scroll-margin-top:12px}
 .columns:has(.sp-inline-practice)>div,.reward:has(.sp-inline-practice){min-width:0}
 .sp-stat .sp-returns a{margin:0}
-.sp-pace small{display:block;margin-top:8px}
 .sp-returns details[open] summary{position:sticky;top:0;background:var(--ed-panel,#0d1c1a);padding:5px 0;z-index:1}
 @media(max-width:500px){
   .sp-stat .sp-line{align-items:flex-start}
@@ -222,5 +218,3 @@ body:has(.sp),body:has(.fl){background:var(--ed-panel,#071311);color:var(--ed-in
 @media(max-width:540px){.mail-lab{font-size:14px;gap:4px}.mail-lab summary{padding:5px 0}.mail-lab details{flex-basis:100%}}
 
 #root .sp-suggest{margin:3px;min-height:36px;border:1px solid var(--ed-line,#3d655b);border-radius:12px;padding:4px 10px}
-#root .sp-pace-pending{color:var(--ed-ink,#d8f5e9);font-size:16px;line-height:1.55}
-#root .sp-pace small+small{display:block;margin-top:8px}

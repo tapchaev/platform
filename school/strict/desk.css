@@ -82,10 +82,6 @@ body:not([data-school]):has(#root :is(.ed-home,.ed-links)) #lesson-banner:has(#p
   & .ed-row:hover{background:var(--ed-cap)}
   & .ed-row:hover strong,& .ed-tabs button:hover,& .ed-options>*:hover{color:var(--a)}
   & .ed-options{gap:22px;min-height:75px;flex-wrap:wrap;font-size:14px;color:var(--quiet);padding-block:14px}
-  & .sp-pace{background:none;border:0;border-radius:0;padding:0}
-  & .sp-pace summary{font:450 14px/1.5 var(--ed-font);color:var(--quiet);padding:8px 0}
-  & .sp-pace[open]{flex-basis:100%}
-  & .sp-pace select{background:var(--ed-floor);border:1px solid var(--line);color:var(--ed-ink)}
   & .dm-story-hero:after{display:none}
   & .ed-options .dm-story-hero{margin-left:auto;background:none;display:flex;align-items:center;gap:10px;min-height:40px;width:auto;border:none;position:relative}
   & .dm-story-hero img{width:32px;height:32px;object-fit:cover;border-radius:6px}

@@ -4,6 +4,10 @@ function createCarryUI(React,carry,plural){
   const there=carry.inLab?'На сайте':'В DAYMAYR Lab'
   const amount=({lessons,net,app,works})=>[(lessons||!net&&!app&&!works)&&lessons+' '+plural(lessons,'урок','урока','уроков')+' Linux',
     net&&net+' '+plural(net,'урок','урока','уроков')+' по сетям',app&&app+' '+plural(app,'урок','урока','уроков')+' о своём приложении',works&&works+' '+plural(works,'работа','работы','работ')+' на сервере'].filter(Boolean).join(', ')
+  // Whoever has opened Lab once needs the way into it, not the way to install it.
+  const seen='cyborg.lab.seen.v1'
+  const remember=()=>{try{localStorage.setItem(seen,'1')}catch{}}
+  const hasLab=()=>{try{return !!localStorage.getItem(seen)}catch{return false}}
   carry.answer()
   const arrival=carry.receive()
   function Door(){
@@ -20,7 +24,7 @@ function createCarryUI(React,carry,plural){
     }
     React.useEffect(()=>{
       let live=true
-      arrival.then(opened=>{if(live&&opened)carry.trusted(opened)?add(opened):set(opened)})
+      arrival.then(opened=>{if(!opened)return;if(!carry.inLab)remember();if(live)carry.trusted(opened)?add(opened):set(opened)})
       return ()=>{live=false}
     },[])
     React.useEffect(()=>{if(found&&!dialog.current.open)dialog.current.showModal()},[found])
@@ -55,6 +59,7 @@ function createCarryUI(React,carry,plural){
       const there=await carry.reach(tab)
       if(!there&&!tab.closed)tab.close()
       if(!there)window.focus()
+      if(there)remember()
       set(there?'':'silent')
     }
     return h(React.Fragment,null,h('a',{className,...link,onClick:open},children),
@@ -67,5 +72,5 @@ function createCarryUI(React,carry,plural){
         h('p',null,'Lab была открыта, а вкладка закрылась? Значит, у тебя старая версия, она не умеет отвечать сайту. ',
           h('a',link,'Открыть без проверки'),'.')))
   }
-  return {Door,amount,Enter}
+  return {hasLab,Door,amount,Enter}
 }
