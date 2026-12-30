@@ -35,7 +35,8 @@ test('chapter transition follows the syllabus, not numeric IDs. Reopening retain
   path.sync()
   path.toggle(35)
   const again=fresh(storage)
-  assert.equal(again.path.start().href,'#/lesson/35')
+  // Дорога остаётся на первом непройденном, а место в уроке 35 сохранено.
+  assert.equal(again.path.start().href,'#/lesson/11')
   assert.equal(again.user.choices[35],'nnn')
   assert.equal(again.user.steps[35],7)
   assert.equal(again.path.checked(35),true)
@@ -116,7 +117,7 @@ test('кто учился по старому порядку, не проска�
   for(const id of [18,19,40])assert.deepEqual(next(upto(id),id),[44,44])
   assert.deepEqual(next([...upto(6),45],45),[37,37])
   assert.deepEqual(next([...upto(18),44],44),[19,19])
-  // Начатый урок не отбирается, а новый порядок идёт подряд.
-  const {path,user}=fresh();user.history=upto(23).map(id=>({id,time:id}));user.last=6;user.choices[6]='n';path.sync();assert.equal(path.nextId(),6)
+  // Начатый урок ждёт на своём месте, дорога ведёт к первому непройденному.
+  const {path,user}=fresh();user.history=upto(23).map(id=>({id,time:id}));user.last=6;user.choices[6]='n';path.sync();assert.equal(path.nextId(),45)
   const done=[];for(const id of numbers){done.push(id);assert.equal(next(done,id)[1],numbers[done.length])}
 })

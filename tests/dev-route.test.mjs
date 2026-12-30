@@ -24,7 +24,7 @@ test('выбранный маршрут ведёт «Дальше» и «Про�
   user.history.push({id:dev[0],time:1e12});path.sync()
   assert.equal(path.after(dev[0]),dev[1])
   assert.equal(path.nextId(),dev[1])
-  assert.match(path.place(dev[1]),/^Шаг 2 из 18 · Урок 13/)
+  assert.match(path.place(dev[1]),/^Я пишу код · Урок 2 из 18 · в полном курсе 13/)
   // Урок не из маршрута не уводит с него.
   assert.equal(path.after(1),dev[1])
   assert.match(path.place(1),/^Глава 1 · Урок 1 из 49/)
@@ -50,9 +50,9 @@ test('пройденное раньше засчитано, а после мар
   assert.equal(end.after(49),1)
   assert.equal(end.start().finished,false)
 })
-test('начатый урок маршрута не теряется при выборе',()=>{
+test('маршрут идёт по порядку, даже если начат урок из его середины',()=>{
   const store=boxOf(),{path,user}=student(store,[1],24)
   user.choices[24]='nnn';path.sync()
   path.setRoute('dev')
-  assert.equal(path.nextId(),24)
+  assert.equal(path.nextId(),dev[0])
 })

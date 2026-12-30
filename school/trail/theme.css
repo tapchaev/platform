@@ -75,22 +75,6 @@
 #root .tr-pick a:hover{border-color:var(--jacket)}#root .tr-pick b{font:750 28px/1.08 var(--sign)}#root .tr-pick :is(small,span){color:var(--soft);font-size:16px}
 
 /* Path */
-#root .tr-way{list-style:none;margin:0;padding:0}
-#root .tr-way{padding-top:60px}
-#root .tr-ch{position:relative;padding:0 0 22px 58px}
-#root .tr-ch:not(:last-child):after{content:"";position:absolute;left:18px;top:42px;bottom:-2px;border-left:4px dotted var(--rule-2)}
-#root .tr-ch.done:not(:last-child):after{border-left:4px solid var(--trail)}
-#root .tr-ch>i{position:absolute;left:0;top:14px;width:40px;height:40px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font:800 21px/1 var(--sign);background:var(--snow);border:3px solid var(--rule-2);color:var(--soft);z-index:1}
-#root .tr-ch.done>i{background:var(--trail);border-color:var(--trail);color:var(--snow)}
-#root .tr-ch.here>i{background:var(--jacket);border-color:var(--jacket);color:var(--on-jacket)}
-#root .tr-ch>.tr-man{left:-3px;bottom:auto;top:-61px}
-#root .tr-ch>button{width:100%;display:grid;grid-template-columns:112px 1fr auto;gap:20px;align-items:center;background:var(--snow);border:1px solid var(--rule-2);border-radius:12px;padding:0 20px 0 0;overflow:hidden;color:var(--ink);text-align:left;font:inherit;cursor:pointer;min-height:76px}
-#root .tr-ch>button:hover{border-color:var(--ink)}
-#root .tr-thumb{align-self:stretch;background-size:cover;background-position:75% 50%;min-height:76px}
-#root .tr-ch:not(.done):not(.here) .tr-thumb{filter:saturate(.35) brightness(1.08);opacity:.75}
-#root .tr-title{padding:12px 0}#root .tr-title strong{display:block;font:750 28px/1.1 var(--sign)}#root .tr-title small{display:block;color:var(--soft);font-size:16px;line-height:1.4;margin-top:3px}
-#root .tr-title em{font-style:normal;color:var(--wait);font-weight:600;font-size:16px}
-#root .tr-time{color:var(--soft);font-size:16px;white-space:nowrap}
 #root .ed-home :is(.tr-inside,.tr-hits){background:var(--snow);border:1px solid var(--rule-2);border-radius:12px;overflow:hidden;margin-top:8px}
 #root .ed-home :is(.tr-inside,.tr-hits,.sp-list) :is(.sp-row,.sp-hit,.sp-case){gap:16px;padding:12px 18px;border:0;background:none;border-radius:0}
 #root .ed-home .tr-inside>*+*,#root .ed-home .tr-hits>*+*{border-top:1px solid var(--rule-2)}
@@ -163,9 +147,6 @@
   #root .tr-thought:before{background-position:72% 0}#root .tr-thought:after{background:linear-gradient(0deg,#071419fa 0 55%,#071419b0 100%)}#root .tr-thought{padding-top:120px}
   #root .tr-why{grid-template-columns:1fr;padding-top:26px}#root .tr-why .co-cover{width:100%;aspect-ratio:16/8}
   #root .tr-more,#root .tr-pick{grid-template-columns:1fr}#root .tr-more{gap:14px;padding-bottom:34px}
-  #root .tr-ch{padding-left:46px}#root .tr-ch>i{width:34px;height:34px;font-size:18px;left:0}#root .tr-ch:not(:last-child):after{left:15px}
-  #root .tr-ch>.tr-man{left:-6px}
-  #root .tr-ch>button{grid-template-columns:1fr;gap:0;padding:0 14px 12px}#root .tr-thumb{display:none}#root .tr-title{padding:12px 0 2px}#root .tr-title strong{font-size:21px}
   #root .ed-home :is(.tr-inside,.tr-hits,.sp-list) :is(.sp-row,.sp-hit,.sp-case){padding:12px;gap:12px}
   #root .ed-home .co-status{margin:0 0 8px 58px;padding:0;min-height:36px}
   #root .tr-chapter{grid-template-columns:1fr;gap:16px}

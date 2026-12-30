@@ -35,6 +35,8 @@ checkOwner(owner)
 import {netModule} from './school/net/build.mjs'
 import {entryModule,entryMarkup,personaStyle,personaScript} from './school/zahod/build.mjs'
 import {lessons as netLessons} from './school/net/lessons.mjs'
+import {lessons as appLessons} from './school/app/lessons.mjs'
+import {program,tasks} from './school/trail/program.mjs'
 import {practiceTask} from './school/virtualbox/formats.mjs'
 import {machines,company} from './lab/pilot/machines.mjs'
 
@@ -79,7 +81,7 @@ const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString(
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
 const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
-  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html'))
+  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html').replace('TRAIL_PROGRAM',()=>program(netLessons.length,appLessons.length,vmLessons.length)))
   .replaceAll('AUTHOR_NAME',author.name).replaceAll('AUTHOR_MAIL',author.email).replaceAll('AUTHOR_INSTAGRAM',author.instagram) + lab + entryMarkup(file)
 const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + personaStyle(file) + file('school/trail/landing.css')
 const logic = entryModule(file) + '\n' + ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>[l.id,l.title])))
@@ -187,7 +189,7 @@ const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoa
 const appUI=createNetUI(P,{lessons:appLessons,place:id=>appLessons.findIndex(l=>l.id===id)+1},{run,begin,advance,seat,explain:explainer(appWords),layers},createNetBook(appLessons,siteStore,'cyborg.linux.app.v1'),
   {key:'app',section:'net',root:'#/app',list:'#/dev',name:'Я пишу код',machine:'linux-01',top:'Твоё приложение работает само',beyond:['#/lesson/49','Дальше: сайт по HTTPS'],List:()=>p.jsx(AppGone,{})})
 function AppGone(){P.useEffect(()=>{location.replace('#/dev')},[]);return null}
-const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark,developer})})
+const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark,developer,freeTasks:tasks})})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)
 ${file('school/pilot.js')}

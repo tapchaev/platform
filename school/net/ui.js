@@ -239,5 +239,5 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     if(!left.length)return null
     return div('nt-before',h('p',null,need[1]),h('a',{href:'#/net/'+left[0]},'Сети, урок '+place(left[0])+': '+lessons[place(left[0])-1].title))
   }
-  return {Page,Before,learned:()=>Object.keys(book.read().done).map(id=>({id:course.key+'-'+id})),count:book.count,total:book.total,key:book.key,Rows,next:book.next,minutes:lessons.reduce((sum,l)=>sum+l.minutes,0)}
+  return {Page,Before,learned:()=>Object.keys(book.read().done).map(id=>({id:course.key+'-'+id})),count:book.count,passed:id=>!!book.read().done[id],total:book.total,key:book.key,Rows,next:book.next,minutes:lessons.reduce((sum,l)=>sum+l.minutes,0)}
 }

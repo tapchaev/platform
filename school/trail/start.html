@@ -2,31 +2,15 @@
   <div class="start-in">
     <p id="start-note" role="status" hidden></p>
     <h1 id="start-title">Скажи компьютеру один раз. Дальше он сам</h1>
-    <p class="start-lead">Разобрать фотографии, собрать отчёт, поднять упавший сайт, пока ты спишь. Попробуй прямо здесь, это бесплатно и без регистрации.</p>
-    <div class="doors" id="start-doors" role="group" aria-label="С чего начать">
-      <a class="main" href="#foto"><strong>Терминал вижу впервые</strong><small>Разложи 312 фотографий одной строкой, потом подними свой сайт</small><i aria-hidden="true"></i></a>
-      <a href="#avariya"><strong>Пару команд знаю</strong><small>02:47, магазин лежит. Найди, почему</small><i aria-hidden="true"></i></a>
-      <a href="#sluzhba"><strong>Я пишу код</strong><small>Убей своё приложение и смотри, как оно встаёт само</small><i aria-hidden="true"></i></a>
-      <p class="straight"><a href="#/lesson/1">Сразу к первому уроку</a><a href="#/level">Подобрать урок по уровню</a></p>
+    <p class="start-lead"><b>Школа Linux и сетей.</b> С нуля, в браузере, начало бесплатно. <span>Первую команду выполни прямо сейчас, без регистрации.</span></p>
+    <a class="start-next" id="start-next" href="#/" hidden><span><strong></strong><small></small></span></a>
+    <div class="start-other" id="start-other"><h2>Терминал уже знаком?</h2>
+      <a class="start-row" href="#avariya"><span><strong>Пару команд знаю</strong><small>02:47, магазин лежит. Найди, почему</small></span></a>
+      <a class="start-row" href="#sluzhba"><span><strong>Я пишу код</strong><small>Убей своё приложение и смотри, как оно встаёт само</small></span></a>
     </div>
-    <div class="start-back" id="start-back" hidden><a class="start-go" id="start-linux" href="#/"></a><a class="start-quiet" href="#/courses">Весь курс</a></div>
   </div>
-  <div class="start-who" id="start-who"></div>
-</section>
-<section class="band gives" aria-labelledby="gives"><h2 id="gives">«А что мне даст Linux?»</h2>
-  <div class="two"><div><h3>Если ты не программист</h3><dl>
-    <div><dt>Каждую пятницу два часа сводишь отчёт</dt><dd>Он собирается сам и ждёт тебя утром</dd></div>
-    <div><dt>Фото с телефона лежат где попало</dt><dd>Каждую ночь раскладываются и копируются на второй диск</dd></div>
-    <div><dt>Ноутбук 2014 года пылится в шкафу</dt><dd>Дома свой сервер: кино, семейный фотоархив, умный дом</dd></div>
-    <div><dt>Нейросеть дала команду, выполнять страшно</dt><dd>Читаешь строку и видишь, что она сделает</dd></div></dl></div>
-  <div><h3>Если пишешь код</h3><dl>
-    <div><dt>«У меня работает», а на сервере нет</dt><dd>Знаешь, в какой журнал смотреть</dd></div>
-    <div><dt>Чтобы выложить правку, ждёшь админа</dt><dd>Выкладываешь без него, и откатываешь тоже</dd></div>
-    <div><dt>Docker собран по чужой инструкции</dt><dd>Понимаешь каждую строку: внутри тот же Linux</dd></div>
-    <div><dt>Сайт упал ночью, узнаёшь от клиента</dt><dd>Он поднялся сам, а тебе пришло сообщение</dd></div></dl></div></div>
-  <p class="near">Linux уже рядом: в телефоне на Android, в роутере, в телевизоре, почти под каждым сайтом. Им управлялся вертолёт, который летал над Марсом. Менять можно не всё: часть устройств производитель закрыл. Но узнать, что внутри и можно ли, получится почти всегда.</p>
-</section>
-<section class="band up why" aria-labelledby="why"><div><h2 id="why">Сайт тебе сделает нейросеть. А дальше?</h2>
-  <p>Попроси, и через минуту получишь страницу. Она лежит у тебя на компьютере, и видишь её только ты. Чтобы её увидели остальные, нужен сервер, а с ним приходят вопросы.</p></div>
-  <ol><li>Где сайт живёт, когда мой ноутбук закрыт?</li><li>Почему вчера открывался, а сегодня нет?</li><li>Кто ещё может на него зайти?</li><li>Что останется, если сервер сгорит?</li></ol>
+  <div class="start-stage"><div class="start-who" id="start-who"></div>
+    <div class="start-table" id="start-table"><p class="cap"><b>312 снимков вперемешку</b><span>Папка «Фото», 2026 год</span></p><div class="bed" aria-hidden="true"></div>
+      <p class="start-task" role="status">Строка ниже возьмёт все снимки июля и положит в папку <b>07</b>. Звёздочка значит «а дальше что угодно».</p>
+      <form><label for="start-cmd"><span>you@home:</span>~$</label><input id="start-cmd" value="mv IMG_202607* 07" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Выполнить</button></form></div></div>
 </section>

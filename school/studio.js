@@ -291,7 +291,13 @@ function createStudio(React,path){
       id===21&&box('sp-extra',chip('Самопроверка  /  10–15 мин'),h('p',null,'Восстанови фото одного товара из копии в отдельную папку, открой её и проверь, что оригиналы не изменились.')))
   }
   function LessonHeader({id}){
-    return box('sp sp-rail',h(courseNavigation.Back),small(path.place(id)),h(courseLab.Launch,{id}))
+    return h(P.Fragment,null,box('sp sp-rail',h(courseNavigation.Back),small(path.place(id)),h(courseLab.Launch,{id})),h(Far,{id}))
+  }
+  // A lesson from the middle of the course, opened by someone who is not there yet.
+  function Far({id}){
+    const next=path.nextId(),{choices}=Ea(e0)
+    if(!next||next===id||path.completedLessons().has(id)||lessonStarted(id,choices)||path.order.indexOf(id)-path.order.indexOf(next)<4||path.mine().dev&&path.dev.includes(id))return null
+    return h('p',{className:'sp-far'},'Этот урок не для начала, в нём нужны команды из прошлых глав. ',h('a',{href:lesson(next)},(next===path.order[0]?'Начни с урока ':'Твоё место сейчас — урок ')+path.label(next)))
   }
   // Every lesson ends the same way: one button for the next step, the other way on is quiet.
   function Next({id,skip,quiet,className='tr-go'}){

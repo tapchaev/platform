@@ -56,7 +56,7 @@ function useLessonReader(turns,path,log,change,id){
     }
     fit()
     const resize=typeof ResizeObserver==='function'?new ResizeObserver(fit):null
-    for(const node of document.querySelectorAll('#root>header,#lesson-banner,.sp-rail,.sp-topic,.sp-practice,.between.heading'))resize?.observe(node)
+    for(const node of document.querySelectorAll('#root>header,#lesson-banner,.sp-rail,.sp-far,.sp-topic,.sp-practice,.between.heading'))resize?.observe(node)
     window.addEventListener('resize',fit)
     return ()=>{window.removeEventListener('resize',fit);resize?.disconnect()}
   },[log])

@@ -43,5 +43,5 @@ test('распаковщик ставится до первого архива, 
 })
 test('на главной есть автор, почта и Instagram',()=>{
   const page=read('web/index.html')
-  for(const text of ['Автор курса — '+author.name,'mailto:'+author.email,'https://www.instagram.com/'+author.instagram+'/'])assert(page.includes(text),text)
+  for(const text of [author.name+', школа Linux и сетей','mailto:'+author.email,'https://www.instagram.com/'+author.instagram+'/'])assert(page.includes(text),text)
 })

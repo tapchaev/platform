@@ -8,8 +8,8 @@ export function entryModule(file){
   const mission=(name,run)=>'const '+run+'=(()=>{\n'+plain(name)+'\nreturn '+run+'})()'
   return 'const persona='+persona(plain)+'\nwindow.cyberObarg=persona\n'+
     'const zahod=(()=>{\nconst {draw,say}=persona\n'+plain('tools')+plain('qr')+'\n'+
-    [mission('photos','photos'),mission('site','first'),mission('shop','second'),mission('service','third')].join('\n')+'\n'+
-    plain('index')+'\nreturn {match,createEntries}})()'
+    [mission('hello','hello'),mission('photos','photos'),mission('site','first'),mission('shop','second'),mission('service','third')].join('\n')+'\n'+
+    plain('index')+'\nreturn {match,createEntries,hello}})()'
 }
 export const personaStyle=file=>file('school/zahod/persona.css')
 export const entryMarkup=file=>'<div id="zahod" hidden><template><style>'+file('school/zahod/persona.css')+file('school/zahod/zahod.css')+'</style><main></main></template></div>'

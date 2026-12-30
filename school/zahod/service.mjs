@@ -1,5 +1,5 @@
 import {say} from './persona.mjs'
-import {esc,wait,clock,plural,terminal,browser,deadPage,stage,next} from './tools.mjs'
+import {esc,wait,clock,plural,terminal,browser,deadPage,stage,next,lost} from './tools.mjs'
 // ---------- 3. Я пишу код ----------
 export function third(root){
   const langs={node:['Node.js','node app.js','/usr/bin/node app.js','sudo pkill -9 -f app.js'],python:['Python','python3 app.py','/usr/bin/python3 app.py','sudo pkill -9 -f app.py'],go:['Go','./app','/home/dev/app','sudo pkill -9 app']}
@@ -48,7 +48,7 @@ export function third(root){
       await wait(400);unit=true;if(!up||v==='restart')start();print(v.includes('enable')?'Created symlink multi-user.target.wants/app.service':'');say(s.pz,'ok','служба')
       if(step===3){step=4;show()}else if(step===6){s.talk('<h2>Снова в строю</h2><p>Номер процесса новый, адрес прежний. Посетители ничего не заметили.</p>');fin()}return}
     if(x==='reboot'){if(!unit){up=false;paint();return bad('Сервер вернулся, приложение нет.')}up=false;paint();await wait(1400);start();print('Сервер вернулся, приложение поднялось раньше тебя.');return say(s.pz,'ok','жив')}
-    bad(`${esc(x.split(' ')[0])}: такой команды здесь нет.${ghosts()[step]?` Сейчас нужно <b>${esc(ghosts()[step])}</b>`:''}`,'не то')}})
+    bad(lost(x,ghosts()[step],['kill','systemctl','node','python3','python','./app']),'не то')}})
   const fin=()=>setTimeout(()=>s.end(`<div class="rep"><h2>Приложение живёт без тебя</h2><p>Закрытый ноутбук, падение и перезагрузка ему больше не страшны, а бесконечные падения система остановит сама. Так же живут базы, сайты и почти всё, что должно работать круглые сутки.</p><dl><div><dt>${total} ${plural(total,'раз','раза','раз')}</dt><dd>процесс убит без предупреждения</dd></div><div><dt>${clock(Date.now()-t0)}</dt><dd>от «работает у меня» до службы</dd></div></dl></div>
     <div><h3>Файл можно забрать себе</h3><pre>[Unit]\nDescription=Моё приложение\nAfter=network.target\n\n[Service]\nUser=app\nWorkingDirectory=/srv/app\nExecStart=${langs[lang][2].replace('/home/dev/','/srv/app/')}\nRestart=always\nRestartSec=1\n\n[Install]\nWantedBy=multi-user.target</pre>
     ${next(['Дальше тому же приложению нужны секреты, адрес и Nginx','Три урока на примере твоего приложения, около часа. Бесплатно, регистрация не нужна.','Открыть «Своё приложение»','#/dev'])}</div>`),900)

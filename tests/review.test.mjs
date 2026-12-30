@@ -40,7 +40,7 @@ test('у каждого урока Linux есть вопрос на команд
 })
 test('отдельного раздела нет: вопросы в конце урока, собеседование из Кабинета',()=>{
   const read=name=>readFileSync(new URL('../school/'+name,import.meta.url),'utf8')
-  assert.deepEqual(sections.map(s=>s[2]),['Учиться','Курс','Мой сервер','Магазин'])
+  assert.deepEqual(sections.map(s=>s[2]),['Учиться','Курс','Мой сервер','Заявки'])
   assert.match(read('strict/finish.js'),/reviewUI\.AtFinish/)
   assert.match(read('net/ui.js'),/reviewUI\.AtFinish/)
   assert.match(read('cabinet/ui.js'),/Собеседование с Асланом/)

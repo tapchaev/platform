@@ -14,7 +14,11 @@ test('просмотр дальнего урока не переносит ме�
   // Older versions stored the opening step of a lesson that was only looked at.
   const next=order[16]
   assert.equal(path({history,last:49,steps:{49:1},choices:{49:''}}).start().href,'#/lesson/'+next)
-  assert.equal(path({history,last:49,steps:{49:2},choices:{49:'n'}}).start().href,'#/lesson/49')
+  // Ответ в далёком уроке дорогу тоже не меняет: дальше первый непройденный.
+  assert.equal(path({history,last:49,steps:{49:2},choices:{49:'n'}}).start().href,'#/lesson/'+next)
+  assert.equal(path({history:history.slice(0,2).concat({id:order[27],time:9}),last:order[27]}).start().href,'#/lesson/'+order[2])
+  // Кто начал с середины, туда и возвращается.
+  assert.equal(path({history:order.slice(12,15).map((id,i)=>({id,time:i+1}))}).start().href,'#/lesson/'+order[15])
 })
 test('новичок после просмотра остаётся на первом уроке, выбор старта переносит',()=>{
   const p=path({history:[],last:49,steps:{49:1},choices:{}})

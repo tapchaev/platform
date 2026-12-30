@@ -11,7 +11,7 @@ export function terminal(el,{host,cwd=()=>'~',run,who}){
   const out=el.querySelector('.out'),inp=el.querySelector('input'),ps=el.querySelector('.ps'),form=el.querySelector('form'),hist=[];let at=0,busy=false
   const mark=()=>ps.textContent=host+':'+cwd()+'$';mark()
   const print=(t,c='')=>{const d=document.createElement('div');if(c)d.className=c;d.innerHTML=t;out.append(d);out.scrollTop=1e9;return d}
-  form.onsubmit=async e=>{e.preventDefault();const c=inp.value.trim();if(!c||busy)return;busy=true;hist.push(c);at=hist.length;print(`<span class="ps">${esc(ps.textContent)}</span> ${esc(c)}`,'cmd');inp.value='';say(who(),'run',c.split(' ').filter(x=>x!=='sudo')[0].split('/').pop())
+  form.onsubmit=async e=>{e.preventDefault();const c=inp.value.trim();if(busy)return;if(!c){print(inp.placeholder?`Строка пустая. Набери <b>${esc(inp.placeholder)}</b> и нажми Enter.`:'Строка пустая. Набери команду и нажми Enter.','warn');return}busy=true;hist.push(c);at=hist.length;print(`<span class="ps">${esc(ps.textContent)}</span> ${esc(c)}`,'cmd');inp.value='';say(who(),'run',c.split(' ').filter(x=>x!=='sudo')[0].split('/').pop())
     try{const r=await run(c,print);if(typeof r==='string'&&r)print(esc(r))}finally{busy=false;mark();out.scrollTop=1e9}}
   inp.onkeydown=e=>{if(e.key==='ArrowUp'&&at){inp.value=hist[--at];e.preventDefault()}else if(e.key==='ArrowDown'){inp.value=hist[++at]||'';if(at>hist.length)at=hist.length;e.preventDefault()}}
   out.onclick=()=>{if(!String(getSelection()))inp.focus()}
@@ -37,3 +37,36 @@ export const next=(on)=>`<h3>${on[0]}</h3><p>${on[1]}</p><p class="acts"><a clas
 
 // Сначала знакомство, если имени ещё нет, потом первый урок.
 export const lessons=()=>globalThis.studentDisplay?.values().name?'#/lesson/1':'#/register?next=/lesson/1'
+
+// ---------- стол с фотографиями: каждый квадрат это файл ----------
+// Первый экран главной отдаёт разобранный стол заданию, чтобы человек не начинал сначала.
+export const carry={sorted:false}
+export const month=m=>String(m+1).padStart(2,'0')
+export function pile(bed,tile,caption){
+  const N=[17,14,22,24,31,33,41,38,29,24,18,21],hue=[[206,30],[212,24],[150,28],[122,34],[96,42],[52,70],[188,60],[42,76],[28,66],[18,60],[340,16],[222,34]]
+  let seed=7,calm=true;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,made=new Set,els=[]
+  const photo=(m,c)=>({m,in:false,c}),all=N.flatMap((n,m)=>Array.from({length:n},()=>photo(m,`hsl(${hue[m][0]+rnd()*24-12} ${hue[m][1]}% ${46+rnd()*26}%)`)))
+  for(let i=all.length-1;i;i--){const j=Math.floor(rnd()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
+  const slots=N.map((_,m)=>{const d=document.createElement('div');d.className='slot';d.style.setProperty('--m',m);d.textContent=month(m);bed.append(d);return d})
+  const lay=(delay=()=>0)=>{const W=bed.clientWidth,H=bed.clientHeight,col=W/12,t=Math.min(tile,Math.floor(col/4.5)),per=Math.floor(W/(t+3)),cnt=Array(12).fill(0);let k=0
+    all.forEach((p,i)=>{if(!els[i]){els[i]=document.createElement('i');els[i].style.background=p.c;bed.append(els[i])}
+      let x,y;if(p.in){const n=cnt[p.m]++;x=p.m*col+(col-4*(t+1))/2+n%4*(t+1);y=H-30-(Math.floor(n/4)+1)*(t+1)}else{x=(k%per)*(t+3);y=Math.floor(k/per)*(t+3);k++}
+      const e=els[i].style;e.width=e.height=t+'px';e.transition=calm?'none':'';e.transitionDelay=calm?'0ms':delay(p)+'ms';e.transform=`translate(${x}px,${y}px)`})
+    slots.forEach((d,m)=>d.classList.toggle('on',made.has(m)));caption(left())}
+  const left=()=>all.filter(p=>!p.in).length
+  const still=()=>{calm=true;lay()}
+  requestAnimationFrame(()=>lay())
+  let wide=0;new ResizeObserver(()=>{if(bed.isConnected&&bed.clientWidth!==wide){wide=bed.clientWidth;still()}}).observe(bed)
+  return {all,made,left,still,
+    // Снимки летят один за другим, возвращает, сколько улетело.
+    fly(which,ms){calm=false;let n=0;all.forEach(p=>{if(!p.in&&which(p)){p.in=true;made.add(p.m);p.o=n++}});lay(p=>(p.o??0)*ms);all.forEach(p=>delete p.o);return n},
+    add(n,m){for(let i=0;i<n;i++)all.push(photo(m,`hsl(${212+rnd()*24} 34% ${46+rnd()*26}%)`));still()}}
+}
+export const heap=left=>left?`${left} ${plural(left,'снимок','снимка','снимков')} вперемешку`:'Всё по месяцам'
+// Ответ на строку, которую задание не поняло. Верную команду с другим именем ошибкой не называем.
+export function lost(line,want,known){
+  const w=line.replace(/^sudo\s+/,'').split(/\s/)[0]
+  return (/[а-яё]/i.test(w)?`${esc(w)}: такой команды нет. Похоже, включена русская раскладка.`:
+    known.includes(w)?`Команда <b>${esc(w)}</b> верная, а после неё нужно другое.`:
+    `${esc(w)}: такой команды нет. Проверь буквы и пробелы.`)+(want?` Сейчас нужно <b>${esc(want)}</b>`:'')
+}

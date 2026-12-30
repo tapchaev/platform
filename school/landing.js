@@ -337,38 +337,53 @@ const entry = zahod.createEntries($('#zahod'))
 const who = $('#start-who')
 who.innerHTML = persona.draw()
 let drawn = false
+zahod.hello($('#start-table'),who.firstChild)
 // The same header as in the course: name and progress.
 function updateAccount(){
   const name=window.studentDisplay.values().name
   const passed=window.linuxPath.mine().text
   $('.tr-ava').textContent=Array.from(name||'Я')[0].toUpperCase()
-  $('.tr-who b').textContent=name||'Кабинет'
+  $('.tr-who b').textContent=name||'Мой прогресс'
   $('.tr-who small').textContent=passed
-  $('.tr-me').setAttribute('aria-label','Личный кабинет, пройдено '+passed)
+  $('.tr-me').setAttribute('aria-label','Мой прогресс, пройдено '+passed)
 }
 window.addEventListener('storage',e=>{if(e.key==='cyborg.linux.display.v1')updateAccount()})
-// A newcomer picks one of three ways to start. Someone who has already begun sees one
+// A newcomer types the first command. Someone who has already begun also sees one
 // button that leads to their own next lesson.
 function updateStart() {
   lightLamps()
-  const start = linuxStart()
+  const start = linuxStart(), path = window.linuxPath
   const back = start.continue || start.finished
   $('#start').toggleAttribute('data-back',back)
-  $('#start-doors').hidden = back
+  $('#start-other').hidden = back
+  $('#start-next').hidden = !back
   persona.say(who.firstChild, back ? 'ok' : 'wait', back ? 'салам' : '')
-  $('#start-back').hidden = !back
   if (!back) return
-  const done = window.linuxPath.completedLessons()
-  const c = window.linuxPath.chapterOf(Number(start.href.split('/').at(-1)))
-  $('#start-title').textContent = start.finished ? 'Ты на вершине' : 'С возвращением'+(window.studentDisplay.values().name?', '+window.studentDisplay.values().name:'')
-  $('.start-lead').textContent = start.finished ? 'Все 49 уроков пройдены. Магазин Амины работает на сервере, который ты понимаешь.' :
-    window.linuxPath.mine().dev ? 'Linux для разработчика. Пройдено '+window.linuxPath.mine().text+' уроков.' :
-    'Глава «'+c.title+'». '+(done.size?'Пройдено '+done.size+' из 49 уроков.':'Первый урок уже начат.')
-  $('#start-linux').href = start.href
-  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+window.linuxPath.number(Number(start.href.split('/').at(-1)))
+  const id = Number(start.href.split('/').at(-1)), own = path.mine()
+  $('#start-next').href = start.href
+  $('#start-next strong').textContent = start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+path.label(id)
+  $('#start-next small').textContent = start.finished ? 'Все 49 уроков пройдены. Магазин Амины работает на сервере, который ты понимаешь' :
+    own.dev ? 'Linux для разработчика, пройдено '+own.text :
+    'Глава «'+path.chapterOf(id).title+'», '+(own.done?'пройдено '+own.text:start.begun?'урок уже начат':'начни отсюда')
 }
+// Whether the work on a real server will run on this computer.
+const LAB_HERE = {
+  mac:['Всё работает','Уроки в браузере и работы на настоящем сервере. Он живёт внутри твоего Mac, его ставит программа DAYMAYR Lab. Сколько нужно места, написано на странице «Мой сервер».'],
+  linux:['Всё работает, версия пробная','Уроки в браузере, работы на сервере через Lab для Ubuntu и Debian. Мы проверили её меньше, чем версию для Mac.'],
+  win:['Только уроки в браузере','Уроки, тренажёр, сети и вопросы для собеседования работают целиком. Работы на настоящем сервере пока недоступны, версия для Windows готовится.'],
+  phone:['Уроки можно, сервер нельзя','Уроки и сети удобно проходить с телефона. Для работ на сервере понадобится Mac с M1 или Linux.']
+}
+const LAB_TRY = ['Проверь сразу','Первые работы на сервере ждут в уроках 3 и 4. Поставь Lab сейчас и убедись, что всё запускается.','#/lab','Открыть «Мой сервер»']
+const LAB_LATER = ['Что делать сейчас','Начни с уроков в браузере. К работам на сервере вернёшься, когда появится подходящий компьютер: в «Курсе» видно, что осталось.','#/courses','Открыть курс']
+function pickComputer(pc) {
+  for (const b of $('#pick').children) b.setAttribute('aria-pressed',String(b.dataset.pc===pc))
+  const [name,text] = LAB_HERE[pc], [then,how,href,go] = pc==='mac'||pc==='linux' ? LAB_TRY : LAB_LATER
+  $('#works').innerHTML = '<div><h3>'+name+'</h3><p>'+text+'</p></div><div><h3>'+then+'</h3><p>'+how+' <a href="'+href+'">'+go+'</a></p></div>'
+}
+$('#pick').onclick = e => { const b = e.target.closest('button'); if (b) pickComputer(b.dataset.pc) }
+pickComputer(/Android|iPhone|iPad/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform) ? 'phone' : /Win/.test(navigator.platform) ? 'win' : /Linux/.test(navigator.platform) ? 'linux' : 'mac')
 function scrollToSection(hash) {
-  const target = {'#map':'#map','#method':'#method'}[hash]
+  const target = {'#map':'#map','#method':'#method','#road':'#road'}[hash]
   if (!target) return window.scrollTo(0,0)
   $(target).scrollIntoView()
 }
@@ -387,8 +402,6 @@ function route() {
   const found=zahod.match(location.hash)
   host.toggleAttribute('in-lab',lab||linux||!!found)
   host.dataset.entry=found?.name||''
-  // Over the painting the header is transparent, over a trainer it is a bar.
-  $('.tr-head').classList.toggle('tr-over',!lab&&!linux&&!found)
   network.show(lab,Number(netMatch?.[1]))
   linuxLab.show(linux,Number(match?.[1]))
   entry.show(found)

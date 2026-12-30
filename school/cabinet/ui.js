@@ -13,7 +13,7 @@ function createCabinet(React,path,topicMap,{plural,Thought}){
     const list=[]
     if(next){
       const begun=lessonStarted(next,choices)
-      list.push(['#/lesson/'+next,'Урок '+number(next)+'. '+courseTitles[next],
+      list.push(['#/lesson/'+next,'Урок '+path.label(next)+'. '+courseTitles[next],
         begun?'Продолжить, место сохранено':order[0]===next?'Начни отсюда, знать ничего не нужно':'Глава «'+path.chapterOf(next).title+'»'])
     }
     if(unlocked)list.push([talk(),'Собеседование с Асланом',unlocked<5?amount(unlocked)+' по пройденному':'Пять вопросов по пройденным темам'])

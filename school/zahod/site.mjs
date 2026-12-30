@@ -1,6 +1,6 @@
 import {qrSvg} from './qr.mjs'
 import {say} from './persona.mjs'
-import {esc,wait,clock,plural,terminal,browser,deadPage,sitePage,pack,stage,next,lessons} from './tools.mjs'
+import {esc,wait,clock,plural,terminal,browser,deadPage,sitePage,pack,stage,next,lessons,lost} from './tools.mjs'
 // ---------- 1. Терминал вижу впервые ----------
 export function first(root){
   const s=stage(root,{}),site={n:'',l:[]};let live=false,step=0,t0,cmds=0
@@ -32,8 +32,7 @@ export function first(root){
     if(/^echo/.test(x)){print('Текст напечатан на экране, а в файл не попал. В конце нужно <b>&gt;&gt; index.html</b>.','bad');say(s.pz,'miss','>> ?');return}
     if(x==='clear'){term.clear();return}
     if(x==='hostname'){print('server');say(s.pz,'wait');return}if(x==='whoami'){print('you');say(s.pz,'wait');return}if(x==='pwd'){print('/home/you');say(s.pz,'wait');return}
-    const want=steps[Math.min(step,3)]()[1],w=c.split(' ')[0]
-    print(`${esc(w)}: такой команды нет. ${/[а-яё]/i.test(w)?'Похоже, включена русская раскладка.':'Проверь буквы и пробелы.'} Сейчас нужно <b>${esc(want)}</b>`,'bad');say(s.pz,'miss','не то')}})
+    print(lost(c,steps[Math.min(step,3)]()[1],['ls','cat','systemctl','echo']),'bad');say(s.pz,'miss','не то')}})
   f.onsubmit=e=>{e.preventDefault();site.n=f.querySelector('input').value.trim().replace(/\s+/g,' ');if(!site.n){f.querySelector('input').focus();return}site.l=['Скоро открытие'];t0=Date.now();paint();s.t.hidden=false;show();say(s.pz,'wait');term.focus()}
   function finish(){const link='https://cyberobarg.ru/#s/'+pack(site)
     s.end(`<div class="qrs">${qrSvg(link)}</div><div><h2>Открой свой сайт с телефона</h2><p>Наведи камеру. Там будет «${esc(site.n)}» с твоей строкой. Ссылку можно отправить кому угодно, она живая.</p><p class="acts"><a class="quiet" href="#s/${pack(site)}" target="_blank">Открыть здесь</a><button class="quiet" data-copy="${esc(link)}">Скопировать ссылку</button></p>

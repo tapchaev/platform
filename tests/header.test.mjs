@@ -25,7 +25,7 @@ test('финал рисуется для каждого из 49 уроков, и
   const {familiar}=await import('../school/recall-more.mjs'),{first}=await import('../school/recall-first.mjs')
   const graded={...recall.changes,...familiar},order=chapters.flatMap(c=>c.ids)
   const React={createElement:(type,props,...kids)=>({type,props,kids}),useRef:()=>({}),useLayoutEffect:()=>{}}
-  const path={number:id=>order.indexOf(id)+1,chapterOf:id=>chapters.find(c=>c.ids.includes(id)),format:n=>n+' мин',completedLessons:()=>new Set(),after:()=>0,mine:()=>({dev:false}),talk:{},saved:()=>true}
+  const path={number:id=>order.indexOf(id)+1,label:id=>order.indexOf(id)+1,chapterOf:id=>chapters.find(c=>c.ids.includes(id)),format:n=>n+' мин',completedLessons:()=>new Set(),after:()=>0,mine:()=>({dev:false}),talk:{},saved:()=>true}
   const steps=new Function('RECALL_FIRST','recallChecker','checkRecall','recallTasks',read('school/recall-steps.js')+';return recallFirst')(first,recall.createChecker,recall.createChecker(graded),graded)
   const ui=new Proxy({},{get:()=>()=>null}),sure=new Set(),courseLab={useReceipt(){},supports:id=>id>2,credited:id=>sure.has(id),duty:id=>({label:'Тренировка',title:'Работа '+id,go:'Сделать на linux-01',can:id!==28}),href:id=>'#/lesson/'+id+'?lab=1'},args={courseLab,React,path,accountUI:{on:false,Saved:()=>null},parts:{plural:(n,a)=>a,scene:()=>'',freedom:Array(15).fill(''),thoughts:Array(15).fill(['','']),title:id=>'Урок '+id},recallFirst:steps,recallTasks:graded,studioUI:ui,netUI:ui,reviewUI:ui,shopUI:ui,pilotChoices:()=>[],ox:Array(50).fill({dialogue:[]}),Wn:{choices:{}},window:{scrollTo(){}}}
   const Finish=new Function(...Object.keys(args),read('school/strict/finish.js')+';return createFinish(React,path,parts)')(...Object.values(args))
@@ -52,7 +52,10 @@ test('на экране урока одно дело: самопроверка �
   assert.match(page,/locked\?p\.jsx\(ReaderGate/)
   // Прежнее правило для любого nav двигало переключатели на средних экранах.
   assert.doesNotMatch(page,/\}nav\{(?:order:3|width:100%;order:3)/)
-  // С главной ведут три двери: новичку, знакомому с терминалом и разработчику.
+  // На первом экране новичок пишет команду, у знакомого с терминалом и разработчика своя дверь.
   const start=read('school/trail/start.html')
-  for(const door of ['#foto','#avariya','#sluzhba'])assert.ok(start.includes('href="'+door+'"'),door)
+  assert.match(start,/<input[^>]+value="mv IMG_202607\* 07"/)
+  for(const door of ['#avariya','#sluzhba'])assert.ok(start.includes('href="'+door+'"'),door)
+  // Бесплатный модуль виден целиком: глава 1, сети и четыре задания.
+  for(const href of ['#/courses/1','#/net','#foto','#sait','#avariya','#sluzhba'])assert.ok(page.includes('href="'+href+'"'),href)
 })

@@ -22,7 +22,7 @@ function createFinish(React,path,{plural,scene,freedom,thoughts,title}){
     return div('tr-finish',
       h('section',{className:'tf-place',style:{'--scene':scene(c.id)},'aria-labelledby':'finish-title'},
         h('p',{className:'tf-where'},dev?'Linux для разработчика':'Глава '+c.id+'. '+c.title),
-        h('h1',{id:'finish-title',ref:heading,tabIndex:-1},top?(dev?'Маршрут пройден':'Глава пройдена'):repeated?'Урок '+number(id)+' повторён':duty?'Разобрано. Теперь руками':'Урок '+number(id)+' пройден'),
+        h('h1',{id:'finish-title',ref:heading,tabIndex:-1},top?(dev?'Маршрут пройден':'Глава пройдена'):repeated?'Урок '+path.label(id)+' повторён':duty?'Разобрано. Теперь руками':'Урок '+path.label(id)+' пройден'),
         h('p',{className:'tf-lead'},top?(dev?'Теперь ты готовишь сервер, находишь причину сбоя и запускаешь сайт без чужой помощи.':freedom[c.id-1]):title(id)),
         div('tf-proof',h('span',null,'Самопроверка:'),...proof.map(line=>h('code',{key:line},line))),
         h('ol',{className:'tf-steps','aria-label':'Пройдено '+at+' '+plural(at,'урок','урока','уроков')+(dev?' маршрута из ':' главы из ')+steps.length},

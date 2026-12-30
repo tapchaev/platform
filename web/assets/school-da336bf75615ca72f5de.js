@@ -54,7 +54,7 @@ function terminal(el,{host,cwd=()=>'~',run,who}){
   const out=el.querySelector('.out'),inp=el.querySelector('input'),ps=el.querySelector('.ps'),form=el.querySelector('form'),hist=[];let at=0,busy=false
   const mark=()=>ps.textContent=host+':'+cwd()+'$';mark()
   const print=(t,c='')=>{const d=document.createElement('div');if(c)d.className=c;d.innerHTML=t;out.append(d);out.scrollTop=1e9;return d}
-  form.onsubmit=async e=>{e.preventDefault();const c=inp.value.trim();if(!c||busy)return;busy=true;hist.push(c);at=hist.length;print(`<span class="ps">${esc(ps.textContent)}</span> ${esc(c)}`,'cmd');inp.value='';say(who(),'run',c.split(' ').filter(x=>x!=='sudo')[0].split('/').pop())
+  form.onsubmit=async e=>{e.preventDefault();const c=inp.value.trim();if(busy)return;if(!c){print(inp.placeholder?`Строка пустая. Набери <b>${esc(inp.placeholder)}</b> и нажми Enter.`:'Строка пустая. Набери команду и нажми Enter.','warn');return}busy=true;hist.push(c);at=hist.length;print(`<span class="ps">${esc(ps.textContent)}</span> ${esc(c)}`,'cmd');inp.value='';say(who(),'run',c.split(' ').filter(x=>x!=='sudo')[0].split('/').pop())
     try{const r=await run(c,print);if(typeof r==='string'&&r)print(esc(r))}finally{busy=false;mark();out.scrollTop=1e9}}
   inp.onkeydown=e=>{if(e.key==='ArrowUp'&&at){inp.value=hist[--at];e.preventDefault()}else if(e.key==='ArrowDown'){inp.value=hist[++at]||'';if(at>hist.length)at=hist.length;e.preventDefault()}}
   out.onclick=()=>{if(!String(getSelection()))inp.focus()}
@@ -80,6 +80,39 @@ const next=(on)=>`<h3>${on[0]}</h3><p>${on[1]}</p><p class="acts"><a class="go" 
 
 // Сначала знакомство, если имени ещё нет, потом первый урок.
 const lessons=()=>globalThis.studentDisplay?.values().name?'#/lesson/1':'#/register?next=/lesson/1'
+
+// ---------- стол с фотографиями: каждый квадрат это файл ----------
+// Первый экран главной отдаёт разобранный стол заданию, чтобы человек не начинал сначала.
+const carry={sorted:false}
+const month=m=>String(m+1).padStart(2,'0')
+function pile(bed,tile,caption){
+  const N=[17,14,22,24,31,33,41,38,29,24,18,21],hue=[[206,30],[212,24],[150,28],[122,34],[96,42],[52,70],[188,60],[42,76],[28,66],[18,60],[340,16],[222,34]]
+  let seed=7,calm=true;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,made=new Set,els=[]
+  const photo=(m,c)=>({m,in:false,c}),all=N.flatMap((n,m)=>Array.from({length:n},()=>photo(m,`hsl(${hue[m][0]+rnd()*24-12} ${hue[m][1]}% ${46+rnd()*26}%)`)))
+  for(let i=all.length-1;i;i--){const j=Math.floor(rnd()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
+  const slots=N.map((_,m)=>{const d=document.createElement('div');d.className='slot';d.style.setProperty('--m',m);d.textContent=month(m);bed.append(d);return d})
+  const lay=(delay=()=>0)=>{const W=bed.clientWidth,H=bed.clientHeight,col=W/12,t=Math.min(tile,Math.floor(col/4.5)),per=Math.floor(W/(t+3)),cnt=Array(12).fill(0);let k=0
+    all.forEach((p,i)=>{if(!els[i]){els[i]=document.createElement('i');els[i].style.background=p.c;bed.append(els[i])}
+      let x,y;if(p.in){const n=cnt[p.m]++;x=p.m*col+(col-4*(t+1))/2+n%4*(t+1);y=H-30-(Math.floor(n/4)+1)*(t+1)}else{x=(k%per)*(t+3);y=Math.floor(k/per)*(t+3);k++}
+      const e=els[i].style;e.width=e.height=t+'px';e.transition=calm?'none':'';e.transitionDelay=calm?'0ms':delay(p)+'ms';e.transform=`translate(${x}px,${y}px)`})
+    slots.forEach((d,m)=>d.classList.toggle('on',made.has(m)));caption(left())}
+  const left=()=>all.filter(p=>!p.in).length
+  const still=()=>{calm=true;lay()}
+  requestAnimationFrame(()=>lay())
+  let wide=0;new ResizeObserver(()=>{if(bed.isConnected&&bed.clientWidth!==wide){wide=bed.clientWidth;still()}}).observe(bed)
+  return {all,made,left,still,
+    // Снимки летят один за другим, возвращает, сколько улетело.
+    fly(which,ms){calm=false;let n=0;all.forEach(p=>{if(!p.in&&which(p)){p.in=true;made.add(p.m);p.o=n++}});lay(p=>(p.o??0)*ms);all.forEach(p=>delete p.o);return n},
+    add(n,m){for(let i=0;i<n;i++)all.push(photo(m,`hsl(${212+rnd()*24} 34% ${46+rnd()*26}%)`));still()}}
+}
+const heap=left=>left?`${left} ${plural(left,'снимок','снимка','снимков')} вперемешку`:'Всё по месяцам'
+// Ответ на строку, которую задание не поняло. Верную команду с другим именем ошибкой не называем.
+function lost(line,want,known){
+  const w=line.replace(/^sudo\s+/,'').split(/\s/)[0]
+  return (/[а-яё]/i.test(w)?`${esc(w)}: такой команды нет. Похоже, включена русская раскладка.`:
+    known.includes(w)?`Команда <b>${esc(w)}</b> верная, а после неё нужно другое.`:
+    `${esc(w)}: такой команды нет. Проверь буквы и пробелы.`)+(want?` Сейчас нужно <b>${esc(want)}</b>`:'')
+}
 // QR-код без сторонних библиотек: байтовый режим, уровень L, версии 1-13.
 const EC=[7,10,15,20,26,18,20,24,30,18,20,24,26],BL=[1,1,1,1,1,2,2,2,2,4,4,4,4],TOT=[26,44,70,100,134,172,196,242,292,346,404,466,532]
 const AL=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62]]
@@ -114,24 +147,47 @@ function qr(text){
 }
 const qrSvg=t=>{const m=qr(t),N=m.length;return `<svg class="qr" viewBox="-3 -3 ${N+6} ${N+6}" role="img" aria-label="QR-код твоего сайта"><path fill="#fff" d="M-3-3h${N+6}v${N+6}H-3z"/><path fill="#071216" shape-rendering="crispEdges" d="${m.map((r,y)=>r.map((c,x)=>c?`M${x} ${y}h1v1h-1z`:'').join('')).join('')}"/></svg>`}
 
+const hello=(()=>{
+// ---------- Первая команда прямо на первом экране главной ----------
+function hello(root,pz){
+  const $=q=>root.querySelector(q),input=$('input'),task=$('.start-task')
+  const table=pile($('.bed'),12,left=>{$('.cap b').textContent=heap(left)})
+  const STAR='mv IMG_202607* 07',SCRIPT='bash razbor.sh'
+  let step=0
+  const miss=(text,bar='не то')=>{say(pz,'miss',bar);task.innerHTML=text}
+  $('form').onsubmit=e=>{
+    e.preventDefault()
+    const line=input.value.trim().replace(/\s+/g,' '),want=[STAR,SCRIPT][step]
+    if(!want)return
+    if(!line)return miss(`Строка пустая. Набери <code>${esc(want)}</code> и нажми «Выполнить».`,'жду')
+    const m=!step&&line.match(/^mv IMG_2026(0[1-9]|1[0-2])\*(?:\.jpg)? (\d\d)\/?$/)
+    if(m&&m[1]!==m[2])return miss(`Так снимки за ${m[1]} уедут в папку ${m[2]}. Компьютер бы послушался. Проверь числа.`,'точно?')
+    if(m){
+      const n=table.fly(p=>month(p.m)===m[1],14)
+      say(pz,'ok',String(n));step=1;input.value=SCRIPT
+      task.innerHTML=`<b>${n} ${plural(n,'снимок','снимка','снимков')}, одна строка.</b> Осталось одиннадцать месяцев. Повторять скучно, а скуку отдают скрипту: это файл с командами.`
+      return
+    }
+    if(step&&/^(bash |sh |\.\/)(\.\/)?razbor\.sh$/.test(line)){
+      say(pz,'run',String(table.fly(()=>true,5)));setTimeout(()=>say(pz,'ok','готово'),1900)
+      step=2;carry.sorted=true;$('form').hidden=true
+      task.innerHTML=`<b>${table.all.length} снимков по местам.</b> Поставь это на каждую ночь, и компьютер справится без тебя. <a class="start-go" href="#foto">Продолжить задание</a>`
+      return
+    }
+    miss(lost(line,want,['mv','bash']))
+  }
+}
+
+return hello})()
 const photos=(()=>{
 // ---------- 0. Рутина: 312 снимков ----------
 function photos(root){
-  const s=stage(root,{}),N=[17,14,22,24,31,33,41,38,29,24,18,21],hue=[[206,30],[212,24],[150,28],[122,34],[96,42],[52,70],[188,60],[42,76],[28,66],[18,60],[340,16],[222,34]]
-  let step=0,made=new Set,cmds=0,moved=0,t0=Date.now(),night=false
-  let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647
-  const all=N.flatMap((n,m)=>Array.from({length:n},()=>({m,in:false,c:`hsl(${hue[m][0]+rnd()*24-12} ${hue[m][1]}% ${46+rnd()*26}%)`})));for(let i=all.length-1;i;i--){const j=Math.floor(rnd()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
+  const s=stage(root,{}),sorted=carry.sorted;carry.sorted=false
+  let step=sorted?5:0,cmds=sorted?2:0,night=false
   s.view(`<div class="pile"><p class="cap"><b></b><span></span></p><div class="bed"></div></div>`)
-  const bed=s.viewEl.querySelector('.bed'),cap=s.viewEl.querySelector('.cap b'),cap2=s.viewEl.querySelector('.cap span')
-  const mm=m=>String(m+1).padStart(2,'0'),els=all.map(p=>{const i=document.createElement('i');i.style.background=p.c;return i})
-  const slots=N.map((_,m)=>{const d=document.createElement('div');d.className='slot';d.style.setProperty('--m',m);d.innerHTML=`<b>${mm(m)}</b><small></small>`;return d});bed.append(...slots,...els)
-  let calmNow=true
-  const lay=(delay=()=>0)=>{const W=bed.clientWidth,col=W/12,t=Math.min(15,Math.floor(col/4.5)),per=Math.floor(W/(t+3)),cnt=Array(12).fill(0),H=bed.clientHeight;let k=0
-    all.forEach((p,i)=>{let x,y;if(p.in){const n=cnt[p.m]++;x=p.m*col+(col-4*(t+1))/2+n%4*(t+1);y=H-30-(Math.floor(n/4)+1)*(t+1)}else{x=(k%per)*(t+3);y=Math.floor(k/per)*(t+3);k++}
-      const e=els[i];e.style.width=e.style.height=t+'px';e.style.transition=calmNow?'none':'';e.style.transitionDelay=calmNow?'0ms':delay(p,i)+'ms';e.style.transform=`translate(${x}px,${y}px)`})
-    slots.forEach((d,m)=>{d.classList.toggle('on',made.has(m));d.querySelector('small').textContent=cnt[m]||''});const left=all.length-all.filter(p=>p.in).length;cap.textContent=left?`${left} ${plural(left,'снимок','снимка','снимков')} вперемешку`:'Всё по месяцам';cap2.textContent=night?'03:00, ты спишь':'Папка «Фото», 2026 год'}
-  const fly=(f,per)=>{calmNow=false;let n=0;all.forEach(p=>{if(!p.in&&f(p)){p.in=true;made.add(p.m);p.o=n++}});lay(p=>(p.o??0)*per);all.forEach(p=>{p.keep=p.o;delete p.o});moved+=n;return n}
-  requestAnimationFrame(()=>lay());new ResizeObserver(()=>{if(root.isConnected){calmNow=true;lay()}}).observe(bed)
+  const cap=s.viewEl.querySelector('.cap b'),cap2=s.viewEl.querySelector('.cap span')
+  const table=pile(s.viewEl.querySelector('.bed'),15,left=>{cap.textContent=heap(left);cap2.textContent=night?'03:00, ты спишь':'Папка «Фото», 2026 год'}),{all,made,fly}=table
+  if(sorted)all.forEach(p=>{p.in=true;made.add(p.m)})
   const T=[
     [`<h2>312 снимков в одной куче</h2><p>Руками их раскладывать минут двадцать пять, если быстро. Попробуем иначе: попросим компьютер. Посмотри, как называются файлы. Набери <code>ls</code> и нажми Enter.</p>`,'ls'],
     [`<h2>Дата уже есть в имени</h2><p><code>IMG_<b>202607</b>14</code> — это 14 июля 2026 года. Заведи папку для июля:</p><p><code>mkdir 07</code></p>`,'mkdir 07'],
@@ -142,21 +198,22 @@ function photos(root){
   const show=()=>{s.talk(T[step][0]);term.ghost(T[step][1])}
   const good=async ms=>{say(s.pz,'ok','да');step++;await wait(ms);show()}
   const SH='for f in IMG_*.jpg; do\n  m=${f:8:2}        # месяц: 9-й и 10-й знак имени\n  mkdir -p "$m"     # папка, если её ещё нет\n  mv "$f" "$m/"     # снимок в папку\ndone'
-  const term=terminal(s.t,{host:'you@home',who:()=>s.pz,run:async(c,print)=>{cmds++;const x=c.replace(/\s+/g,' '),bad=(t,b)=>{print(t,'bad');say(s.pz,'miss',b||'не то')},left=all.filter(p=>!p.in).length
+  const term=terminal(s.t,{host:'you@home',who:()=>s.pz,run:async(c,print)=>{cmds++;const x=c.replace(/\s+/g,' '),bad=(t,b)=>{print(t,'bad');say(s.pz,'miss',b||'не то')},left=table.left()
     if(x==='clear')return term.clear()
-    if(/^ls\b/.test(x)){print((left?'IMG_20260714_1822.jpg  IMG_20260102_0911.jpg  IMG_20261031_2204.jpg\nIMG_20260508_1340.jpg  IMG_20260719_0755.jpg  IMG_20260223_1616.jpg\n… и ещё '+(left-6)+'\n':'')+[...made].sort((a,b)=>a-b).map(m=>mm(m)+'/').concat('razbor.sh').join('  '));return step===0?good(500):say(s.pz,'wait')}
-    let m=x.match(/^mkdir (-p )?(\d\d)\/?$/);if(m){const k=+m[2]-1;if(k<0||k>11)return bad('Месяцев двенадцать: от 01 до 12.');if(made.has(k)&&!m[1])return bad(`mkdir: папка ${m[2]} уже есть`);made.add(k);calmNow=true;lay();if(step===1&&k===6)return good(450);return say(s.pz,'wait',m[2])}
+    if(/^ls\b/.test(x)){print((left?'IMG_20260714_1822.jpg  IMG_20260102_0911.jpg  IMG_20261031_2204.jpg\nIMG_20260508_1340.jpg  IMG_20260719_0755.jpg  IMG_20260223_1616.jpg\n… и ещё '+(left-6)+'\n':'')+[...made].sort((a,b)=>a-b).map(m=>month(m)+'/').concat('razbor.sh').join('  '));return step===0?good(500):say(s.pz,'wait')}
+    let m=x.match(/^mkdir (-p )?(\d\d)\/?$/);if(m){const k=+m[2]-1;if(k<0||k>11)return bad('Месяцев двенадцать: от 01 до 12.');if(made.has(k)&&!m[1])return bad(`mkdir: папка ${m[2]} уже есть`);made.add(k);table.still();if(step===1&&k===6)return good(450);return say(s.pz,'wait',m[2])}
     m=x.match(/^mv IMG_2026(\d\d)\*(?:\.jpg)? (\d\d)\/?$/);if(m){const k=+m[1]-1;if(!made.has(+m[2]-1))return bad(`Папки ${m[2]} ещё нет. Сначала <b>mkdir ${m[2]}</b>`,'mkdir?');if(m[1]!==m[2])return bad(`Так снимки за ${m[1]} уедут в папку ${m[2]}. Компьютер бы послушался. Проверь числа.`,'точно?')
       if(!all.some(p=>p.m===k&&!p.in))return bad('Таких снимков в куче нет.');const n=fly(p=>p.m===k,12);print(`Перенесено: ${n}`);if(step===2)return good(1500);return say(s.pz,'ok',String(n))}
     if(/^mv\b/.test(x))return bad('Нужны две вещи: что взять и куда положить. Например <b>mv IMG_202607* 07</b>','куда?')
     if(/^cat (\.\/)?razbor\.sh$/.test(x)){print(esc(SH));return step===3?good(500):say(s.pz,'wait')}
     if(/^(bash |sh |\.\/)(\.\/)?razbor\.sh$/.test(x)){if(step<3)return bad('Это скрипт. Дойдём до него через минуту.','рано');const n=fly(()=>true,5);print(`Перенесено: ${n}`);say(s.pz,'run',String(n));if(step<5){step=5;await wait(2300);say(s.pz,'ok',"готово");show();s.t.classList.add('dim')}return}
     if(/^rm\b/.test(x))return bad('Стой. Эта команда удаляет навсегда, корзины здесь нет.','стоп')
-    const w=x.split(' ')[0];bad(`${esc(w)}: такой команды нет. ${/[а-яё]/i.test(w)?'Похоже, включена русская раскладка.':'Проверь буквы и пробелы.'}${T[step][1]?` Сейчас нужно <b>${esc(T[step][1])}</b>`:''}`)}})
+    if(/^mkdir (-p )?\d$/.test(x))return bad(`Папка <b>${x.slice(-1)}</b> тоже подойдёт человеку, но в именах файлов месяц записан двумя цифрами. Назови её <b>0${x.slice(-1)}</b>.`,'0'+x.slice(-1)+'?')
+    bad(lost(x,T[step][1],['ls','mkdir','mv','cat','bash','sh','rm']))}})
   const when={'0 3 * * *':['каждую ночь в три','Ноль минут, три часа, любой день.'],'0 3 * * 0':['по воскресеньям в три ночи','Последний ноль — это воскресенье.'],'0 * * * *':['каждый час','Ноль минут каждого часа.']}
   s.sayEl.onclick=async e=>{const b=e.target.closest('button');if(!b)return
     if(b.dataset.c){const c=b.dataset.c;term.print(`<span class="ps">расписание</span>  ${c}  bash razbor.sh`,'cmd');say(s.pz,'ok',c);s.talk(`<h2>Записано: ${when[c][0]}</h2><p><code>${c}</code></p><p>${when[c][1]} Это расписание называется cron, ему пятьдесят лет, и по нему до сих пор работают серверы по всему миру.</p><button class="go" data-n>Лечь спать</button>`);s.sayEl.querySelector('.go').focus({preventScroll:true})}
-    if('n'in b.dataset){b.disabled=true;root.classList.add('night');night=true;say(s.pz,'sleep');const add=Array.from({length:14},()=>{const m=11,p={m,in:false,c:`hsl(${212+rnd()*24} 34% ${46+rnd()*26}%)`};all.push(p);const i=document.createElement('i');i.style.background=p.c;els.push(i);bed.append(i);return p});calmNow=true;lay();term.print('Новых снимков: 14','cmd');await wait(1700);term.print('03:00  bash razbor.sh   перенесено 14','good');fly(()=>true,60);await wait(2200);root.classList.remove('night');night=false;calmNow=true;lay();fin()}}
+    if('n'in b.dataset){b.disabled=true;root.classList.add('night');night=true;say(s.pz,'sleep');table.add(14,11);term.print('Новых снимков: 14','cmd');await wait(1700);term.print('03:00  bash razbor.sh   перенесено 14','good');fly(()=>true,60);await wait(2200);root.classList.remove('night');night=false;table.still();fin()}}
   function fin(){say(s.pz,'ok','утро')
     s.end(`<div class="rep"><h2>Утро. Всё уже разложено</h2><p>Ты спишь, а четырнадцать новых снимков легли на место. Скажи компьютеру один раз, и дальше он сделает это без тебя.</p><dl><div><dt>${all.length}</dt><dd>снимков по папкам</dd></div><div><dt>${cmds} ${plural(cmds,'команда','команды','команд')}</dt><dd>и больше ни одной завтра</dd></div></dl>
       <h3>То же самое делают</h3><ol class="road plain"><li>с отчётом, который собирают каждую пятницу</li><li>с копией документов на случай, если диск умрёт</li><li>со счетами, письмами и таблицами</li><li>с сайтом: проверить каждую минуту и написать, если упал</li></ol></div>
@@ -198,8 +255,7 @@ function first(root){
     if(/^echo/.test(x)){print('Текст напечатан на экране, а в файл не попал. В конце нужно <b>&gt;&gt; index.html</b>.','bad');say(s.pz,'miss','>> ?');return}
     if(x==='clear'){term.clear();return}
     if(x==='hostname'){print('server');say(s.pz,'wait');return}if(x==='whoami'){print('you');say(s.pz,'wait');return}if(x==='pwd'){print('/home/you');say(s.pz,'wait');return}
-    const want=steps[Math.min(step,3)]()[1],w=c.split(' ')[0]
-    print(`${esc(w)}: такой команды нет. ${/[а-яё]/i.test(w)?'Похоже, включена русская раскладка.':'Проверь буквы и пробелы.'} Сейчас нужно <b>${esc(want)}</b>`,'bad');say(s.pz,'miss','не то')}})
+    print(lost(c,steps[Math.min(step,3)]()[1],['ls','cat','systemctl','echo']),'bad');say(s.pz,'miss','не то')}})
   f.onsubmit=e=>{e.preventDefault();site.n=f.querySelector('input').value.trim().replace(/\s+/g,' ');if(!site.n){f.querySelector('input').focus();return}site.l=['Скоро открытие'];t0=Date.now();paint();s.t.hidden=false;show();say(s.pz,'wait');term.focus()}
   function finish(){const link='https://cyberobarg.ru/#s/'+pack(site)
     s.end(`<div class="qrs">${qrSvg(link)}</div><div><h2>Открой свой сайт с телефона</h2><p>Наведи камеру. Там будет «${esc(site.n)}» с твоей строкой. Ссылку можно отправить кому угодно, она живая.</p><p class="acts"><a class="quiet" href="#s/${pack(site)}" target="_blank">Открыть здесь</a><button class="quiet" data-copy="${esc(link)}">Скопировать ссылку</button></p>
@@ -325,7 +381,7 @@ function third(root){
       await wait(400);unit=true;if(!up||v==='restart')start();print(v.includes('enable')?'Created symlink multi-user.target.wants/app.service':'');say(s.pz,'ok','служба')
       if(step===3){step=4;show()}else if(step===6){s.talk('<h2>Снова в строю</h2><p>Номер процесса новый, адрес прежний. Посетители ничего не заметили.</p>');fin()}return}
     if(x==='reboot'){if(!unit){up=false;paint();return bad('Сервер вернулся, приложение нет.')}up=false;paint();await wait(1400);start();print('Сервер вернулся, приложение поднялось раньше тебя.');return say(s.pz,'ok','жив')}
-    bad(`${esc(x.split(' ')[0])}: такой команды здесь нет.${ghosts()[step]?` Сейчас нужно <b>${esc(ghosts()[step])}</b>`:''}`,'не то')}})
+    bad(lost(x,ghosts()[step],['kill','systemctl','node','python3','python','./app']),'не то')}})
   const fin=()=>setTimeout(()=>s.end(`<div class="rep"><h2>Приложение живёт без тебя</h2><p>Закрытый ноутбук, падение и перезагрузка ему больше не страшны, а бесконечные падения система остановит сама. Так же живут базы, сайты и почти всё, что должно работать круглые сутки.</p><dl><div><dt>${total} ${plural(total,'раз','раза','раз')}</dt><dd>процесс убит без предупреждения</dd></div><div><dt>${clock(Date.now()-t0)}</dt><dd>от «работает у меня» до службы</dd></div></dl></div>
     <div><h3>Файл можно забрать себе</h3><pre>[Unit]\nDescription=Моё приложение\nAfter=network.target\n\n[Service]\nUser=app\nWorkingDirectory=/srv/app\nExecStart=${langs[lang][2].replace('/home/dev/','/srv/app/')}\nRestart=always\nRestartSec=1\n\n[Install]\nWantedBy=multi-user.target</pre>
     ${next(['Дальше тому же приложению нужны секреты, адрес и Nginx','Три урока на примере твоего приложения, около часа. Бесплатно, регистрация не нужна.','Открыть «Своё приложение»','#/dev'])}</div>`),900)
@@ -369,7 +425,7 @@ function createEntries(host){
   return {show(found){host.hidden=!found;if(found)open(found.name,found.code);else app.replaceChildren()}}
 }
 
-return {match,createEntries}})()
+return {match,createEntries,hello}})()
 // Local simulation only. All observations and grading share the same state.
 function createStudioStand() {
   const oldIP='192.0.2.10', newIP='192.0.2.20'
@@ -1614,38 +1670,53 @@ const entry = zahod.createEntries($('#zahod'))
 const who = $('#start-who')
 who.innerHTML = persona.draw()
 let drawn = false
+zahod.hello($('#start-table'),who.firstChild)
 // The same header as in the course: name and progress.
 function updateAccount(){
   const name=window.studentDisplay.values().name
   const passed=window.linuxPath.mine().text
   $('.tr-ava').textContent=Array.from(name||'Я')[0].toUpperCase()
-  $('.tr-who b').textContent=name||'Кабинет'
+  $('.tr-who b').textContent=name||'Мой прогресс'
   $('.tr-who small').textContent=passed
-  $('.tr-me').setAttribute('aria-label','Личный кабинет, пройдено '+passed)
+  $('.tr-me').setAttribute('aria-label','Мой прогресс, пройдено '+passed)
 }
 window.addEventListener('storage',e=>{if(e.key==='cyborg.linux.display.v1')updateAccount()})
-// A newcomer picks one of three ways to start. Someone who has already begun sees one
+// A newcomer types the first command. Someone who has already begun also sees one
 // button that leads to their own next lesson.
 function updateStart() {
   lightLamps()
-  const start = linuxStart()
+  const start = linuxStart(), path = window.linuxPath
   const back = start.continue || start.finished
   $('#start').toggleAttribute('data-back',back)
-  $('#start-doors').hidden = back
+  $('#start-other').hidden = back
+  $('#start-next').hidden = !back
   persona.say(who.firstChild, back ? 'ok' : 'wait', back ? 'салам' : '')
-  $('#start-back').hidden = !back
   if (!back) return
-  const done = window.linuxPath.completedLessons()
-  const c = window.linuxPath.chapterOf(Number(start.href.split('/').at(-1)))
-  $('#start-title').textContent = start.finished ? 'Ты на вершине' : 'С возвращением'+(window.studentDisplay.values().name?', '+window.studentDisplay.values().name:'')
-  $('.start-lead').textContent = start.finished ? 'Все 49 уроков пройдены. Магазин Амины работает на сервере, который ты понимаешь.' :
-    window.linuxPath.mine().dev ? 'Linux для разработчика. Пройдено '+window.linuxPath.mine().text+' уроков.' :
-    'Глава «'+c.title+'». '+(done.size?'Пройдено '+done.size+' из 49 уроков.':'Первый урок уже начат.')
-  $('#start-linux').href = start.href
-  $('#start-linux').textContent = start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+window.linuxPath.number(Number(start.href.split('/').at(-1)))
+  const id = Number(start.href.split('/').at(-1)), own = path.mine()
+  $('#start-next').href = start.href
+  $('#start-next strong').textContent = start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+path.label(id)
+  $('#start-next small').textContent = start.finished ? 'Все 49 уроков пройдены. Магазин Амины работает на сервере, который ты понимаешь' :
+    own.dev ? 'Linux для разработчика, пройдено '+own.text :
+    'Глава «'+path.chapterOf(id).title+'», '+(own.done?'пройдено '+own.text:start.begun?'урок уже начат':'начни отсюда')
 }
+// Whether the work on a real server will run on this computer.
+const LAB_HERE = {
+  mac:['Всё работает','Уроки в браузере и работы на настоящем сервере. Он живёт внутри твоего Mac, его ставит программа DAYMAYR Lab. Сколько нужно места, написано на странице «Мой сервер».'],
+  linux:['Всё работает, версия пробная','Уроки в браузере, работы на сервере через Lab для Ubuntu и Debian. Мы проверили её меньше, чем версию для Mac.'],
+  win:['Только уроки в браузере','Уроки, тренажёр, сети и вопросы для собеседования работают целиком. Работы на настоящем сервере пока недоступны, версия для Windows готовится.'],
+  phone:['Уроки можно, сервер нельзя','Уроки и сети удобно проходить с телефона. Для работ на сервере понадобится Mac с M1 или Linux.']
+}
+const LAB_TRY = ['Проверь сразу','Первые работы на сервере ждут в уроках 3 и 4. Поставь Lab сейчас и убедись, что всё запускается.','#/lab','Открыть «Мой сервер»']
+const LAB_LATER = ['Что делать сейчас','Начни с уроков в браузере. К работам на сервере вернёшься, когда появится подходящий компьютер: в «Курсе» видно, что осталось.','#/courses','Открыть курс']
+function pickComputer(pc) {
+  for (const b of $('#pick').children) b.setAttribute('aria-pressed',String(b.dataset.pc===pc))
+  const [name,text] = LAB_HERE[pc], [then,how,href,go] = pc==='mac'||pc==='linux' ? LAB_TRY : LAB_LATER
+  $('#works').innerHTML = '<div><h3>'+name+'</h3><p>'+text+'</p></div><div><h3>'+then+'</h3><p>'+how+' <a href="'+href+'">'+go+'</a></p></div>'
+}
+$('#pick').onclick = e => { const b = e.target.closest('button'); if (b) pickComputer(b.dataset.pc) }
+pickComputer(/Android|iPhone|iPad/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform) ? 'phone' : /Win/.test(navigator.platform) ? 'win' : /Linux/.test(navigator.platform) ? 'linux' : 'mac')
 function scrollToSection(hash) {
-  const target = {'#map':'#map','#method':'#method'}[hash]
+  const target = {'#map':'#map','#method':'#method','#road':'#road'}[hash]
   if (!target) return window.scrollTo(0,0)
   $(target).scrollIntoView()
 }
@@ -1664,8 +1735,6 @@ function route() {
   const found=zahod.match(location.hash)
   host.toggleAttribute('in-lab',lab||linux||!!found)
   host.dataset.entry=found?.name||''
-  // Over the painting the header is transparent, over a trainer it is a bar.
-  $('.tr-head').classList.toggle('tr-over',!lab&&!linux&&!found)
   network.show(lab,Number(netMatch?.[1]))
   linuxLab.show(linux,Number(match?.[1]))
   entry.show(found)

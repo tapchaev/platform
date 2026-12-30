@@ -141,37 +141,32 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     const done=completedLessons(),short=onRoute(),ids=short?dev:order,n=ids.filter(id=>done.has(id)).length
     return {dev:short,ids,done:n,total:ids.length,finished:n===ids.length,text:n+' из '+ids.length}
   }
-  const place=id=>(onRoute()&&dev.includes(id)?'Шаг '+(dev.indexOf(id)+1)+' из '+dev.length+' · Урок '+number(id):
+  // The shorter road counts its own lessons from one, so nobody looks for the missing ones.
+  const label=id=>onRoute()&&dev.includes(id)?dev.indexOf(id)+1:number(id)
+  const place=id=>(onRoute()&&dev.includes(id)?'Я пишу код · Урок '+label(id)+' из '+dev.length+' · в полном курсе '+number(id):
     'Глава '+chapterOf(id).id+' · Урок '+number(id)+' из '+order.length)+' · '+format(talk[id])
   function setRoute(way){
     if(!ways.includes(way))return
     if(profile)merge(read(key))
     else progress=read(key)
-    const done=completedLessons(),last=profile?profile.last:progress.last
+    const done=completedLessons()
     if((progress.route||'all')!==way){
       progress.route=way
-      const list=way==='dev'?dev:order
-      // A lesson of this road that is already begun stays the current one.
-      if(!list.includes(last)||done.has(last)||!answered(last,profile||progress)){
-        const id=list.find(i=>!done.has(i))
-        if(id){progress.place=progress.last=id;if(profile)profile.last=id}
-      }
+      const id=(way==='dev'?dev:order).find(i=>!done.has(i))
+      if(id){progress.place=progress.last=id;if(profile)profile.last=id}
     }
     persist()
   }
-  function nextFrom(done,saved){
-    const {last}=saved
-    if(onRoute()&&dev.some(id=>!done.has(id))){
-      const from=dev.indexOf(dev.includes(last)?last:saved.place)
-      return dev.slice(Math.max(from,0)).find(id=>!done.has(id))??dev.find(id=>!done.has(id))
-    }
-    const chosen=order.includes(saved.place)?saved.place:0
-    const from=order.includes(last)&&(answered(last,saved)||done.has(last))?last:chosen
-    if(!from)return order.find(i=>!done.has(i))
-    return (done.has(from)?missed(from,done):0)||(order.slice(order.indexOf(from)).find(i=>!done.has(i))??order.find(i=>!done.has(i)))
+  // The first unfinished lesson. An answer in a distant one never moves the road:
+  // it starts where the student chose to start, or at the first lesson they passed.
+  function nextFrom(done,{place}){
+    const free=i=>!done.has(i)
+    if(onRoute()&&dev.some(free))return dev.find(free)
+    const from=order.includes(place)?place:order.find(i=>done.has(i))
+    return order.slice(Math.max(order.indexOf(from),0)).find(free)??order.find(free)
   }
   function nextId(){
-    return nextFrom(completedLessons(),profile?{...profile,place:progress.place}:read(key))
+    return nextFrom(completedLessons(),profile?progress:read(key))
   }
   // One rule for every «Дальше» button: the next lesson that is not finished yet.
   function after(id){
@@ -200,7 +195,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     for(const i of [1,2])if(book[i]?.passed)done.add(i)
     const steps={...saved.steps}
     for(const i of [1,2])if(book[i]?.commands?.length)steps[i]=steps[i]||1
-    const id=nextFrom(done,{...saved,steps,last:saved.last||book.last})
+    const id=nextFrom(done,saved)
     return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,{...saved,steps}),continue:!!(done.size||onRoute()||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
   }
   function toggle(id){
@@ -214,6 +209,6 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,setPlace,setRoute,mine,place,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,setPlace,setRoute,mine,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {match,entries} from '../school/zahod/index.mjs'
-import {pack,unpack,esc,tone} from '../school/zahod/tools.mjs'
+import {pack,unpack,esc,tone,lost} from '../school/zahod/tools.mjs'
 import {qr} from '../school/zahod/qr.mjs'
 import {draw} from '../school/zahod/persona.mjs'
 import {things,parts} from '../school/virtualbox/things.mjs'
@@ -25,6 +25,13 @@ test('сайт ученика переживает ссылку и не може
   assert.ok(match('#s/'+pack(long)),'самая длинная страница помещается в адрес')
   assert.equal(esc('<img src=x onerror="a">&'),'&lt;img src=x onerror=&quot;a&quot;&gt;&amp;')
   assert.equal(tone('Мадина').length,2)
+})
+test('верную команду с другим именем не называют неизвестной',()=>{
+  const known=['mkdir','mv']
+  assert.match(lost('mkdir июль','mkdir 07',known),/Команда <b>mkdir<\/b> верная.*Сейчас нужно <b>mkdir 07<\/b>/)
+  assert.match(lost('sudo mkdri 07','mkdir 07',known),/^mkdri: такой команды нет. Проверь буквы/)
+  assert.match(lost('ьлвшк 07','',known),/русская раскладка\.$/)
+  assert.doesNotMatch(lost('<img src=x>','',known),/<img/)
 })
 test('QR-код вмещает ссылку, у него три угловых знака и ровная сетка',()=>{
   for(const size of [10,120,300]){
