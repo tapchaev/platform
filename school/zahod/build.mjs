@@ -1,6 +1,5 @@
-import {brandMark} from '../strict/header.mjs'
 // Собирает персонажа и первые минуты в один скрипт главной. Курс берёт персонажа из window.cyberObarg.
-const persona=plain=>'(()=>{\nconst brandMark='+JSON.stringify(brandMark)+'\n'+plain('persona-paths')+plain('notebook')+plain('persona')+'\nreturn {draw,say,appear,lid}})()'
+const persona=plain=>'(()=>{\n'+plain('persona-paths')+plain('persona')+'\nreturn {draw,say,appear}})()'
 const plainFrom=file=>name=>file('school/zahod/'+name+'.mjs').replace(/^export /gm,'').replace(/^import .*\n/gm,'')
 export const personaScript=file=>'// Собрано командой node build.mjs из school/zahod. Не правь руками.\nwindow.cyberObarg='+persona(plainFrom(file))+'\n'
 export function entryModule(file){

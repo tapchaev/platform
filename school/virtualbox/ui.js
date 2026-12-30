@@ -268,11 +268,21 @@ function createCourseLab(React,path,work,labCards){
     })
     useLayoutEffect(()=>{if(supportedOrigin)hello()},[middle,issue])
     useLayoutEffect(()=>()=>passage.current?.drop(),[])
-    const door=()=>passage.current||=createPassage()
+    const toRoom=type=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.'+type,n:task.n},host)
+    const door=()=>passage.current||=createPassage({
+      inside:()=>toRoom('inside'),outside:()=>toRoom('left'),halt:()=>toRoom('halt'),
+      home:()=>frame.current?.focus({preventScroll:true}),
+      // After the way in the keyboard belongs to the terminal.
+      arrive(){
+        const desk=session.current?.querySelector('.vm-console')
+        desk?.focus({preventScroll:true})
+        desk?.contentWindow?.postMessage({type:'daymayr.desk.focus',n:task.n},host)
+      }
+    })
     // «exit» in the terminal leads outside: the server stays on, the student decides what to do with it.
     function atDoor(msg){
       if(msg.action==='link')door().linked()
-      else if(msg.action==='left'&&view==='desk')door().leave(frame.current,()=>frame.current?.contentWindow?.postMessage({type:'daymayr.lab.left',n:task.n},host)).then(()=>frame.current?.focus({preventScroll:true}))
+      else if(msg.action==='left'&&view==='desk')door().leave(frame.current,task.ids)
     }
     useLayoutEffect(()=>{if(issue&&sheet.current)sheet.current.scrollTop=0},[issue,receipt?.time])
     useLayoutEffect(()=>{
@@ -290,15 +300,13 @@ function createCourseLab(React,path,work,labCards){
         }
         if(msg.event==='view'&&['room','desk'].includes(msg.view)){
           // After a restart the old SSH session is gone, so the terminal starts afresh.
+          if(msg.view==='room')door().preload()
           setView(old=>{if(old==='room'&&msg.view==='desk')again(v=>v+1);return msg.view})
           return
         }
-        if(msg.event==='enter'){door().enter(frame.current,msg.bar,()=>{
-          const desk=session.current?.querySelector('.vm-console')
-          desk?.focus({preventScroll:true})
-          desk?.contentWindow?.postMessage({type:'daymayr.desk.focus',n:task.n},host)
-        });return}
-        if(msg.event==='bar'){door().measured(msg.bar);return}
+        if(['wake','again'].includes(msg.event)){door()[msg.event](frame.current,{...msg,ids:task.ids});return}
+        if(msg.event==='boot'){door().boot({stage:Number(msg.stage),text:typeof msg.text==='string'?msg.text.slice(0,240):''});return}
+        if(msg.event==='out'){door().mayHalt(msg.halt===true);return}
         if(msg.event!=='state')return
         wait()
         set('ready')

@@ -136,7 +136,8 @@ ${file('school/virtualbox/exam.js')}
 ${file('school/virtualbox/things.mjs').replace(/^export /gm,'')}
 ${file('school/virtualbox/thing.js')}
 const Thing=createThing(P,things,parts)
-${file('school/virtualbox/passage.js')}
+${file('school/virtualbox/hands.js')}
+${file('school/virtualbox/passage.js').replace('PASSAGE_VIEW','data:image/webp;base64,'+readFileSync(join(dir,'assets/trail/view.webp')).toString('base64'))}
 ${file('school/virtualbox/ui.js')}
 ${file('school/story/ui.js')}
 const boutiqueStory=createBoutiqueStory(P,schoolPath,${JSON.stringify(storyArt).replaceAll('<','\\u003c')})
@@ -321,7 +322,7 @@ change('  </head>\n  <body>', `<style>
   ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
   #root{${file('school/strict/header.css')}}
-  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/virtualbox/thing.css')+file('school/cabinet/cabinet.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
+  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/virtualbox/passage.css').replace('PASSAGE_MARK','data:image/svg+xml;base64,'+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'+brandMark+'</svg>').toString('base64'))+file('school/virtualbox/thing.css')+file('school/cabinet/cabinet.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/geologica-'+name.toLowerCase()+'.woff2')).toString('base64'))
     .replace('TRAIL_WALKER','data:image/svg+xml;base64,'+readFileSync(join(dir,'assets/ascent/walker.svg')).toString('base64'))}
 </style></head>\n  <body>`)
