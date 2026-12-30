@@ -1,0 +1,7 @@
+[Unit]
+Description=Encrypted copy of the CyberObarg accounts
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart={{ home }}/backup

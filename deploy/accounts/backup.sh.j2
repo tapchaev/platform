@@ -1,0 +1,13 @@
+#!/bin/bash
+# The server can only lock a copy. The key that opens it stays with the owner of the school.
+set -euo pipefail
+umask 077
+home={{ home }}
+name=accounts-$(date -u +%Y%m%dT%H%M%SZ)
+trap 'rm -f "$home/data/copy.db"' EXIT
+rm -f "$home/data/copy.db"
+docker exec daymayr-accounts node server/copy.mjs /data/accounts.db /data/copy.db
+openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -in "$home/data/copy.db" -out "$home/backups/$name.part" "$home/keys/backup.crt"
+mv "$home/backups/$name.part" "$home/backups/$name.cms"
+find "$home/backups" -name 'accounts-*.cms' -mtime +14 -delete
+find "$home/backups" -name 'accounts-*.part' -mtime +1 -delete

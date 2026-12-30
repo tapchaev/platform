@@ -1,0 +1,138 @@
+---
+# Sign-in with Yandex ID. A separate program next to the static site: without it lessons keep working.
+# Before the first run put accounts.json and backup.crt on the server, see accounts/README.md.
+- name: Run the accounts of the course
+  hosts: all
+  gather_facts: false
+  serial: 1
+  vars:
+    accounts_port: 8090
+    accounts_image: node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f  # 24-alpine
+    site_url: https://cyberobarg.ru
+    home: /opt/daymayr-linux/accounts
+    # Fixed owner of the base inside and outside the container.
+    account_id: 10017
+    project: "{{ playbook_dir | dirname }}"
+    revision: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' rev-parse --verify HEAD') }}"
+    program: [server/accounts.mjs, server/main.mjs, server/copy.mjs, school/backup.mjs, school/path.mjs]
+  tasks:
+    - name: Check release and port
+      ansible.builtin.assert:
+        that:
+          - revision is match('^[a-f0-9]{40}$')
+          - accounts_port | int >= 1024 and accounts_port | int <= 65535
+    - name: Look for the secrets and the backup certificate
+      ansible.builtin.stat:
+        path: "{{ home }}/keys/{{ item }}"
+      loop: [accounts.json, backup.crt]
+      register: keys
+    - name: Never start without them
+      ansible.builtin.assert:
+        that: item.stat.exists
+        fail_msg: "Put {{ home }}/keys/{{ item.item }} on the server first, see deploy/accounts/README.md."
+      loop: "{{ keys.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Prepare directories
+      ansible.builtin.file:
+        path: "{{ home }}/{{ item.name }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {name: releases, owner: root, mode: "0755"}
+        - {name: data, owner: "{{ account_id }}", mode: "0700"}
+        - {name: backups, owner: root, mode: "0700"}
+      loop_control:
+        label: "{{ item.name }}"
+    - name: Let only the program read its secrets
+      ansible.builtin.file:
+        path: "{{ home }}/keys/accounts.json"
+        owner: "{{ account_id }}"
+        group: "{{ account_id }}"
+        mode: "0400"
+    - name: Create folders for this revision
+      ansible.builtin.file:
+        path: "{{ home }}/releases/{{ revision }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [server, school]
+    - name: Send the program from the exact Git revision
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' show ' ~ revision ~ ':' ~ item, rstrip=false) }}"
+        dest: "{{ home }}/releases/{{ revision }}/{{ item }}"
+        mode: "0644"
+      loop: "{{ program }}"
+    - name: Install the nightly encrypted copy
+      ansible.builtin.template:
+        src: accounts/backup.sh.j2
+        dest: "{{ home }}/backup"
+        mode: "0755"
+        validate: /bin/bash -n %s
+    - name: Install its schedule
+      ansible.builtin.template:
+        src: "accounts/{{ item }}.j2"
+        dest: "/etc/systemd/system/daymayr-accounts-{{ item }}"
+        mode: "0644"
+      loop: [backup.service, backup.timer]
+    # A copy is taken before every change of the program, not only at night.
+    - name: See whether the program already runs
+      community.docker.docker_container_info:
+        name: daymayr-accounts
+      register: current
+    - name: Copy the base before replacing the program
+      ansible.builtin.command: "{{ home }}/backup"
+      when: current.exists and current.container.State.Running
+      changed_when: true
+    - name: Start the program
+      community.docker.docker_container:
+        name: daymayr-accounts
+        image: "{{ accounts_image }}"
+        pull: missing
+        state: healthy
+        healthy_wait_timeout: 45
+        restart_policy: unless-stopped
+        command: ["node", "server/main.mjs"]
+        working_dir: /app
+        user: "{{ account_id }}:{{ account_id }}"
+        read_only: true
+        cap_drop: ["ALL"]
+        security_opts: ["no-new-privileges:true"]
+        tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777"]
+        memory: 192M
+        pids_limit: 64
+        log_driver: json-file
+        log_options:
+          max-size: 5m
+          max-file: "3"
+        env:
+          SITE: "{{ site_url }}"
+          PORT: "8090"
+          BASE: /data/accounts.db
+          SECRETS: /run/secrets/accounts.json
+        # Only the web server of this host may talk to it.
+        published_ports: ["127.0.0.1:{{ accounts_port }}:8090"]
+        volumes:
+          - "{{ home }}/releases/{{ revision }}:/app:ro"
+          - "{{ home }}/data:/data"
+          - "{{ home }}/keys/accounts.json:/run/secrets/accounts.json:ro"
+        labels:
+          org.opencontainers.image.revision: "{{ revision }}"
+          com.daymayr.service: accounts
+        healthcheck:
+          test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/api/healthz"]
+          interval: 20s
+          timeout: 4s
+          start_period: 8s
+          start_interval: 2s
+          retries: 3
+    - name: Turn on the nightly copy
+      ansible.builtin.systemd_service:
+        name: daymayr-accounts-backup.timer
+        daemon_reload: true
+        state: started
+        enabled: true
+    - name: Make a copy now, so a broken setup is seen today
+      ansible.builtin.command: "{{ home }}/backup"
+      changed_when: true
