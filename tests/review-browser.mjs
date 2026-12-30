@@ -13,18 +13,18 @@ const [base='http://127.0.0.1:58618/',screens]=process.argv.slice(2)
 const browser=await chromium.launch({channel:'chrome'})
 const order=chapters.flatMap(c=>c.ids),errors=[],questions=new Map([...cards,...netCards,...appCards].map(c=>[c.id,c]))
 const plain=text=>text.replaceAll('`','')
-async function open({width=1440,ids=[],theme='light',blocked=false,net}={}){
+async function open({width=1440,ids=[],saved='light',blocked=false,net}={}){
   const context=await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,reducedMotion:'reduce'})
-  await context.addInitScript(({ids,theme,blocked,net})=>{
+  await context.addInitScript(({ids,saved,blocked,net})=>{
     if(!localStorage.seeded){
       localStorage.seeded=1
-      localStorage.setItem('cyborg.linux.theme.v1',theme)
+      localStorage.setItem('cyborg.linux.theme.v1',saved)
       if(ids.length)localStorage.setItem('cyborg.linux.path.v1',JSON.stringify({history:ids.map((id,i)=>({id,time:1000+i}))}))
       if(net)localStorage.setItem('cyborg.linux.net.v1',JSON.stringify(net))
     }
     const set=Storage.prototype.setItem
     if(blocked)Storage.prototype.setItem=function(k,v){if(/review|lpic1/.test(k))throw Error('quota');return set.call(this,k,v)}
-  },{ids,theme,blocked,net})
+  },{ids,saved,blocked,net})
   const p=await context.newPage()
   p.setDefaultTimeout(8000)
   p.on('pageerror',e=>errors.push(e.message))
@@ -114,8 +114,9 @@ async function finish(){
   return 'Конец урока: ошибка, верный ответ, разбор без записи, Кабинет'
 }
 async function cabinet(width,theme){
-  const p=await open({width,theme,ids:order.slice(0,16)})
+  const p=await open({width,saved:theme,ids:order.slice(0,16)})
   await go(p,'profile')
+  assert.equal(await p.evaluate(()=>document.documentElement.dataset.theme),'dark')
   assert.equal(await p.locator('.cb-point').count(),12)
   // Lessons without a single answer are passed, not known.
   assert.deepEqual(await Promise.all(['files','rights','logs','shop'].map(id=>point(p,id))),['passed','passed','here','ahead'])
@@ -159,7 +160,7 @@ async function cabinet(width,theme){
   await p.getByText('История обучения',{exact:true}).click()
   assert.equal(await p.locator('.cb-fold .courseRow').count(),16)
   await snap(p,'folds-'+width+'-'+theme)
-  return 'Карта и собеседование, '+width+' px, '+theme
+  return 'Карта и собеседование, '+width+' px, в браузере записана тема '+theme
 }
 async function empty(){
   const p=await open({width:390})
@@ -178,7 +179,7 @@ async function empty(){
 }
 async function every(width,theme){
   const done=Object.fromEntries(Array.from({length:15},(_,i)=>[i+1,1000]))
-  const p=await open({width,theme,ids:order,net:{steps:{},done,last:15}})
+  const p=await open({width,saved:theme,ids:order,net:{steps:{},done,last:15}})
   await go(p,'review')
   const asked=new Set()
   for(let i=0;i<60&&asked.size<94;i++){
@@ -189,7 +190,7 @@ async function every(width,theme){
   await go(p,'profile')
   await snap(p,'graduate-'+width+'-'+theme)
   assert.match(await p.innerText('.cb-steps'),/^Собеседование с Асланом[\s\S]*Повторить: [\s\S]*Вопросы LPIC-1\s+125 вопросов/)
-  return 'Собеседование, '+width+' px, '+theme+': все 94 вопроса'
+  return 'Собеседование, '+width+' px, в браузере записана тема '+theme+': все 94 вопроса'
 }
 async function lpic(width){
   const p=await open({width,ids:order})

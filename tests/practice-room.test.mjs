@@ -23,9 +23,9 @@ test('a memory refusal carries the three numbers the panel draws',async()=>{
   const low=await requireBudget(vms,['linux-01'],[],mac({pressure:2})).then(()=>null,e=>e)
   assert.equal(low.memory.required,3)
 })
-test('the practice room finds its picture and letters inside the installed Lab',async()=>{
+test('the practice room finds its character and letters inside the installed Lab',async()=>{
   const pack=read('lab/package-local.py')
-  for(const [url,file] of [['/room.webp','assets/daymayr/desk.webp'],['/geologica-cyr.woff2','assets/trail/geologica-cyr.woff2'],['/geologica-lat.woff2','assets/trail/geologica-lat.woff2']]){
+  for(const [url,file] of [['/geologica-cyr.woff2','assets/trail/geologica-cyr.woff2'],['/geologica-lat.woff2','assets/trail/geologica-lat.woff2']]){
     let sent;await serveDesk(url,null,(status,body)=>{sent=[status,body.length]},'t',[])
     assert.equal(sent[0],200,url);assert.ok(sent[1]>1000,url)
     assert.ok(pack.includes("'"+file+"'"),file)

@@ -1,19 +1,17 @@
 /* One colour, one meaning. Orange: you are here, press this. Green: passed.
-   A light surface is for reading, a dark one is the terminal. */
+   The school is always dark, the terminal is one step darker. */
 @font-face{font-family:Sign;src:url(TRAIL_SIGN_CYR) format('woff2');font-weight:400 800;size-adjust:78%;unicode-range:U+0400-04FF}
 @font-face{font-family:Sign;src:url(TRAIL_SIGN_LAT) format('woff2');font-weight:400 800;size-adjust:78%}
 :root{
-  --fog:#edf3f3;--snow:#fff;--ink:#0f2a30;--soft:#48626a;--rule-2:#d3dfe0;--trail:#0c6b4d;--trail-bg:#d3ece1;
+  --fog:#091419;--snow:#11232a;--ink:#e9f2f2;--soft:#a3b9be;--rule-2:#233b43;--trail:#79e0b6;--trail-bg:#173c33;
   --jacket:#ff7430;--jacket-hi:#ff8a4f;--on-jacket:#1f0d02;--night:#0b1a20;--night-2:#142a32;--moon:#e8f3f3;--mist:#9db7bc;--mint:#86ecc4;
-  --sign:Sign,"Arial Narrow",sans-serif;--edge:max(clamp(18px,5vw,76px),calc(50vw - 648px));--wait:#8a4a12;--hover:#eaf1f2
+  --sign:Sign,"Arial Narrow",sans-serif;--edge:max(clamp(18px,5vw,76px),calc(50vw - 648px));--wait:#f0b37c;--hover:#1c343d
 }
-:root[data-theme=dark]{--fog:#091419;--snow:#11232a;--ink:#e9f2f2;--soft:#a3b9be;--rule-2:#233b43;--trail:#79e0b6;--trail-bg:#173c33;--wait:#f0b37c;--hover:#1c343d}
 :root body:not([data-school]):has(#root :is(.ed-home,.ed-links)){
   --ed-bg:var(--fog);--ed-panel:var(--snow);--ed-floor:var(--snow);--ed-cap:var(--hover);--ed-line:var(--rule-2);
   --ed-ink:var(--ink);--ed-muted:var(--soft);--ed-accent:var(--trail);--ed-focus:var(--trail-bg);
-  color-scheme:light;background:var(--fog);color:var(--ink)
+  color-scheme:dark;background:var(--fog);color:var(--ink)
 }
-:root[data-theme=dark] body:not([data-school]):has(#root :is(.ed-home,.ed-links)){color-scheme:dark}
 #root :is(.ed-home,main.wrap:has(.ed-links)) :focus-visible:not([tabindex="-1"]){outline:3px solid var(--jacket)!important;outline-offset:3px}
 
 /* Shell */
@@ -32,8 +30,8 @@
 #root .ed-home .tr-go{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:12px 28px;font-size:21px;line-height:1.15}
 #root .ed-home :is(.lp-primary,.sp-cta,.primary){font-size:21px;min-height:52px}
 #root .ed-home :is(.tr-go,.lp-primary,.sp-cta,.primary):hover,#root main.wrap:has(.ed-links) :is(.reader-try,.reader-stages button,.workbench .full,.fl-main,.sp-cta,.execute):hover:not(:disabled){background:var(--jacket-hi);color:var(--on-jacket)}
-#root .tr-quiet,#root .tr-theme{display:inline-flex;align-items:center;min-height:44px;color:inherit;background:none;border:0;padding:0;font:500 18px/1.4 var(--ed-font);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;cursor:pointer}
-#root .tr-quiet:hover,#root .tr-theme:hover{text-decoration-thickness:2px}
+#root .tr-quiet{display:inline-flex;align-items:center;min-height:44px;color:inherit;background:none;border:0;padding:0;font:500 18px/1.4 var(--ed-font);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;cursor:pointer}
+#root .tr-quiet:hover{text-decoration-thickness:2px}
 #root .tr-calm{display:inline-flex;align-items:center;min-height:50px;padding:8px 20px;border-radius:6px;background:var(--ink);color:var(--snow);font:750 21px/1.15 var(--sign);text-decoration:none}
 
 /* Learn */

@@ -67,6 +67,7 @@ export async function waitForState(vm,mode,{inspect,ready,pause=delay,now=Date.n
 }
 
 export const restartChecks={
+ 15:'learning.service поднялась сама, страница на 8080 открывается.',
  36:'Раздел ext4 снова подключён к /var/log/apache2.',
  38:'Образ снова подключён к /data, файл order.txt читается.',
  39:'Оба диска в зеркале исправны, /srv/backup подключён.',

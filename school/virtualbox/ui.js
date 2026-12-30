@@ -150,29 +150,38 @@ function createCourseLab(React,path,work,labCards){
   // Before the servers answer, the bench shows how it is wired and what to do next.
   function Bench({state,id,ids,kind,href:target,again}){
     const elsewhere=state==='elsewhere',vm=plan.machine(ids[0]),names=ids.join(' и ')
-    const reason=kind==='train'?'Разбор в браузере уже засчитывает урок. Здесь можно повторить его на настоящем сервере.':
-      (kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' только на сервере: проверяется то, что ты на нём настроишь. Уроки можно проходить и без этого.'
     const skip=h(studioUI.Next,{id,skip:true,className:'tr-quiet'})
-    const bar=h('div',{className:'bench-bar'},h('b',null,'student@'+ids[0]),h('span',null,state==='loading'?'проверяю связь':'твой сервер, пока не подключён'))
-    if(state==='loading')return h('div',{className:'vm-help',role:'status'},bar,h(plan.Route,{ids}),
-      h('div',{className:'bench-body'},h('h2',null,'Ищу сервер на этом компьютере'),h('p',null,'Обычно это занимает пару секунд.')))
-    if(elsewhere&&!plan.canInstall)return h('div',{className:'vm-help'},bar,
-      h('div',{className:'bench-body'},h('h2',null,'Это задание подождёт'),h(plan.Install),
-        h('div',{className:'bench-act'},h(studioUI.Next,{id,className:'vm-entry'}))))
-    return h('div',{className:'vm-help'},bar,h(plan.Route,{ids}),
-      h('div',{className:'bench-body'},
-        h('h2',null,elsewhere?'Дальше по желанию: свой сервер':'Сервер пока не отвечает'),
-        elsewhere?h('p',null,reason,' ',skip):h(Fragment,null,h(Health),
-          h('div',{className:'bench-act'},h('button',{type:'button',className:'vm-entry',onClick:again},'Подключиться снова'),skip)),
-        elsewhere&&h('ol',{className:'bench-steps'},
-          h('li',null,h('b',null,'Поставь DAYMAYR Lab, один раз'),h(plan.Install)),
-          h('li',null,h('b',null,'Открой этот же урок в Lab'),h('span',null,howToLaunch),
-            h('div',{className:'bench-act'},h(carryUI.Enter,{className:'vm-entry',to:target},'Открыть урок в DAYMAYR Lab'),
-              carry.partner&&h('p',null,'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.'))),
-          h('li',null,h('b',null,'Запусти '+names),h('span',null,'Кнопка запуска появится на этом месте. Первый запуск скачает диск с Linux, это около 600 МБ.')),
-          h('li',null,h('b',null,'Работай и проверяй'),h('span',null,'Терминал откроется здесь же. Когда закончишь, нажми «Проверить работу».')))),
-      h(plan.Ssh,{ids}),
-      h('details',{className:'ssh-how'},h('summary',null,'Что нужно для практики'),h('p',null,requirements),h('p',null,'Памяти под '+(ids.length>1?'эти серверы':'этот сервер')+': '+ids.reduce((n,id)=>n+plan.machine(id).ram,0)+' ГиБ. '+plan.system(vm)+' скачается сам. Результаты проверок хранятся в курсе, который открывает Lab.')))
+    const sleeping=names+(ids.length>1?' спят':' спит')
+    const what=ids.length>1?'Это отдельные учебные компьютеры внутри твоего. Испортить на них можно всё, на твои файлы это не повлияет.':
+      'Это отдельный учебный компьютер внутри твоего. Испортить на нём можно всё, на твои файлы это не повлияет.'
+    // One thing to do on every screen. The rest is closed until asked.
+    const room=(mood,word,...body)=>h('div',{className:'vm-help',role:state==='loading'?'status':undefined},
+      h('div',{className:'bench-room'},h(Sleeper,{mood,word}),h('div',{className:'bench-body'},...body)))
+    if(state==='loading')return room('run','ищу',h('h2',null,'Ищу сервер на этом компьютере'),h('p',null,'Обычно это занимает пару секунд.'))
+    if(elsewhere&&!plan.canInstall)return room('sleep','',h('h2',null,'Это задание подождёт'),h(plan.Install),
+      h('div',{className:'bench-act'},h(studioUI.Next,{id,className:'vm-entry'})))
+    if(!elsewhere)return room('miss','где ты?',h('h2',null,'Сервер пока не отвечает'),h(Health),
+      h('div',{className:'bench-act'},h('button',{type:'button',className:'vm-entry',onClick:again},'Подключиться снова'),skip))
+    return room('sleep','',
+      h('h2',null,sleeping),
+      h('p',null,what,' Будит '+(ids.length>1?'их':'его')+' программа DAYMAYR Lab, ставится она один раз.'),
+      h(plan.Install),
+      h('div',{className:'bench-act'},h(carryUI.Enter,{className:'vm-entry',to:target},'Lab стоит, открыть урок в ней')),
+      carry.partner&&h('p',{className:'bench-note'},'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.'),
+      h('p',{className:'bench-note'},kind==='train'?'Урок уже засчитан в браузере, здесь его можно закрепить. ':(kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' на сервере: Lab проверит то, что ты на нём настроишь. ',skip),
+      h('details',{className:'ssh-how'},h('summary',null,'Что будет дальше'),
+        h('p',null,'Открой Lab: ',howToLaunch,' Там на этом же месте будет кнопка «Включить сервер». Первый запуск скачает диск с Linux, это около 600 МБ.'),
+        h('p',null,requirements),
+        h('p',null,'Памяти под '+(ids.length>1?'эти серверы':'этот сервер')+': '+ids.reduce((n,id)=>n+plan.machine(id).ram,0)+' ГиБ. '+plan.system(vm)+' скачается сам. Результаты проверок хранятся в курсе, который открывает Lab.')),
+      h(plan.Ssh,{ids}))
+  }
+  function Sleeper({mood,word}){
+    const ref=useRef(null)
+    useLayoutEffect(()=>{
+      ref.current.innerHTML=window.cyberObarg.draw({mood})
+      window.cyberObarg.say(ref.current.firstChild,mood,word)
+    },[mood,word])
+    return h('div',{className:'bench-who','aria-hidden':true,ref})
   }
   const practiceMode=params=>['lab','practice','blog'].some(key=>params.get(key)==='1')
   function Launch({id}){
@@ -300,6 +309,7 @@ function createCourseLab(React,path,work,labCards){
         !exam&&h('header',null,h('i',{'aria-hidden':true}),h('strong',null,'Аслан ведёт по шагам'),h('span',null,task.kind==='train'?'Тренировка ':'Этап проекта ',plan.ordinal(task))),
         h('div',{ref:sheet,className:'vm-brief',tabIndex:0,role:'region','aria-label':'Условия задания'},
           h('h2',null,title),
+          h(Thing,{id,checks:card?.checks,receipt,ids:task.ids}),
           // What went wrong stands above the task, where the eyes already are.
           check&&!success&&id!==4&&h('div',{className:'vm-correction',role:'status'},
             h('strong',null,left>1?'Осталось '+left+'. Начни с этого: «'+check+'»':'Осталось одно: «'+check+'»'),

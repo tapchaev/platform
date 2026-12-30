@@ -16,7 +16,7 @@ h1,h2,h3,p { margin: 0 }
 svg { display: block; width: 21px; height: 21px; stroke-width: 1.75; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; flex: none }
 .defs { width: 0; height: 0; position: absolute }
 .wrap { width: min(88%, 1480px); margin: auto }
-.actions, .base, .legend, .panel-top, footer .wrap, .titlebar, #exercise, .program-title { display: flex; align-items: center }
+.actions, .base, .legend, .panel-top, footer .wrap, .titlebar, .program-title { display: flex; align-items: center }
 .hero { position: relative; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse 50% 65% at 69% 52%,#0a2822, transparent) }
 .hero::before { content:""; position:absolute; inset:0; background-image: linear-gradient(#8af5d509 1px,transparent 1px),linear-gradient(90deg,#8af5d509 1px,transparent 1px); background-size: 72px 72px; mask-image: linear-gradient(0deg,transparent,black 22%,black 82%,transparent); z-index:-2 }
 .canvas { position: relative; min-height: clamp(660px,calc(100svh - var(--bar) - 1px),1040px); display: flex; align-items: center; padding-block: 60px 112px }

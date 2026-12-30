@@ -114,6 +114,9 @@ function monitorReport(s){
     echo ""
 }`
   s=amend(s,s.slice(first,last+2),services)
+  // 1 is a warning from the server, 2 is a mistake in the command.
+  const typo='echo "Неизвестный параметр: $1"\n            exit '
+  s=amend(s,typo+1,typo+2)
   const script=s.split("<< 'SCRIPT'\n")[1]?.split('\nSCRIPT')[0]
   const at=s.lastIndexOf('```bash\n#!/bin/bash'),end=s.indexOf('\n➤',at)
   if(!script?.endsWith('\nfi')||at<0||end<at)throw Error('Re-read monitoring answer')

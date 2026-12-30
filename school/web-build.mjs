@@ -195,6 +195,12 @@ export function buildWeb(html,dir){
     link.href='${course}'
     document.head.appendChild(link)
   }</script>`)
+  // The first screen's text is readable before its script arrives, and a returning
+  // visitor takes the script from the cache. A lost request gets one more try.
+  const opening=html.match(/(<div id="root"><\/div>\s*)<script>(\(\(\)=>\{[\s\S]*?\}\)\(\))<\/script>/)
+  if(!opening)throw Error('Missing landing script')
+  const school=asset('school','js',opening[2])
+  html=once(html,opening[0],opening[1]+`<script src="${school}" onerror="const s=document.createElement('script');s.src=this.src+'#again';document.body.append(s)"></script>`)
   html=once(html,'<div id="root"></div>',`<div id="root"><div class="sp web-opening"><h2 role="status" id="web-note">Открываю курс Linux…</h2><a href="#map" class="sp-text">К дереву курсов →</a></div></div>`)
   html=once(html,'</head>',`<style>body:not([data-school]){background:var(--fog)}.web-opening{color:var(--ink);--a:var(--trail);font-family:ObargAscent,Arial,sans-serif;padding:9vh 6vw;display:grid;justify-items:start;gap:18px}.web-opening h2{font-family:var(--sign)}.web-opening a{color:inherit}.web-opening>button{color:var(--ink);font-weight:600;cursor:pointer}</style></head>`)
   html=once(html,'</body>','<script>('+startWeb.toString()+')('+JSON.stringify(course)+')</script></body>')

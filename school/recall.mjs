@@ -49,7 +49,7 @@ export const changes={
     {also:['ls --all','ls -a .','ls -a ~','ls -a ~/','ls --all .'],
      other:{'ls -la':homeList,'ls -al':homeList,'ls -la .':homeList,'ls -la ~':homeList,'ls -al ~':homeList,'ls -A':'.env_vars  backups  projects'}}),
   35:exercise(
-    'Мы присобачили короткую ссылку run к программе. Ты в /srv/app. Покажи подробную информацию о ссылке. Куда она ведёт?',
+    'Мы сделали короткую ссылку run на программу. Ты в /srv/app. Покажи подробную информацию о ссылке. Куда она ведёт?',
     'ls -l run','lrwxrwxrwx 1 user user 28 апр 12 12:34 run -> /usr/local/bin/log_processor',
     'В подробном списке рядом с именем ссылки есть стрелка.',
     'У ls за длинный формат отвечает строчная латинская l. После флага укажи имя ссылки.',

@@ -2,7 +2,7 @@ f=/etc/nginx/sites-enabled/client.conf
 # Активен нужный client.conf
 ( [[ -f $f && $f -ef /etc/nginx/sites-available/client.conf && ! -e /etc/nginx/sites-enabled/default ]] ) >/dev/null 2>&1 && echo config
 # Сайт слушает порт 80 и использует каталог клиента
-( has '^\s*listen\s+80[ ;]' "$f" && has '^\s*root\s+/var/www/client/html\s*;' "$f" ) >/dev/null 2>&1 && echo port
+( has '^[[:space:]]*listen[[:space:]]+((\*|0\.0\.0\.0):)?80[[:space:];]' "$f" && has '^[[:space:]]*root[[:space:]]+/var/www/client/html/?[[:space:]]*;' "$f" ) >/dev/null 2>&1 && echo port
 # Nginx запущен с корректной конфигурацией
 ( active nginx && asroot nginx -t ) >/dev/null 2>&1 && echo nginx
 # Check what a fresh browser can decode. A header overrides a conflicting meta tag.

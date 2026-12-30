@@ -1,5 +1,5 @@
 import {ownFiles} from './training.mjs'
-import {writeConversation} from './talk/index.mjs'
+import {react,writeConversation} from './talk/index.mjs'
 import {homework} from './homework/index.mjs'
 import {attachFirstHomework} from './first-homework.mjs'
 import {mailLesson} from './mail.mjs'
@@ -120,6 +120,7 @@ export function editCourse(html){
     }
     correct(id,lesson)
     teachTopic(id,lesson)
+    if(homework[id])react(id,lesson)
     askToType(id,lesson)
     const exercise=changes[id]||familiar[id]
     if(exercise)lesson.output=exercise.output

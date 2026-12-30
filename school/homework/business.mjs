@@ -46,7 +46,7 @@ export const business={
       ['Подготовь приветствие','Запиши два аудиофайла для магазина игрушек istore. Можно воспользоваться сервисом озвучки текста. В голосовом меню (IVR) поставь первое приветствие.',
         {sample:'Здравствуйте! Вы позвонили в интернет-магазин istore. Для связи с отделом продаж, нажмите 1. Для связи со службой доставки, нажмите 2.'},
         'Настрой две клавиши. По `1` звонок идёт в продажи на `202`, по `2` — в доставку на `203`.'],
-      ['Разведи звонки по времени','Свяжи входящий маршрут с расписанием (Time Condition). С понедельника по субботу с 10:00 до 20:00 направляй звонки в IVR.',
+      ['Разведи звонки по времени','Сначала сверь часы. Внутри Debian выполни `timedatectl`. Если там `UTC`, а магазин в Москве, меню включится на три часа позже. Поставь свой часовой пояс.',{code:'sudo timedatectl set-timezone Europe/Moscow\nsudo fwconsole restart'},'Свяжи входящий маршрут с расписанием (Time Condition). С понедельника по субботу с 10:00 до 20:00 направляй звонки в IVR.',
         'Для остального времени используй вторую запись.',{sample:'К сожалению, магазин сейчас закрыт. Мы работаем с понедельника по субботу, с десяти утра до восьми вечера. Пожалуйста, перезвони в рабочее время или оставь сообщение после сигнала.'},
         'После объявления отправь звонок на голосовую почту менеджера `201`.'],
       ['Настрой пропущенные вызовы','Для всех трёх номеров включи voicemail и задай Ring Time в 15 секунд. В рабочее время после 15 секунд ожидания звонок должен попасть на голосовую почту того номера, который не ответил.'],
@@ -98,14 +98,21 @@ export const business={
     steps:[
       ['Подключи агента','Нажми «Подготовить задачу». На `web-01` установи агент через `sudo apt install zabbix-agent`. Настрой `Server=192.168.56.30`, `ServerActive=192.168.56.30` и `Hostname=web-01`.'],
       ['Подготовь файлы и журнал','Обработчик берёт видео из `/var/videoarchive/incoming`, а результат оставляет в `/var/videoarchive/converted`. Создай обе папки и журнал, который сможет читать Zabbix.',[5,9]],
-      ['Запусти обработчик','Создай скрипт `/usr/local/bin/video_converter.py`.',[13,28],'Дай ему право на запуск.',29,'Открой второй терминал на той же `web-01` и запусти конвертер. Оставь его работать, пока настраиваешь мониторинг. Потом его можно остановить через `Ctrl+C`.',34],
+      ['Запусти обработчик','Создай скрипт `/usr/local/bin/video_converter.py`.',[13,28],'Дай ему право на запуск.',29,
+        'Можно запустить его и руками, но закроешь терминал, и обработка встанет. Сделай из него службу, как `learning.service` в уроке 15. Заведи отдельного пользователя `converter`, ему хватит двух папок и журнала.',
+        {code:'sudo useradd --system --shell /usr/sbin/nologin converter\nsudo chown converter:converter /var/videoarchive/incoming /var/videoarchive/converted\nsudo chown converter:zabbix /var/log/video_converter_errors.log'},
+        'Опиши службу. `Restart=on-failure` поднимет обработчик, если он упадёт.',
+        {code:"sudo tee /etc/systemd/system/video-converter.service >/dev/null << 'EOF'\n[Unit]\nDescription=DAYMAYR video converter\n\n[Service]\nUser=converter\nExecStart=/usr/bin/python3 /usr/local/bin/video_converter.py\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=multi-user.target\nEOF"},
+        'Обработчик ещё работает в терминале? Останови его через `Ctrl+C`, две копии не нужны. Теперь запусти службу и включи автозапуск.',
+        {code:'sudo systemctl daemon-reload\nsudo systemctl enable --now video-converter\nsystemctl status video-converter --no-pager'}],
       ['Научи агента считать файлы','Для `UserParameter` укажи ключ `videoarchive.incoming.size` и команду `ls /var/videoarchive/incoming | wc -l`. После добавления параметра перезапусти агент.'],
       ['Собери три проверки в одном шаблоне','В Zabbix создай шаблон `VideoConverter Monitor` и привяжи его к узлу `web-01` с адресом `192.168.56.10`. Для каждого элемента данных настрой свой триггер.',
         '**Процесс**. Ключ `proc.num[python3,,,video_converter.py]` считает запущенные обработчики Python. Так открытый в редакторе файл не собьёт проверку. Для тревоги задай `last(/VideoConverter Monitor/proc.num[python3,,,video_converter.py])=0`.',
         '**Очередь**. Следи за количеством файлов в `/var/videoarchive/incoming`. Сигнал нужен, когда их больше 50.',
-        '**Ошибки**. Следи за `/var/log/video_converter_errors.log`. Подними тревогу, когда в журнале появится `ERROR`.']
+        '**Ошибки**. Следи за `/var/log/video_converter_errors.log`. Подними тревогу, когда в журнале появится `ERROR`. Сама она не закроется: последняя запись так и останется ошибкой. Добавь `nodata()`, и тревога погаснет через пять минут без новых ошибок.',
+        {code:'find(/VideoConverter Monitor/log[/var/log/video_converter_errors.log,ERROR],,"like","ERROR")=1 and nodata(/VideoConverter Monitor/log[/var/log/video_converter_errors.log,ERROR],5m)=0'}]
     ],
-    checks:['На узле `web-01` есть шаблон `VideoConverter Monitor`. Приходят свежие данные о процессе и размере очереди.','Проверь все три триггера. У каждого своя причина срабатывания.']
+    checks:['На узле `web-01` есть шаблон `VideoConverter Monitor`. Приходят свежие данные о процессе и размере очереди.','Проверь все три триггера. У каждого своя причина. Для первого останови службу через `sudo systemctl stop video-converter`, дождись тревоги и запусти снова.']
   },
   49:{
     title:'Запусти витрину DAYMAYR Boutique',

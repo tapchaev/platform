@@ -26,7 +26,7 @@ test('folder names, host keys and the local deployment agree with the examples',
   const third=data[3]
   assert.equal(third.dialogue.length,91)
   assert.match(third.dialogue[14].text,/\n\nmkdir daymayr_project$/)
-  assert.equal(third.dialogue[18].text,'Вывод: daymayr_project')
+  assert.match(third.dialogue[18].text,/^Вывод:\ndaymayr_project\n\nОтвет: /)
   assert.match(third.brief,/MySQL dump for daymayr_store/)
   assert.match(data[14].brief,/saad_store DB Backup:proc\.num/)
   assert.ok(data[15].dialogue.some(t=>t.text.includes('last(/daymayr Worker/photostock.queue.size)>100')))

@@ -61,7 +61,6 @@
 #root .tr-chapter h1{color:#fff;font-size:clamp(40px,5.8vw,80px);max-width:11em;line-height:1.02}#root .tr-chapter p{color:#d5e4e5;max-width:34em;font-size:21px}
 #root .tr-thought{border-radius:var(--pane)}#root .tr-learn>.ed-body>.tr-thought{border-radius:0}
 #root .ed-home :is(.tr-inside,.tr-hits,.tr-ask,.tr-card,.sp-pace,.tr-face,.tr-found),#root .ed-home .co-chapter .sp-list{border-radius:var(--pane);border-color:transparent}
-:root[data-theme=light] #root .ed-home :is(.tr-hits,.tr-ask,.tr-card,.sp-pace),:root[data-theme=light] #root .ed-home .co-chapter .sp-list{box-shadow:0 1px 0 #0f2a3012,0 18px 40px -26px #0f2a3040}
 #root .ed-home .co-tools input[type=search]{border-radius:var(--key)}
 #root .ed-home .co-heading{margin-bottom:34px}
 #root .ed-home .co-heading h1,#root .ed-home.co-profile h1{font-size:clamp(40px,5.8vw,80px);letter-spacing:-.045em}

@@ -95,7 +95,7 @@ function createNetScenes(React){
     }
     return div('ns-sort',
       item?h('p',{className:'ns-card',key:queue[0]+'.'+queue.length},h(Letter),h('b',null,item[0])):h('p',{className:'ns-card done'},h('b',null,'Всё разложено')),
-      h('p',{className:'ns-status',role:'status','data-miss':last&&!last.right},last?(last.right?'Верно. ':'Нет, ')+(last.right?'':'«'+last.name+'»: ')+last.text+(last.right?'':' '+back):ask),
+      h('p',{className:'ns-status',role:'status','data-miss':last&&!last.right},last?(last.right?bins.find(b=>b[0]===last.bin)[1]+'. ':'Нет, «'+last.name+'»: ')+last.text+(last.right?'':' '+back):ask),
       h('div',{className:'ns-bins','data-n':bins.length},bins.map(([id,name,hint])=>h('button',{key:id,type:'button',disabled:won||!item,onClick:()=>put(id),'data-hit':last?.right&&last.bin===id},
         h('b',null,name),h('small',null,hint),
         h('span',{'aria-hidden':true},items.map((it,i)=>it[1]===id&&!queue.includes(i)&&h('i',{key:i})))))))
@@ -110,7 +110,7 @@ function createNetScenes(React){
     }
     const placed=lines.slice(0,n)
     return div('ns-order',h(Talk,{sides,was:placed.slice(0,-1),now:placed.slice(-1).concat(won&&end?[end]:[]),key:n}),
-      !won&&h('p',{className:'ns-status',role:'status','data-miss':!!miss},miss||(n?'Верно. Что дальше?':'С чего начинается?')),
+      !won&&h('p',{className:'ns-status',role:'status','data-miss':!!miss},miss||(n?'Что дальше?':'С чего начинается?')),
       !won&&div('ns-choices',show.filter(i=>i>=n).map(i=>h('button',{key:i,type:'button',onClick:()=>tap(i)},h('b',null,lines[i][1]),h('small',null,lines[i][2])))))
   }
 
@@ -136,7 +136,7 @@ function createNetScenes(React){
       if(all.length===windows.length&&!won)win()
     }
     return div('ns-ports',
-      h('p',{className:'ns-status',role:'status','data-miss':!!miss},miss||(won&&(recall||last==null)?'Все письма доставлены.':recall?(last==null?'Кто пришёл? Нажми его окошко.':'Верно, '+windows[last][0]+'. Следующий.'):
+      h('p',{className:'ns-status',role:'status','data-miss':!!miss},miss||(won&&(recall||last==null)?'Все письма доставлены.':recall?(last==null?'Кто пришёл? Нажми его окошко.':windows[last][0]+', '+windows[last][1]+'. Кто следующий?'):
         last==null?'Нажми на любое окошко.':windows[last][0]+', '+windows[last][1]+': '+windows[last][2]+'.'+(won?' Свет горит везде.':''))),
       ask&&h('p',{className:'ns-card',key:queue[0]+'.'+queue.length},h(Letter),h('b',null,ask[3])),
       h('div',{className:'ns-house','data-lit':lit.length},h('p',null,'Сервер магазина'),h('ul',null,windows.map(([port,name,who],i)=>{
@@ -305,7 +305,7 @@ function createNetScenes(React){
       if(!next.length)win()
     }
     return div('ns-faults',h(Screen,{key:String(now)+queue.length,state:'done',error:now!=null?faults[now][1]:null}),
-      h('p',{className:'ns-status',role:'status','data-miss':find&&last&&!last.right},find?(last?(last.right?'Верно. ':'')+last.text:'Что сломалось?'):at==null?'Пока всё работает. Сломай что-нибудь.':faults[at][2]),
+      h('p',{className:'ns-status',role:'status','data-miss':find&&last&&!last.right},find?(last?last.text:'Что сломалось?'):at==null?'Пока всё работает. Сломай что-нибудь.':faults[at][2]),
       h('div',{className:'ns-choices three'},faults.map(([name],i)=>h('button',{key:name,type:'button',disabled:find&&(won||seen.includes(i)),'data-seen':seen.includes(i),'aria-pressed':!find&&at===i,onClick:()=>tap(i)},h('b',null,name)))))
   }
 

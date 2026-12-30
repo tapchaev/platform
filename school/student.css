@@ -1,20 +1,16 @@
-#root:has(.student-welcome)>header,body:has(.student-welcome) #lesson-banner a[href="#linux-lab"] {display:none}
-main:has(.student-welcome) {padding:0}
-.student-welcome {display:grid;place-items:center;min-height:calc(100dvh - 44px);padding:clamp(16px,4dvh,40px) 0}
-.student-welcome form {width:min(100%,480px);min-width:0;padding:clamp(22px,4vw,36px);border:1px solid var(--ed-line,#33514e);border-radius:18px;background:linear-gradient(145deg,#172e2b,#141c22 60%)}
-.student-tag {font:600 .77rem/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--ed-accent,#77edc5)}
-.student-welcome h1 {margin:12px 0;font-size:clamp(1.7rem,4vw,2.1rem);letter-spacing:-.04em;line-height:1.12}
-.student-welcome p {line-height:1.5;margin:0 0 24px;color:var(--ed-ink,#c3d6d3)}
-.student-welcome input {font-size:1.02rem;width:100%}
-.student-welcome .field {margin:0}
-.student-example {font-size:.92rem;color:var(--ed-ink,#a6e2d4);margin:12px 0 24px;line-height:1.45;overflow-wrap:anywhere}
-.student-welcome button {min-height:44px;width:100%}
-.student-welcome small {display:block;text-align:center;line-height:1.5;color:var(--ed-muted,#aabac0);margin-top:12px}
-@media(max-height:700px) {
-  .student-welcome form {padding:20px}
-  .student-welcome p,.student-example {margin-bottom:14px}
-  .student-welcome small {margin-top:4px}
-}
+/* Знакомство: персонаж рисует себя сам и пишет на полосе имя, пока его набирают. */
+#root:has(.student-welcome)>header,body:has(.student-welcome) #lesson-banner a[href="#linux-lab"]{display:none}
+#root .ed-home .student-welcome{display:grid;justify-items:center;text-align:center;margin-top:-26px}
+.student-who .pz{height:clamp(150px,calc(100svh - 470px),440px)}
+#root .student-welcome form{display:grid;justify-items:center;width:min(100%,520px);margin-top:14px}
+#root .ed-home .student-welcome h1{font:800 clamp(28px,4vw,56px)/1.08 var(--sign);letter-spacing:-.012em;margin:0;text-wrap:balance}
+#root .ed-home .student-welcome p{font-size:18px;line-height:1.5;color:var(--soft);margin:12px 0 0;max-width:27em}
+#root .student-welcome .field{width:min(100%,400px);margin:20px 0 0}
+#root .student-welcome input{width:100%;min-height:58px;text-align:center;font-size:21px;background:var(--snow);border:1px solid #4c6a73;border-radius:6px;color:var(--ink)}
+#root .student-welcome .primary{width:min(100%,400px);min-height:58px;margin-top:12px;font-size:21px}
+#root .student-welcome .switch{min-height:44px;margin-top:4px;font-size:18px;color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+#root .ed-home .student-welcome small{font-size:16px;line-height:1.45;color:var(--soft);margin-top:10px;max-width:30em}
+@media(max-width:760px){#root .ed-home .student-welcome p{font-size:16px;margin-top:8px}#root .student-welcome .field{margin-top:12px}#root .ed-home .student-welcome small{font-size:14px}.student-who .pz{height:clamp(130px,calc(100svh - 500px),300px)}}
 .turn.learner b,.pilot-turn b,.fl-instruction p,.recall-task,.student-welcome,.header .user b {overflow-wrap:anywhere}
 .header .user b {display:block;max-width:16ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 

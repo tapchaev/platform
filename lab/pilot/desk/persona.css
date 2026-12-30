@@ -1,0 +1,16 @@
+/* Полоса на глазах это курсор: по ней видно, ждёт он, работает, доволен или спит. */
+.pz{display:block;overflow:visible;width:auto;height:auto;stroke:none}
+.pz .skin{fill:#b9a7a2}.pz .ink{fill:#050b0d}.pz .wool{fill:#43545a}.pz .stud{fill:#d9e6e6}
+.pz .rim{fill:none;stroke:#8fdcc1;stroke-width:1.7;stroke-linejoin:round;stroke-dasharray:1}
+.pz .pz-tips circle{fill:#dffcf0;filter:drop-shadow(0 0 5px #7fe8bd)}
+.pz .pz-brush path{fill:none;stroke:#fff;stroke-width:58;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1}
+.pz .pz-nib{opacity:0}.pz .pz-nib circle:first-child{fill:#7fe8bd55}.pz .pz-nib circle:last-child{fill:#fff}
+.pz .pz-bar rect{fill:#fff;transition:fill .2s}.pz .pz-bar text{font:700 17.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#071216}
+.pz .pz-cur{fill:#071216;opacity:0}.pz[data-mood=wait]:not(.talks) .pz-cur{animation:pz-cur 1.1s steps(1) infinite}
+@keyframes pz-cur{0%{opacity:1}50%{opacity:0}}
+.pz[data-mood=ok] .pz-bar rect{fill:#7fe8bd}.pz[data-mood=miss] .pz-bar rect{fill:#ff8a4f}
+.pz[data-mood=sleep] .pz-bar rect{y:200px;height:4px;fill:#6f8489}.pz[data-mood=sleep] .pz-tips circle{fill:#43545a;filter:none}.pz[data-mood=sleep] .rim{stroke:#4b6268}
+.pz .pz-bar rect{transition:fill .2s,y .25s,height .25s}
+.pz.blank .pz-tips circle{animation:none}.pz.blank .pz-bar{animation:pz-cur 0.5s steps(1) 2}
+@media(prefers-reduced-motion:reduce){.pz[data-mood=wait]:not(.talks) .pz-cur{animation:none;opacity:1}}
+.pz .pz-whole{transition:opacity .25s}.pz.blank .pz-whole{opacity:0;transition:none}

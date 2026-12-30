@@ -24,3 +24,11 @@ test('one local display name, no change to technical accounts or employees',()=>
   assert.equal(restored.normalize('О’Нил'),'О’Нил')
   assert.deepEqual(JSON.parse(saved),{name:'Айша-Нур Алиева',hints:false})
 })
+test('the school is dark even with a light choice saved by an older version',()=>{
+  const seen={},setAttribute=(key,value)=>{seen[key]=value}
+  const make=runInNewContext(readFileSync(new URL('../school/preferences.js',import.meta.url),'utf8')+'\ncreateDisplayPreferences',{document:{documentElement:{setAttribute}}})
+  const prefs=make({},{getItem:key=>key==='cyborg.linux.theme.v1'?'light':null,setItem(){}})
+  assert.equal(seen['data-theme'],'dark')
+  assert.equal(prefs.theme,undefined)
+  assert.doesNotMatch(readFileSync(new URL('../school/strict/ui.js',import.meta.url),'utf8')+readFileSync(new URL('../school/student.js',import.meta.url),'utf8'),/светлую тему/)
+})

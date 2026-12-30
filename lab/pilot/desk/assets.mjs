@@ -7,10 +7,9 @@ function register(url,name=url.slice(1)){
  entries.set(url,new URL(name,import.meta.url))
 }
 const mime={css:'text/css',js:'application/javascript',webp:'image/webp',woff2:'font/woff2'}
-for(const file of ['art.js','project.js','cabinet.js','cabinet.css','common.js','console.js','console.css','vendor/xterm.js','vendor/addon-fit.js','vendor/xterm.css'])register('/'+file)
+for(const file of ['persona.js','persona.css','art.js','project.js','cabinet.js','cabinet.css','common.js','console.js','console.css','vendor/xterm.js','vendor/addon-fit.js','vendor/xterm.css'])register('/'+file)
 for(const file of ['client.webp','host.webp','storage.webp','topology.css'])register('/'+file)
 for(const name of ['aslan.webp','golos-text-latin.woff2','golos-text-cyrillic.woff2'])register('/'+name,'../../../assets/ascent/'+name)
-register('/room.webp','../../../assets/daymayr/desk.webp')
 for(const name of ['geologica-cyr.woff2','geologica-lat.woff2'])register('/'+name,'../../../assets/trail/'+name)
 register('/daymayr.webp','../../../assets/daymayr/story/lesson-49.webp')
 export function frameName(url){

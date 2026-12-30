@@ -16,7 +16,8 @@ test('10 · all the files for the web permissions task exist before the first st
   shell(prep.split('\n').find(s=>s.includes('backup.sh')))
 })
 test('18 · local handout, actual logs and the student answers agree',()=>{
-  const turns=data[24].dialogue.map(t=>t.text)
+  // После вывода может идти реплика ученика, сверяем только сам вывод.
+  const turns=data[24].dialogue.map(t=>t.text.split('\n\nОтвет: ')[0])
   for(const n of [87,89,93,96]){
     assert.match(turns[n],/jpeg/)
     assert.doesNotMatch(turns[n],/svg/)

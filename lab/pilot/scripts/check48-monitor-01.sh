@@ -18,7 +18,22 @@ e=$(item "type=7 AND key_ LIKE 'log[/var/log/video_converter_errors.log,%'")
 # Триггер срабатывает при очереди больше 50
 ( trigger "$q" | awk '$3=="last"&&($1=="{"$2"}>50"||$1=="{"$2"}>=51"){ok=1}END{exit !ok}' ) >/dev/null 2>&1 && echo limit
 # Есть активная метрика лога и триггер на ERROR
-( trigger "$e" | awk '$3=="find"&&/ERROR/&&$1=="{"$2"}=1"{ok=1}END{exit !ok}' ) >/dev/null 2>&1 && echo error
+ekey=$([[ $e =~ ^[0-9]+$ ]] && z "SELECT key_ FROM items WHERE itemid=$e")
+# «and nodata(...)=0» closes the alarm when errors stop. It is a better trigger, not a wrong one.
+( trigger "$e" | awk -v key="$ekey" '
+    {expr[NR]=$1; id=$2; gsub(/[()]|\\[nrt]/,"",expr[NR])}
+    $3=="find"&&/ERROR/ {find[id]=1}
+    $3=="nodata" {quiet[id]=1}
+    END {
+      # The key already keeps only ERROR lines, so «something arrived» is the same alarm.
+      if (key~/,.*ERROR/) for (i=1;i<=NR;i++) for (q in quiet) if (expr[i]=="{" q "}=0") ok=1
+      for (i=1;i<=NR;i++) for (f in find) {
+        hit="{" f "}=1"
+        if (expr[i]==hit) ok=1
+        for (q in quiet) { calm="{" q "}=0"; if (expr[i]==hit "and" calm || expr[i]==calm "and" hit) ok=1 }
+      }
+      exit !ok
+    }' ) >/dev/null 2>&1 && echo error
 # Обе числовые метрики обновились за 3 минуты
 ( [[ $p =~ ^[0-9]+$ && $q =~ ^[0-9]+$ && $(z "SELECT COUNT(DISTINCT itemid) FROM history_uint WHERE itemid IN ($p,$q) AND clock BETWEEN UNIX_TIMESTAMP()-180 AND UNIX_TIMESTAMP()+5") == 2 ]] ) >/dev/null 2>&1 && echo fresh
 exit 0

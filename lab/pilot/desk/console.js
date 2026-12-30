@@ -1,3 +1,4 @@
+document.querySelector('#face').innerHTML=window.cyberObarg.draw({crop:'head',mood:'sleep'})
 let typed=false
 try{typed=localStorage.getItem('daymayr.typed')==='1'}catch{}
 let selected,task,initial=true,probe='',probing=false
@@ -10,7 +11,9 @@ function render(){
   x.tab.setAttribute('aria-pressed',String(x===c))
  }
  const inside=Boolean(c.token),name=(c.vm.area?c.vm.area+'-':'')+c.vm.id
- document.body.dataset.link=inside?'on':c.abort?'wait':'off'
+ const link=inside?'on':c.abort?'wait':'off'
+ if(document.body.dataset.link!==link)window.cyberObarg.say($('#face .pz'),...{on:['wait',''],wait:['run','ssh'],off:['sleep','']}[link])
+ document.body.dataset.link=link
  $('#who').textContent=$('#whose').textContent=selected
  $('#tip').hidden=!inside||typed
  $('#where').textContent=(c.vm.area?.startsWith('demo-')?'Готовый пример, без зачёта. ':'')+(inside?'Команды выполняются там, а не на твоём компьютере':'')

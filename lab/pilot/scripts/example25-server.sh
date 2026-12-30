@@ -12,7 +12,7 @@ for role in manager designer1 accountant; do
  printf '%s\n%s\n' "${!role}" "${!role}" | smbpasswd -s -a "$role"
 done
 install -d -o root -g users -m775 /srv/samba/public
-install -d -o root -g designers -m770 /srv/samba/design
+install -d -o root -g designers -m2770 /srv/samba/design
 install -d -o accountant -g accountant -m700 /srv/samba/contracts
 cp -p /etc/samba/smb.conf /etc/samba/smb.conf.before-daymayr
 cat >>/etc/samba/smb.conf <<'CONF'
@@ -27,6 +27,9 @@ write list = manager
 path = /srv/samba/design
 valid users = @designers
 read only = no
+force group = designers
+create mask = 0660
+directory mask = 2770
 
 [contracts]
 path = /srv/samba/contracts

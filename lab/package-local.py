@@ -83,7 +83,7 @@ def files():
     yield from (ROOT / 'assets/ascent').glob('*-LICENSE')
     for mask in ['*.webp', 'golos*.woff2']:
         yield from (ROOT/'assets/ascent').glob(mask)
-    for name in ['assets/daymayr/story/lesson-49.webp','assets/daymayr/desk.webp',
+    for name in ['assets/daymayr/story/lesson-49.webp',
                  'assets/trail/geologica-cyr.woff2','assets/trail/geologica-lat.woff2','school/ascent/icons.svg',
                  'school/path.mjs','school/lesson-titles.mjs','school/lesson-index.mjs']:
         yield ROOT/name

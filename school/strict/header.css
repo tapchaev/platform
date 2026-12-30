@@ -1,7 +1,7 @@
 .tr-head{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:26px;padding:0 var(--edge);min-height:68px;background:var(--snow);border-bottom:1px solid var(--rule-2);color:var(--ink);font-size:16px;font-weight:400}
 .tr-head a{text-decoration:none;color:inherit}
 .tr-logo{font:700 21px/1 var(--sign);letter-spacing:-.04em;display:flex;align-items:center;gap:10px;white-space:nowrap;min-height:44px}
-.tr-logo svg{width:28px;height:28px;color:var(--jacket);fill:currentColor;stroke:none}
+.tr-logo svg{width:34px;height:34px;stroke:none}
 /* The export styles every bare nav, so the bar states its own order and size. */
 .tr-nav{display:flex;order:0;gap:4px;align-self:stretch;justify-content:flex-start;width:auto;height:auto}
 .tr-nav a{display:flex;gap:8px;align-items:center;padding:0 16px;font-weight:550;color:var(--soft);border-block:3px solid transparent}

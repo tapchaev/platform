@@ -2,7 +2,7 @@
 function createInterview(React,{rich,mix},{topicOf,lesson,lessonName}){
   const h=React.createElement
   const div=(className,...children)=>h('div',{className},...children)
-  const praise=['Верно.','Да, так и есть.','Точно.']
+  const praise=['Да.','Так и есть.','Согласен.']
   const quoted=text=>/^`[^`]+`$/.test(text)?rich(text):h(React.Fragment,null,'«',rich(text),'»')
   const Aslan=({children})=>div('iv-msg',h('i',{className:'iv-face',role:'img','aria-label':'Аслан'}),div('iv-text',children))
   function Reply({card,text,at}){

@@ -184,6 +184,7 @@ drwxr-xr-x 4 root root 4096 Nov 13 10:07 projects
     turns[104].text=turns[104].text.replace('<29.99g <9.99g','29.99g 9.99g')
   }
   if(id===46)turns[11].text=turns[11].text.replace(/^x:1000:/,'student:x:1000:')
+  if(id===27)turns[61].text=turns[61].text.replace('purge -y exim4*',"purge -y 'exim4*'")
   if(id===39){
     turns[149].text+='\n\nPLAINTEXT\nsudo mount /dev/sr1 /mnt && sudo bash /mnt/setup.sh\n📋'
     turns[156].text='Вывод: student'

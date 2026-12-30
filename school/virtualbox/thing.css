@@ -1,0 +1,47 @@
+/* The thing being made: as many parts as there are checks. An empty part is only an outline. */
+#root .thing{margin:0 0 18px;--put:var(--trail)}
+#root .th-box{position:relative;display:grid;height:112px;border-radius:8px;overflow:hidden;background:var(--fog);border:1px solid var(--rule-2);color:var(--soft)}
+#root .th-box i{display:block;font-style:normal}
+#root .th-box small{font:400 14px/1.3 var(--code,ui-monospace,Menlo,monospace);color:inherit}
+#root .thing figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;margin-top:8px;font-size:16px;line-height:1.4;color:var(--soft)}
+#root .thing figcaption b{color:var(--ink)}
+#root .th-bits i{border:1.5px dashed #4c6a73;transition:background .4s,border-color .4s}
+#root .th-bits i[data-is=on]{border:1.5px solid var(--put);background:var(--put)}
+#root .th-bits i[data-is=miss]{border:1.5px solid var(--jacket)}
+#root .th-box em{position:absolute;right:12px;top:12px;padding:2px 10px;border:3px solid var(--put);border-radius:5px;background:var(--fog);color:var(--put);font:800 16px/1.3 var(--sign);transform:rotate(-6deg) scale(1.5);opacity:0;transition:.25s .35s}
+#root .thing[data-done=true] em{opacity:1;transform:rotate(-6deg)}
+
+#root .thing[data-kind=pass] .th-box{grid-template-columns:92px minmax(0,1fr);gap:16px;padding:10px;align-items:center}
+#root .th-face{height:92px;overflow:hidden;border-radius:5px;background:#16282f}#root .th-face .pz{width:86%;margin:6px auto 0;opacity:.4;transition:opacity .4s}
+#root .thing[data-kind=pass] .th-box>span{display:grid;gap:3px}#root .thing[data-kind=pass] .th-box>span>b{font:800 21px/1.2 var(--sign);color:var(--ink);overflow-wrap:anywhere}
+#root .thing[data-kind=pass] .th-bits{display:flex;gap:5px;margin-top:5px}#root .thing[data-kind=pass] .th-bits i{flex:1;max-width:34px;height:12px;border-radius:3px}
+#root .thing[data-kind=pass][data-done=true] .th-box{--put:#0c6b4d;background:#cdbab4;color:#4b3f3b}#root .thing[data-kind=pass][data-done=true] .th-box>span>b{color:#1b1512}#root .thing[data-kind=pass][data-done=true] .th-face{background:#8d7c78}#root .thing[data-kind=pass][data-done=true] .pz{opacity:1}#root .thing[data-kind=pass][data-done=true] em{background:#cdbab4}
+
+#root .thing[data-kind=site] .th-box{grid-template-rows:30px minmax(0,1fr)}
+#root .th-url{display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--hover);font:400 14px/1.3 var(--code,ui-monospace,Menlo,monospace);color:var(--ink)}#root .th-url i{width:9px;height:9px;border-radius:50%;background:var(--jacket)}#root [data-done=true] .th-url i{background:var(--mint)}
+#root .thing[data-kind=site] .th-bits{display:flex;flex-wrap:wrap;gap:6px;align-content:center;padding:0 12px}#root .thing[data-kind=site] .th-bits i{height:20px;flex:1 1 calc(var(--w)*.34);border-radius:3px}
+
+#root .thing[data-kind=paper] .th-box{width:min(100%,300px);padding:10px 16px;border-radius:3px 22px 3px 3px;grid-template-rows:auto minmax(0,1fr)}
+#root .thing[data-kind=paper] .th-bits{display:grid;align-content:space-evenly}#root .thing[data-kind=paper] .th-bits i{width:var(--w);height:7px;border-radius:2px}#root .thing[data-kind=paper] em{top:auto;bottom:10px}
+
+#root .thing[data-kind=net] .th-box{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 14px}
+#root .thing[data-kind=net] .th-box>b{padding:14px 10px;border:2px solid #4c6a73;border-radius:6px;font:600 14px/1.2 var(--code,ui-monospace,Menlo,monospace);color:var(--ink)}#root .thing[data-kind=net][data-done=true] .th-box>b{border-color:var(--put)}
+#root .thing[data-kind=net] .th-bits{display:flex;gap:4px}#root .thing[data-kind=net] .th-bits i{flex:1;height:8px;border-radius:4px}#root .thing[data-kind=net] em{right:50%;margin-right:-52px;top:10px}
+
+#root .thing[data-kind=disk] .th-box{height:92px;grid-template-rows:minmax(0,1fr) auto;gap:6px;padding:12px 14px 8px;border-radius:12px;border-width:2px}
+#root .thing[data-kind=disk] .th-bits{display:flex;gap:3px}#root .thing[data-kind=disk] .th-bits i{flex:var(--w) 1 0;border-radius:3px}
+
+#root .thing[data-kind=board] .th-box{padding:10px 14px;grid-template-rows:auto minmax(0,1fr)}
+#root .thing[data-kind=board] .th-bits{display:flex;gap:9px;align-items:end}#root .thing[data-kind=board] .th-bits i{flex:1;max-width:38px;height:var(--w);border-radius:3px 3px 0 0}
+@media(prefers-reduced-motion:reduce){#root .thing *{transition:none}}
+
+/* While the work goes on, the step matters more: the thing is small. Finished, it takes the whole width. */
+#root .thing:not([data-done=true]){display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:0 14px;align-items:center}
+#root .thing:not([data-done=true]) .th-box{height:76px}#root .thing:not([data-done=true]) figcaption{display:block;margin:0}#root .thing:not([data-done=true]) figcaption :is(b,span){display:block}
+#root .thing:not([data-done=true])[data-kind=pass] .th-box{grid-template-columns:52px minmax(0,1fr);gap:10px;padding:8px}#root .thing:not([data-done=true]) .th-face{height:58px}#root .thing:not([data-done=true])[data-kind=pass] small{display:none}
+#root .thing:not([data-done=true])[data-kind=pass] .th-box>span>b{font-size:16px}
+#root .thing:not([data-done=true])[data-kind=site] .th-box{grid-template-rows:24px minmax(0,1fr)}#root .thing:not([data-done=true])[data-kind=site] .th-bits i{height:12px}
+#root .thing:not([data-done=true])[data-kind=net] .th-box{padding:0 8px;gap:6px}#root .thing:not([data-done=true])[data-kind=net] .th-box>b{width:22px;height:26px;padding:0;font-size:0}#root .thing:not([data-done=true])[data-kind=net] .th-bits{gap:2px}
+#root .thing:not([data-done=true]):is([data-kind=paper],[data-kind=board],[data-kind=disk]) .th-box{padding:8px 12px}#root .thing[data-kind=board] .th-bits i{border-width:1.5px;min-width:0}#root .thing:not([data-done=true])[data-kind=board] .th-bits{gap:5px}
+@media(max-width:480px){#root .thing:not([data-done=true]){grid-template-columns:minmax(0,1fr);gap:8px}}
+@media(max-width:480px){#root .vm-session:has(.bench-room) .thing{display:none}}

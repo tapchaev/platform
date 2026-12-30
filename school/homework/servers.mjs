@@ -55,15 +55,20 @@ export const servers={
     steps:[
       ['Подготовь Samba на net-01','Установи Samba. Если группы `designers` и учётки `accountant` ещё нет, этот же блок их создаст.',[5,7],'Создай три папки через `sudo mkdir -p /srv/samba/{public,design,contracts}`.'],
       ['Настрой права на сервере','**Общая папка**. Выполни `sudo chown root:users /srv/samba/public` и `sudo chmod 775 /srv/samba/public`.',
-        '**Эскизы**. Проверь группу `designers`. Если её нет, создай через `sudo groupadd designers`. Затем выполни `sudo chown root:designers /srv/samba/design` и `sudo chmod 770 /srv/samba/design`.',
+        '**Эскизы**. Проверь группу `designers`. Если её нет, создай через `sudo groupadd designers`. Затем выполни `sudo chown root:designers /srv/samba/design` и `sudo chmod 2770 /srv/samba/design`.',
+        'В разборе было `770`. С ним дизайнеры войдут, но новый файл останется личным: второй дизайнер его не изменит. Двойка впереди это SGID из урока 11. Новые файлы получат группу `designers`.',
         '**Договоры**. Убедись, что есть `accountant`. Если его нет, используй `sudo useradd -m accountant`. Назначь владельца и права через `sudo chown accountant:accountant /srv/samba/contracts` и `sudo chmod 700 /srv/samba/contracts`.'],
-      ['Опубликуй папки в Samba','Сохрани прежний конфиг через `sudo cp /etc/samba/smb.conf /etc/samba/smb.conf.bak`. Открой его через `sudo nano /etc/samba/smb.conf`. Добавь в конец все три секции. В `public` оставь чтение для всех, а запись через `write list` — только менеджеру.',[21,40],'Сохрани файл и закрой редактор.'],
+      ['Опубликуй папки в Samba','Сохрани прежний конфиг через `sudo cp /etc/samba/smb.conf /etc/samba/smb.conf.bak`. Открой его через `sudo nano /etc/samba/smb.conf`. Добавь в конец все три секции. В `public` оставь чтение для всех, а запись через `write list` — только менеджеру.',{code:'[public]\ncomment = Public shared folder\npath = /srv/samba/public\nread only = yes\nguest ok = yes\nwrite list = manager\n\n[design]\ncomment = Design projects folder\npath = /srv/samba/design\nvalid users = @designers\nwritable = yes\nbrowseable = yes\nforce group = designers\ncreate mask = 0660\ndirectory mask = 2770\n\n[contracts]\ncomment = Confidential Contracts\npath = /srv/samba/contracts\nvalid users = accountant\nbrowseable = no\nread only = no'},
+        'В `design` три новые строки. `force group` отдаёт файлы группе дизайнеров. `create mask` разрешает группе менять файлы. `directory mask` делает то же для вложенных папок.','Сохрани файл и закрой редактор. Проверь его через `testparm -s`: ошибок быть не должно.'],
       ['Подготовь менеджера и бухгалтера','Если у менеджера пока нет учётки, создай её.',45,'Для доступа к `public` добавь менеджера в `users` командой `sudo usermod -aG users manager`. Задай пароли Samba через `sudo smbpasswd -a manager` и `sudo smbpasswd -a accountant`.'],
       ['Добавь дизайнера','Если `designer1` ещё нет, создай его.',49,'Добавь в группу дизайнеров.',50,'Задай пароль через `sudo smbpasswd -a designer1`.'],
       ['Проверь с клиентской машины','На `net-01` перезапусти Samba через `sudo systemctl restart smbd` и проверь `sudo systemctl status smbd`.',
-        'На `client-01` установи `smbclient`. В терминале клиента запусти команду из панели, введи три учебных пароля и нажми «Проверить».']
+        'На `client-01` установи `smbclient`. В терминале клиента запусти команду из панели и введи три учебных пароля.',
+        'Проверь, что макеты общие. Положи файл от имени дизайнера.',{code:"smbclient //192.168.56.53/design -U designer1 -c 'put /etc/hostname plan.txt'"},
+        'Теперь на `net-01` посмотри, кому он достался.',{code:'sudo ls -l /srv/samba/design/plan.txt'},
+        'Ищи `-rw-rw----` и группу `designers`. Вторая `rw` значит, что файл изменит любой дизайнер. Теперь нажми «Проверить».']
     ],
-    checks:['Гость может читать `public`, менеджер — записывать туда файлы.','Дизайнер может работать в `design`. В `contracts` ему отказано.','Договоры скрыты из общего списка. Бухгалтер может их читать и менять.']
+    checks:['Гость может читать `public`, менеджер — записывать туда файлы.','Дизайнеры работают в `design` и меняют файлы друг друга. В `contracts` им отказано.','Договоры скрыты из общего списка. Бухгалтер может их читать и менять.']
   },
   5:{
     title:'Собери проекты и картинки в один бэкап',
@@ -81,10 +86,10 @@ export const servers={
       }],
       ['Собери данные','В `~/saad_store_backups` подготовь `projects` для проектов, `images` для картинок и `backups` для архивов. В `~/saad_store_backups/images` через `touch` создай два пустых файла — `image1.jpg` и `image2.png`.'],
       ['Прими три пути по порядку','Первый аргумент — `~/saad_store_backups/projects`, второй — `~/saad_store_backups/images`, третий — `~/saad_store_backups/backups`.',
-        'Если аргументов меньше или больше трёх, выведи ошибку и покажи правильный порядок `<папка_проектов> <папка_изображений> <папка_бэкапов>`.'],
-      ['Проверь обе исходные папки','Для каждой используй проверку `if [ ! -d "$ДИРЕКТОРИЯ" ]; then ... fi`. Если папки нет, укажи в ошибке, какой именно, и заверши скрипт.'],
+        'Если аргументов меньше или больше трёх, выведи ошибку и покажи правильный порядок `<папка_проектов> <папка_изображений> <папка_бэкапов>`. Сразу после сообщения останови скрипт через `exit 1`. Иначе он пойдёт дальше и упакует не то.'],
+      ['Проверь обе исходные папки','Для каждой используй проверку `if [ ! -d "$ДИРЕКТОРИЯ" ]; then ... fi`. Если папки нет, укажи в ошибке, какой именно, и заверши скрипт через `exit 1`.'],
       ['Собери архив за сегодня','Сформируй имя `backup_YYYY-MM-DD.tar.gz` с текущей датой. Через `tar` с флагами `-czvf` положи в архив обе папки. Если `tar` вернул ошибку, сработает `|| exit 1`. При успехе выведи полный путь к архиву.'],
-      ['Проверь запуск','Из `/home/student` передай скрипту три пути.',36,'Перед следующей работой сохрани этот вариант под именем `~/backup26.sh`.']
+      ['Проверь запуск','Из `/home/student` передай скрипту три пути.',36,'Проверь и ошибку. Запусти `./backup.sh` без путей, а сразу за ним `echo $?`. Нужны подсказка с порядком и код `1`, архив появиться не должен.','Перед следующей работой сохрани этот вариант под именем `~/backup26.sh`.']
     ],
     checks:['В `backups` появился архив с сегодняшней датой.','Внутри есть `projects` и обе картинки из `images`.','При нехватке аргументов или исходной папки скрипт объясняет, чего ему не хватает.']
   }

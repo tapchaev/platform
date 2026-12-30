@@ -39,7 +39,7 @@ export const first={
     {also:['sudo apt-get update']}),
   27:act('Клиенту не нужен почтовый сервер exim4. Удали пакет вместе с настройками.','sudo apt purge exim4','Removing exim4 ...\nPurging configuration files for exim4 ...',
     'Обычное удаление оставит файлы настроек. Есть слово сильнее.','У apt для этого есть purge. Потом имя пакета.','Пакета и настроек больше нет.',
-    {also:['sudo apt purge -y exim4','sudo apt purge exim4 -y','sudo apt purge exim4*','sudo apt purge -y exim4*','sudo apt-get purge exim4','sudo apt-get purge -y exim4','sudo apt remove --purge exim4','sudo apt remove --purge -y exim4']}),
+    {also:['sudo apt purge -y exim4','sudo apt purge exim4 -y','sudo apt purge exim4*','sudo apt purge -y exim4*',"sudo apt purge -y 'exim4*'","sudo apt purge 'exim4*'",'sudo apt-get purge exim4','sudo apt-get purge -y exim4','sudo apt remove --purge exim4','sudo apt remove --purge -y exim4']}),
   12:act('Nginx работает, но после перезагрузки сам не поднимется. Включи ему автозапуск.','sudo systemctl enable nginx','Created symlink /etc/systemd/system/multi-user.target.wants/nginx.service → /usr/lib/systemd/system/nginx.service.',
     'Запускать службу не нужно, она уже работает. Нужна настройка на следующую загрузку.','У systemctl это слово enable. Потом имя службы.','Systemd запомнил службу.',
     {also:['sudo systemctl enable nginx.service','sudo systemctl enable --now nginx','sudo systemctl enable nginx --now']}),

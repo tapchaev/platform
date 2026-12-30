@@ -34,6 +34,7 @@ import {createAccount} from './school/account.mjs'
 import {author,owner,checkOwner} from './school/owner.mjs'
 checkOwner(owner)
 import {netModule} from './school/net/build.mjs'
+import {entryModule,entryMarkup,personaStyle,personaScript} from './school/zahod/build.mjs'
 import {lessons as netLessons} from './school/net/lessons.mjs'
 import {practiceTask} from './school/virtualbox/formats.mjs'
 import {machines,company} from './lab/pilot/machines.mjs'
@@ -81,10 +82,10 @@ const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString(
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
 const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
-  .replaceAll('AUTHOR_NAME',author.name).replaceAll('AUTHOR_MAIL',author.email).replaceAll('AUTHOR_INSTAGRAM',author.instagram)
-  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html')) + lab
-const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + file('school/trail/landing.css')
-const logic = ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>[l.id,l.title])))
+  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html'))
+  .replaceAll('AUTHOR_NAME',author.name).replaceAll('AUTHOR_MAIL',author.email).replaceAll('AUTHOR_INSTAGRAM',author.instagram) + lab + entryMarkup(file)
+const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + personaStyle(file) + file('school/trail/landing.css')
+const logic = entryModule(file) + '\n' + ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>[l.id,l.title])))
 // Integrate with the preview's React router, user history and XP accounting.
 // The original Wolf-Emerald file remains the source for every rebuild.
 const lessonView = file('school/first-login.js')
@@ -132,6 +133,9 @@ for(const c of e0)for(const l of c.lessons)l.title=courseTitles[l.id]||l.title
 schoolPath.initialize(e0,Wn)
 ${file('school/virtualbox/plan.js')}
 ${file('school/virtualbox/exam.js')}
+${file('school/virtualbox/things.mjs').replace(/^export /gm,'')}
+${file('school/virtualbox/thing.js')}
+const Thing=createThing(P,things,parts)
 ${file('school/virtualbox/ui.js')}
 ${file('school/story/ui.js')}
 const boutiqueStory=createBoutiqueStory(P,schoolPath,${JSON.stringify(storyArt).replaceAll('<','\\u003c')})
@@ -299,6 +303,7 @@ change('  </head>\n  <body>', `<style>
   ${file('school/reader.css')}
   ${file('school/studio.css').replace('STUDIO_IMAGE','data:image/webp;base64,'+photo)}
   ${file('school/student.css')}
+  ${personaStyle(file)}
   ${file('school/virtualbox/style.css')}
   ${file('school/review/review.css')}
   ${file('school/review/interview.css')}
@@ -315,7 +320,7 @@ change('  </head>\n  <body>', `<style>
   ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
   #root{${file('school/strict/header.css')}}
-  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/cabinet/cabinet.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
+  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/virtualbox/thing.css')+file('school/cabinet/cabinet.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/geologica-'+name.toLowerCase()+'.woff2')).toString('base64'))
     .replace('TRAIL_WALKER','data:image/svg+xml;base64,'+readFileSync(join(dir,'assets/ascent/walker.svg')).toString('base64'))}
 </style></head>\n  <body>`)
@@ -337,6 +342,9 @@ change('    <div id="root"></div>', `    <div id="root"></div>
   <script>(()=>{${logic}})()</script>`)
 writeFileSync(output, html)
 console.log('Built index.html')
+// The Lab shows the same character while its server sleeps and starts.
+writeFileSync(join(dir,'lab/pilot/desk/persona.js'),personaScript(file))
+writeFileSync(join(dir,'lab/pilot/desk/persona.css'),personaStyle(file))
 console.log('Built web/index.html ·',buildWeb(html,dir),'assets')
 // What curl gets from cyberobarg.ru/install. The archives themselves are not in Git.
 writeFileSync(join(dir,'web/install'),installer(file('lab/install.sh'),JSON.parse(file('lab/release.json'))))

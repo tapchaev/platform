@@ -1,21 +1,32 @@
 <section class="start-hero" id="start" aria-labelledby="start-title">
   <div class="start-in">
     <p id="start-note" role="status" hidden></p>
-    <h1 id="start-title">Linux с нуля.<br>Первую команду напишешь прямо сейчас</h1>
-    <p class="start-lead">Бесплатный курс для тех, кто ни разу не открывал терминал. За 49 уроков ты научишься управлять сервером и запустишь на нём сайт магазина.</p>
-    <div class="start-term" id="start-term">
-      <p>Это терминал: здесь серверу пишут команды. Набери <code>hostname</code> и нажми Enter. Сервер назовёт своё имя.</p>
-      <div id="history" role="log"></div>
-      <form id="exercise" autocomplete="off" onsubmit="event.preventDefault();this.dataset.early=1;this.querySelector('button').textContent='Секунду…'">
-        <label for="command">~ $</label>
-        <input id="command" aria-label="Команда" placeholder="hostname" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80">
-        <button type="submit">Выполнить</button>
-      </form>
-      <div id="start-won" hidden><h2 tabindex="-1">Сервер ответил. Первый шаг сделан</h2>
-        <p>Его зовут daymayr, на нём фотографии нового магазина. Их ждёт Амина, хозяйка. Дальше тебя поведёт наставник Аслан: узнаем, под каким именем тебя пустили и в какой ты папке.</p>
-        <a class="start-go" href="#/lesson/1">Продолжить урок 1</a></div>
+    <h1 id="start-title">Скажи компьютеру один раз. Дальше он сам</h1>
+    <p class="start-lead">Разобрать фотографии, собрать отчёт, поднять упавший сайт, пока ты спишь. Попробуй прямо здесь, это бесплатно и без регистрации.</p>
+    <div class="doors" id="start-doors" role="group" aria-label="С чего начать">
+      <a class="main" href="#foto"><strong>Терминал вижу впервые</strong><small>Разложи 312 фотографий одной строкой, потом подними свой сайт</small><i aria-hidden="true"></i></a>
+      <a href="#avariya"><strong>Пару команд знаю</strong><small>02:47, магазин лежит. Найди, почему</small><i aria-hidden="true"></i></a>
+      <a href="#sluzhba"><strong>Я пишу код</strong><small>Убей своё приложение и смотри, как оно встаёт само</small><i aria-hidden="true"></i></a>
+      <p class="straight"><a href="#/lesson/1">Сразу к первому уроку</a><a href="#/level">Подобрать урок по уровню</a></p>
     </div>
     <div class="start-back" id="start-back" hidden><a class="start-go" id="start-linux" href="#/"></a><a class="start-quiet" href="#/courses">Весь курс</a></div>
-    <div class="start-level" id="start-level"><p>Терминал уже знаком?</p><a href="#/level">Выбрать свой уровень</a><a href="#/dev">Я пишу код</a></div>
   </div>
+  <div class="start-who" id="start-who"></div>
+</section>
+<section class="band gives" aria-labelledby="gives"><h2 id="gives">«А что мне даст Linux?»</h2>
+  <div class="two"><div><h3>Если ты не программист</h3><dl>
+    <div><dt>Каждую пятницу два часа сводишь отчёт</dt><dd>Он собирается сам и ждёт тебя утром</dd></div>
+    <div><dt>Фото с телефона лежат где попало</dt><dd>Каждую ночь раскладываются и копируются на второй диск</dd></div>
+    <div><dt>Ноутбук 2014 года пылится в шкафу</dt><dd>Дома свой сервер: кино, семейный фотоархив, умный дом</dd></div>
+    <div><dt>Нейросеть дала команду, выполнять страшно</dt><dd>Читаешь строку и видишь, что она сделает</dd></div></dl></div>
+  <div><h3>Если пишешь код</h3><dl>
+    <div><dt>«У меня работает», а на сервере нет</dt><dd>Знаешь, в какой журнал смотреть</dd></div>
+    <div><dt>Чтобы выложить правку, ждёшь админа</dt><dd>Выкладываешь без него, и откатываешь тоже</dd></div>
+    <div><dt>Docker собран по чужой инструкции</dt><dd>Понимаешь каждую строку: внутри тот же Linux</dd></div>
+    <div><dt>Сайт упал ночью, узнаёшь от клиента</dt><dd>Он поднялся сам, а тебе пришло сообщение</dd></div></dl></div></div>
+  <p class="near">Linux уже рядом: в телефоне на Android, в роутере, в телевизоре, почти под каждым сайтом. Им управлялся вертолёт, который летал над Марсом. Менять можно не всё: часть устройств производитель закрыл. Но узнать, что внутри и можно ли, получится почти всегда.</p>
+</section>
+<section class="band up why" aria-labelledby="why"><div><h2 id="why">Сайт тебе сделает нейросеть. А дальше?</h2>
+  <p>Попроси, и через минуту получишь страницу. Она лежит у тебя на компьютере, и видишь её только ты. Чтобы её увидели остальные, нужен сервер, а с ним приходят вопросы.</p></div>
+  <ol><li>Где сайт живёт, когда мой ноутбук закрыт?</li><li>Почему вчера открывался, а сегодня нет?</li><li>Кто ещё может на него зайти?</li><li>Что останется, если сервер сгорит?</li></ol>
 </section>

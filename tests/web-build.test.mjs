@@ -22,6 +22,10 @@ test('one offline file and a small web entry with 49 complete, content-addressed
   assert.deepEqual(JSON.parse(data),content[n],lesson)
   assert.ok(lesson.includes(createHash('sha256').update(data).digest('hex').slice(0,20)))
  }
+ const school=files.filter(f=>f.startsWith('school-')&&f.endsWith('.js'))
+ assert.equal(school.length,1)
+ assert.ok(html.includes('<script src="assets/'+school[0]+'"'))
+ assert.ok(file('assets/'+school[0]).includes('window.cyberObarg='))
  const js=files.filter(f=>f.startsWith('course-')&&f.endsWith('.js'))
  assert.equal(js.length,1)
  const code=file('assets/'+js[0]).toString()
@@ -37,6 +41,10 @@ test('web assets are immutable, the entry is fresh and private paths stay inacce
  await once(server,'listening')
  try{
    const url='http://127.0.0.1:'+server.address().port
+   // Every script and style the page asks for is really served.
+   for(const [,src] of file('index.html').toString().matchAll(/<script src="([^"]+)"/g)){
+     const got=await fetch(url+'/'+src);assert.equal(got.status,200,src);await got.arrayBuffer()
+   }
    const asset=ls(new URL('assets/',folder)).find(x=>x.startsWith('lesson-49-')&&x.endsWith('.json'))
    const get=(path,enc,method='GET')=>fetch(url+path,{method,headers:{'accept-encoding':enc}})
    for(const [enc,code] of [['br, gzip','br'],['gzip','gzip'],['br;q=0, gzip','gzip'],['identity',null]]){

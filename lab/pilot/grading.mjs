@@ -20,6 +20,12 @@ export async function checkResult(lesson,exec=guest,request=fetch){
   if(passed.has('password-open'))details.locked='Пароль vasiliy.k всё ещё действует. Заблокируй его через usermod.'
   if(passed.has('account-open'))details.locked='Пароль заблокирован, но с ключом SSH человек ещё войдёт. Поставь учётке прошедший срок через usermod -e.'
  }
+ if(lesson.n===17&&passed.has('archive')&&!passed.has('warnings'))details.warnings='Не нашёл этих строк в журналах Nginx. Ночью сервер убирает старый access.log. Если строк с WARNING там уже нет, снова запиши access.log из первого шага и собери ~/warnings.log заново.'
+ // Accepted as before. The hint shows what a colleague would change.
+ if(lesson.n===25&&passed.has('design')&&passed.has('own-files'))details.design='Засчитано, но файл одного дизайнера другой пока не изменит. Поставь папке права 2770, а в секцию [design] добавь force group, create mask и directory mask из задания.'
+ if(lesson.n===26&&passed.has('no-stop'))details.args='Скрипт сообщает об ошибке, но идёт дальше и собирает архив. После каждого такого сообщения останови его через exit 1.'
+ if(lesson.n===32&&passed.has('libs')&&passed.has('loose-libs'))details.libs='Засчитано, но библиотеки принадлежат обычному пользователю, и он может их подменить. Отдай обе root с правами 644.'
+ if(lesson.n===45&&passed.has('hours')&&passed.has('utc-clock'))details.hours='Расписание есть, но часы АТС идут по UTC. В Москве магазин откроется в 13:00 вместо 10:00. Поставь свой часовой пояс.'
  if(lesson.n===28){
   if(passed.has('loose-rotation'))details.script='Команда удаления не смотрит на имя файла и сотрёт чужие копии. Добавь в неё -name "saad_store-backup-*.tar.gz".'
   if(passed.has('dump')&&!passed.has('restore'))details.restore='Загрузи дамп из архива в отдельную базу saad_store_restore. В ней должны появиться те же таблицы.'

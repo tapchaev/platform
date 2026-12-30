@@ -42,6 +42,7 @@ test('на экране урока одно дело: самопроверка �
   assert.match(page,/locked\?p\.jsx\(ReaderGate/)
   // Прежнее правило для любого nav двигало переключатели на средних экранах.
   assert.doesNotMatch(page,/\}nav\{(?:order:3|width:100%;order:3)/)
-  // На медленной связи форма не перезагружает страницу.
-  assert.match(read('school/trail/start.html'),/id="exercise"[^>]*onsubmit="event\.preventDefault\(\)/)
+  // С главной ведут три двери: новичку, знакомому с терминалом и разработчику.
+  const start=read('school/trail/start.html')
+  for(const door of ['#foto','#avariya','#sluzhba'])assert.ok(start.includes('href="'+door+'"'),door)
 })

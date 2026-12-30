@@ -17,7 +17,7 @@ export async function serveCourse(req,res){
  const miss=()=>{res.writeHead(404,{'Cache-Control':'no-store'});res.end()}
  if(req.headers.host!=='127.0.0.1:'+req.socket.localPort||!['GET','HEAD'].includes(req.method))return miss()
  const page=req.url==='/'||req.url==='/index.html'
- const asset=req.url.match(/^\/assets\/((?:art|font|tree|tree-mobile|course|lesson-[1-9]\d?)-[a-f0-9]{20}\.(js|json|woff2|webp|png))$/)
+ const asset=req.url.match(/^\/assets\/((?:art|font|tree|tree-mobile|school|course|lesson-[1-9]\d?)-[a-f0-9]{20}\.(js|json|woff2|webp|png))$/)
  if(!page&&!asset)return miss()
  const type=page?'html':asset[2]
  const text=page||type==='js'||type==='json'

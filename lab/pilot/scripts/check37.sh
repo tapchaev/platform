@@ -6,5 +6,6 @@ f=/var/lib/daymayr/37.img; p=/data/backup
 # Данные в /data/backup сохранены
 ( asroot grep -Fxq DAYMAYR-37 "$p/order.txt" ) >/dev/null 2>&1 && echo data
 # Система в обычном режиме
-( [[ -s $f ]] && active multi-user.target && ! active emergency.target && ! active rescue.target ) >/dev/null 2>&1 && echo boot
+# It is always so on a fresh guest. Count it only after the repair, as its last step.
+( [[ $(mountdev "$p") ]] && asroot tune2fs -l "$f" | grep -Eq '^Filesystem state:[[:space:]]+clean$' && active multi-user.target && ! active emergency.target && ! active rescue.target ) >/dev/null 2>&1 && echo boot
 exit 0

@@ -30,7 +30,7 @@ test('P03 · при превышении времени видно состоя�
  await assert.rejects(waitForState({id:'mail-01'},'down',{inspect:async()=>{throw Error('bad read')},pause:async()=>{}}),/прочитать состояние mail-01/)
 })
 test('T13 · повторная проверка не заменяет баллы и требует смены загрузки',()=>{
- assert.deepEqual(lessons.filter(l=>l.restartCheck).map(l=>[l.n,Object.keys(l.checks).length]),[[36,4],[38,4],[39,5],[49,10]])
+ assert.deepEqual(lessons.filter(l=>l.restartCheck).map(l=>[l.n,Object.keys(l.checks).length]),[[15,4],[36,4],[38,4],[39,5],[49,10]])
  assert.equal(newBoot('x','y'),true)
  for(const args of [['x','x'],['','x'],['x',null]])assert.equal(newBoot(...args),false)
 })

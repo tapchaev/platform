@@ -22,29 +22,44 @@ function StudentWelcome(){
   const requested=new URLSearchParams(yn().search).get('next')
   // Local routes only. Preserve filters without accepting an external redirect.
   const target=/^(?:\/(?:courses(?:\/\d+)?|review|lab|project|profile|level|net(?:\/\d+)?|lesson\/\d+)?|networks(?:\/[1-6])?|linux-lab(?:\/[1-6])?)(?:\?[a-zA-Z0-9._%=&+-]{1,400})?$/.test(requested)?requested:'/'
+  const who=P.useRef(null)
+  const face=()=>who.current?.firstChild
+  const {draw,say,appear}=window.cyberObarg
+  P.useLayoutEffect(()=>{
+    who.current.innerHTML=draw()
+    if(name)say(face(),'wait',name)
+    else appear(face())
+  },[])
   function proceed(){location.replace('#'+target)}
+  function type(text){
+    setValue(text)
+    say(face(),'wait',text.trim())
+  }
   async function submit(event){
     event.preventDefault()
     if(!name||status.isLoading)return
     const saved=await save({url:'settings',name})
-    if(!saved.error)proceed()
+    if(saved.error)return say(face(),'miss','ещё раз')
+    // The greeting stays long enough to read.
+    say(face(),'ok','салам')
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)proceed()
+    else setTimeout(proceed,900)
   }
   return h('section',{className:'student-welcome','aria-labelledby':'student-greeting'},
-    h('form',{className:'panel',onSubmit:submit},
-      h('div',{className:'student-tag'},'Знакомство · CyberObarg'),
-      h('h1',{id:'student-greeting'},'Как к тебе обращаться?'),
-      h('p',null,'Я Аслан, твой наставник. Будем разбирать учебные заявки магазина мужской одежды DAYMAYR Boutique.'),
-      h('label',{className:'field'},'Имя',h('input',{...studentNameField,autoFocus:true,value,onChange:e=>setValue(e.target.value)})),
-      h('div',{className:'student-example'},name?name+', привет! У нас первая заявка от Амины.':'Так тебя будут называть в уроках и заявках.'),
+    h('div',{className:'student-who',ref:who}),
+    h('form',{onSubmit:submit},
+      h('h1',{id:'student-greeting'},'Как тебя называть?'),
+      h('p',null,'Наставник Аслан и Амина, хозяйка магазина, будут обращаться к тебе по имени.'),
+      h('label',{className:'field'},h('span',{className:'ed-sr'},'Имя'),h('input',{...studentNameField,autoFocus:true,value,onChange:e=>type(e.target.value)})),
       status.isError&&h('p',{role:'alert'},'Не получилось сохранить имя. Попробуй ещё раз.'),
-      h('button',{className:'primary full',disabled:status.isLoading},'Продолжить →'),
+      h('button',{className:'primary full',disabled:status.isLoading},'Познакомиться'),
       !viewSettings.values().name&&h('button',{className:'switch',type:'button',onClick:()=>{viewSettings.skip();proceed()}},'Пока без имени'),
       h('small',null,'Имя и прогресс хранятся в этом браузере. '+(accountUI.on?'Чтобы продолжить на другом устройстве, войди в Кабинете.':'На другое устройство их можно перенести файлом из Кабинета.'))))
 }
 
 function LocalProfile(){
   const h=P.createElement
-  return h(P.Fragment,null,h('section',{className:'panel pad tr-look'},h('h3',null,'Вид и темп'),h(strictUI.ThemeButton),h(strictUI.Tempo)),
+  return h(P.Fragment,null,h('section',{className:'panel pad tr-look'},h('h3',null,'Темп'),h(strictUI.Tempo)),
    h('section',{className:'panel pad local-profile'},
     h(accountUI.Panel,null,h(ThisBrowser)),
     h('p',null,'Файлы учебных машин хранятся отдельно в VirtualBox.')))

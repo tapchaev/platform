@@ -12,7 +12,6 @@
   .ridge-motto p{margin-top:11px;color:#c7d9d4;font-weight:410;font-size:clamp(16px,1.5vw,21px)}
   .hero .copy,.hero .actions{display:contents}
   .copy>:not(.actions),.copy .subtle,.hero .scroll{display:none}
-  #start-linux:before{content:'';width:8px;height:8px;border-radius:100%;background:var(--mint);box-shadow:0 0 12px #58ffac}
   #start-linux:hover{color:var(--mint)}
   #start-linux svg{width:16px}
   .hero .base{justify-content:center;align-self:center}

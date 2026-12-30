@@ -18,7 +18,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
     tree:'M12 21v-9m0 4 4-3m-4 1-3-2M7 21h10M12 3a4 4 0 0 1 4 3 4 4 0 0 1 1 7.500H7A4 4 0 0 1 8 6a4 4 0 0 1 4-3Z'
   }
   const icon=(name,size=18)=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.7,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:paths[name]}))
-  const brand=h('svg',{width:28,height:28,viewBox:'0 0 32 32',fill:'currentColor','aria-hidden':true},h('path',{d:brandMark}))
+  const brand=h('svg',{width:34,height:34,viewBox:'0 0 32 32','aria-hidden':true,dangerouslySetInnerHTML:{__html:brandMark}})
   const title=(id,fallback)=>courseTitles[id]||fallback
   const plural=(n,one,few,many)=>({one,few})[new Intl.PluralRules('ru').select(n)]||many
   const scene=id=>'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
@@ -28,10 +28,6 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   // Networks are the second course. The name form and the interview practice belong to the cabinet.
   const parent={register:'profile',review:'profile',net:'courses'}
 
-  function ThemeButton(){
-    const [dark,set]=React.useState(()=>viewSettings.theme()==='dark')
-    return h('button',{type:'button',className:'tr-theme','aria-pressed':dark,onClick:()=>{viewSettings.theme(dark?'light':'dark');set(!dark)}},dark?'Включить светлую тему':'Включить тёмную тему')
-  }
   function Header({section='home',over}){
     const {name}=viewSettings.values()
     const here=parent[section]||section,count=path.mine().text
@@ -157,5 +153,5 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       courseLab.info(id)&&a(courseLab.href(id),'ed-train',icon('go'),courseLab.info(id).label+' на сервере'),
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы')))
   }
-  return {Home,Level,Missing,Cabinet,Fold,Tempo,ThemeButton,Courses,Top,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
+  return {Home,Level,Missing,Cabinet,Fold,Tempo,Courses,Top,LessonLinks,title,Frame,icon,plural,scene,Thought,Finish,...catalog}
 }

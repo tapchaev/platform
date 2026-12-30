@@ -328,44 +328,15 @@ dialog.addEventListener('touchend',e=>{
   if(touchY!=null && e.changedTouches[0].clientY-touchY>72) dialog.close()
   touchY=null
 })
-// The first command is not a demo. It is step one of lesson one and is saved
-// in the lesson's own book, so the lesson continues from the second step.
-$('#exercise').onsubmit = e => {
-  e.preventDefault()
-  const field = $('#command'), history = $('#history')
-  const command = field.value.trim().replace(/\s+/g,' ')
-  if (!command) return field.focus()
-  const right = ['hostname','uname -n','cat /etc/hostname'].includes(command)
-  const line = document.createElement('div'), out = document.createElement('div')
-  line.textContent = '~ $ ' + command
-  if (right) out.textContent = 'daymayr'
-  else {
-    out.className = 'slip'
-    out.textContent = /[а-яё]/i.test(command) ? 'Похоже, включена русская раскладка. Переключи её на английскую и набери ещё раз.' : command.toLowerCase()==='hostname' ? 'Почти. Linux различает большие и маленькие буквы: набери hostname маленькими.' :
-      'Такой команды в этом шаге нет. Набери hostname, одним словом.'
-  }
-  history.replaceChildren(line,out)
-  // A mistake stays in the field: fixing one letter teaches more than retyping.
-  if (!right) return field.focus()
-  field.value = ''
-  const key = 'cyborg.linux.first.v1'
-  try {
-    let book
-    try { book = JSON.parse(localStorage.getItem(key)) } catch {}
-    if (!book || typeof book!=='object' || Array.isArray(book)) book = {}
-    if (!book[1]?.commands?.length) book[1] = {...book[1],commands:[command]}
-    book.last = 1
-    localStorage.setItem(key,JSON.stringify(book))
-  } catch {}
-  $('#exercise').hidden = true
-  $('#start-won').hidden = false
-  $('#start-won h2').focus({preventScroll:true})
-  $('#start-won').scrollIntoView({block:'nearest'})
-}
 function linuxStart(){return window.linuxPath.start()}
 prepareLinuxFrame($('#netlab'),$('#linuxlab'))
 const network = createInvestigationLab($('#netlab'))
 const linuxLab = createInvestigationLab($('#linuxlab'),true)
+const entry = zahod.createEntries($('#zahod'))
+// He draws himself once per visit, on the first look at the front page.
+const who = $('#start-who')
+who.innerHTML = persona.draw()
+let drawn = false
 // The same header as in the course: name and progress.
 function updateAccount(){
   const name=window.studentDisplay.values().name
@@ -376,16 +347,15 @@ function updateAccount(){
   $('.tr-me').setAttribute('aria-label','Личный кабинет, пройдено '+passed)
 }
 window.addEventListener('storage',e=>{if(e.key==='cyborg.linux.display.v1')updateAccount()})
-// A newcomer types the first command. Someone who has already begun sees one
+// A newcomer picks one of three ways to start. Someone who has already begun sees one
 // button that leads to their own next lesson.
 function updateStart() {
   lightLamps()
   const start = linuxStart()
   const back = start.continue || start.finished
   $('#start').toggleAttribute('data-back',back)
-  // The command typed a moment ago stays on screen with its answer.
-  if (!$('#start-won').hidden) return
-  $('#start-term').hidden = $('#start-level').hidden = back
+  $('#start-doors').hidden = back
+  persona.say(who.firstChild, back ? 'ok' : 'wait', back ? 'салам' : '')
   $('#start-back').hidden = !back
   if (!back) return
   const done = window.linuxPath.completedLessons()
@@ -414,20 +384,25 @@ function route() {
   const lab = !!netMatch
   const match=location.hash.match(/^#linux-lab(?:\/([1-6]))?$/)
   const linux=!!match
-  host.toggleAttribute('in-lab',lab||linux)
+  const found=zahod.match(location.hash)
+  host.toggleAttribute('in-lab',lab||linux||!!found)
+  host.dataset.entry=found?.name||''
   // Over the painting the header is transparent, over a trainer it is a bar.
-  $('.tr-head').classList.toggle('tr-over',!lab&&!linux)
+  $('.tr-head').classList.toggle('tr-over',!lab&&!linux&&!found)
   network.show(lab,Number(netMatch?.[1]))
   linuxLab.show(linux,Number(match?.[1]))
+  entry.show(found)
   const school = !location.hash.startsWith('#/')
   if (school) {
     updateAccount()
     updateStart()
+    if (!drawn&&!found&&!lab&&!linux&&!$('#start').hasAttribute('data-back')) persona.appear(who.firstChild)
+    drawn = true
   }
   document.body.toggleAttribute('data-school',school)
-  document.title = !school&&window.linuxPath?.screenTitle?window.linuxPath.screenTitle(...location.hash.slice(1).split('?'))+' — Linux':location.hash.startsWith('#/shop')?'DAYMAYR Boutique · Учебный магазин':linux?'Заявки Амины — Linux':lab?'Сети · DAYMAYR Boutique — CyberObarg':school?'CyberObarg — школа инженеров':'CyberObarg Linux'
+  document.title = !school&&window.linuxPath?.screenTitle?window.linuxPath.screenTitle(...location.hash.slice(1).split('?'))+' — Linux':location.hash.startsWith('#/shop')?'DAYMAYR Boutique · Учебный магазин':linux?'Заявки Амины — Linux':lab?'Сети · DAYMAYR Boutique — CyberObarg':found?found.title+' — CyberObarg':school?'CyberObarg — школа инженеров':'CyberObarg Linux'
   if (dialog.open) dialog.close()
-  scrollToSection(location.hash)
+  if (!found) scrollToSection(location.hash)
 }
 route()
 // After erasing or signing out the student sees that it worked.
@@ -440,12 +415,6 @@ try {
     window.addEventListener('load',()=>{window.scrollTo({top:0,behavior:'instant'});history.scrollRestoration='auto'},{once:true})
   }
 } catch {}
-// On a slow line the field is on screen before this script. Its answer waits here.
-if ($('#exercise').dataset.early) {
-  delete $('#exercise').dataset.early
-  $('#exercise button').textContent = 'Выполнить'
-  if (!$('#start-term').hidden) $('#exercise').requestSubmit()
-}
 window.addEventListener('hashchange',route)
 // The path merges another tab's progress first; the page must not lose focus.
 window.addEventListener('storage',e=>{

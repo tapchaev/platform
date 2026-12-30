@@ -71,12 +71,9 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   & .vm-catalog small{font:400 14px/1.45 var(--ed-font);color:var(--quiet)}
   & .vm-catalog small.vm-passed{color:var(--co-pass)}
   & .vm-cabinet{background:var(--ed-bg);border-radius:12px}
-  & :is(.panel,.student-welcome form,.vm-fallback){border-radius:12px;background:var(--ed-panel);border-color:var(--line);box-shadow:none;color:var(--ed-ink)}
-  & :is(.co-profile,.student-welcome) :is(.sp-cta,.primary),& .primary{background:var(--a);border:0;border-radius:6px;color:#141324;box-shadow:none}
+  & :is(.panel,.vm-fallback){border-radius:12px;background:var(--ed-panel);border-color:var(--line);box-shadow:none;color:var(--ed-ink)}
+  & :is(.co-profile) :is(.sp-cta,.primary),& .primary{background:var(--a);border:0;border-radius:6px;color:#141324;box-shadow:none}
   & :is(.primary,.sp-cta):hover{background:#d2ceff}
-  & .student-welcome{min-height:min(78dvh,740px)}
-  & .student-welcome form{margin:auto}
-  & .student-welcome h1{margin:12px 0}
   &.co-profile .ed-content{display:flex;flex-direction:column;max-width:970px}
   &.co-profile .co-settings{display:block}
   &.co-profile .evolution{order:3;margin-top:8px}
@@ -93,7 +90,7 @@ body:not([data-school]):has(.ed-home)::before{content:none}
   &.co-profile :is(h2,h3){margin-bottom:10px}
   & .evolution:not([open]){padding:0 16px}
   & .evolution summary{width:100%;justify-content:space-between}
-  &.co-profile small,&.co-profile .panel p,& .student-welcome p{color:var(--quiet);line-height:1.55}
+  &.co-profile small,&.co-profile .panel p{color:var(--quiet);line-height:1.55}
 }
 #root .vm-window{border:1px solid var(--ed-line);border-radius:12px;background:var(--ed-bg);font-family:var(--ed-font)}
 #root .vm-strip{background:var(--ed-panel);color:var(--ed-ink);border-color:var(--ed-line)}
@@ -186,8 +183,4 @@ body:not([data-school]):has(.ed-home)::before{content:none}
 }
 @media(max-height:720px) and (max-width:980px){
   #root .ed-home.co-register .ed-content{padding-block:8px}
-  #root .ed-home .student-welcome{min-height:0;padding:4px 0}
-  #root .ed-home .student-welcome form{padding:15px}
-  #root .ed-home .student-welcome h1{font-size:21px;margin:6px 0}
-  #root .ed-home .student-welcome p,#root .student-example{font-size:14px;line-height:1.35;margin:5px 0 9px}
 }

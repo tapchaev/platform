@@ -40,6 +40,9 @@ tc=$(query "SELECT c.timeconditions_id FROM timeconditions c JOIN timegroups_det
 # Рабочее расписание направляет звонок в IVR
 ( [[ $tc =~ ^[0-9]+$ ]] ) >/dev/null 2>&1 && echo hours
 [[ $tc =~ ^[0-9]+$ ]] || exit 0
+# 10:00-20:00 means nothing until we know whose hours these are.
+zone=$(query "SELECT timezone FROM timeconditions WHERE timeconditions_id=$tc" 2>/dev/null)
+[[ ( -z $zone || $zone == default ) && $(timedatectl show -p Timezone --value) =~ ^(Etc/)?(UTC|GMT|Universal|Zulu)$ ]] && echo utc-clock
 # Входящий маршрут связан с расписанием, изменения применены через Apply Config
 ( [[ $(query "SELECT value FROM admin WHERE variable='need_reload'") == false ]] && query "SELECT destination FROM incoming WHERE destination='timeconditions,$tc,1'" | grep -q . ) >/dev/null 2>&1 && echo route
 # Запись о закрытии доступна для языка Asterisk, затем вызов идёт на почту 201

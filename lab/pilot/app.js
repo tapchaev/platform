@@ -164,16 +164,17 @@ function workspacePanel(l,prev){
  const own=!mine&&(demo||ws.attempts.includes(l.n))?btn('own',ws.attempts.includes(l.n)?'Продолжить свою попытку':'Попробовать самому','shell','','primary'):''
  return `<div class="workspace">${result}${legacy}${solution}${own}</div>`
 }
-const roomPicture='<div class="view" aria-hidden="true"><div class="pic"><i class="dark"></i><i class="lit"></i><i class="blank"></i><i class="glow"></i></div></div><div class="say"></div>'
+const roomPicture='<div class="view" aria-hidden="true">'+window.cyberObarg.draw({mood:'sleep'})+'</div><div class="say"></div>'
 const gb=v=>(Math.floor(v*10)/10).toLocaleString('ru-RU')
 function drawRoom(l,all,{error,memory,limit,extra}){
  const many=all.length>1,names=l.ids.join(' и ')
  const action=data.busy?.action,off=['stop','halt'].includes(action),boot=!off&&(!!data.busy||sending)
- let mood='off',text
+ let mood='off',word='',text
  if(off)text='<h1>Выключаю</h1><p role="status">'+html(data.busy.message)+'</p>'
  else if(boot){
   mood='boot'
   const message=data.busy?.message||'',step=/^(?:Загружается|Проверяю)/.test(message)?1:0
+  word=step?'Linux':'диск'
   const steps=['Готовлю '+(many?'серверы':'сервер'),'Загружается Linux','Вход по SSH на '+names]
   text='<h1>Включаю</h1><ul class="boot">'+steps.map((s,i)=>'<li class="'+(i<step?'done':i===step?'now':'')+'"><i></i>'+html(s)+'</li>').join('')+'</ul>'+
    '<p class="plain" role="status">'+html(message)+'</p>'+
@@ -203,6 +204,9 @@ function drawRoom(l,all,{error,memory,limit,extra}){
   room=$('.room');room.innerHTML=roomPicture
  }
  room.dataset.mood=mood
+ const face={off:error?['miss',memory?'мало ГБ':'не встал']:['sleep',''],boot:['run',word]}[mood]
+ if(room.dataset.face!==face.join())window.cyberObarg.say(room.querySelector('.pz'),...face)
+ room.dataset.face=face.join()
  $('.say').innerHTML=text
 }
 function draw(){
@@ -284,6 +288,7 @@ function draw(){
    // Walk into the monitor once, then hand over to the terminal.
    entered=Date.now()
    $('.room').dataset.mood='enter'
+   window.cyberObarg.say($('.room .pz'),'ok','ssh')
    setTimeout(()=>{last='';draw()},950)
    return
   }
@@ -362,7 +367,7 @@ function confirmAction(action,vmId){
  if(action==='verify-restart'){
   const l=current()
   $('#modalTitle').textContent='Перезапустить '+l.ids[0]+' и проверить работу?'
-  $('#modalBody').textContent='Сохрани файлы. Сеанс SSH закроется. После загрузки снова проверим '+({36:'подключение раздела с логами',38:'подключение образа и чтение файла',39:'состояние зеркала и подключение диска'})[l.n]+'. Прежний зачёт сохранится.'
+  $('#modalBody').textContent='Сохрани файлы. Сеанс SSH закроется. После загрузки снова проверим '+({15:'запуск службы и страницу на порту 8080',36:'подключение раздела с логами',38:'подключение образа и чтение файла',39:'состояние зеркала и подключение диска'})[l.n]+'. Прежний зачёт сохранится.'
  }
  if(action==='verify-shop'){
   $('#modalTitle').textContent='Перезапустить final-01 и проверить магазин?'

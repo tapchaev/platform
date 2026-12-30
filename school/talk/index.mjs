@@ -4,8 +4,21 @@ import {readFileSync} from 'node:fs'
 // The index of a source turn is the learner's bookmark. Keep the sequence,
 // speaker, attached commands and terminal replies intact. A plain index edits
 // only the first line. "n:k" edits one line, "n!" the entire spoken message.
-// "n^" retains the last paragraph (command).
+// "n^" retains the last paragraph (command). "n> text" is what the student says
+// after the terminal output; react() adds it once every example is final.
 // A pilcrow separates paragraphs. Raw blocks are verified in the browser suite.
+const reaction=/^(\d+)> (.+)$/
+export function react(id,{dialogue}){
+  const src=readFileSync(new URL('./'+id+'.txt',import.meta.url),'utf8')
+  for(const entry of src.split('\n')){
+    const [,number,said]=entry.match(reaction)||[]
+    if(!said)continue
+    const turn=dialogue[number]
+    const output=turn?.role==='student'&&turn.text.match(/^(?:.*?вывод[^\n:]*:|[^\n]*\n)([\s\S]+)$/i)?.[1]
+    if(!output||turn.text.includes('\n\nОтвет: '))throw Error('No output to react to '+id+'/'+number)
+    turn.text='Вывод:\n'+output.trim()+'\n\nОтвет: '+said
+  }
+}
 export function writeConversation(id,lesson){
   const src=readFileSync(new URL('./'+id+'.txt',import.meta.url),'utf8')
   const {dialogue}=lesson
@@ -14,7 +27,7 @@ export function writeConversation(id,lesson){
   if(size!==dialogue.length)throw Error('Re-read dialogue '+id+' before editing its turns')
   const used=new Set()
   for(const entry of lines){
-    if(!entry||entry.startsWith('#'))continue
+    if(!entry||entry.startsWith('#')||reaction.test(entry))continue
     const match=entry.match(/^(end|\d+)(!|\^|:\d+)? (.+)$/)
     if(!match)throw Error('Invalid line in dialogue '+id+': '+entry.slice(0,30))
     const [,number,mode='',value]=match
