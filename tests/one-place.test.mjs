@@ -78,3 +78,22 @@ test('запрещённое хранилище не мешает открыть
   // Everything that reads while the course starts goes through the guarded store.
   assert.doesNotMatch(source,/\)\(localStorage|,localStorage\)|=localStorage\.getItem\(draftKey/)
 })
+test('пройденные раньше уроки 1 и 2 остаются пройденными, разминка их не меняет',()=>{
+  const source=read('school/first-login.js')
+  const {passed}=new Function('localStorage',source+'\nreturn createChapter')({getItem:()=>null,setItem(){}})({createElement(){}},()=>[],{history:[]})
+  assert.ok(passed(1,['hostname','whoami','pwd','hostname']))
+  assert.ok(passed(2,['ls','cd sites','mkdir portfolio','cd portfolio','pwd','mkdir images','cd images','pwd']))
+  assert.ok(!passed(1,['salam','hostname']))
+  const from=source.indexOf('const units='),to=source.indexOf('// What the terminal itself')
+  const units=new Function("const sites='',project='';"+source.slice(from,to)+'return units')()
+  const warm=units.flatMap(u=>u.steps.flatMap(step=>step[6]?.before||[]))
+  for(const {say,guess,type} of warm){
+    assert.ok(say&&!!guess!==!!type)
+    if(guess)assert.equal(guess.filter(([text])=>text[0]==='+').length,1,say)
+  }
+  // A guess and a real mistake in both lessons.
+  for(const u of units){
+    const all=u.steps.flatMap(step=>step[6]?.before||[])
+    assert.ok(all.some(x=>x.guess)&&all.some(x=>/not found|No such/.test(x.out)),u.title)
+  }
+})

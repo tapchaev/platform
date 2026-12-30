@@ -1,10 +1,7 @@
 // The main commands of lessons 5–49 are typed by the learner, the rest stay a
-// conversation. [turn, first words]: a moved dialogue fails the build here.
+// conversation. Lessons 11, 35 and 36 mark theirs in school/topics. [turn, first words]: a moved dialogue fails the build here.
 // The FreePBX lesson (9) happens in the browser panel and has nothing to type.
 export const typed={
-  11:[[9,'ls -a'],[17,'mkdir projects'],[23,'cd projects'],[35,'mkdir src docs'],[55,'touch .env_vars'],[59,'ls -a']],
-  35:[[23,'ln -s'],[27,'ls -l'],[53,'ln config.json'],[59,'rm config.json'],[70,'ls -li']],
-  36:[[19,'which apache2'],[29,'find /etc'],[32,'grep -r'],[65,'tail /var/log'],[93,'php -v']],
   28:[[2,'whoami'],[29,'ls -la /root'],[34,'usermod -aG sudo'],[37,'groups intern'],[61,'sudo ls -la']],
   41:[[13,'id'],[45,'groupadd developers'],[55,'usermod -aG developers'],[63,'groups aslan.a'],[75,'usermod -L']],
   29:[[4,'ls -l /var/www'],[20,'sudo chown khalim:developers'],[40,'sudo usermod -aG'],[54,'sudo chmod ug+x']],

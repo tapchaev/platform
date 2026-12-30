@@ -19,7 +19,7 @@ test('approved 30 lessons are mapped by syllabus number and use existing command
     const lesson=data[id]
     assert.deepEqual(published.get(id),[ex.task,ex.command])
     assert.equal(lesson.output,ex.output)
-    assert.ok([lesson.brief,...lesson.dialogue.map(t=>t.text)].some(t=>t.split('\n').includes(ex.command)),ex.command)
+    assert.ok([lesson.brief,...lesson.dialogue.map(t=>t.text)].some(t=>t.split('\n').includes(ex.command))||lesson.dialogue.some(t=>t.type?.includes(ex.command)),ex.command)
     assert.ok(ex.hint && ex.more && ex.success)
     assert.equal(ex.task.includes(ex.command),false)
   }

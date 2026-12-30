@@ -2,7 +2,8 @@
 function focusReply(panel){
   requestAnimationFrame(()=>{
     if(document.activeElement===document.body)
-      panel()?.querySelector('.responses button,.pilot-send,.pilot-next,.reader-try')?.focus({preventScroll:true})
+      // A guess takes the focus as a group: a ring on the first answer looks like a tip.
+      panel()?.querySelector('.guess,.responses button,.pilot-send,.pilot-next,.reader-try')?.focus({preventScroll:true})
   })
 }
 // Keep the conversation in the DOM. Only an incoming answer waits for delivery.
@@ -99,7 +100,7 @@ function useChatHistory(log, revision, whole=false) {
     else {
       latest(true)
       if(keyboard.current&&document.activeElement===document.body){
-        node.parentElement.querySelector('.responses button,.pilot-send,.pilot-next,.reader-try')?.focus({preventScroll:true})
+        node.parentElement.querySelector('.guess,.responses button,.pilot-send,.pilot-next,.reader-try')?.focus({preventScroll:true})
       }
     }
   },[revision,whole,delivery])

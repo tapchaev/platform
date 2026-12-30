@@ -34,14 +34,14 @@ export const changes={
     'Видишь папку fonts? Она появилась минуту назад. Дизайнеру можно ответить «Логотипы клади в assets/images, шрифты в assets/fonts».',
     folder('assets','fonts  images  styles','~/daymayr_project/assets')),
   4:exercise(
-    'Амина пишет «Все три снимка на месте?» В симуляторе ты уже в ~/project_catalog. Покажи, что лежит в images.',
+    'Амина пишет «Все три снимка на месте?» Они в новом черновике, ты уже в папке ~/project_catalog. Покажи, что лежит в images.',
     'ls images','photo1.jpg  photo2.png  photo3.gif',
     'Как мы смотрели содержимое папки со скриптами? Здесь тот же приём, только папка другая.',
     'Начни с ls. Поставь пробел и напиши имя папки со снимками.',
     'Все три снимка на месте. И первый остался в images, как просила Амина.',
     folder('images','photo1.jpg  photo2.png  photo3.gif','~/project_catalog/images')),
   11:exercise(
-    'Разработчик пишет «Только что создал .env_vars, а в списке его нет». Ты в /home/d.ivanov. Покажи всё, что здесь лежит, включая скрытые файлы.',
+    'У нового разработчика магазина теперь своё место, /home/d.ivanov. Он пишет «Только что создал .env_vars, а в списке его нет». Ты в его папке. Покажи всё, что здесь лежит, включая скрытые файлы.',
     'ls -a','.  ..  .env_vars  backups  projects',
     'Присмотрись к точке перед env_vars. Вспомни, почему обычный список пропускает такие имена.',
     'К ls добавь флаг со значением «всё». Возьми первую букву английского all.',
@@ -49,19 +49,19 @@ export const changes={
     {also:['ls --all','ls -a .','ls -a ~','ls -a ~/','ls --all .'],
      other:{'ls -la':homeList,'ls -al':homeList,'ls -la .':homeList,'ls -la ~':homeList,'ls -al ~':homeList,'ls -A':'.env_vars  backups  projects'}}),
   35:exercise(
-    'Мы сделали короткую ссылку run на программу. Ты в /srv/app. Покажи подробную информацию о ссылке. Куда она ведёт?',
-    'ls -l run','lrwxrwxrwx 1 user user 28 апр 12 12:34 run -> /usr/local/bin/log_processor',
+    'Ссылка на пальто готова. Ты всё ещё в ~/project_catalog. Выведи подробный список папки images и проверь, куда она ведёт.',
+    'ls -l images','total 0\nlrwxrwxrwx 1 student student 18 Nov  2 10:15 coat.jpg -> ../winter/coat.jpg\nlrwxrwxrwx 1 student student 19 Oct 21 09:26 cover.jpg -> ../autumn/cover.jpg\n-rw-r--r-- 1 student student  0 Oct 19 17:05 photo1.jpg\n-rw-r--r-- 1 student student  0 Oct 19 17:05 photo2.png\n-rw-r--r-- 1 student student  0 Oct 19 17:05 photo3.gif',
     'В подробном списке рядом с именем ссылки есть стрелка.',
-    'У ls за длинный формат отвечает строчная латинская l. После флага укажи имя ссылки.',
-    'Справа от стрелки виден путь к log_processor. Туда и ведёт run.',
-    {also:['ls -l /srv/app/run','ls -ld run','ls -dl run']}),
+    'У ls за длинный формат отвечает строчная латинская l. После флага укажи папку.',
+    'Справа от стрелки путь к пальто. Первая буква строки, l, тоже выдаёт ссылку.',
+    {also:['ls -l images/','ls -l ./images'],other:{'ls -l images/coat.jpg':'lrwxrwxrwx 1 student student 18 Nov  2 10:15 images/coat.jpg -> ../winter/coat.jpg'}}),
   36:exercise(
-    'Apache вроде установлен. Саид, найди полный путь к исполняемому файлу apache2.',
-    'which apache2','/usr/sbin/apache2',
-    'Вспомни, как мы узнавали, какую программу запустит оболочка по имени.',
+    'В магазине появился второй сервер. На нём тоже есть make-cover, но снимки выходят старого размера. Узнай полный путь к файлу, который там запускается.',
+    'which make-cover','/usr/bin/make-cover',
+    'Вспомни, как мы узнавали, какую программу запустит терминал по имени.',
     'Для поиска в PATH подойдёт which. Передай имя программы без пути.',
-    'Вот он, /usr/sbin/apache2. Теперь знаешь, какой файл запустит оболочка.',
-    {also:['command -v apache2','type -P apache2']}),
+    'Запускается системная, из /usr/bin. Новую в /usr/local/bin на этот сервер ещё не поставили.',
+    {also:['command -v make-cover','type -P make-cover'],other:{'which -a make-cover':'/usr/bin/make-cover\n/bin/make-cover'}}),
   41:exercise(
     'Аслан Алиев вышел на работу. Учётку aslan.a мы завели, а в команду разработчиков точно добавили? Покажи его группы.',
     'groups aslan.a','aslan.a : aslan.a developers',
@@ -382,7 +382,7 @@ export function createChecker(exercises){
     }
     if((id===3||id===4)&&cmd==='ls')return 'Ты заглянул в корень проекта. А как посмотреть, что лежит в нужной подпапке? Добавь её имя через пробел.'
     if(id===11&&cmd==='ls')return 'Такой список мы уже видели. Какой флаг покажет ещё и имена с точкой в начале?'
-    if(id===35&&/^ls\s+run/.test(cmd))return 'Имя ссылки есть. Добавь подробности, чтобы увидеть стрелку и путь.'
+    if(id===35&&/^ls\s+images/.test(cmd))return 'Имена есть. Добавь подробности, чтобы увидеть стрелку и путь.'
     if(id===48&&/^ufw\s+status/.test(input.trim()))return 'Запрос верный по смыслу. Вспомни, как запустить его с правами администратора.'
     if([37,41].includes(id)&&cmd==='groups')return 'Это твои группы. Добавь логин сотрудника из задания.'
     if(id===44&&/\bhead\s+-n\s+5$/.test(cmd))return 'Одну строку займёт шапка таблицы. Сколько строк нужно для пяти процессов вместе с ней?'

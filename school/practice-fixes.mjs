@@ -124,6 +124,9 @@ function monitorReport(s){
 }
 
 export function amendPractice(id,lesson){
+  // Lesson 4 is about the slash that saves a mistyped folder, so its homework has it too.
+  if(id===4)lesson.brief=lesson.brief.replace(/^(mv .+ (?:css|js|images|catalog))$/gm,'$1/')
+  if(id===35)lesson.brief=lesson.brief.replace('# saad_store Configuration','# DAYMAYR backup settings')
   // Keep diagnostics and raw request data out of the public storefront.
   if(id===49)lesson.brief=lesson.brief
     .replaceAll("phpinfo(INFO_GENERAL | INFO_CONFIGURATION);\n",'')

@@ -12,9 +12,13 @@ function PilotSteps({names,step,unlocked=step,go,guide}){
   return h(P.Fragment,null,list,h('details',{className:'fl-outline',key:step},
     h('summary',null,guide?'Шаги и помощь':'Все шаги урока'),guide&&h('p',null,guide),list))
 }
-const pilotParts={
-  3:[[0,'Заявка DAYMAYR'],[10,'Папка проекта'],[21,'Вложенные папки'],[35,'Перенос или копия?'],[47,'Код и логотип'],[58,'Заметки для команды'],[67,'Резервная копия'],[73,'Проверка структуры']],
-  4:[[0,'Витрина магазина'],[10,'Папка дизайнера'],[23,'Создание каталогов'],[31,'Куда что положить'],[39,'Перенос файлов'],[51,'Проверка папок'],[61,'Значок для сайта'],[75,'Проверка копии'],[82,'Итоговая структура']]
+// Stages count the student's replies, the chat of these two lessons counts turns.
+function pilotParts(id,turns){
+  return readerStages[id].map(([reply,name])=>{
+    let at=0
+    for(let left=reply-1;left>0;at++)if(turns[at].role==='student')left--
+    return [at,name]
+  })
 }
 function pilotChoices(id,end){
   return 'n'.repeat(ox[id].dialogue.slice(0,end).filter((t,i,all)=>t.role==='student'&&all[i-1]?.role!=='student').length)
@@ -53,6 +57,35 @@ function commandHint(typed,wanted){
   if(text.replace(/^sudo\s+(?:-u\s+\S+\s+)?/,'').split(/\s/)[0]===cmd)return 'Начало верное. Сверь остальное с командой Аслана.'
   return 'Здесь нужна команда '+cmd+'. Она в последнем сообщении Аслана.'
 }
+// A question the learner answers before Aslan explains. A wrong guess costs nothing,
+// it only changes his next words. The bookmark stays a count of replies; on another
+// device the talk simply reads with the right answer.
+const guessKey='cyborg.linux.guess.v1'
+function guessTold(turns,picked){
+  const at=i=>turns[i].guess[picked[i]]?picked[i]:turns[i].right
+  return turns.map((turn,i)=>{
+    if(turn.guess)return {...turn,text:turn.guess[at(i)][0]}
+    const asked=turns[i-1]
+    return asked?.guess?{...turn,text:asked.guess[at(i-1)][1]+turn.text.slice(asked.guess[asked.right][1].length)}:turn
+  })
+}
+function useGuesses(id,source){
+  const read=()=>{try{return JSON.parse(localStorage.getItem(guessKey))||{}}catch{return {}}}
+  const [picked,setPicked]=P.useState(()=>read()[id]||{})
+  const turns=P.useMemo(()=>guessTold(source,picked),[source,picked])
+  const pick=(turn,option)=>{
+    const now={...picked,[turn]:option}
+    setPicked(now)
+    try{localStorage.setItem(guessKey,JSON.stringify({...read(),[id]:now}))}catch{}
+  }
+  return {turns,pick}
+}
+function GuessReply({options,pick}){
+  const h=P.createElement
+  return h('div',{className:'guess',role:'group',tabIndex:-1,'aria-label':'Твоё предположение'},
+    h('b',null,'Как думаешь? Ошибиться здесь полезно'),
+    options.map(([text],n)=>h('button',{key:n,type:'button',onClick:()=>pick(n)},h('span',null,BE(text)))))
+}
 function CommandLine({commands,gap,done,at:place}){
   const h=P.createElement,field=P.useRef(null)
   const [at,next]=P.useState(0),[line,edit]=P.useState(''),[hint,say]=P.useState(''),[told,tell]=P.useState(!gap)
@@ -77,7 +110,7 @@ function CommandLine({commands,gap,done,at:place}){
     told?h('button',{type:'button',className:'pilot-skip',onClick:done},'Дальше без ввода'):
       h('button',{type:'button',className:'pilot-skip',onClick:()=>{tell(true);say(gap.hint+' Вот она: '+commands[at])}},'Показать команду'))
 }
-function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setFast}){
+function PilotChat({id,dialogue,pick,parts,step,unlocked,seen,show,go,names,fast,setFast}){
   const h=P.createElement,log=P.useRef(null),panel=P.useRef(null)
   const [big,expand]=P.useState(false)
   const end=parts[step+1]?.[0]??dialogue.length
@@ -89,7 +122,7 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
   const aside=useWideScreen()&&!big&&!fast
   const to=pilotThrough(dialogue,count,end,'student')
   const reply=dialogue.slice(count,to).map(t=>vx(t.text)).join('\n')
-  const output=reply.startsWith('Вывод:\n')
+  const output=reply.startsWith('Вывод:\n'),guess=!fast&&dialogue[count]?.guess
   // The question typed for this very message; stepping back never asks again.
   const [typed,setTyped]=P.useState(-1)
   const asks=!fast&&typed!==count&&dialogue[count-1]?.type,gap=dialogue[count-1]?.gap
@@ -163,7 +196,8 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
             h('div',null,h(t.role==='teacher'?studioUI.Talk:studioUI.Reply,{text:pilotText(t),lead:t.lead}))))
       })),
     history.typing?h(ChatTyping):line?(aside?h('div',{className:'pilot-composer td-wait'},h(TalkWait,{gap})):
-      h('div',{className:'pilot-composer pilot-command'},line)):reply?
+      h('div',{className:'pilot-composer pilot-command'},line)):guess?
+      h('div',{className:'pilot-composer'},h(GuessReply,{key:count,options:guess,pick:n=>{pick(count,n);advance()}})):reply?
       h('div',{className:'pilot-composer'+(output?' with-output':'')},
         output&&h('pre',{className:'pilot-output',tabIndex:0,'aria-label':'Твой вывод перед отправкой'},reply),
         h('button',{className:'pilot-send',type:'button',onClick:advance},
@@ -176,7 +210,7 @@ function PilotChat({id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setF
 
 function Pilot({id,done}){
   const h=P.createElement, [action]=ri()
-  const title=e0[0].lessons[id-1].title,{dialogue}=ox[id],parts=pilotParts[id],last=parts.length
+  const title=e0[0].lessons[id-1].title,{turns:dialogue,pick}=useGuesses(id,ox[id].dialogue),parts=P.useMemo(()=>pilotParts(id,dialogue),[id]),last=parts.length
   const [unlocked,unlock]=P.useState(()=>{
     if(pilotReady(id))return last
     const saved=Cv(dialogue,Wn.choices[id]||'').index
@@ -248,7 +282,7 @@ function Pilot({id,done}){
   }
   const link=(href,text,className='fl-tip')=>h('a',{href,className},text)
   const button=(label,onClick,className='fl-main')=>h('button',{type:'button',onClick,className,disabled:busy},label)
-  const review=()=>h(PilotChat,{id,dialogue,parts,step,unlocked,seen,show,go,names,fast,setFast})
+  const review=()=>h(PilotChat,{id,dialogue,pick,parts,step,unlocked,seen,show,go,names,fast,setFast})
   const test=()=>h('div',{className:'fl-desk workbench recall pilot-test'},
     h('div',{className:'fl-bar'},h('b',null,'student@daymayr'),h('span',null,'тренажёр в браузере')),
     h(recallUI.Prompt,{id,input,update:change}),

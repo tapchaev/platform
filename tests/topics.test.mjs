@@ -9,12 +9,13 @@ const html=read('index.html')
 const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 
 test('новые разборы говорят о том, что обещает заголовок',()=>{
-  const words={45:/ip route[\s\S]*dig [\s\S]*ss -tlnp/,48:/sshd_config[\s\S]*fail2ban/,44:/ps aux[\s\S]*systemctl[\s\S]*crontab/,
+  const words={3:/mkdir src assets[\s\S]*-r not specified[\s\S]*Размеры пропали[\s\S]*Вернулись/,4:/mv main\.css css[\s\S]*Это же стили[\s\S]*ls -R[\s\S]*Поправь адреса/,45:/ip route[\s\S]*dig [\s\S]*ss -tlnp/,48:/sshd_config[\s\S]*fail2ban/,44:/ps aux[\s\S]*systemctl[\s\S]*crontab/,
     38:/apt update[\s\S]*lighttpd[\s\S]*unattended/,46:/fdisk[\s\S]*fstab[\s\S]*lvcreate/,43:/groupadd[\s\S]*chmod 770[\s\S]*umask/,
     42:/grep[\s\S]*sort [\s\S]*archive/,47:/#!\/bin\/bash[\s\S]*systemctl is-active[\s\S]*Код/,49:/nginx[\s\S]*php-fpm[\s\S]*mariadb[\s\S]*https/,
-    29:/chown[\s\S]*-type d[\s\S]*775[\s\S]*664[\s\S]*www-data/,31:/umask[\s\S]*2770[\s\S]*\/tmp[\s\S]*chmod \+t[\s\S]*visudo/}
+    29:/chown[\s\S]*-type d[\s\S]*775[\s\S]*664[\s\S]*www-data/,31:/umask[\s\S]*2770[\s\S]*\/tmp[\s\S]*chmod \+t[\s\S]*visudo/,
+    11:/ls -a[\s\S]*\.env_vars[\s\S]*\.bash_history[\s\S]*history 5/,35:/ln -s[\s\S]*broken[\s\S]*ln autumn[\s\S]*ls -li/,36:/grep -r[\s\S]*which make-cover[\s\S]*PATH[\s\S]*find[\s\S]*updatedb[\s\S]*-mtime[\s\S]*>> \/srv\/docs[\s\S]*wc -l/}
   assert.deepEqual(ids.map(String).sort(),Object.keys(words).sort())
-  for(const id of ids)assert.match(data[id].dialogue.map(t=>t.text).join('\n'),words[id],id)
+  for(const id of ids)assert.match(data[id].dialogue.map(t=>t.text).join('\n'),words[id],id+'')
 })
 test('прежний разбор остаётся в уроке для повторения',()=>{
   for(const id of ids){
@@ -46,6 +47,9 @@ test('ошибка в тексте разбора останавливает с�
   assert.throws(()=>parse(head+'С два\nС три'),/two replies/)
   assert.throws(()=>parse(head+'\n== Второй\nА три\nС четыре'),/after a reply/)
   assert.throws(()=>parse(head+'> /home'),/without a command/)
+  assert.throws(()=>parse(head+'! два | нет\n! три | нет\nА четыре\nС пять'),/right answer/)
+  assert.throws(()=>parse(head+'! два | нет\n!! три | да\nС пять'),/answers a guess/)
+  assert.throws(()=>parse(head+'% pwd\n$ ls\nС пять'),/typed and shown/)
 })
 test('закладка в середине прежнего разбора сбрасывается один раз, зачёт остаётся',()=>{
   const createPath=new Function(read('school/progress.js')+'\nreturn createLinuxPath')()
@@ -73,4 +77,26 @@ test('в разборах нет результата без шага, кото�
   before(49,/php8\.1-fpm\.sock failed/,/sed -i 's\/php8\.1-fpm/)
   assert.doesNotMatch(text(38),/ -y /)
   assert.equal(text(38).match(/grep '<title>'/g).length,2)
+})
+test('предположение: свой ответ и свой отклик Аслана, без выбора разбор читается верно',()=>{
+  const pilot=read('school/pilot.js')
+  const told=new Function(pilot.slice(pilot.indexOf('function guessTold'),pilot.indexOf('function useGuesses'))+';return guessTold')()
+  const guesses=[3,4,11,35,36].flatMap(id=>data[id].dialogue.flatMap((t,i)=>t.guess?[[id,i,t]]:[]))
+  assert.ok(guesses.length>=24)
+  for(const [id,i,turn] of guesses){
+    const {dialogue}=data[id],next=dialogue[i+1]
+    assert.equal(turn.role,'student',id+'/'+i);assert.equal(next.role,'teacher',id+'/'+i)
+    // Вопрос задаёт Аслан, и до выбора он ответа не говорит.
+    assert.equal(dialogue[i-1].role,'teacher',id+'/'+i)
+    assert.equal(turn.text,turn.guess[turn.right][0]);assert.ok(next.text.startsWith(turn.guess[turn.right][1]))
+    const plain=next.text.slice(turn.guess[turn.right][1].length)
+    turn.guess.forEach(([text,say],n)=>{
+      const mine=told(dialogue,{[i]:n})
+      assert.equal(mine[i].text,text);assert.equal(mine[i+1].text,say+plain)
+      assert.equal(mine.length,dialogue.length)
+    })
+    assert.equal(told(dialogue,{[i]:9})[i].text,turn.text)
+  }
+  // Верный ответ не стоит всегда на одном месте.
+  assert.equal(new Set(guesses.map(([,,t])=>t.right)).size,3)
 })

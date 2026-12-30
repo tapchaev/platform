@@ -37,8 +37,9 @@ test('приглашение терминала показывает папку,
   assert.equal(walk('cd /'),'/')
   assert.equal(talkLines(data[17].dialogue,10).at(-2).at,'/var/log/nginx')
   // cd ничего не печатает, но в терминале остаётся и меняет папку.
-  assert.equal(talkPrompt(data[35].dialogue,17),'~')
-  assert.equal(talkPrompt(data[35].dialogue,19),'/srv/app')
+  const enter=data[35].dialogue.findIndex(t=>t.type?.[0].startsWith('cd '))
+  assert.equal(talkPrompt(data[35].dialogue,enter+1,true),'~')
+  assert.equal(talkPrompt(data[35].dialogue,enter+2),'~/project_catalog')
   // Где диалог сам печатает pwd, приглашение с ним согласно.
   for(const id in data){
     // Уроки 1 и 2 идут в своём терминале.

@@ -17,8 +17,8 @@ test('a listing never ends a name with a full stop and knows the size of a link'
   assert.equal(honest('lrwxrwxrwx 1 a a 99 Nov 10 12:35 run -> /bin/ls'),'lrwxrwxrwx 1 a a 7 Nov 10 12:35 run -> /bin/ls')
   assert.equal(honest('Готово. Всё на месте.'),'Готово. Всё на месте.')
 })
-test('in lesson 35 one link keeps one size and one date',()=>{
-  const turns=readLessons(readFileSync(new URL('index.html',root),'utf8'))[35].dialogue
+test('in the earlier talk of lesson 35 one link keeps one size and one date',()=>{
+  const turns=readLessons(readFileSync(new URL('index.html',root),'utf8'))[35].more.turns
   const seen=turns.slice(0,75).flatMap(t=>t.role==='student'?t.text.match(/lrwx.* run -> .*/g)||[]:[])
   assert.equal(seen.length,6);assert.equal(new Set(seen).size,1)
 })

@@ -399,8 +399,8 @@ body:has(.dm-story-heading){overflow-x:clip}
 @media(max-width:850px){
   #root .studyDesk:has(.reader-gate) .mobileCode{display:none}
   /* The form is never cut: a short talk above it scrolls instead. */
-  #root main.wrap:has(.ed-links) .studyDesk .chat:has(.pilot-command) .responses{flex:none;max-height:none;overflow:visible}
-  #root main.wrap:has(.ed-links) .studyDesk:not(.expanded):not(:fullscreen) .chat:has(.pilot-command){height:max(360px,calc(100svh - var(--reading-top,255px) - 60px))}
+  #root main.wrap:has(.ed-links) .studyDesk .chat:has(.pilot-command,.guess) .responses{flex:none;max-height:none;overflow:visible}
+  #root main.wrap:has(.ed-links) .studyDesk:not(.expanded):not(:fullscreen) .chat:has(.pilot-command,.guess){height:max(360px,calc(100svh - var(--reading-top,255px) - 60px))}
 }
 
 /* Три курса открываются одинаково: место, одна фраза, одна кнопка. */

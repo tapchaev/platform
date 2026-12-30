@@ -1,25 +1,75 @@
 function createChapter(React,useAction,profile){
   const h=React.createElement
   const home='/home/student', sites=home+'/sites', project=sites+'/catalog'
-  // Prompt, example, help and feedback all refer to the same step.
+  // [name, prompt, example, hint, goal, praise, more]. The accepted commands are stored
+  // and replayed, so they never change. `before` is a warm-up in front of the step:
+  // a guess, a real mistake or a recall. It is not stored and grades nothing.
+  //   {say, guess:[[text, answer], ...]}   the right one starts with '+'
+  //   {say, type, out, cwd, hint}          a command to type; with a hint it is not shown
   const units=[
     {title:'Куда я подключился?',goal:'Узнай, на каком ты сервере, под каким именем и в какой папке.',steps:[
-      ['Имя сервера','Саид, привет! Я Аслан. Амина из DAYMAYR Boutique ждёт фото новой коллекции. Они лежат на сервере `daymayr`. Сервер — это компьютер, который всегда включён и хранит общие файлы. Им управляют издалека, командами. Давай сперва проверим, туда ли мы зашли.','hostname','Спросим у самой машины, как её зовут. Набери команду и нажми Enter.','Проверь, как называется сервер'],
-      ['Имя пользователя','Есть, `daymayr`! На один сервер могут зайти разные люди, и у каждого свои права. Давай посмотрим, под каким логином ты здесь.','whoami','Вспомни вопрос «Кто я?» по-английски. Три слова, а в команде они пишутся слитно.','Узнай свой логин на сервере','Сервер нашёлся. Теперь проверим логин.'],
-      ['Рабочая папка','Твой логин здесь — `student`. Осталось понять, в какой папке мы оказались. Глянь, какой путь покажет терминал. Полный путь начинается с `/`.','pwd','Команда означает print working directory. По-нашему — «покажи, где я сейчас».','Посмотри путь к текущей папке','Логин есть. Осталось узнать путь.'],
-      ['Самопроверка','Амина пишет «Ты точно на сервере с фотографиями?» Давай сверимся ещё раз. Какой командой ты узнаешь имя сервера?','hostname','Имя машины по-английски — host name. Соедини эти два слова.','Покажи имя сервера для Амины']
+      ['Имя сервера','Ничего не сломалось. Строка `command not found` значит «такой команды нет»: сервер не знает слова `salam`. Её видят каждый день даже опытные админы. А вот свою команду он выполнит. Спроси, как его зовут.','hostname','Набери команду маленькими буквами и нажми Enter.','Проверь, как называется сервер','',{before:[
+        {say:'Саид, привет! Я Аслан, буду рядом на каждом шаге. Амина из магазина DAYMAYR Boutique ждёт фото новой коллекции на сайте. Сайт живёт на сервере: это компьютер, который всегда включён. Мышки у него нет, с ним переписываются в терминале, вот в этом чёрном окне. Прежде чем класть туда фото, убедимся, что мы на том сервере, под своим логином и в нужной папке. Что сервер ответит, если с ним поздороваться?',guess:[
+          ['Поздоровается','Было бы приятно, но он знает только свои команды.'],
+          ['+Скажет, что не понимает','Скорее всего, он знает только свои команды.'],
+          ['Промолчит','На незнакомое слово он всё-таки отвечает.']]},
+        {say:'Проверь. Набери слово и нажми Enter.',type:'salam',out:'salam: command not found'}]}],
+      ['Имя пользователя','Проверим. Команда складывается из вопроса «Who am I?», «Кто я?», и пишется слитно.','whoami','Три английских слова, а в команде они пишутся без пробелов.','Узнай свой логин на сервере','Сервер ответил.',{before:[
+        {say:'Есть, `daymayr`! Это сервер магазина. На один сервер заходят разные люди, и каждому можно своё. Как думаешь, что он ответит, если спросить «Кто я?»',guess:[
+          ['Моё настоящее имя','Настоящего имени он не знает. Он знает логин — короткое имя, под которым тебя впустил.'],
+          ['+Логин, под которым я здесь','Верно. Логин — короткое имя, по нему сервер различает людей.'],
+          ['Мой пароль','Пароль он не покажет никому, даже тебе. А вот логин назовёт.']]}]}],
+      ['Рабочая папка','Всё дело было в одной букве: для сервера `Whoami` и `whoami` — разные слова. Осталось понять, где мы. В терминале ты всегда находишься в какой-то папке, даже если её не видно. Спроси, в какой.','pwd','Команда означает print working directory. По-нашему — «покажи, где я сейчас».','Посмотри путь к текущей папке','',{before:[
+        {name:'Большая буква',say:'Твой логин здесь — `student`. Амина смотрит через плечо и набирает то же самое в телефоне, а он сам ставит большую букву. Набери, как получилось у неё.',type:'Whoami',out:'Whoami: command not found'},
+        {name:'Большая буква',say:'Опять «такой команды нет». Бывает, что сервер сам подскажет похожую команду, но тут не подсказал. Найди отличие и набери верно.',type:'whoami',out:'student',hint:'Команды сервера пишут маленькими буквами.'}]}],
+      ['Самопроверка','Волна `~` и есть твой дом, `/home/student`. А `$` значит «жду команду», его не набирают. Амина тоже решила зайти и прислала строку с экрана: `hosname: command not found`. Пишет «Он сломался?» Найди ошибку и набери команду правильно.','hostname','Сравни с командой, которой ты узнаёшь имя сервера. У Амины потерялась одна буква.','Помоги Амине узнать имя сервера','',{before:[
+        {name:'Начало строки',say:'`/home/student` — это путь, адрес папки. Читай его слева направо: в самом верху папка `/`, в ней `home`, в ней `student`. Это твоя домашняя папка. А теперь посмотри на начало строки, куда вводишь команды: `student@daymayr:~$`. О чём она говорит?',guess:[
+          ['Ни о чём, это украшение','Приглядись: два слова в ней тебе уже знакомы.'],
+          ['+Кто я, на каком сервере и в какой папке','В точку. Все три ответа были перед глазами с самого начала.'],
+          ['Это адрес сайта магазина','Похоже на адрес, но слова тебе знакомы: `student` и `daymayr`.']]},
+        {name:'Начало строки',say:'До `@` стоит логин, после него сервер, дальше папка. Опытный админ читает эту строку перед каждой опасной командой. Папка у нас записана волной, `~`. Какой путь за ней стоит? Спроси командой, по памяти.',
+          type:'pwd',out:'/home/student',hint:'Команда от слов print working directory, три буквы.'}]}]
     ]},
     {title:'Папка для сайта',goal:'Подготовь место для каталога DAYMAYR и его фотографий.',steps:[
-      ['Содержимое каталога','Саид, Амина выбрала фото для витрины. Ты дома, в `/home/student`. В терминале эту папку можно записать коротко — `~`. Давай глянем, есть ли тут папка `sites`.','ls','Попроси терминал показать, что лежит в этой папке. Ищи в списке `sites`.','Посмотри, что лежит в домашней папке'],
-      ['Переход в sites','Вижу `sites`. Зайди в неё. Она прямо здесь, в `/home/student`, поэтому хватит одного имени папки после команды.','cd sites','Команда `cd` меняет рабочую папку. Через пробел напиши, куда идёшь.','Перейди в папку sites','В списке есть sites. Зайдём туда.'],
-      ['Создание папки','Мы в `/home/student/sites`. Давай заведём тут папку `catalog` для витрины. Если терминал промолчит, это нормально. Он у нас немногословный.','mkdir catalog','Команда `mkdir` создаёт папку. Её имя идёт после пробела.','Создай папку catalog внутри sites','Мы в sites. Здесь и создадим папку.'],
-      ['Проверка пути','Папка `catalog` уже есть, а мы пока в `sites`. Зайди в `catalog` и проверь, куда попал. Вводи по одной команде.','cd catalog','Сначала перейди в папку, потом спроси у терминала полный путь.','Проверь путь к папке catalog','Папка готова. Давай проверим путь.'],
-      ['Самостоятельная работа','Теперь твоя очередь. В `catalog` создай папку `images` для снимков. Зайди в неё и выведи полный путь. В конце ждём `/home/student/sites/catalog/images`.','mkdir images','Вспомни, как мы завели папку для витрины. Повтори те же шаги для снимков.','Создай папку images, зайди в неё и проверь путь']
+      ['Что лежит дома','Саид, Амина выбрала фото для витрины, им нужно место. То, что видят покупатели, на этом сервере держат в папке `sites`. Проверим, есть ли она. Мы дома, в `/home/student`. Что лежит в папке, показывает `ls`, от слова list, «список».','ls','Попроси терминал показать, что лежит в этой папке. Ищи в списке `sites`.','Посмотри, что лежит в домашней папке'],
+      ['Переход в sites','`No such file or directory` — «нет такого файла или папки». Она есть, но зовут её немного иначе. Сверься со списком выше и зайди правильно.','cd sites','Для Linux `Sites` и `sites` — разные имена. В списке папка написана с маленькой буквы.','Перейди в папку sites','',{own:true,before:[
+        {say:'Папка есть. Менять папку умеет `cd`, от change directory. После неё через пробел пишут, куда идти. Амина пишет: «Зайди в Sites». Попробуй именно так.',type:'cd Sites',out:'-bash: cd: Sites: No such file or directory'}]}],
+      ['Создание папки','Проверим. Создай `catalog` и посмотри на ответ.','mkdir catalog','Команда `mkdir` создаёт папку. Её имя идёт после пробела.','Создай папку catalog внутри sites','',{before:[
+        {name:'Две буквы',say:'Зашли, и в начале строки теперь `~/sites`. На сервере работает Linux, это его система, как Windows на ноутбуке. Для неё `Sites` и `sites` — два разных имени. Поэтому имена на серверах почти всегда пишут маленькими буквами. Как назовёшь папку для каталога?',guess:[
+          ['Catalog','Можно, но тогда большую букву придётся помнить всегда. Возьмём `catalog`.'],
+          ['+catalog','Да, так никто не ошибётся.'],
+          ['Каталог','Можно, но придётся всё время переключать раскладку. Возьмём `catalog`.']]},
+        {say:'Создаёт папки `mkdir`, от make directory. Как думаешь, что терминал ответит, когда всё получится?',guess:[
+          ['«Папка создана»','Так сделала бы программа с окнами. Терминал отвечает скромнее.'],
+          ['Спросит, уверен ли я','Он верит тебе с первого раза и ничего не спрашивает.'],
+          ['+Ничего','Угадано. Молчание здесь хорошая новость.']]}]}],
+      ['Проверка пути','Мы всё ещё в `sites`, это видно и в начале строки. Зайди в `catalog` и проверь, куда мы попали. Вводи по одной команде.','cd catalog','Сначала перейди в папку, потом спроси у терминала полный путь.','Проверь путь к папке catalog','',{before:[
+        {say:'Молчит: ошибки не было. Но хорошую новость тоже проверяют. Посмотри, появилась ли папка.',type:'ls',out:'catalog',hint:'Две буквы, от слова list.'},
+        {say:'Папка есть. А где сейчас мы?',guess:[
+          ['+В `sites`','Да, `mkdir` только создаёт папку.'],
+          ['Уже в `catalog`','Так кажется многим. Но `mkdir` только создаёт папку, внутрь она не переносит.'],
+          ['Дома, в `/home/student`','Дом мы оставили, когда зашли в `sites`. А `mkdir` нас никуда не переносит.']]}]}],
+      ['Самостоятельная работа','Теперь без подсказок. Амина пишет: «Снимков будет сорок, пусть лежат отдельно». Создай внутри `catalog` папку `images`, зайди в неё и покажи полный путь.','mkdir images','Вспомни, как мы завели папку для витрины. Повтори те же шаги для снимков.','Создай папку images, зайди в неё и проверь путь','',{before:[
+        {name:'Дорога назад',say:'`/home/student/sites/catalog` — весь путь от самого верха. Теперь дорога назад. Две точки означают «на уровень выше». Где мы окажемся после `cd ..`?',guess:[
+          ['Дома','Дом на два уровня выше, а поднимемся мы на один.'],
+          ['+В `sites`','Да, ровно на один уровень.'],
+          ['В самом верху, в `/`','До самого верха отсюда четыре уровня, а поднимемся мы на один.']]},
+        {name:'Дорога назад',say:'Проверь и следи за началом строки.',type:'cd ..',out:'',cwd:sites},
+        {name:'Дорога назад',say:'Мы снова в `sites`. Две точки работают из любой папки. Вернись в `catalog`, там ещё есть дело.',type:'cd catalog',out:'',cwd:project,hint:'Папку меняет `cd`. После пробела имя: `catalog`.'}]}]
     ]}
   ]
+  // What the terminal itself says to a command it cannot run.
+  function refusal(command,cwd,dirs){
+    const [cmd,arg,extra]=command.split(' ')
+    if(!['hostname','whoami','pwd','ls','cd','mkdir','uname','id','cat'].includes(cmd))return /^[a-z0-9_-]+$/i.test(cmd)?cmd+': command not found':''
+    if(!arg||extra)return ''
+    const dest=resolvePath(cwd,arg),known=dirs.includes(dest)
+    if(cmd==='cd'&&!known&&dest!=='/'&&dest!=='/home')return '-bash: cd: '+arg+': No such file or directory'
+    return cmd==='mkdir'&&known?'mkdir: cannot create directory ‘'+arg+'’: File exists':''
+  }
   const initial=id=>({id,step:0,cwd:home,dirs:[home,sites,home+'/documents'],commands:[],log:[]})
   const finished=s=>s.step===units[s.id-1].steps.length
-  const short=path=>'~'+path.slice(home.length)
+  const short=path=>'student@daymayr:~'+path.slice(home.length)
   function resolvePath(base,arg){
     const paths=arg.replace(/^~(?=\/|$)/,home)
     const parts=paths.startsWith('/')?[]:base.split('/').filter(Boolean)
@@ -64,7 +114,10 @@ function createChapter(React,useAction,profile){
     const display=short(cwd)
     const goal=units[id-1].steps[step][4]
     const wrong=slip(command,id)
-    const fail=text=>({...s,error:text})
+    const fail=text=>{
+      const said=id===2||!known.includes(cmd)?refusal(command,cwd,dirs):''
+      return {...s,error:text,log:said?s.log.concat({display,command,out:said}).slice(-8):s.log}
+    }
     if(wrong)return fail(wrong)
     let out='',result='',nextDir=cwd,nextDirs=dirs
     if(['hostname','uname -n','cat /etc/hostname'].includes(command)){out='daymayr';result='host'}
@@ -74,7 +127,7 @@ function createChapter(React,useAction,profile){
       const here=command.includes('~')?home:cwd
       const names=dirs.filter(d=>d.slice(0,d.lastIndexOf('/'))===here).map(d=>d.split('/').pop()).sort()
       if(/^ls -(?:a|la|al)$/.test(command)) names.unshift('.','..')
-      out=/^ls -.*l/.test(command)?names.map(n=>'drwxr-xr-x  student  '+n).join('\n'):names.join('   ')
+      out=/^ls -.*l/.test(command)?['total '+4*names.length,...names.map(n=>'drwxrwxr-x 2 student student 4096 Oct 19 17:05 '+n)].join('\n'):names.join('  ')
       result='list'
     }
     else if(id===2 && ['cd','mkdir'].includes(cmd)){
@@ -84,7 +137,7 @@ function createChapter(React,useAction,profile){
       if(cmd==='cd'){
         if(!dirs.includes(dest)&&dirs.some(d=>d.toLowerCase()===dest.toLowerCase()))return fail('Почти! В именах папок большие и маленькие буквы тоже разные. Сверь имя со списком в ls.')
         if((home+'/').startsWith(dest==='/'?dest:dest+'/')&&dest!==home)return fail('Такая папка есть, но она выше, а нам в другую сторону. '+goal+'.')
-        if(!dirs.includes(dest))return fail('Не вижу такой папки. Сверь имя со списком в ls. Может, мы её ещё не создали?')
+        if(!dirs.includes(dest))return fail('Нет такой папки. Сверь имя со списком в ls. Может, мы её ещё не создали?')
         const target=[null,sites,null,project,project+'/images'][step]
         if(dest!==target)return fail('Сейчас ты в '+cwd+'. '+goal+'.')
         nextDir=dest;result='cd'
@@ -107,7 +160,7 @@ function createChapter(React,useAction,profile){
     // Start the recall exercise with a clean terminal. Replay still uses all saved commands.
     const startRecall=id===1&&step===2&&ok
     return {...s,cwd:nextDir,dirs:nextDirs,commands:s.commands.concat(command),step:step+Number(ok),log:startRecall?[entry]:log,error:'',
-      feedback:partial?(result==='cd'?'Ты на месте. Как теперь вывести полный путь?':'Папка готова. Зайди в неё и проверь путь.'):''}
+      feedback:partial?(result==='cd'?'Мы на месте. Как теперь вывести полный путь?':'Папка готова. Зайди в неё и проверь путь.'):''}
   }
   function replay(id,commands){
     if(!Array.isArray(commands)||commands.length>12||commands.some(c=>typeof c!=='string'||c.length>150))return initial(id)
@@ -179,8 +232,8 @@ function createChapter(React,useAction,profile){
           h('b',null,name),h(command?'code':'span',null,command?value:value.replaceAll('`',''))))))
   }
   const notes={
-    1:'Можно отвечать Амине «Да, я на сервере daymayr». А если откроешь второй терминал, ты уже знаешь, как проверить, куда он тебя привёл.',
-    2:'Есть куда складывать фотографии. Дальше разложим файлы магазина по папкам, всё так же в браузере. А после разбора сделаем то же самое на настоящем сервере.'
+    1:'Амине можно отвечать: «Сервер цел, в команде не хватало буквы». А теперь задание без тренажёра. Открой терминал на своём компьютере: на Mac это «Терминал», в Windows — PowerShell. Узнай, как зовут твой компьютер, под каким логином ты вошёл и в какой папке стоишь. Команды вспомни сам, они те же. Ответы будут выглядеть иначе: Windows допишет к логину имя компьютера, а путь начнётся с C:\\. На учебном сервере эти же три команды станут первыми.',
+    2:'Место для фотографий готово. Задание на своём компьютере, в «Терминале» или PowerShell: заведи папку shop и зайди в неё. Создай news, зайди и туда. Вернись на уровень выше и создай photos: она окажется рядом с news. Зайди в неё и покажи полный путь. PowerShell после mkdir не промолчит, а покажет новую папку, это нормально. А в следующем уроке нарочно потеряем файл и научимся его возвращать.'
   }
   function Page({id}){
     const unit=units[id-1]
@@ -189,24 +242,42 @@ function createChapter(React,useAction,profile){
     const [hint,show]=React.useState(false)
     const [saved,persist]=React.useState(true)
     const [busy,wait]=React.useState(false)
+    const [warm,go]=React.useState(0),[told,tell]=React.useState('')
     const field=React.useRef(null),log=React.useRef(null)
     const passed=finished(s)
-    const recall=s.step===unit.steps.length-1
     const step=unit.steps[s.step]
     const count=unit.steps.length
+    // The warm-up of a step begun earlier is already behind.
+    const now=!passed&&!s.feedback&&step[6]?.before?.[warm]||null,secret=now?.type&&now.hint
+    const recall=s.step===count-1&&!now
+    function further(answer=''){go(warm+1);tell(answer);show(false)}
     React.useEffect(()=>{action({url:'open',id,step:s.step,choices:''})},[id,s.step,action])
     React.useLayoutEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[s])
     async function submit(raw){
       if(busy)return
       if(!raw.trim()){set({...s,error:'Строка пустая. Набери команду из задания и нажми Enter.'});field.current?.focus();return}
+      const typed=raw.trim().replace(/\s+/g,' ').replace(/(.)\/$/,'$1')
+      if(now?.type){
+        const right=typed===now.type
+        if(right||secret||typed.toLowerCase()===now.type.toLowerCase()){
+          if(right){
+            set({...s,cwd:now.cwd||s.cwd,error:'',log:s.log.concat({display:short(s.cwd),command:typed,out:now.out}).slice(-8)})
+            further()
+            if(field.current)field.current.value=''
+          }else set({...s,error:slip(typed,2)||(secret?'Здесь нужна другая команда. Если не вспоминается, открой подсказку.':'Набери в точности «'+now.type+'».')})
+          field.current?.focus()
+          return
+        }
+      }
       const next=attempt(s,raw)
+      if(now?.guess&&next.error)next.error='Сначала выбери один из ответов, потом проверим командой.'
       if(finished(next)){
         wait(true)
         try{await action({url:'complete',id,attempts:next.commands}).unwrap()}
         catch{set({...s,error:'Не получилось сохранить результат. Попробуй ещё раз, остался один шаг.'});return}
         finally{wait(false)}
       }
-      if(next.step!==s.step||next.commands!==s.commands)show(false)
+      if(next.step!==s.step||next.commands!==s.commands){show(false);go(next.step!==s.step?0:9);tell('')}
       persist(save(id,next.commands,finished(next)))
       set(next)
       // A mistake stays in the field, so one letter can be fixed without retyping.
@@ -214,7 +285,7 @@ function createChapter(React,useAction,profile){
     }
     function repeat(){
       schoolPath.restart(id)
-      set(initial(id));show(false);persist(save(id,[],false,true))
+      set(initial(id));show(false);go(0);tell('');persist(save(id,[],false,true))
     }
     const link=(href,text,style)=>h('a',{href,className:style},text)
     const code=text=>h('code',null,text)
@@ -227,25 +298,28 @@ function createChapter(React,useAction,profile){
       h('div',{className:'fl-grid'},
         h('div',{className:'fl-instruction'},
           h('div',{className:'fl-label'},(recall?'Самостоятельно':'Аслан')+' · шаг '+(s.step+1)+' из '+count),
-          h('h2',{'aria-live':'polite'},recall?'Самопроверка':step[0]),
-          h('p',null,BE(viewSettings.address(step[1]))),
-          s.step<3?box(h('span',null,'Введи в терминале'),code(step[2])):null,
-          h('button',{className:'fl-tip',type:'button','aria-expanded':hint,onClick:()=>show(!hint)},hint?'− Скрыть подсказку':'+ Подсказка'),
-          hint&&h('p',{className:'fl-help'},BE(step[3]),' ',code(example)),
+          h('h2',{'aria-live':'polite'},recall?'Самопроверка':now?.name||step[0]),
+          h('p',null,told&&BE(told+' '),BE(viewSettings.address(now?now.say:step[1]))),
+          now?.guess?h('div',{className:'guess',role:'group','aria-label':'Выбери ответ'},h('b',null,'Как думаешь? Ошибиться здесь полезно'),
+            now.guess.map(([text,answer])=>h('button',{key:text,type:'button',onClick:()=>{further(answer);field.current?.focus()}},BE(text.replace(/^\+/,''))))):
+          now?!secret&&box(h('span',null,'Введи в терминале'),code(now.type)):
+          s.step<3&&!step[6]?.own?box(h('span',null,'Введи в терминале'),code(step[2])):null,
+          (!now||secret)&&h('button',{className:'fl-tip',type:'button','aria-expanded':hint,onClick:()=>show(!hint)},hint?'− Скрыть подсказку':'+ Подсказка'),
+          hint&&h('p',{className:'fl-help'},BE(now?now.hint:step[3]),' ',code(now?now.type:example)),
           h(PilotSteps,{names:unit.steps.map(([name],i)=>i===count-1?'Самопроверка':name),step:s.step}),
           h(StepHistory,{id,commands:s.commands,key:recall?'recall':'practice'})),
         h('div',{className:'fl-desk'},
-          h('div',{className:'fl-bar'},h('b',null,'student@daymayr'),h('span',null,'тренажёр в браузере')),
+          h('div',{className:'fl-bar'},h('b',null,'Терминал'),h('span',null,'тренажёр в браузере')),
           !recall&&h(ascentUI.Signal,{id,s}),
           h('div',{className:'fl-log',ref:log,role:'log','aria-label':'История команд'},
             h('div',{className:'fl-note'},'# '+unit.goal),
-            s.log.map((l,i)=>h('div',{key:i,className:'fl-line'},h('span',null,l.display+' $ '),l.command,l.out&&h('pre',null,l.out)))),
+            s.log.map((l,i)=>h('div',{key:i,className:'fl-line'},h('span',null,l.display+'$ '),l.command,l.out&&h('pre',null,l.out)))),
           h('form',{onSubmit:e=>{e.preventDefault();submit(field.current.value)}},
-            h('label',{htmlFor:'fl-in'},short(s.cwd)+' $'),
+            h('label',{htmlFor:'fl-in'},short(s.cwd)+'$'),
             h('input',{id:'fl-in',ref:field,placeholder:recall?'Введи команду по памяти':'Введи команду',maxLength:150,autoComplete:'off',spellCheck:false,autoCapitalize:'off','aria-label':'Команда Linux'}),
             h('button',{className:'fl-main',disabled:busy},'Выполнить ↵')),
           h('div',{className:'fl-status','data-error':!!s.error,role:'status'},
-            s.error||s.feedback||(recall?'Попробуй по памяти. Подсказку можно открыть в любой момент.':step[5]?'✓ '+step[5]:'Набери команду и нажми Enter.')),
+            s.error||s.feedback||(now?.guess?'Сначала предположи, потом проверим.':recall||secret?'Попробуй по памяти. Подсказку можно открыть в любой момент.':step[5]?'✓ '+step[5]:'Набери команду и нажми Enter.')),
           id===2&&h(DirectoryTree,{s}),
           h('div',{className:'fl-foot'},saved?'Прогресс этой главы сохраняется в браузере.':'Хранилище недоступно. Прогресс сохранится только до перезагрузки.',
             id===2&&link('#/lesson/1','← К уроку 1')))))
