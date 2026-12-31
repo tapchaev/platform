@@ -16,8 +16,18 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
   function stop(){win.clearInterval(timer);timer=0;win.document.removeEventListener('visibilitychange',wake)}
   // The host clears all course keys and reloads other tabs. Keep the guest
   // separately, and keep offline work for its owner if the session expired.
+  // Local-only guest drafts are outside the server backup format.
+  const drafts=['foto','sait','avariya','sluzhba'].map(id=>'cyborg.linux.zahod.v1.'+id)
+  function parkDrafts(store,copies){
+    const values=drafts.map(key=>store.getItem(key))
+    if(!values.some(v=>v!==null))return
+    copies.set('guest-drafts',values)
+    store.setItem(parked,JSON.stringify([...copies]))
+    for(const key of drafts)store.removeItem(key)
+  }
   function switchCopy(from,to){
     const store=win.localStorage,copies=new Map(JSON.parse(store.getItem(parked)||'[]'))
+    if(to!=='guest'&&!read()?.profile)parkDrafts(store,copies)
     if(from)copies.set(from,backup.save())
     const next=copies.get(to)
     copies.delete(to)
@@ -28,6 +38,11 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
         store.setItem(parked,JSON.stringify([...copies]))
       }
       erase()
+    }
+    if(to==='guest'&&copies.has('guest-drafts')){
+      const values=copies.get('guest-drafts')
+      drafts.forEach((key,i)=>{if(typeof values[i]==='string')store.setItem(key,values[i])})
+      copies.delete('guest-drafts')
     }
     if(copies.size)store.setItem(parked,JSON.stringify([...copies]))
     else store.removeItem(parked)
@@ -139,6 +154,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
       return restart()
     }
     const store=win.localStorage,copies=new Map(JSON.parse(store.getItem(parked)||'[]'))
+    parkDrafts(store,copies)
     if(copies.has(profile)){
       if(!backup.add(backup.open(copies.get(profile))))return
       copies.delete(profile)
@@ -168,7 +184,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     stop()
     if(same()){
       const copies=new Map(JSON.parse(win.localStorage.getItem(parked)||'[]'))
-      if(copies.has('guest')){switchCopy(null,'guest');restart()}
+      if(copies.has('guest')||copies.has('guest-drafts')){switchCopy(null,'guest');restart()}
       else win.localStorage.removeItem(mark)
     }
     tell({now:'out'})

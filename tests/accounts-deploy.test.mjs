@@ -64,3 +64,13 @@ test('ключи создаются одной командой, секрет н
   assert.deepEqual(readdirSync(keys).sort(),['accounts.json','backup.crt'])
   assert.equal(run('b'.repeat(32)+'\n'+secret+'\n','other').status,1);assert.equal(readFileSync(join(keys,'accounts.json'),'utf8'),sent)
 })
+test('ошибка связи с владельцем не оставляет готовую базу восстановления',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'accounts-invalid-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const from=join(dir,'bad.db'),to=join(dir,'restored.db')
+  const db=openBase(from)
+  db.exec("PRAGMA foreign_keys=OFF; INSERT INTO sessions VALUES('fixture',999,1)")
+  db.close()
+  assert.notEqual(spawnSync(process.execPath,['server/copy.mjs',from,to,'--restore']).status,0)
+  assert.deepEqual(readdirSync(dir).filter(name=>name.startsWith('restored')),[])
+})

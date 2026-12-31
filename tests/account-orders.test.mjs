@@ -202,3 +202,30 @@ test('одно право по подтверждённому заказу, ср
   assert.equal((await orders.run(1,'refund',{id})).access,'closed')
   assert.equal(access(),'closed')
 })
+test('сверка отличает неизвестный результат от доказанного отсутствия платежа',async t=>{
+  const {provider,orders,db,buy}=fixture(t)
+  const create=provider.create
+  provider.create=async()=>{throw Error('offline')}
+  const {order}=await buy()
+  db.exec('INSERT INTO recovery_lock VALUES(1)')
+  provider.ledger=async scope=>({...scope,complete:true,entries:[]})
+  const find=provider.find
+  provider.find=async()=>{throw Error('timeout')}
+  await assert.rejects(orders.resumeAfterRestore())
+  await assert.rejects(buy(),{status:503})
+  provider.find=find
+  await orders.resumeAfterRestore()
+  assert.equal(provider.creates,0)
+  provider.create=create
+  assert.equal((await buy()).order.id,order.id)
+  assert.equal(provider.creates,1)
+})
+test('заблокированная копия не возвращает ссылку на незавершённую оплату',async t=>{
+  const {db,buy,orders}=fixture(t)
+  const {order}=await buy()
+  assert.ok(order.url)
+  db.exec('INSERT INTO recovery_lock VALUES(1)')
+  const answer=await orders.run(1,'check',{id:order.id})
+  assert.equal(answer.order.url,undefined)
+  assert.equal(answer.order.retry,undefined)
+})

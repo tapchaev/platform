@@ -47,6 +47,11 @@ export function mountOrder(root,{request,redirect,resume}){
     const offer=order?order.offer:data.offer
     body.replaceChildren()
     heading.textContent=order?'Мой заказ':'Предзаказ'
+    if(data.recovering){
+      status.textContent='Сверяем заказы после восстановления. Оплата и возвраты временно недоступны.'
+      button('Проверить статус',()=>run('read'))
+      return
+    }
     if(!order&&!offer){
       status.textContent='Предзаказ пока недоступен.'
       button('Обновить',()=>run('read'))

@@ -2221,7 +2221,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab knows the opposite: which one the student has.
-  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"1d9d5dbeff"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
+  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"f74d6af252"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
@@ -4255,8 +4255,18 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
   function stop(){win.clearInterval(timer);timer=0;win.document.removeEventListener('visibilitychange',wake)}
   // The host clears all course keys and reloads other tabs. Keep the guest
   // separately, and keep offline work for its owner if the session expired.
+  // Local-only guest drafts are outside the server backup format.
+  const drafts=['foto','sait','avariya','sluzhba'].map(id=>'cyborg.linux.zahod.v1.'+id)
+  function parkDrafts(store,copies){
+    const values=drafts.map(key=>store.getItem(key))
+    if(!values.some(v=>v!==null))return
+    copies.set('guest-drafts',values)
+    store.setItem(parked,JSON.stringify([...copies]))
+    for(const key of drafts)store.removeItem(key)
+  }
   function switchCopy(from,to){
     const store=win.localStorage,copies=new Map(JSON.parse(store.getItem(parked)||'[]'))
+    if(to!=='guest'&&!read()?.profile)parkDrafts(store,copies)
     if(from)copies.set(from,backup.save())
     const next=copies.get(to)
     copies.delete(to)
@@ -4267,6 +4277,11 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
         store.setItem(parked,JSON.stringify([...copies]))
       }
       erase()
+    }
+    if(to==='guest'&&copies.has('guest-drafts')){
+      const values=copies.get('guest-drafts')
+      drafts.forEach((key,i)=>{if(typeof values[i]==='string')store.setItem(key,values[i])})
+      copies.delete('guest-drafts')
     }
     if(copies.size)store.setItem(parked,JSON.stringify([...copies]))
     else store.removeItem(parked)
@@ -4378,6 +4393,7 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
       return restart()
     }
     const store=win.localStorage,copies=new Map(JSON.parse(store.getItem(parked)||'[]'))
+    parkDrafts(store,copies)
     if(copies.has(profile)){
       if(!backup.add(backup.open(copies.get(profile))))return
       copies.delete(profile)
@@ -4407,7 +4423,7 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
     stop()
     if(same()){
       const copies=new Map(JSON.parse(win.localStorage.getItem(parked)||'[]'))
-      if(copies.has('guest')){switchCopy(null,'guest');restart()}
+      if(copies.has('guest')||copies.has('guest-drafts')){switchCopy(null,'guest');restart()}
       else win.localStorage.removeItem(mark)
     }
     tell({now:'out'})

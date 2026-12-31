@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs'
@@ -27,7 +28,7 @@ function yandex(){
     }}
 }
 async function stand(t,options={}){
-  const dir=mkdtempSync(join(tmpdir(),'accounts-')),base=join(dir,'a.db'),db=openBase(base),ya=yandex(),clock={now:Date.now()},logs=[]
+  const dir=mkdtempSync(join(tmpdir(),'accounts-')),base=options.restore||join(dir,'a.db'),db=openBase(base),ya=yandex(),clock={now:Date.now()},logs=[]
   const orders=options.shop&&createOrders({...options.shop,db,now:()=>clock.now})
   const site='http://127.0.0.1:1',server=createAccounts({db,orders,site,client:'app',secret:'секрет',pepper:'p'.repeat(32),fetch:ya.fetch,now:()=>clock.now,log:m=>logs.push(m),...options})
   await new Promise(r=>server.listen(0,'127.0.0.1',r))
@@ -187,4 +188,69 @@ test('заказ переживает смену устройства, выхо�
   await a.login('one')
   assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,1)
   assert.equal((await a.call('GET','/api/order')).json.order.status,'paid')
+})
+test('копия на ходу, пустая БД, новый вход, потерянное событие, возврат и повтор',async t=>{
+  const offer={product:'fixture',title:'Тест',description:'Материалы',version:'1',amount:12345,
+    opens:1,terms:'Тестовые условия',currency:'RUB',support:'https://example.invalid/'}
+  let p,r,creates=0,charges=0,refunds=0
+  const provider={
+    find:async()=>p??null,
+    create:async input=>{creates++;return p={...input,status:'pending',payment:'test'}},
+    verify:async()=>p.attempt,
+    findRefund:async()=>r??null,
+    refund:async input=>{refunds++;return r={...input,status:'refunded',refund:'test',refundedAt:Date.now()}}
+  }
+  const shop={offer,provider,merchant:'fixture'}
+  const source=await stand(t,{shop}),a=source.browser()
+  await a.login('one')
+  await a.call('PUT','/api/progress',{body:{progress:file([1,2,3])}})
+  const early=join(source.dir,'early.db')
+  const copy=(from,to,...args)=>execFileSync(process.execPath,['server/copy.mjs',from,to,...args],{stdio:'pipe'})
+  copy(source.base,early)
+  const {order:{id}}=(await a.call('POST','/api/order/buy',{body:{version:'1'}})).json
+  const start=performance.now()
+  const snapshot=join(source.dir,'snapshot.db'),fresh=join(source.dir,'restored.db')
+  copy(source.base,snapshot)
+  charges++;Object.assign(p,{status:'paid',paidAt:Date.now()})
+  await a.call('POST','/api/order/check',{body:{id}})
+  const stale=join(source.dir,'stale.db')
+  copy(early,stale,'--restore')
+  const old=await stand(t,{shop,restore:stale}),visitor=old.browser()
+  await visitor.login('one')
+  assert.equal((await visitor.call('POST','/api/order/buy',{body:{version:'1'}})).status,503)
+  assert.equal(creates,1)
+  const ledger=entries=>({merchant:shop.merchant,product:offer.product,complete:true,entries})
+  provider.ledger=async()=>({...ledger([]),complete:false})
+  await assert.rejects(createOrders({...shop,db:old.db}).resumeAfterRestore(),{status:409})
+  provider.ledger=async()=>ledger([p])
+  await assert.rejects(createOrders({...shop,db:old.db}).resumeAfterRestore(),{status:409})
+  assert.equal((await visitor.call('POST','/api/order/buy',{body:{version:'1'}})).status,503)
+  copy(snapshot,fresh,'--restore')
+  const restored=await stand(t,{shop,restore:fresh}),b=restored.browser()
+  b.jar.set('session',a.jar.get('session'))
+  assert.equal((await b.call('GET','/api/me')).json.in,false)
+  await b.login('one')
+  assert.deepEqual(lessons((await b.call('GET','/api/progress')).json.progress),[1,2,3])
+  assert.equal((await b.call('GET','/api/order')).json.order.status,'pending')
+  for(let i=0;i<2;i++)assert.equal((await b.call('POST','/api/order/event',{body:{}})).status,200)
+  const recovered=createOrders({...shop,db:restored.db})
+  assert.equal(recovered.access(1,'fixture'),'closed')
+  await recovered.resumeAfterRestore()
+  const before=(await a.call('GET','/api/order')).json
+  assert.deepEqual((await b.call('GET','/api/order')).json,before)
+  assert.equal(before.access,'open')
+  for(const name of ['orders','receipts','progress'])
+    assert.deepEqual(restored.db.prepare('SELECT * FROM '+name).all(),source.db.prepare('SELECT * FROM '+name).all())
+  assert.equal((await b.call('POST','/api/order/refund',{body:{id}})).json.access,'closed')
+  const after=join(source.dir,'after.db'),final=join(source.dir,'final.db')
+  copy(fresh,after);copy(after,final,'--restore')
+  const last=await stand(t,{shop,restore:final}),c=last.browser()
+  await c.login('one')
+  provider.ledger=async()=>ledger([{...p,status:'refunded',refund:r.refund,refundedAt:r.refundedAt}])
+  await createOrders({...shop,db:last.db}).resumeAfterRestore()
+  const result=(await c.call('POST','/api/order/refund',{body:{id}})).json
+  assert.equal(result.order.status,'refunded')
+  assert.equal(result.order.receipts.length,2)
+  assert.deepEqual([creates,charges,refunds],[1,1,1])
+  t.diagnostic('restore drill ms '+Math.round(performance.now()-start))
 })

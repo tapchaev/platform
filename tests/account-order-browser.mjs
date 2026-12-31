@@ -1,46 +1,70 @@
 // Local, synthetic checkout only. No account flag changes or external navigation.
 import {createRequire} from 'node:module'
-import {readFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {readFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {createServer} from 'node:http'
 import assert from 'node:assert/strict'
-import {openBase} from '../server/accounts.mjs'
+import {openBase,createAccounts} from '../server/accounts.mjs'
 import {createOrders} from '../server/orders.mjs'
 const require=createRequire(import.meta.url)
 const engine=process.env.ENGINE||'chromium'
 const browser=await require('playwright')[engine].launch(engine==='chromium'?{channel:'chrome'}:{})
-const pageHTML=readFileSync(new URL('../docs/handoff/order.html',import.meta.url))
+const pageHTML=readFileSync(new URL('../docs/handoff/order.html',import.meta.url),'utf8')
+  .replace('import {mountOrder}', 'import {mountOrder,orderRequest}')
+  .replace('  mountOrder(document',`  const me=await (await fetch('/api/me')).json()
+    window.orderTest={request:orderRequest(me.profile),redirect:window.redirect,resume:()=>{location.hash='lesson'}}
+    mountOrder(document`)
 const moduleJS=readFileSync(new URL('../school/order.mjs',import.meta.url))
+let api,db
+const dir=mkdtempSync(join(tmpdir(),'order-browser-'))
 const app=createServer((req,res)=>{
+  if(req.url.startsWith('/api/'))return api.emit('request',req,res)
+  if(req.url.startsWith('/authorize?')){
+    const state=new URL(req.url,site).searchParams.get('state')
+    res.writeHead(303,{Location:'/api/login/done?code=fixture&state='+state})
+    return res.end()
+  }
+  if(req.url==='/start'){
+    res.setHeader('content-type','text/html')
+    return res.end('<form method="post" action="/api/login"><button name="consent" value="test">Sign in</button></form>')
+  }
   res.setHeader('content-type',req.url==='/'?'text/html; charset=utf-8':'text/javascript')
   res.end(req.url==='/'?pageHTML:moduleJS)
 })
 await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve))
 const site='http://127.0.0.1:'+app.address().port
 async function exercise(width){
-  const db=openBase(':memory:')
-  db.exec("INSERT INTO users VALUES(1,'fixture',1,1)")
+  const file=join(dir,width+'.db')
   let p,r,creates=0,redirects=0,refunds=0
   const provider={
-    checkoutOrigin:'https://bank.invalid',find:async()=>p??null,
+    ledger:async scope=>({...scope,complete:true,entries:[p]}),checkoutOrigin:'https://bank.invalid',find:async()=>p??null,
     create:async input=>{creates++;return p={...input,payment:'p',status:'pending',url:'https://bank.invalid/test'}},
     findRefund:async()=>r??null,
     refund:async input=>{refunds++;return r={...input,refund:'r',status:'refunded',refundedAt:Date.now()}}
   }
   const offer={title:'Пробный курс',product:'fixture',amount:12345,currency:'RUB',version:'test',
     opens:Date.now()+86400000,description:'Тестовый урок',terms:'Только для проверки',support:'https://support.invalid/'}
-  const orders=createOrders({db,provider,offer,merchant:'test'})
+  async function start(path){
+    db=openBase(path)
+    const orders=createOrders({db,provider,offer,merchant:'test'})
+    await orders.resumeAfterRestore()
+    api=createAccounts({db,orders,site,oauth:site,client:'fixture',secret:'fixture',pepper:'x'.repeat(32),
+      consent:{version:'test',text:'Тест'},
+      fetch:async url=>Response.json(url.pathname==='/token'?{access_token:'test'}:{client_id:'fixture',psuid:'user'})})
+  }
+  await start(file)
   async function device(){
     const page=await browser.newPage({viewport:{width,height:820},hasTouch:width<500,reducedMotion:'reduce'})
     page.setDefaultTimeout(5000)
     await page.route('**/*',route=>route.request().url().startsWith(site+'/')?route.continue():route.abort())
-    await page.exposeFunction('request',(action,body)=>orders.run(1,action,body))
     await page.exposeFunction('redirect',url=>{
       assert.equal(url,p.url)
       redirects++;Object.assign(p,{status:'paid',paidAt:Date.now()})
     })
-    await page.addInitScript(()=>{window.orderTest={request:window.request,redirect:window.redirect,
-      resume:()=>{location.hash='lesson'}}})
-    await page.goto(site)
+    await page.goto(site+'/start')
+    await page.getByText('Sign in').click()
     return page
   }
   const first=await device()
@@ -52,6 +76,11 @@ async function exercise(width){
   await first.keyboard.press('Enter')
   await first.getByText('Проверяем оплату',{exact:true}).waitFor()
   await first.close()
+  const copy=(from,to,...options)=>execFileSync(process.execPath,['server/copy.mjs',from,to,...options],{stdio:'pipe'})
+  copy(file,file+'.bak')
+  api.close();db.close()
+  copy(file+'.bak',file+'.restored','--restore')
+  await start(file+'.restored')
   const second=await device()
   const click=async name=>{
     const button=second.getByRole('button',{name,exact:true})
@@ -75,9 +104,9 @@ async function exercise(width){
   await second.getByText('Деньги возвращены',{exact:true}).waitFor()
   assert.deepEqual([creates,redirects,refunds],[1,1,1])
   await second.close()
-  db.close()
+  api.close();db.close()
   console.log(engine,width,'paid, refund, reload, axe OK')
 }
 try{
   for(const width of [1366,390,320])await exercise(width)
-}finally{await browser.close();app.close()}
+}finally{await browser.close();app.close();api?.close();if(db?.isOpen)db.close();rmSync(dir,{recursive:true,force:true})}

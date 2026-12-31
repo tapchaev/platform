@@ -19,6 +19,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     created INTEGER NOT NULL, attempt TEXT UNIQUE NOT NULL, payment TEXT UNIQUE,
     status TEXT NOT NULL DEFAULT 'pending', paidAt INTEGER, UNIQUE(user,product)
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS recovery_lock(id INTEGER PRIMARY KEY CHECK(id=1)) STRICT;
   CREATE TABLE IF NOT EXISTS refunds(
     sale TEXT PRIMARY KEY REFERENCES orders, request TEXT UNIQUE NOT NULL,
     requested INTEGER NOT NULL, refund TEXT UNIQUE, refundedAt INTEGER
@@ -42,6 +43,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(user,product) DO NOTHING`)
   const update=db.prepare(`UPDATE orders SET status=?,payment=?,paidAt=? WHERE id=?
     AND status='pending' AND (payment IS NULL OR payment=?)`)
+  const locked=()=>!!db.prepare('SELECT 1 FROM recovery_lock').get()
   const active=new Map()
   function intent(row){
     const {amount,currency}=JSON.parse(row.snapshot)
@@ -109,7 +111,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
       if(result!==null&&result?.status!=='refunded')return reconcile(row,false)
       if(result===null){
         if(!await reconcile(row,false))return
-        if(read.get(row.user,row.product).status!=='refunding')return
+        if(locked()||read.get(row.user,row.product).status!=='refunding')return
         result=await remote('refund',{...input})
       }
     }catch{return}
@@ -124,7 +126,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     if(product!==offer.product)return 'closed'
     try{
       const row=read.get(user,product)
-      if(!['paid','refunding'].includes(row?.status)||!row.payment||!positive(row.paidAt))return 'closed'
+      if(locked()||!['paid','refunding'].includes(row?.status)||!row.payment||!positive(row.paidAt))return 'closed'
       const saved=JSON.parse(row.snapshot)
       if(saved.product!==product||!positive(saved.opens))return 'closed'
       return now()>=saved.opens?'open':'waiting'
@@ -132,6 +134,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
   }
   async function run(user,action,body){
     requireOrder(['read','buy','check','refund'].includes(action),404)
+    if(action==='buy'||action==='refund')requireOrder(!locked(),503)
     if(action==='buy'){
       requireOrder(body?.version===offer.version&&Object.keys(body).length===1)
       insert.run(randomUUID(),user,offer.product,JSON.stringify(offer),merchant,now(),randomUUID())
@@ -155,8 +158,8 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
       row=read.get(user,offer.product)
     }
     const order=row?{id:row.id,created:row.created,offer:JSON.parse(row.snapshot),status:row.status,
-      paidAt:row.paidAt,receipts:db.prepare('SELECT kind,created FROM receipts WHERE sale=? ORDER BY created').all(row.id),...(row.status==='pending'?next:{})}:null
-    return {offer,order,access:access(user,offer.product)}
+      paidAt:row.paidAt,receipts:db.prepare('SELECT kind,created FROM receipts WHERE sale=? ORDER BY created').all(row.id),...(row.status==='pending'&&!locked()?next:{})}:null
+    return {offer:locked()?null:offer,order,access:access(user,offer.product),recovering:locked()}
   }
   // A verified notification only prompts a provider lookup. Never trust its status.
   async function notify(event){
@@ -174,5 +177,42 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     }
     if(failed)throw Error('reconciliation incomplete')
   }
-  return {run,notify,sweep,access}
+  // Offline only. Require a complete merchant ledger with all pages, including
+  // refunds. An unknown payment needs operator recovery from a later backup.
+  async function resumeAfterRestore(){
+    if(!locked())return
+    await sweep()
+    const report=await remote('ledger',{merchant,product:offer.product})
+    requireOrder(report?.complete===true&&report.merchant===merchant&&report.product===offer.product&&Array.isArray(report.entries))
+    const ledger=report.entries
+    const absent=new Set()
+    const unbound=db.prepare("SELECT attempt FROM orders WHERE status='pending' AND payment IS NULL")
+    for(const {attempt} of unbound.all()){
+      if(await remote('find',attempt)===null)absent.add(attempt)
+    }
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      const rows=db.prepare('SELECT * FROM orders').all()
+      requireOrder(rows.length===ledger.length+absent.size)
+      const byAttempt=new Map(ledger.map(p=>[p.attempt,p]))
+      for(const row of rows){
+        const p=byAttempt.get(row.attempt),expected=intent(row)
+        requireOrder(row.product===offer.product&&row.merchant===merchant)
+        if(absent.has(row.attempt)){
+          requireOrder(!p&&row.status==='pending'&&!row.payment)
+          continue
+        }
+        requireOrder(p&&
+          Object.keys(expected).every(k=>p[k]===expected[k])&&p.payment&&p.payment===row.payment&&
+          p.status===row.status&&['pending','paid','refunded','cancelled'].includes(row.status))
+        if(row.paidAt)requireOrder(p.paidAt===row.paidAt)
+        if(row.status==='refunded'){
+          const r=db.prepare('SELECT refund,refundedAt FROM refunds WHERE sale=?').get(row.id)
+          requireOrder(r&&r.refund===p.refund&&r.refundedAt===p.refundedAt)
+        }
+      }
+      db.exec('DELETE FROM recovery_lock; COMMIT')
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+  return {run,notify,sweep,access,resumeAfterRestore}
 }

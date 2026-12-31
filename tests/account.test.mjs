@@ -152,3 +152,16 @@ test('выход везде отозван и на втором устройст
   await b.account.look()
   assert.equal(b.account.get().now,'out')
 })
+test('локальные снимки коротких занятий возвращаются только гостю и не уходят на сервер',async()=>{
+  for(const accept of [true,false]){
+    const c=cloud(),me=device(c,[1])
+    const keys=['foto','sait','avariya','sluzhba'].map(id=>'cyborg.linux.zahod.v1.'+id)
+    for(const key of keys)me.store.setItem(key,'guest-only')
+    await me.login();await me.account.settle(accept)
+    if(!accept){me.load();await me.account.open()}
+    for(const key of keys)assert.equal(me.store.getItem(key),null)
+    assert.equal(c.data.includes('guest-only'),false)
+    await me.account.leave()
+    for(const key of keys)assert.equal(me.store.getItem(key),'guest-only')
+  }
+})
