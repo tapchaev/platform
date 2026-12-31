@@ -212,6 +212,31 @@ test('после обрыва до отправки и смены каталог
   assert.equal(posts()[0].body.amount.value,'123.45')
 })
 
+test('фоновая проверка после обрыва не поглощает явное продолжение из нескольких окон',async t=>{
+  const {start,fixture,control,row}=stand(t),orders=start()
+  control.intercept=(req,send)=>{if(req.method==='POST')throw Error('offline');return send()}
+  await buy(orders)
+  const attempt=row().attempt
+  const gate=Promise.withResolvers(),started=Promise.withResolvers()
+  control.intercept=async(req,send)=>{
+    if(req.path==='/v3/payments'&&req.method==='GET'){
+      started.resolve()
+      await gate.promise
+    }
+    return send()
+  }
+  const sweep=orders.sweep()
+  await started.promise
+  const repeat=Promise.all(Array.from({length:10},()=>buy(orders)))
+  gate.resolve()
+  await sweep
+  const result=await repeat
+  assert.ok(result.every(v=>v.order.url))
+  assert.equal(new Set(result.map(v=>v.order.url)).size,1)
+  assert.equal(row().attempt,attempt)
+  assert.equal(fixture.counts.created,1)
+})
+
 test('заказ без записи согласия не продолжает оплату после включения обязательного согласия',async t=>{
   const {config,db,start,posts}=stand(t)
   const {order}=await buy(start())

@@ -111,6 +111,10 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     if(saved.changes&&p.status==='pending'&&https(p.url)&&new URL(p.url).origin===provider.checkoutOrigin)
       return {url:p.url}
   }
+  function paymentCheck(row,buy){
+    if(!active.has(row.id))active.set(row.id,reconcile(row,buy).finally(()=>active.delete(row.id)))
+    return active.get(row.id)
+  }
   function requestRefund(row){
     db.exec('BEGIN IMMEDIATE')
     try{
@@ -183,9 +187,13 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
       row=read.get(user,offer.product)
     }
     if(['pending','paid','refund_failed'].includes(row?.status)&&action!=='read'){
-      if(!active.has(row.id))active.set(row.id,reconcile(row,action==='buy').finally(()=>active.delete(row.id)))
-      next=await active.get(row.id)
+      next=await paymentCheck(row,action==='buy')
       row=read.get(user,offer.product)
+      // A shared read-only sweep can prove absence but cannot initiate payment.
+      if(action==='buy'&&next?.retry&&row.status==='pending'&&!locked()){
+        next=await paymentCheck(row,true)
+        row=read.get(user,offer.product)
+      }
     }
     const terms=checkout(row),recovering=locked()
     const order=row?{id:row.id,created:row.created,offer:JSON.parse(row.snapshot),status:row.status,
