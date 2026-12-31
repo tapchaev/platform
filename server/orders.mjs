@@ -106,6 +106,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     let result
     try{
       result=await remote('findRefund',request)
+      if(result!==null&&result?.status!=='refunded')return reconcile(row,false)
       if(result===null){
         if(!await reconcile(row,false))return
         if(read.get(row.user,row.product).status!=='refunding')return
@@ -155,7 +156,11 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
   }
   async function sweep(){
     const due=db.prepare("SELECT id,user FROM orders WHERE product=? AND status IN ('pending','refunding','paid')")
-    for(const row of due.all(offer.product))await run(row.user,'check',{id:row.id})
+    let failed=false
+    for(const row of due.all(offer.product)){
+      try{await run(row.user,'check',{id:row.id})}catch{failed=true}
+    }
+    if(failed)throw Error('reconciliation incomplete')
   }
   return {run,notify,sweep}
 }
