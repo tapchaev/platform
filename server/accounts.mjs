@@ -78,13 +78,16 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
   }
   sweep()
 
-  // Addresses live only in memory, for ten minutes, to stop floods of sign-ins.
-  const visits=new Map()
+  // Keep only temporary rate-limit keys, including on a quiet server.
+  const visits=new Map(),salt=token()
   function busy(ip){
-    const at=now()
-    if(visits.size>5000)for(const [k,v] of visits)if(v.until<=at)visits.delete(k)
-    const v=visits.get(ip)
-    if(!v||v.until<=at){visits.set(ip,{n:1,until:at+10*minute});return false}
+    const at=now(),key=hash(salt+ip),v=visits.get(key)
+    if(!v||v.until<=at){
+      if(visits.size>=5000)for(const [k,entry] of visits)if(entry.until<=at)visits.delete(k)
+      if(visits.size>=5000)return true
+      visits.set(key,{n:1,until:at+10*minute})
+      return false
+    }
     return ++v.n>30
   }
   const cookie=(name,value,age,path='/')=>prefix+name+'='+value+'; Path='+path+(age===null?'':'; Max-Age='+age)+'; HttpOnly; SameSite=Lax'+(secure?'; Secure':'')
@@ -183,9 +186,9 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
       parts.push(part)
     }
     const form=new URLSearchParams(Buffer.concat(parts).toString())
-    const versions=form.getAll('consent')
-    if(versions.length!==1||versions[0]!==policy.version)return false
-    return {temporary:sessionChoice&&form.get('remember')!=='yes'}
+    const versions=form.getAll('consent'),digests=form.getAll('digest')
+    if(versions.length!==1||versions[0]!==policy.version||digests.length!==1||digests[0]!==digest)return false
+    return {temporary:sessionChoice&&(form.getAll('remember').length!==1||form.get('remember')!=='yes')}
   }
   async function save(req,res,me){
     const sent=await body(req)
@@ -205,13 +208,20 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
   async function handle(req,res){
     const url=new URL(req.url,'http://x'),at=req.method+' '+url.pathname
     if(at==='GET /api/healthz')return reply(res,200,{ok:!!db.prepare('SELECT 1 one').get().one})
-    if(at==='GET /api/consent')return reply(res,200,policy||null)
+    if(at==='GET /api/consent')return reply(res,200,policy?{...policy,digest}:null)
     if(at==='GET /api/login'||at==='POST /api/login'||at==='GET /api/login/done'){
+      if(!policy)return reply(res,503,{error:'consent'})
       if(busy(String(req.headers['x-real-ip']||req.socket.remoteAddress)))return move(res,home('/profile','busy'))
       if(at==='GET /api/login/done')return finish(req,res,url)
-      const choice=policy&&req.method==='POST'&&await accepted(req)
-      if(policy&&!choice)return reply(res,403,{error:'consent'})
-      return start(req,res,url,choice?.temporary)
+      const choice=req.method==='POST'&&await accepted(req)
+      if(!choice){
+        if(req.method==='POST'&&req.headers.origin===site&&req.headers.accept?.includes('text/html')){
+          const next=place(url.searchParams.get('next'))
+          return move(res,site+'/#/account?next='+encodeURIComponent(next)+'&account=consent')
+        }
+        return reply(res,403,{error:'consent'})
+      }
+      return start(req,res,url,choice.temporary)
     }
     if(orders&&at==='POST /api/order/event'){
       const raw=await body(req,true)
@@ -220,7 +230,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
     }
     const me=who(req)
     if(at==='GET /api/me'){
-      if(!me)return reply(res,200,{in:false})
+      if(!me)return reply(res,200,{in:false},cookies(req)('session')?{'Set-Cookie':cookie('session','',0)}:{})
       const row=q.read.get(me.user),set={}
       // Whoever keeps studying stays signed in.
       const temporary=me.value.startsWith('short.')
@@ -275,6 +285,10 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
     })
   })
   const cleanup=setInterval(()=>{try{sweep()}catch{log('cleanup failed')}},day).unref()
+  const prune=setInterval(()=>{
+    const at=now()
+    for(const [key,v] of visits)if(v.until<=at)visits.delete(key)
+  },minute).unref()
   let checking=false
   async function checkOrders(){
     if(checking)return
@@ -282,6 +296,6 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
     try{await orders.sweep()}catch{log('reconciliation failed')}finally{checking=false}
   }
   const timer=orders&&setInterval(checkOrders,minute).unref()
-  server.once('close',()=>{clearInterval(cleanup);clearInterval(timer)})
+  server.once('close',()=>{clearInterval(cleanup);clearInterval(prune);clearInterval(timer)})
   return server
 }

@@ -2,10 +2,11 @@
 function createAccountUI(React,account,owner,amount){
   const h=React.createElement,on=owner.accounts&&!!account
   const div=(className,...children)=>h('div',{className},...children)
-  const returned=on&&location.hash.match(/[?&]account=(in|expired|cancelled|failed|busy)$/)
+  const returned=on&&location.hash.match(/[?&]account=(in|expired|cancelled|failed|busy|consent)$/)
   // The answer of the sign-in is shown once. A reload must not repeat it.
   if(returned)history.replaceState(history.state,'',location.hash.slice(0,returned.index))
   const said={in:'Ты в аккаунте. Прогресс сохраняется сам.',expired:'Вход занял больше десяти минут. Начни его ещё раз.',cancelled:'Вход отменён. Прогресс в этом браузере на месте.',
+    consent:'Текст согласия изменился. Прочитай его ещё раз перед входом.',
     failed:'Яндекс не ответил. Попробуй ещё раз через минуту, прогресс на месте.',busy:'Слишком много попыток входа. Подожди десять минут.'}
   function use(wanted){
     React.useEffect(()=>{if(on)account.open(wanted)},[])
@@ -94,7 +95,7 @@ function createAccountUI(React,account,owner,amount){
       if(!on)return
       let active=true
       fetch('/api/consent',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject())
-        .then(value=>{if(active)setPolicy(value)}).catch(()=>{if(active)setPolicy(false)})
+        .then(value=>{if(active)setPolicy(value?.digest?value:false)}).catch(()=>{if(active)setPolicy(false)})
       return ()=>{active=false}
     },[])
     const next=new URLSearchParams(location.hash.split('?')[1]).get('next')||'/profile'
@@ -104,16 +105,18 @@ function createAccountUI(React,account,owner,amount){
     return h('section',{className:'ac-page'},
       h('h1',null,'Продолжай с любого устройства'),
       h('p',{className:'tr-lead'},'Войди один раз здесь и один раз на другом устройстве. Гостевой прогресс можно перенести по желанию.'),
-      h('ul',{className:'tr-works'},h('li',null,'Сохраняем прогресс и имя, которым ты назовёшься в курсе'),h('li',null,'Не получаем от Яндекса почту, телефон и пароль'),h('li',null,'Аккаунт можно удалить в Кабинете в любой момент')),
+      h('ul',{className:'tr-works'},h('li',null,'Сохраняем прогресс и имя, которым ты назовёшься в курсе'),h('li',null,'Не получаем от Яндекса почту, телефон и пароль'),h('li',null,'Аккаунт без заказов можно удалить в Кабинете. Если есть заказ, обратись в поддержку.')),
       policy&&h('p',null,policy.text),
       h('label',{className:'ac-agree'},h('input',{type:'checkbox',ref:box,checked:agreed,'aria-invalid':miss||undefined,'aria-describedby':miss?'ac-miss':undefined,onChange:e=>{agree(e.target.checked);say(false)}}),
         h('span',null,'Мне есть 14 лет, и я даю ',h('a',{href:'#/consent'},'согласие на обработку данных'))),
       miss&&h('p',{id:'ac-miss',role:'alert',className:'nt-miss'},'Сначала поставь галочку: без согласия аккаунт завести нельзя.'),
       policy===false?h('p',{role:'alert'},'Не удалось загрузить согласие. Обнови страницу или продолжай без входа.'):
         policy===undefined?h('p',{role:'status'},'Загружаем условия входа…'):
-        h('form',{method:policy?'post':'get',action:account.href(next),onSubmit:e=>{if(!agreed){e.preventDefault();say(true);box.current.focus()}}},
-          h('input',{type:'hidden',name:'next',value:next}),
-          policy&&h('input',{type:'hidden',name:'consent',value:policy.version}),
+        h('form',{method:'post',action:account.href(next),onSubmit:e=>{if(!agreed){e.preventDefault();say(true);box.current.focus()}}},
+          h('input',{type:'hidden',name:'consent',value:policy.version}),
+          h('input',{type:'hidden',name:'digest',value:policy.digest}),
+          h('label',{className:'ac-agree'},h('input',{type:'checkbox',name:'remember',value:'yes'}),
+            h('span',null,'Запомнить вход на 90 дней с продлением. Без галочки вход действует до закрытия браузера, максимум 12 часов.')),
           h('button',{className:'ac-yandex',type:'submit'},h('i',{'aria-hidden':true},'Я'),'Войти с Яндекс ID')),
       h('p',{className:'ac-small'},h('a',{href:'#/privacy'},'Политика обработки данных'),' · ',h('a',{href:'#/profile'},'Продолжить без входа')))
   }

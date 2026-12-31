@@ -62,6 +62,7 @@ footer{padding:1.3rem 0 2rem;border-top:1px solid var(--line)}
   <p>Войди через Яндекс ID, чтобы оформить предзаказ или проверить оплату. При первом входе создадим профиль.</p>
   <p id="mode"></p>
   <form id="signin" action="/api/login?next=/order" method="post">
+    <input type="hidden" name="digest">
     <label><input name="consent" type="checkbox" required><span>Даю <a href="#consent">согласие на обработку данных</a></span></label>
     <label><input name="remember" value="yes" type="checkbox">Запомнить вход на этом устройстве на 90 дней</label>
     <button><b aria-hidden="true">Я</b>Войти с Яндекс ID</button>

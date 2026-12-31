@@ -30,7 +30,8 @@ function yandex(){
 async function stand(t,options={}){
   const dir=mkdtempSync(join(tmpdir(),'accounts-')),base=options.restore||join(dir,'a.db'),db=openBase(base),ya=yandex(),clock={now:Date.now()},logs=[]
   const orders=options.shop&&createOrders({...options.shop,db,now:()=>clock.now})
-  const site='http://127.0.0.1:1',server=createAccounts({db,orders,site,client:'app',secret:'секрет',pepper:'p'.repeat(32),fetch:ya.fetch,now:()=>clock.now,log:m=>logs.push(m),...options})
+  const site=options.site||'http://127.0.0.1:1',consent={version:'test',text:'Тест'}
+  const server=createAccounts({db,orders,site,consent,client:'app',secret:'секрет',pepper:'p'.repeat(32),fetch:ya.fetch,now:()=>clock.now,log:m=>logs.push(m),...options})
   await new Promise(r=>server.listen(0,'127.0.0.1',r))
   t.after(()=>{server.close();server.closeAllConnections();db.close();rmSync(dir,{recursive:true})})
   const root='http://127.0.0.1:'+server.address().port
@@ -44,11 +45,16 @@ async function stand(t,options={}){
       const text=await res.text()
       return {status:res.status,to:res.headers.get('location'),set:res.headers.getSetCookie(),json:text?JSON.parse(text):null}
     }
-    const begin=async(next='/profile')=>new URL((await call('GET','/api/login?next='+encodeURIComponent(next))).to).searchParams
+    const start=async(next='/profile')=>{
+      const {version,digest}=(await call('GET','/api/consent')).json
+      return call('POST','/api/login?next='+encodeURIComponent(next),{headers:{'content-type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({consent:version,digest,remember:'yes'}).toString()})
+    }
+    const begin=async next=>new URL((await start(next)).to).searchParams
     const login=async(psuid,next)=>{const p=await begin(next),code='c'+Math.random();ya.grant(code,psuid,p.get('code_challenge'));const result=await call('GET','/api/login/done?code='+code+'&state='+p.get('state'))
       profile=(await call('GET','/api/me')).json.profile
       return result}
-    return {jar,call,begin,login}
+    return {jar,call,begin,start,login}
   }
   return {browser,ya,clock,logs,db,dir,base}
 }
@@ -134,8 +140,10 @@ test('аккаунт без единого визита за три года у�
 })
 test('cookie сайта закрыты от скриптов, поток входов останавливается',async t=>{
   const s=await stand(t,{site:'https://school.example'}),me=s.browser()
-  const begin=await me.call('GET','/api/login');assert.match(begin.set[0],/^__Host-login=.*; Path=\/; .*HttpOnly; SameSite=Lax; Secure$/)
-  let last;for(let i=0;i<31;i++)last=await me.call('GET','/api/login');assert.match(last.to,/account=busy/)
+  const begin=await me.start();assert.match(begin.set[0],/^__Host-login=.*; Path=\/; .*HttpOnly; SameSite=Lax; Secure$/)
+  let last;for(let i=0;i<31;i++)last=await me.start();assert.match(last.to,/account=busy/)
+  s.clock.now+=600000
+  assert.match((await me.start()).to,/^https:\/\/oauth.yandex.ru\//)
   assert.equal((await me.call('GET','/api/healthz')).json.ok,true)
   assert.equal((await me.call('GET','/api/users')).status,404)
 })

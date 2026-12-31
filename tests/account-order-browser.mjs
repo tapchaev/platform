@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {readFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {createServer} from 'node:http'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {openBase,createAccounts} from '../server/accounts.mjs'
 import {createOrders} from '../server/orders.mjs'
 const require=createRequire(import.meta.url)
@@ -17,6 +18,8 @@ const pageHTML=readFileSync(new URL('../docs/handoff/order.html',import.meta.url
     window.orderTest={request:orderRequest(me.profile),redirect:window.redirect,resume:()=>{location.hash='lesson'}}
     mountOrder(document`)
 const moduleJS=readFileSync(new URL('../school/order.mjs',import.meta.url))
+const consent={version:'test',text:'Тест'}
+const digest=createHash('sha256').update(JSON.stringify(consent)).digest('base64url')
 let api,db
 const dir=mkdtempSync(join(tmpdir(),'order-browser-'))
 const app=createServer((req,res)=>{
@@ -28,7 +31,7 @@ const app=createServer((req,res)=>{
   }
   if(req.url==='/start'){
     res.setHeader('content-type','text/html')
-    return res.end('<form method="post" action="/api/login"><button name="consent" value="test">Sign in</button></form>')
+    return res.end('<form method="post" action="/api/login"><input type="hidden" name="digest" value="'+digest+'"><button name="consent" value="test">Sign in</button></form>')
   }
   res.setHeader('content-type',req.url==='/'?'text/html; charset=utf-8':'text/javascript')
   res.end(req.url==='/'?pageHTML:moduleJS)
@@ -51,7 +54,7 @@ async function exercise(width){
     const orders=createOrders({db,provider,offer,merchant:'test'})
     await orders.resumeAfterRestore()
     api=createAccounts({db,orders,site,oauth:site,client:'fixture',secret:'fixture',pepper:'x'.repeat(32),
-      consent:{version:'test',text:'Тест'},
+      consent,
       fetch:async url=>Response.json(url.pathname==='/token'?{access_token:'test'}:{client_id:'fixture',psuid:'user'})})
   }
   await start(file)

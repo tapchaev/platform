@@ -33,13 +33,15 @@ async function start(){
   $('loading').hidden=true
   openSection()
   if(outcome&&outcome!=='in'){
-    const reason={expired:'Запрос на вход истёк. Начни вход заново.',cancelled:'Вход отменён.',busy:'Слишком много попыток. Повтори вход через 10 минут.'}
+    const reason={expired:'Запрос на вход истёк. Начни вход заново.',cancelled:'Вход отменён.',busy:'Слишком много попыток. Повтори вход через 10 минут.',
+      consent:'Условия входа изменились. Прочитай согласие ещё раз и подтверди его, если согласен.'}
     notice(reason[outcome]||'Вход не завершён. Повтори попытку.')
   }
   if(!me.in){
     $('login').hidden=false
     $('signin').elements.consent.value=policy.version
-    $('mode').textContent=(settings.localLogin?'Вход имитируется локально. Пароль не нужен. ':'Откроется Яндекс ID. ')+
+    $('signin').elements.digest.value=policy.digest
+    $('mode').textContent=(settings.localLogin?'Один тестовый профиль для всех окон и браузеров этого стенда. Пароль не нужен. Заказ исчезнет при остановке стенда. ':'Откроется Яндекс ID. ')+
       (settings.localBank?'СБП работает в имитаторе. Реальные деньги не спишутся.':'Тестовый магазин ЮKassa. Используй только тестовую карту.')
     if(returned)notice('Войди повторно, чтобы проверить статус заказа. Не плати второй раз.')
     return

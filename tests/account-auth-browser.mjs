@@ -22,10 +22,10 @@ try{
       if(url.origin!==host)return r.abort()
       if(at==='GET /')return r.fulfill({contentType:'text/html; charset=utf-8',body:enabled})
       if(at==='GET /api/me')return r.fulfill({json:{in:inside,profile:'fixture',version:progress?1:0}})
-      if(at==='GET /api/consent')return r.fulfill({json:{version:'test',text:'Тестовая редакция'}})
+      if(at==='GET /api/consent')return r.fulfill({json:{version:'test',text:'Тестовая редакция',digest:'test-digest'}})
       if(at==='POST /api/login'){
         const data=new URLSearchParams(req.postData())
-        if(data.get('consent')!=='test'||url.searchParams.get('next')!=='/profile')return r.abort()
+        if(data.get('consent')!=='test'||data.get('digest')!=='test-digest'||url.searchParams.get('next')!=='/profile')return r.abort()
         inside=true
         return r.fulfill({contentType:'text/html',body:'<script>location.replace("/#/profile?account=in")</script>'})
       }
@@ -44,7 +44,8 @@ try{
     const sign=page.locator('.ac-yandex')
     await sign.press('Enter')
     await page.locator('#ac-miss').waitFor()
-    await page.locator('.ac-agree input').check()
+    await page.locator('.ac-agree input:not([name])').check()
+    assert.equal(await page.locator('[name=remember]').isChecked(),false)
     await sign.press('Enter')
     const choose=page.getByRole('button',{name:accept?'Перенести в аккаунт':'Не переносить',exact:true})
     await choose.waitFor()
