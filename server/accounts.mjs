@@ -5,7 +5,7 @@
 // What is kept: a keyed hash of the number Yandex issues for this site only, session
 // hashes and the progress. No e-mail, Yandex login, IP address or Yandex token is stored.
 import {createServer} from 'node:http'
-import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto'
+import {createHash,createHmac,randomBytes} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import {createBackup} from '../school/backup.mjs'
 import {chapters} from '../school/path.mjs'
@@ -14,7 +14,6 @@ const order=chapters.flatMap(c=>c.ids)
 const minute=6e4,day=864e5,limit=2e6
 const token=()=>randomBytes(32).toString('base64url')
 const hash=text=>createHash('sha256').update(text).digest('base64url')
-const same=(a,b)=>a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
 
 function memory(){
   const map=new Map()
@@ -36,19 +35,27 @@ export function openBase(file){
   // Deleted rows are overwritten in the file, not only unlinked.
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,who TEXT NOT NULL UNIQUE,created INTEGER NOT NULL,seen INTEGER NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS consents(user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+      version TEXT NOT NULL,digest TEXT NOT NULL,accepted INTEGER NOT NULL,PRIMARY KEY(user,version,digest)) STRICT;
     CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS progress(user INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE,version INTEGER NOT NULL,changed INTEGER NOT NULL,data TEXT NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS logins(state TEXT PRIMARY KEY,browser TEXT NOT NULL,verifier TEXT NOT NULL,next TEXT NOT NULL,expires INTEGER NOT NULL) STRICT;`)
   return db
 }
 
-export function createAccounts({db,site,client,secret,pepper,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
+export function createAccounts({db,site,client,secret,pepper,consent,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
   if(!site||!client||!secret||!pepper||pepper.length<32)throw Error('site, client, secret and a pepper of 32+ characters are required')
+  if(consent!==undefined&&![consent?.version,consent?.text].every(v=>typeof v==='string'&&v.trim()))throw Error('consent version and text required')
+  const policy=consent&&{version:consent.version,text:consent.text}
+  // A change of policy invalidates any outstanding approval, including a legacy login.
+  const digest=policy?hash(JSON.stringify(policy)):''
+  const binding=browser=>hash(browser+':'+digest)
   const secure=site.startsWith('https://'),prefix=secure?'__Host-':''
   const back=site+'/api/login/done',life=90*day,silence=3*365*day
   const q=Object.fromEntries(Object.entries({
     begin:'INSERT INTO logins VALUES(?,?,?,?,?)',
-    finish:'DELETE FROM logins WHERE state=? RETURNING browser,verifier,next,expires',
+    finish:'DELETE FROM logins WHERE state=? AND browser=? RETURNING verifier,next,expires',
+    agree:'INSERT INTO consents(user,version,digest,accepted) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
     user:'INSERT INTO users(who,created,seen) VALUES(?,?,?) ON CONFLICT(who) DO UPDATE SET seen=excluded.seen RETURNING id',
     seen:'UPDATE users SET seen=? WHERE id=?',silent:'DELETE FROM users WHERE seen<=?',
     open:'INSERT INTO sessions VALUES(?,?,?)',
@@ -116,7 +123,7 @@ export function createAccounts({db,site,client,secret,pepper,oauth='https://oaut
   function start(req,res,url){
     sweep()
     const state=token(),browser=token(),verifier=token(),next=place(url.searchParams.get('next'))
-    q.begin.run(hash(state),hash(browser),verifier,next,now()+10*minute)
+    q.begin.run(hash(state),binding(browser),verifier,next,now()+10*minute)
     const to=new URL('/authorize',oauth)
     to.search=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:back,state,code_challenge:hash(verifier),code_challenge_method:'S256'})
     move(res,to.href,[cookie('login',browser,600)])
@@ -126,28 +133,53 @@ export function createAccounts({db,site,client,secret,pepper,oauth='https://oaut
     const answer=await fetch(new URL('/token',oauth),{method:'POST',signal,redirect:'error',body:new URLSearchParams({grant_type:'authorization_code',code,client_id:client,client_secret:secret,code_verifier:verifier})})
     if(!answer.ok)throw Error('token '+answer.status)
     const {access_token}=await answer.json()
-    if(typeof access_token!=='string')throw Error('no token')
+    if(typeof access_token!=='string'||!access_token.trim())throw Error('no token')
     const info=await fetch(new URL('/info?format=json',login),{signal,redirect:'error',headers:{Authorization:'OAuth '+access_token}})
     if(!info.ok)throw Error('info '+info.status)
     const person=await info.json()
     // A token issued to another application must not open an account here.
-    if(person.client_id!==client||typeof person.psuid!=='string'||!person.psuid)throw Error('unexpected identity')
+    if(person.client_id!==client||typeof person.psuid!=='string'||!person.psuid.trim())throw Error('unexpected identity')
     return createHmac('sha256',pepper).update(person.psuid).digest('base64url')
   }
   async function finish(req,res,url){
-    const state=url.searchParams.get('state')||'',row=q.finish.get(hash(state)),clear=cookie('login','',0)
-    const browser=cookies(req)('login')
-    if(!row||row.expires<=now()||!browser||!same(hash(browser),row.browser))return move(res,home('/profile','expired'),[clear])
-    if(url.searchParams.get('error'))return move(res,home(row.next,'cancelled'),[clear])
-    const code=url.searchParams.get('code')
-    if(!code)return move(res,home(row.next,'failed'),[clear])
-    let person
-    try{person=await identify(code,row.verifier)}catch(e){log('login: '+e.message);return move(res,home(row.next,'failed'),[clear])}
-    const old=who(req)
-    if(old)q.close.run(old.key)
-    const {id}=q.user.get(person,now(),now()),value=token()
-    q.open.run(hash(value),id,now()+life)
+    const states=url.searchParams.getAll('state'),browser=cookies(req)('login')
+    const row=browser&&states.length===1&&q.finish.get(hash(states[0]),binding(browser))
+    if(!row)return move(res,home('/profile','expired'))
+    const clear=cookie('login','',0)
+    const stop=reason=>move(res,home(row.next,reason),[clear])
+    if(row.expires<=now())return stop('expired')
+    if(url.searchParams.has('error'))return stop('cancelled')
+    const codes=url.searchParams.getAll('code')
+    if(codes.length!==1||!codes[0])return stop('failed')
+    const value=token()
+    try{
+      const person=await identify(codes[0],row.verifier)
+      if(row.expires<=now())return stop('expired')
+      db.exec('BEGIN IMMEDIATE')
+      const old=who(req)
+      if(old)q.close.run(old.key)
+      const {id}=q.user.get(person,now(),now())
+      if(policy)q.agree.run(id,policy.version,digest,now())
+      q.open.run(hash(value),id,now()+life)
+      db.exec('COMMIT')
+    }catch{
+      if(db.isTransaction)db.exec('ROLLBACK')
+      log('login failed')
+      return stop('failed')
+    }
     move(res,home(row.next,'in'),[clear,cookie('session',value,life/1000)])
+  }
+  async function accepted(req){
+    if(req.headers.origin!==site||req.headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded')return false
+    const parts=[]
+    let size=0
+    for await(const part of req){
+      size+=part.length
+      if(size>4096)return false
+      parts.push(part)
+    }
+    const versions=new URLSearchParams(Buffer.concat(parts).toString()).getAll('consent')
+    return versions.length===1&&versions[0]===policy.version
   }
   async function save(req,res,me){
     const sent=await body(req)
@@ -166,9 +198,12 @@ export function createAccounts({db,site,client,secret,pepper,oauth='https://oaut
   async function handle(req,res){
     const url=new URL(req.url,'http://x'),at=req.method+' '+url.pathname
     if(at==='GET /api/healthz')return reply(res,200,{ok:!!db.prepare('SELECT 1 one').get().one})
-    if(at==='GET /api/login'||at==='GET /api/login/done'){
+    if(at==='GET /api/consent')return reply(res,200,policy||null)
+    if(at==='GET /api/login'||at==='POST /api/login'||at==='GET /api/login/done'){
       if(busy(String(req.headers['x-real-ip']||req.socket.remoteAddress)))return move(res,home('/profile','busy'))
-      return at==='GET /api/login'?start(req,res,url):finish(req,res,url)
+      if(at==='GET /api/login/done')return finish(req,res,url)
+      if(policy&&(req.method!=='POST'||!await accepted(req)))return reply(res,403,{error:'consent'})
+      return start(req,res,url)
     }
     const me=who(req)
     if(at==='GET /api/me'){
