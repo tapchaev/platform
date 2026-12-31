@@ -27,19 +27,19 @@ function createAccountUI(React,account,owner,amount){
     const shown=note&&!asked&&(note!=='in'||['in','late'].includes(state.now))
     return h(React.Fragment,null,
       asked&&h('dialog',{ref:dialog,className:'carry','aria-labelledby':'account-ask',onCancel:e=>e.preventDefault()},
-        h('h2',{id:'account-ask'},'Чей прогресс в этом браузере?'),
+        h('h2',{id:'account-ask'},'Перенести прогресс из браузера?'),
         h('dl',null,h('dt',null,'В аккаунте'+(state.names.account?', '+state.names.account:'')),h('dd',null,amount(state.account)),
           h('dt',null,'Здесь'+(state.names.here?', '+state.names.here:'')),h('dd',null,amount(state.here))),
-        h('p',null,'Если здесь занимался кто-то другой, оставь только аккаунт. Чужой прогресс сотрётся из этого браузера.'),
-        div('tr-move-act',h('button',{type:'button',className:'tr-go',onClick:()=>account.settle(true)},'Мой, добавить'),
-          h('button',{type:'button',className:'tr-calm',onClick:()=>account.settle(false)},'Не мой, стереть'))),
+        h('p',null,'Переноси только свои результаты. Если пропустить перенос, гостевой прогресс вернётся в браузер после выхода.'),
+        div('tr-move-act',h('button',{type:'button',className:'tr-go',onClick:()=>account.settle(true)},'Перенести в аккаунт'),
+          h('button',{type:'button',className:'tr-calm',onClick:()=>account.settle(false)},'Не переносить'))),
       shown&&h('p',{className:'carry-note',role:'status'},said[note],note!=='in'&&h('button',{type:'button',className:'tr-quiet',onClick:()=>tell('')},'Понятно')))
   }
   // One quiet line under the result of a lesson.
   function Saved(){
     const state=use(true),here=schoolPath.saved()
     if(state.now==='in')return 'Результат сохранён в аккаунте.'
-    if(state.now==='late')return 'Нет связи. Результат в этом браузере, он уйдёт в аккаунт сам.'
+    if(state.now==='late')return 'Результат пока в браузере. Повторим сохранение автоматически.'
     if(!here)return 'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.'
     if(state.now==='out')return h(React.Fragment,null,'Результат сохранён в этом браузере. ',h('a',{href:'#/account?next='+location.hash.slice(1).split('?')[0]},'Войти, чтобы продолжить на любом устройстве'))
     // Safari drops a site's data after a week of browsing without a visit to it.
@@ -54,9 +54,9 @@ function createAccountUI(React,account,owner,amount){
     React.useEffect(()=>{if(/[?&]leave=1\b/.test(search))go('ask')},[search])
     const stay=()=>{go('');if(search)location.replace('#/profile')}
     const text=state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
-      state.now==='late'?'Нет связи. Прогресс уйдёт в аккаунт сам, когда она вернётся':
+      state.now==='late'?'Прогресс пока в браузере. Повторим сохранение автоматически':
       !schoolPath.saved()||!viewSettings.stored()?'Браузер не даёт сохранить прогресс. Он пропадёт, когда закроешь страницу':
-      state.lost?'Вход закончился. Прогресс в этом браузере на месте':'Прогресс только в этом браузере'
+      state.lost?'Вход закончился. Войди снова, чтобы продолжить':'Прогресс только в этом браузере'
     async function leave(anyway,everywhere=false){
       go('leaving')
       if(!await account.leave(anyway,everywhere))go('stuck')
@@ -82,7 +82,7 @@ function createAccountUI(React,account,owner,amount){
     }
     return h(strictUI.Row,{name:'Аккаунт',act:'Удалить'},
       h('p',null,h('b',null,'Удалить аккаунт и всё, что в нём сохранено?')),
-      h('p',null,'Вернуть его будет нельзя. Прогресс останется только в этом браузере.'),
+      h('p',null,'Вернуть его будет нельзя. Если ты не перенёс гостевой прогресс, после удаления он вернётся в браузер.'),
       div('tr-move-act',h('button',{type:'button',className:'tr-calm tr-erase',disabled:busy,onClick:remove},'Удалить')),
       failed&&h('p',{role:'alert'},failed))
   }
@@ -103,7 +103,7 @@ function createAccountUI(React,account,owner,amount){
       h('p',{className:'tr-lead'},inside?'Прогресс сохраняется сам.':'Прогресс в этом браузере на месте, учиться можно без входа.'),h('a',{className:'tr-go',href:'#/'},'Учиться'))
     return h('section',{className:'ac-page'},
       h('h1',null,'Продолжай с любого устройства'),
-      h('p',{className:'tr-lead'},'Войди один раз здесь и один раз на другом устройстве. Пройденные уроки, ответы на вопросы и место в курсе сложатся сами.'),
+      h('p',{className:'tr-lead'},'Войди один раз здесь и один раз на другом устройстве. Гостевой прогресс можно перенести по желанию.'),
       h('ul',{className:'tr-works'},h('li',null,'Сохраняем прогресс и имя, которым ты назовёшься в курсе'),h('li',null,'Не получаем от Яндекса почту, телефон и пароль'),h('li',null,'Аккаунт можно удалить в Кабинете в любой момент')),
       policy&&h('p',null,policy.text),
       h('label',{className:'ac-agree'},h('input',{type:'checkbox',ref:box,checked:agreed,'aria-invalid':miss||undefined,'aria-describedby':miss?'ac-miss':undefined,onChange:e=>{agree(e.target.checked);say(false)}}),

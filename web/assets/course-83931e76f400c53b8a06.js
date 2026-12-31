@@ -2221,7 +2221,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab knows the opposite: which one the student has.
-  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"9db38e1ae9"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
+  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"35a0120e86"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
@@ -4240,98 +4240,173 @@ function createCarryUI(React,carry,plural){
 const carryUI=createCarryUI(P,carry,(...forms)=>strictUI.plural(...forms))
 // The Lab and a saved file have no accounts.
 const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},every=5000}){
-  const mark='cyborg.account.v1',call=(method,at,body)=>win.fetch('/api/'+at,{method,credentials:'same-origin',cache:'no-store',
-    ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),signal:win.AbortSignal?.timeout?.(12000)})
-  // off: no accounts here. out: can sign in. ask: two people. in, late: signed in, saved or waiting for the network.
-  let state={now:'off'},known=0,sent='',running=null,timer=0
+  const mark='cyborg.account.v1',parked='cyborg.account.paused.v1'
+  let state={now:'off'},known=0,sent='',running=null,opening=null,timer=0,profile=''
   const heard=new Set()
   const tell=next=>{state=next;for(const f of heard)f()}
   const read=()=>{try{return JSON.parse(win.localStorage.getItem(mark))}catch{return null}}
-  const keep=value=>{try{value?win.localStorage.setItem(mark,JSON.stringify(value)):win.localStorage.removeItem(mark)}catch{}}
-  // The time of saving is not a change.
+  const same=()=>profile&&read()?.profile===profile
   const content=text=>JSON.stringify(JSON.parse(text).data)
-  const empty=()=>{const all=backup.open(backup.save()).here;return !all.lessons&&!all.net&&!all.works}
+  const fingerprint=async text=>Array.from(new Uint8Array(
+    await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))).join('.')
+  const call=(method,at,body)=>win.fetch('/api/'+at,{method,credentials:'same-origin',cache:'no-store',
+    headers:{...(at==='me'?{}:{'X-Profile':profile}),...(body?{'Content-Type':'application/json'}:{})},
+    body:JSON.stringify(body),signal:win.AbortSignal?.timeout?.(12000)})
+  function stop(){win.clearInterval(timer);timer=0;win.document.removeEventListener('visibilitychange',wake)}
+  // The host clears all course keys and reloads other tabs. Keep the guest
+  // separately, and keep offline work for its owner if the session expired.
+  function switchCopy(from,to){
+    const store=win.localStorage,copies=new Map(JSON.parse(store.getItem(parked)||'[]'))
+    if(from)copies.set(from,backup.save())
+    const next=copies.get(to)
+    copies.delete(to)
+    if(from||to==='guest'||read()?.profile){
+      // Refuse to clear the active copy if there is no space to park it.
+      if(from){
+        if(backup.open(copies.get(from)).error)throw Error('storage')
+        store.setItem(parked,JSON.stringify([...copies]))
+      }
+      erase()
+    }
+    if(copies.size)store.setItem(parked,JSON.stringify([...copies]))
+    else store.removeItem(parked)
+    if(next&&!backup.add(backup.open(next)))throw Error('storage')
+    if(to!=='guest')store.setItem(mark,JSON.stringify({profile:to}))
+    if(next&&!from&&to!=='guest')apply()
+  }
+  function lost(){
+    stop()
+    if(same()){switchCopy(content(backup.save())===sent?null:profile,'guest');restart()}
+    tell({now:'out',lost:true})
+    return false
+  }
   async function json(res){
-    if(res.status===401){keep(null);stop();tell({now:'out',lost:true});throw Error('login')}
+    if(res.status===401||res.status===409){lost();throw Error('login')}
     if(!res.ok||!/json/.test(res.headers.get('content-type')||''))throw Error('answer '+res.status)
     return res.json()
   }
-  function take(got){
-    known=got.version
-    if(got.progress){
-      const opened=backup.open(got.progress)
-      if(!opened.error&&backup.news(opened)&&backup.add(opened))apply()
-    }
-    sent=content(backup.save())
-  }
-  // One exchange at a time; whatever changes meanwhile goes with the next one.
   function exchange(force){
     if(running)return running
     if(!['in','late'].includes(state.now))return Promise.resolve(false)
+    if(!same())return Promise.resolve(lost())
     const text=backup.save()
     if(!force&&state.now==='in'&&content(text)===sent)return Promise.resolve(true)
-    running=call('PUT','progress',{progress:text}).then(json).then(got=>{take(got);tell({now:'in',changed:got.changed});return true})
-      .catch(()=>{if(state.now==='in')tell({...state,now:'late'});return false}).finally(()=>{running=null})
+    running=call('PUT','progress',{progress:text}).then(json).then(async got=>{
+      if(!same())return lost()
+      const dirty=content(backup.save())!==content(text)
+      const opened=backup.open(got.progress)
+      if(opened.error)throw Error('progress')
+      if(backup.news(opened)){
+        if(!backup.add(opened))throw Error('storage')
+        apply()
+      }
+      known=got.version
+      sent=dirty?'':content(backup.save())
+      if(sent){
+        const saved=await fingerprint(sent)
+        if(!same())return lost()
+        win.localStorage.setItem(mark,JSON.stringify({profile,saved}))
+      }
+      tell({now:dirty?'late':'in',changed:got.changed})
+      return true
+    }).catch(()=>{if(state.now==='in')tell({...state,now:'late'});return false}).finally(()=>{running=null})
     return running
   }
   async function look(){
     if(state.now==='late')return exchange()
     if(state.now!=='in')return
-    try{const me=await json(await call('GET','me'));if(!me.in)return keep(null),stop(),tell({now:'out',lost:true});if(me.version!==known)await exchange(true)}catch{}
+    try{
+      const me=await json(await call('GET','me'))
+      if(!me.in||me.profile!==profile||!same())return lost()
+      if(me.version!==known)await exchange(true)
+    }catch{}
   }
   const wake=()=>{if(win.document.visibilityState==='visible')look();else exchange()}
-  function stop(){win.clearInterval(timer);timer=0;win.document.removeEventListener('visibilitychange',wake)}
   function begin(){
-    keep({since:read()?.since||Date.now()})
-    // Never promise «сохранено» before the account has answered.
     tell({now:'late',changed:state.changed})
     if(!timer){timer=win.setInterval(()=>exchange(),every);win.document.addEventListener('visibilitychange',wake)}
     return exchange(true)
   }
-  // Called on every start of the course. Nobody without an account is asked over the network
-  // until the Cabinet or the end of a lesson wants to offer one.
-  async function open(wanted=false){
-    if(state.now!=='off'||!wanted&&!read())return state
+  function open(wanted=false){
+    if(opening)return opening
+    if(state.now!=='off'||!wanted&&!read())return Promise.resolve(state)
+    opening=connect().finally(()=>{opening=null})
+    return opening
+  }
+  async function connect(){
+    profile=read()?.profile||''
+    if(profile&&read()?.saved){
+      const current=content(backup.save())
+      if(await fingerprint(current)===read()?.saved)sent=current
+    }
     let me
-    try{me=await json(await call('GET','me'))}catch(e){
-      if(read()&&state.now==='off')await begin()
+    try{me=await json(await call('GET','me'))}catch{
+      if(same()&&state.now==='off')await begin()
       return state
     }
-    if(!me.in){const lost=!!read();keep(null);tell({now:'out',lost});return state}
+    if(!me.in){if(profile)lost();else tell({now:'out',lost:false});return state}
+    if(!me.profile)return state
+    if(profile&&profile!==me.profile){
+      if(same()){switchCopy(content(backup.save())===sent?null:profile,me.profile);restart()}
+      return state
+    }
+    profile=me.profile
     state={now:'off',changed:me.changed}
-    if(!read()&&me.version&&!empty()){
-      // Progress made here before the sign-in may belong to somebody else.
-      const got=await json(await call('GET','progress')).catch(()=>null)
-      const theirs=got?.progress&&backup.open(got.progress)
-      if(!got||theirs?.error){tell({now:'off'});return state}
-      const names={account:normalize(theirs?.name),here:normalize(theirs?.mine)}
-      if(theirs&&backup.news(theirs)&&!(names.account&&names.account===names.here)){tell({now:'ask',names,account:theirs.file,here:theirs.here});return state}
+    if(!same()){
+      const local=backup.open(backup.save())
+      if(local.error)return state
+      // Even one unfinished step or just a name requires explicit consent.
+      if(local.data.size){
+        const got=await json(await call('GET','progress')).catch(()=>null)
+        const theirs=got?.progress&&backup.open(got.progress)
+        if(!got||theirs?.error)return state
+        const names={account:normalize(theirs?.name),here:normalize(local.mine)}
+        tell({now:'ask',names,account:theirs?.file||{lessons:0,net:0,app:0,works:0},here:local.here})
+        return state
+      }
+      switchCopy(null,profile)
     }
     await begin()
     return state
   }
-  // The answer to «Чей это прогресс?»: add what is here, or leave only the account.
   async function settle(mine){
     if(state.now!=='ask')return
+    if(read()?.profile)return restart()
     if(!mine){
-      // The open page still remembers the other person, so it starts anew and asks the account then.
-      erase();keep({since:Date.now()});state={now:'off'}
+      switchCopy('guest',profile)
+      state={now:'off'}
       return restart()
     }
+    const store=win.localStorage,copies=new Map(JSON.parse(store.getItem(parked)||'[]'))
+    if(copies.has(profile)){
+      if(!backup.add(backup.open(copies.get(profile))))return
+      copies.delete(profile)
+      store.setItem(parked,JSON.stringify([...copies]))
+      apply()
+    }
+    store.setItem(mark,JSON.stringify({profile}))
     await begin()
   }
   async function leave(anyway=false,everywhere=false){
     if(!await exchange(true)&&!anyway)return false
+    if(!same()||!anyway&&content(backup.save())!==sent)return false
     try{await json(await call('POST',everywhere?'logout-everywhere':'logout'))}catch{return false}
-    stop();keep(null);erase()
+    stop()
+    if(same())switchCopy(null,'guest')
     tell({now:'out'})
     restart('left')
     return true
   }
-  // The account goes, the progress in this browser stays with the student.
   async function forget(){
+    if(!same())return false
     try{await json(await call('POST','forget',{confirm:true}))}catch{return false}
-    stop();keep(null);tell({now:'out'})
+    stop()
+    if(same()){
+      const copies=new Map(JSON.parse(win.localStorage.getItem(parked)||'[]'))
+      if(copies.has('guest')){switchCopy(null,'guest');restart()}
+      else win.localStorage.removeItem(mark)
+    }
+    tell({now:'out'})
     return true
   }
   return {open,settle,leave,forget,exchange,look,href:(next='/profile')=>'/api/login?next='+encodeURIComponent(next),
@@ -4370,19 +4445,19 @@ function createAccountUI(React,account,owner,amount){
     const shown=note&&!asked&&(note!=='in'||['in','late'].includes(state.now))
     return h(React.Fragment,null,
       asked&&h('dialog',{ref:dialog,className:'carry','aria-labelledby':'account-ask',onCancel:e=>e.preventDefault()},
-        h('h2',{id:'account-ask'},'Чей прогресс в этом браузере?'),
+        h('h2',{id:'account-ask'},'Перенести прогресс из браузера?'),
         h('dl',null,h('dt',null,'В аккаунте'+(state.names.account?', '+state.names.account:'')),h('dd',null,amount(state.account)),
           h('dt',null,'Здесь'+(state.names.here?', '+state.names.here:'')),h('dd',null,amount(state.here))),
-        h('p',null,'Если здесь занимался кто-то другой, оставь только аккаунт. Чужой прогресс сотрётся из этого браузера.'),
-        div('tr-move-act',h('button',{type:'button',className:'tr-go',onClick:()=>account.settle(true)},'Мой, добавить'),
-          h('button',{type:'button',className:'tr-calm',onClick:()=>account.settle(false)},'Не мой, стереть'))),
+        h('p',null,'Переноси только свои результаты. Если пропустить перенос, гостевой прогресс вернётся в браузер после выхода.'),
+        div('tr-move-act',h('button',{type:'button',className:'tr-go',onClick:()=>account.settle(true)},'Перенести в аккаунт'),
+          h('button',{type:'button',className:'tr-calm',onClick:()=>account.settle(false)},'Не переносить'))),
       shown&&h('p',{className:'carry-note',role:'status'},said[note],note!=='in'&&h('button',{type:'button',className:'tr-quiet',onClick:()=>tell('')},'Понятно')))
   }
   // One quiet line under the result of a lesson.
   function Saved(){
     const state=use(true),here=schoolPath.saved()
     if(state.now==='in')return 'Результат сохранён в аккаунте.'
-    if(state.now==='late')return 'Нет связи. Результат в этом браузере, он уйдёт в аккаунт сам.'
+    if(state.now==='late')return 'Результат пока в браузере. Повторим сохранение автоматически.'
     if(!here)return 'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.'
     if(state.now==='out')return h(React.Fragment,null,'Результат сохранён в этом браузере. ',h('a',{href:'#/account?next='+location.hash.slice(1).split('?')[0]},'Войти, чтобы продолжить на любом устройстве'))
     // Safari drops a site's data after a week of browsing without a visit to it.
@@ -4397,9 +4472,9 @@ function createAccountUI(React,account,owner,amount){
     React.useEffect(()=>{if(/[?&]leave=1\b/.test(search))go('ask')},[search])
     const stay=()=>{go('');if(search)location.replace('#/profile')}
     const text=state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
-      state.now==='late'?'Нет связи. Прогресс уйдёт в аккаунт сам, когда она вернётся':
+      state.now==='late'?'Прогресс пока в браузере. Повторим сохранение автоматически':
       !schoolPath.saved()||!viewSettings.stored()?'Браузер не даёт сохранить прогресс. Он пропадёт, когда закроешь страницу':
-      state.lost?'Вход закончился. Прогресс в этом браузере на месте':'Прогресс только в этом браузере'
+      state.lost?'Вход закончился. Войди снова, чтобы продолжить':'Прогресс только в этом браузере'
     async function leave(anyway,everywhere=false){
       go('leaving')
       if(!await account.leave(anyway,everywhere))go('stuck')
@@ -4425,7 +4500,7 @@ function createAccountUI(React,account,owner,amount){
     }
     return h(strictUI.Row,{name:'Аккаунт',act:'Удалить'},
       h('p',null,h('b',null,'Удалить аккаунт и всё, что в нём сохранено?')),
-      h('p',null,'Вернуть его будет нельзя. Прогресс останется только в этом браузере.'),
+      h('p',null,'Вернуть его будет нельзя. Если ты не перенёс гостевой прогресс, после удаления он вернётся в браузер.'),
       div('tr-move-act',h('button',{type:'button',className:'tr-calm tr-erase',disabled:busy,onClick:remove},'Удалить')),
       failed&&h('p',{role:'alert'},failed))
   }
@@ -4446,7 +4521,7 @@ function createAccountUI(React,account,owner,amount){
       h('p',{className:'tr-lead'},inside?'Прогресс сохраняется сам.':'Прогресс в этом браузере на месте, учиться можно без входа.'),h('a',{className:'tr-go',href:'#/'},'Учиться'))
     return h('section',{className:'ac-page'},
       h('h1',null,'Продолжай с любого устройства'),
-      h('p',{className:'tr-lead'},'Войди один раз здесь и один раз на другом устройстве. Пройденные уроки, ответы на вопросы и место в курсе сложатся сами.'),
+      h('p',{className:'tr-lead'},'Войди один раз здесь и один раз на другом устройстве. Гостевой прогресс можно перенести по желанию.'),
       h('ul',{className:'tr-works'},h('li',null,'Сохраняем прогресс и имя, которым ты назовёшься в курсе'),h('li',null,'Не получаем от Яндекса почту, телефон и пароль'),h('li',null,'Аккаунт можно удалить в Кабинете в любой момент')),
       policy&&h('p',null,policy.text),
       h('label',{className:'ac-agree'},h('input',{type:'checkbox',ref:box,checked:agreed,'aria-invalid':miss||undefined,'aria-describedby':miss?'ac-miss':undefined,onChange:e=>{agree(e.target.checked);say(false)}}),

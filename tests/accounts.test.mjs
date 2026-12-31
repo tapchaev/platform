@@ -34,14 +34,17 @@ async function stand(t,options={}){
   // Браузер с собственными cookie.
   const browser=()=>{
     const jar=new Map()
+    let profile
     const call=async(method,at,{body,headers={},origin=site}={})=>{
-      const res=await fetch(root+at,{method,redirect:'manual',headers:{cookie:[...jar].map(([k,v])=>k+'='+v).join('; '),...(method==='GET'?{}:{origin}),...(body===undefined?{}:{'content-type':'application/json'}),...headers},body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body)})
+      const res=await fetch(root+at,{method,redirect:'manual',headers:{...(profile?{'X-Profile':profile}:{}),cookie:[...jar].map(([k,v])=>k+'='+v).join('; '),...(method==='GET'?{}:{origin}),...(body===undefined?{}:{'content-type':'application/json'}),...headers},body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body)})
       for(const line of res.headers.getSetCookie()){const [pair]=line.split(';'),at=pair.indexOf('='),value=pair.slice(at+1);value?jar.set(pair.slice(0,at),value):jar.delete(pair.slice(0,at))}
       const text=await res.text()
       return {status:res.status,to:res.headers.get('location'),set:res.headers.getSetCookie(),json:text?JSON.parse(text):null}
     }
     const begin=async(next='/profile')=>new URL((await call('GET','/api/login?next='+encodeURIComponent(next))).to).searchParams
-    const login=async(psuid,next)=>{const p=await begin(next),code='c'+Math.random();ya.grant(code,psuid,p.get('code_challenge'));return call('GET','/api/login/done?code='+code+'&state='+p.get('state'))}
+    const login=async(psuid,next)=>{const p=await begin(next),code='c'+Math.random();ya.grant(code,psuid,p.get('code_challenge'));const result=await call('GET','/api/login/done?code='+code+'&state='+p.get('state'))
+      profile=(await call('GET','/api/me')).json.profile
+      return result}
     return {jar,call,begin,login}
   }
   return {browser,ya,clock,logs,db,dir,base}
@@ -137,4 +140,16 @@ test('сервер складывает прогресс по тем же пра
   assert.equal(combine(undefined,'не файл'),undefined)
   assert.deepEqual(lessons(combine(file([1,2]),file([2,3]))),[1,2,3])
   assert.equal(combine(undefined,file([1],{'private.other':{secret:1}})).includes('secret'),false)
+})
+test('старая вкладка не видит и не перезаписывает историю после смены профиля',async t=>{
+  const s=await stand(t),a=s.browser(),b=s.browser()
+  await a.login('one');await b.login('one')
+  const profile=(await a.call('GET','/api/me')).json.profile
+  assert.ok(profile)
+  assert.equal((await b.call('GET','/api/me')).json.profile,profile)
+  await a.login('two')
+  const headers={'X-Profile':profile}
+  for(const [method,path] of [['GET','progress'],['PUT','progress'],['POST','forget'],['POST','logout-everywhere']])
+    assert.equal((await a.call(method,'/api/'+path,{headers})).status,409)
+  assert.equal((await a.call('GET','/api/progress')).json.progress,null)
 })

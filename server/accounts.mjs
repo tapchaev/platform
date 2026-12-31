@@ -59,7 +59,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,oauth='http
     user:'INSERT INTO users(who,created,seen) VALUES(?,?,?) ON CONFLICT(who) DO UPDATE SET seen=excluded.seen RETURNING id',
     seen:'UPDATE users SET seen=? WHERE id=?',silent:'DELETE FROM users WHERE seen<=?',
     open:'INSERT INTO sessions VALUES(?,?,?)',
-    session:'SELECT user,expires FROM sessions WHERE hash=? AND expires>?',
+    session:'SELECT user,expires,who,created FROM sessions JOIN users ON users.id=sessions.user WHERE hash=? AND expires>?',
     extend:'UPDATE sessions SET expires=? WHERE hash=?',
     close:'DELETE FROM sessions WHERE hash=?',
     closeAll:'DELETE FROM sessions WHERE user=?',
@@ -104,7 +104,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,oauth='http
     const value=cookies(req)('session')
     if(!value)return null
     const key=hash(value),row=q.session.get(key,now())
-    return row?{user:row.user,key,expires:row.expires,value}:null
+    return row?{profile:hash(row.who+":"+row.created),user:row.user,key,expires:row.expires,value}:null
   }
   async function body(req){
     if(!/^application\/json\b/.test(req.headers['content-type']||''))throw Object.assign(Error('type'),{status:415})
@@ -212,8 +212,10 @@ export function createAccounts({db,site,client,secret,pepper,consent,oauth='http
       const row=q.read.get(me.user),set={}
       // Whoever keeps studying stays signed in.
       if(me.expires-now()<life-day){q.extend.run(now()+life,me.key);q.seen.run(now(),me.user);set['Set-Cookie']=cookie('session',me.value,life/1000)}
-      return reply(res,200,{in:true,version:row?.version||0,changed:row?.changed||0},set)
+      return reply(res,200,{in:true,profile:me.profile,version:row?.version||0,changed:row?.changed||0},set)
     }
+    const expected=req.headers['x-profile']
+    if(me&&(expected!==undefined||at==='PUT /api/progress')&&expected!==me.profile)return reply(res,409,{error:'profile'})
     if(at==='GET /api/progress'){
       if(!me)return reply(res,401,{error:'login'})
       const row=q.read.get(me.user)
