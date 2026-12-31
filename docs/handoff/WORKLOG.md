@@ -11,7 +11,7 @@
 | [ ] | EXT-03 | Перенос гостевого прогресса и синхронизация | На проверке | 03.1 · feature/ext-03 · PR ожидается |
 | [ ] | EXT-04 | Платный предзаказ со списанием | На проверке | 04.1 · feature/ext-04 · PR ожидается |
 | [ ] | EXT-05 | Мой заказ и сохранённые условия | На проверке | 05.1 · feature/ext-05 · PR ожидается |
-| [ ] | EXT-06 | Серверное право на продукт | Открыто | — |
+| [ ] | EXT-06 | Серверное право на продукт | На проверке | 06.1 · feature/ext-06 · PR ожидается |
 | [ ] | EXT-07 | Уведомления, сверка и возвраты | На проверке | 07.2 · feature/ext-07 · PR ожидается |
 | [ ] | EXT-08 | Резервная копия и восстановление | Открыто | — |
 
@@ -161,4 +161,10 @@ git log -1 --format=%H
 - Codex, feature/ext-05, база и зависимость faa2b4d18b18ca5fbd138cda5ac201c4ee7c0e91. LAUNCH-01 / AUTH-01 / GO-01. PR ожидается.
 - docs/handoff/order.html, school/order.mjs, tests/account-auth-browser.mjs, tests/account-order-browser.mjs, tests/account-orders.test.mjs
 - frontend, ux, editor, support, hints, method, novice. Снимок вместо текущей цены, явное продолжение той же попытки, восстановление статуса, подтверждение возврата и помощь. После замечания новичка mountOrder(root,{request:orderRequest(profile),redirect,resume}) принимает возврат к текущему уроку, нужен маршрут команды. Отдельный docs/handoff/order.html без адаптера недоступен для продажи. Проверять node tests/account-order-browser.mjs и node tests/account-auth-browser.mjs с Playwright и axe-core. Chrome и WebKit 1366/390/320, имитация устройств, Pa11y 8 экранов без ошибок, профиль 43/43. Firefox 1589 не открыл профиль. Без миграций, убрать компонент при откате.
+- Проверка владельцем — `node --test --test-concurrency=1 tests/account*.test.mjs` в отдельной копии. Среда, роли, общие ограничения и откат указаны в матрице ниже или выше.
+
+### 2026-12-31 · EXT-06 · правка 1 · Проверять право по владельцу, продукту и дате открытия
+- Codex, feature/ext-06, база и зависимость 4e1af7b4419fc41023ea0dde81384a0ee014f7f6. LAUNCH-01 / AUTH-01 / GO-01. PR ожидается.
+- server/accounts.mjs, server/orders.mjs, tests/account-orders.test.mjs, tests/accounts.test.mjs
+- Тест 11 сначала упал. Теперь 44/44, GET /api/order/access?product=… для отображения. Для каждой защищённой выдачи проверять orders.access(user,product) === open на сервере, user только из сессии, 503 не даёт разрешения. Уникальный заказ даёт одно вычисляемое право без новой таблицы. После замечания rights право сохраняется до подтверждённого возврата, требует решения владельца. Скачанное и общедоступное не закрывает. Нужна интеграция команды на границе выдачи.
 - Проверка владельцем — `node --test --test-concurrency=1 tests/account*.test.mjs` в отдельной копии. Среда, роли, общие ограничения и откат указаны в матрице ниже или выше.

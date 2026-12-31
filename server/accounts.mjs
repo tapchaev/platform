@@ -227,6 +227,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
     if(orders&&url.pathname.startsWith('/api/order')){
       if(!me)return reply(res,401,{error:'login'})
       if(expected!==me.profile||req.method==='POST'&&req.headers.origin!==site)return reply(res,403,{error:'origin'})
+      if(at==='GET /api/order/access')return reply(res,200,{access:orders.access(me.user,url.searchParams.get('product'))})
       const action={'GET /api/order':'read','POST /api/order/buy':'buy','POST /api/order/check':'check','POST /api/order/refund':'refund'}[at]
       if(!action)return reply(res,404,{error:'address'})
       const data=action==='read'?undefined:await body(req)

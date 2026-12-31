@@ -176,9 +176,13 @@ test('заказ переживает смену устройства, выхо�
   for(let i=0;i<2;i++)assert.equal((await other.call('POST','/api/order/event',{body:{},headers:{'X-Test':'local'}})).status,200)
   assert.equal((await b.call('GET','/api/order')).json.order.receipts.length,1)
   assert.equal((await b.call('POST','/api/order/check',{body:{id:order.id}})).json.order.status,'paid')
+  const access='/api/order/access?product=test'
+  assert.equal((await a.call('GET',access)).json.access,'open')
+  assert.equal((await other.call('GET',access)).json.access,'closed')
   assert.equal((await a.call('POST','/api/forget',{body:{confirm:true}})).status,409)
   await b.call('POST','/api/logout-everywhere')
   assert.equal((await a.call('GET','/api/order')).status,401)
+  assert.equal((await a.call('GET',access)).status,401)
   clock.now+=1100*864e5
   await a.login('one')
   assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,1)

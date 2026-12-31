@@ -118,6 +118,18 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     db.prepare('UPDATE refunds SET refund=?,refundedAt=? WHERE request=? AND refundedAt IS NULL')
       .run(result.refund,result.refundedAt,request)
   }
+  // The unique order is the source of the entitlement. No second mutable flag.
+  // Call with the authenticated user for every protected server response.
+  function access(user,product){
+    if(product!==offer.product)return 'closed'
+    try{
+      const row=read.get(user,product)
+      if(!['paid','refunding'].includes(row?.status)||!row.payment||!positive(row.paidAt))return 'closed'
+      const saved=JSON.parse(row.snapshot)
+      if(saved.product!==product||!positive(saved.opens))return 'closed'
+      return now()>=saved.opens?'open':'waiting'
+    }catch{throw Object.assign(Error('unavailable'),{status:503})}
+  }
   async function run(user,action,body){
     requireOrder(['read','buy','check','refund'].includes(action),404)
     if(action==='buy'){
@@ -144,7 +156,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     }
     const order=row?{id:row.id,created:row.created,offer:JSON.parse(row.snapshot),status:row.status,
       paidAt:row.paidAt,receipts:db.prepare('SELECT kind,created FROM receipts WHERE sale=? ORDER BY created').all(row.id),...(row.status==='pending'?next:{})}:null
-    return {offer,order,access:'closed'}
+    return {offer,order,access:access(user,offer.product)}
   }
   // A verified notification only prompts a provider lookup. Never trust its status.
   async function notify(event){
@@ -162,5 +174,5 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     }
     if(failed)throw Error('reconciliation incomplete')
   }
-  return {run,notify,sweep}
+  return {run,notify,sweep,access}
 }
