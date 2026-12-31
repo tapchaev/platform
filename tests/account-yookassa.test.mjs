@@ -309,7 +309,10 @@ test('отмена возврата провайдером завершает о
   fixture.decide(row().payment,true)
   await orders.sweep()
   const canceled={id:'return-1',payment_id:row().payment,status:'canceled',amount:{value:'123.45',currency:'RUB'}}
-  control.intercept=(req,send)=>req.path.startsWith('/v3/refunds')?Response.json(canceled):send()
+  control.intercept=(req,send)=>{
+    if(req.path==='/v3/refunds'&&req.method==='GET')return Response.json({type:'list',items:[canceled]})
+    return req.path.startsWith('/v3/refunds')?Response.json(canceled):send()
+  }
   await orders.run(1,'refund',{id:order.id})
   await orders.sweep()
   const result=await orders.run(1,'read')
@@ -321,6 +324,105 @@ test('отмена возврата провайдером завершает о
   await orders.resumeAfterRestore()
   assert.equal((await orders.run(1,'read')).order.status,'refund_failed')
   assert.equal(orders.access(1,'course'),'open')
+})
+
+test('после обрыва до отправки возврат продолжается с исходным ключом только после полной сверки',async t=>{
+  const {db,start,fixture,control,row,posts}=stand(t),orders=start()
+  const {order}=await buy(orders)
+  fixture.decide(row().payment,true)
+  await orders.sweep()
+  control.intercept=()=>{throw Error('offline')}
+  assert.equal((await orders.run(1,'refund',{id:order.id})).order.status,'refunding')
+  const key=db.prepare('SELECT request FROM refunds').get().request
+  db.exec('INSERT INTO recovery_lock VALUES(1)')
+  const restored=start()
+  control.intercept=(req,send)=>{
+    if(req.path==='/v3/refunds')throw Error('offline')
+    return send()
+  }
+  await assert.rejects(restored.resumeAfterRestore())
+  assert.equal(restored.access(1,'course'),'closed')
+  assert.equal(posts().length,1)
+  // An unresolved refund in the provider ledger is not proof of absence.
+  control.intercept=(req,send)=>req.path==='/v3/refunds'
+    ?Response.json({type:'list',items:[{id:'processing',payment_id:row().payment,status:'pending'}]})
+    :send()
+  await assert.rejects(restored.resumeAfterRestore(),{status:409})
+  assert.equal((await restored.run(1,'read')).recovering,true)
+  assert.equal(posts().length,1)
+  control.intercept=null
+  await restored.resumeAfterRestore()
+  assert.equal(posts().length,1)
+  assert.equal((await restored.run(1,'read')).recovering,false)
+  await restored.sweep()
+  await restored.sweep()
+  assert.equal(row().status,'refunded')
+  assert.deepEqual(posts().filter(r=>r.path==='/v3/refunds').map(r=>r.key),[key])
+  assert.deepEqual(fixture.counts,{created:1,captured:1,refunded:1})
+})
+
+async function delayedRefund(t){
+  const {db,start,fixture,control,row}=stand(t),orders=start()
+  await buy(orders)
+  const {payment}=row()
+  fixture.decide(payment,true)
+  await orders.sweep()
+  assert.equal(orders.access(1,'course'),'open')
+  const response=await fixture.fetch('/v3/refunds',{method:'POST',headers:{'Idempotence-Key':'external'},
+    body:JSON.stringify({payment_id:payment,amount:{value:'123.45',currency:'RUB'}})})
+  const object=await response.json()
+  assert.equal(object.status,'succeeded')
+  const notice={raw:Buffer.from(JSON.stringify({type:'notification',event:'refund.succeeded',object}))}
+  control.intercept=async(req,send)=>{
+    const response=await send()
+    if(!req.path.startsWith('/v3/payments'))return response
+    const data=await response.json()
+    for(const entry of data.items||[data])delete entry.refunded_amount
+    return Response.json(data)
+  }
+  return {db,orders,notice,control}
+}
+
+test('реестр возвратов не позволяет открыть доступ по отстающей сводке платежей',async t=>{
+  const {db,orders,control}=await delayedRefund(t)
+  db.exec('INSERT INTO recovery_lock VALUES(1)')
+  await assert.rejects(orders.resumeAfterRestore(),{status:409})
+  assert.equal(orders.access(1,'course'),'closed')
+  control.intercept=null
+  await orders.resumeAfterRestore()
+  const result=await orders.run(1,'read')
+  assert.equal(result.recovering,false)
+  assert.equal(result.order.status,'refunded')
+  assert.equal(result.access,'closed')
+})
+
+test('подтверждённый у провайдера полный возврат закрывает доступ до обновления сводки платежа',async t=>{
+  const {orders,notice}=await delayedRefund(t)
+  await orders.notify(notice)
+  await orders.notify(notice)
+  const result=await orders.run(1,'read')
+  assert.equal(result.access,'closed')
+  assert.equal(result.order.status,'refunded')
+  assert.deepEqual(result.order.receipts.map(r=>r.kind),['paid','refunded'])
+})
+
+test('уведомление не подтверждает возврат с другой суммой, датой или платежом',async t=>{
+  const {orders,notice,control}=await delayedRefund(t)
+  const delayed=control.intercept
+  for(const patch of [{amount:{value:'123.44',currency:'RUB'}},{created_at:new Date(1).toISOString()},{payment_id:'other'}]){
+    control.intercept=async(req,send)=>{
+      const response=await delayed(req,send)
+      if(!req.path.startsWith('/v3/refunds/'))return response
+      return Response.json({...await response.json(),...patch})
+    }
+    await assert.rejects(orders.notify(notice))
+    const result=await orders.run(1,'read')
+    assert.equal(result.order.status,'paid')
+    assert.equal(result.order.receipts.length,1)
+  }
+  control.intercept=delayed
+  await orders.notify(notice)
+  assert.equal(orders.access(1,'course'),'closed')
 })
 
 test('реестр без подтверждённого охвата всей истории не снимает блокировку',async t=>{

@@ -199,7 +199,10 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
       const r=await api('refunds/'+obj.id,signal)
       if(r.id!==obj.id||r.status!=='succeeded'||obj.status!==r.status||r.payment_id!==obj.payment_id)return null
       p=await getPayment(r.payment_id,signal)
-      validRefund(r,p)
+      // The payment summary can lag behind the verified refund resource.
+      const base=await payment(p,signal)
+      check(base.status==='paid'||base.status==='refunded'&&base.refund===r.id)
+      return {...base,...validRefund(r,p)}
     }else{
       if(!['payment.succeeded','payment.canceled'].includes(event.event))return null
       p=await getPayment(obj.id,signal)
@@ -211,14 +214,26 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
     await ready(signal)
     check(scope.merchant===shopId)
     const entries=[]
+    const refunds=new Map()
+    for(const r of await list('refunds',signal)){
+      check(validId(r.payment_id)&&validId(r.id))
+      if(!refunds.has(r.payment_id))refunds.set(r.payment_id,[])
+      refunds.get(r.payment_id).push(r)
+    }
+    let consistent=true
     for(const p of await list('payments',signal)){
-      if(p.metadata?.source===source&&p.metadata.product===scope.product)
-        entries.push(await payment(p,signal))
+      if(p.metadata?.source!==source||p.metadata.product!==scope.product)continue
+      const entry=await payment(p,signal),related=refunds.get(p.id)||[]
+      const active=related.filter(r=>r.status!=='canceled')
+      if(entry.status==='refunded'){
+        if(active.length!==1||active[0].id!==entry.refund||validRefund(active[0],p).refundedAt!==entry.refundedAt)consistent=false
+      }else if(active.length)consistent=false
+      entries.push({...entry,refundAbsent:related.length===0})
     }
     // The payments list only covers three years. Absence outside this window
     // must not unlock an old backup. Require a known shop creation date.
     const since=Date.parse(shopCreatedAt)
-    const complete=since>0&&since<=now()&&now()-since<1095*86400000
+    const complete=consistent&&since>0&&since<=now()&&now()-since<1095*86400000
     return {...scope,complete,entries}
   }
   return {ready,create,find,refund,findRefund,verify,ledger,checkoutOrigin:origin}

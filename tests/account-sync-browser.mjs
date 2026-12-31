@@ -26,18 +26,19 @@ async function device(width){
   })
   return ctx.newPage()
 }
-async function login(page){
+async function login(page,destination=profile){
   await page.goto(app.site)
   await page.locator('#signin [name=consent]').check()
   await page.locator('#signin button').click()
   await page.locator('#order h2').waitFor()
-  await page.goto(profile+'?account=in')
+  await page.goto(destination+'?account=in')
 }
 const status=(page,state)=>page.locator('.ac-state[data-now="'+state+'"]').waitFor()
 const click=(page,name)=>page.getByRole('button',{name,exact:true}).click()
 const progress=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key))?.history?.map(x=>x.id)||[],path)
 const seed=(page,ids,name)=>page.evaluate(({key,display,ids,name})=>{
-  localStorage.setItem(key,JSON.stringify({history:ids.map(id=>({id,time:id*1000})),last:ids.at(-1)}))
+  const steps=ids.includes(3)?{3:515}:{}
+  localStorage.setItem(key,JSON.stringify({history:ids.map(id=>({id,time:id*1000})),steps,last:ids.at(-1)}))
   if(name)localStorage.setItem(display,JSON.stringify({name,hints:true}))
 },{key:path,display,ids,name})
 
@@ -54,6 +55,25 @@ try{
   await status(second,'in')
   assert.deepEqual(await progress(second),[1,2,3])
   await second.getByText('3 из 7',{exact:true}).first().waitFor()
+  await second.goto(app.site+'/course#/lesson/3')
+  await second.locator('#finish-title[data-lesson="3"]').waitFor()
+  await second.goto(profile)
+  await status(second,'in')
+
+  // The lesson can render before the first sync response on a direct return.
+  const direct=await device(390),gate=Promise.withResolvers()
+  await direct.route('**/api/progress',async route=>{
+    if(route.request().method()==='PUT')await gate.promise
+    await route.continue()
+  })
+  await login(direct,app.site+'/course#/lesson/3')
+  try{
+    await direct.locator('.sc-play').waitFor()
+    assert.deepEqual(await progress(direct),[])
+  }finally{gate.resolve()}
+  await direct.locator('#finish-title[data-lesson="3"]').waitFor()
+  assert.equal(new URL(direct.url()).hash,'#/lesson/3')
+  await direct.context().close()
 
   const a=await device(1366),b=await a.context().newPage()
   await b.goto(profile)

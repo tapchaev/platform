@@ -180,6 +180,26 @@ test('старая вкладка не видит и не перезаписыв
     assert.equal((await a.call(method,'/api/'+path,{headers})).status,409)
   assert.equal((await a.call('GET','/api/progress')).json.progress,null)
 })
+test('смена ученика отзывает прежний вход только в этом браузере, отмена сохраняет его',async t=>{
+  const {browser}=await stand(t,{shop:migrationShop()})
+  const a=browser(),b=browser(),old=browser()
+  await a.login('one');await b.login('one')
+  const profile=(await a.call('GET','/api/me')).json.profile
+  const {order}= (await a.call('POST','/api/order/buy',{body:{version:'1'}})).json
+  const params=await a.begin()
+  await a.call('GET','/api/login/done?error=access_denied&state='+params.get('state'))
+  assert.equal((await a.call('GET','/api/order')).json.order.id,order.id)
+  old.jar.set('session',a.jar.get('session'))
+  await a.login('two')
+  for(const path of ['/api/progress','/api/order','/api/order/access?product=fixture']){
+    const headers={'X-Profile':profile}
+    assert.equal((await old.call('GET',path,{headers})).status,401)
+    assert.equal((await a.call('GET',path,{headers})).status,409)
+  }
+  assert.equal((await a.call('GET','/api/order')).json.order,null)
+  assert.equal((await b.call('GET','/api/order')).json.order.id,order.id)
+})
+
 test('заказ переживает смену устройства, выход и очистку неактивных профилей',async t=>{
   const offer={product:'test',version:'a',title:'Тест',description:'Демо',terms:'Тест',support:'https://example.invalid',
     amount:100,currency:'RUB',opens:1}

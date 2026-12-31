@@ -4,7 +4,21 @@ function createAccountUI(React,account,owner,amount){
   const div=(className,...children)=>h('div',{className},...children)
   const returned=on&&location.hash.match(/[?&]account=(in|expired|cancelled|failed|busy|consent)$/)
   // The answer of the sign-in is shown once. A reload must not repeat it.
-  if(returned)history.replaceState(history.state,'',location.hash.slice(0,returned.index))
+  const returnKey='cyborg.account.return.v1'
+  if(returned){
+    let dest=location.hash.slice(0,returned.index)
+    // The short-lived login cookie may already be gone. Only this tab
+    // remembers the lesson, and only an internal lesson route is accepted.
+    try{
+      const lesson=sessionStorage.getItem(returnKey)
+      sessionStorage.removeItem(returnKey)
+      if(returned[1]==='expired'&&dest==='#/profile'&&/^\/lesson\/\d{1,2}$/.test(lesson))dest='#'+lesson
+    }catch{}
+    history.replaceState(history.state,'',dest)
+  }
+  const arrival=returned?.[1]==='in'&&location.hash.match(/^#\/lesson\/(\d{1,2})$/)
+  let awaitingLesson=arrival&&!schoolPath.completedLessons().has(Number(arrival[1]))
+  if(awaitingLesson)window.addEventListener('input',()=>{awaitingLesson=false},{once:true})
   const said={in:'Ты в аккаунте. Прогресс сохраняется сам.',expired:'Вход занял больше десяти минут. Начни его ещё раз.',cancelled:'Вход отменён. Прогресс в этом браузере на месте.',
     consent:'Текст согласия изменился. Прочитай его ещё раз перед входом.',
     failed:'Яндекс не ответил. Попробуй ещё раз через минуту, прогресс на месте.',busy:'Слишком много попыток входа. Подожди десять минут.'}
@@ -17,6 +31,17 @@ function createAccountUI(React,account,owner,amount){
   // On every page: the first exchange, a short note after signing in, and the question about two people.
   function Door(){
     const state=use(!!returned),dialog=React.useRef(null)
+    // The exported lesson router reads its own cached "me" query. Refresh
+    // that local view after sync so a completed lesson opens at its result.
+    const {refetch}=Hr.useMeQuery()
+    React.useLayoutEffect(()=>{if(state.now==='in')refetch()},[state.now,state.changed,refetch])
+    // An already mounted lesson chooses its starting screen only once.
+    // Reopen it once after login, unless the learner has started typing.
+    React.useEffect(()=>{
+      if(!awaitingLesson||state.now!=='in')return
+      awaitingLesson=false
+      if(location.hash===arrival[0]&&schoolPath.completedLessons().has(Number(arrival[1])))location.reload()
+    },[state.now])
     const [note,tell]=React.useState(returned?returned[1]:'')
     const asked=state.now==='ask'
     React.useEffect(()=>{if(asked&&!dialog.current.open)dialog.current.showModal()},[asked])
@@ -116,7 +141,13 @@ function createAccountUI(React,account,owner,amount){
       miss&&h('p',{id:'ac-miss',role:'alert',className:'nt-miss'},'Сначала поставь галочку: без согласия аккаунт завести нельзя.'),
       policy===false?h('p',{role:'alert'},'Не удалось загрузить согласие. Обнови страницу или продолжай без входа.'):
         policy===undefined?h('p',{role:'status'},'Загружаем условия входа…'):
-        h('form',{method:'post',action:account.href(next),onSubmit:e=>{if(!agreed){e.preventDefault();say(true);box.current.focus()}}},
+        h('form',{method:'post',action:account.href(next),onSubmit:e=>{
+          if(!agreed){e.preventDefault();say(true);box.current.focus();return}
+          try{
+            if(/^\/lesson\/\d{1,2}$/.test(next))sessionStorage.setItem(returnKey,next)
+            else sessionStorage.removeItem(returnKey)
+          }catch{}
+        }},
           h('input',{type:'hidden',name:'consent',value:policy.version}),
           h('input',{type:'hidden',name:'digest',value:policy.digest}),
           h('label',{className:'ac-agree'},h('input',{type:'checkbox',name:'remember',value:'yes'}),

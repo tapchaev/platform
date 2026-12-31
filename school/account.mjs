@@ -26,11 +26,13 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
   // separately, and keep offline work for its owner if the session expired.
   // Preserve drafts locally. The portable backup deliberately omits them
   // and keeps only medals for investigations.
-  const draft=/^(?:borz-code-\d{1,2}|cyborg\.(?:recall\.v1\.\d{1,2}|linux\.(?:play\.v3(?:\.\d+)?|app\.v1\.resume\.\d+\.\d+|zahod\.v1\.[\w-]+|practice\.step\.v1\.\d+|investigations\.v1)|network\.investigations\.v2|daymayr\.shop\.v1))$/
+  const draft=/^(?:borz-code-\d{1,2}|cyborg\.(?:recall\.v1\.\d{1,2}|linux\.(?:play\.v3(?:\.\d+)?|app\.v1\.resume\.\d+\.\d+|net\.v1\.practice\.2\.\d+|zahod\.v1\.[\w-]+|practice\.step\.v1\.\d+|investigations\.v1)|network\.investigations\.v2|daymayr\.shop\.v1))$/
   const short=['foto','sait','avariya','sluzhba'].map(id=>'cyborg.linux.zahod.v1.'+id)
   function switchCopy(from,to){
     const store=win.localStorage
-    const copies=new Map([...JSON.parse(store.getItem(parked)||'[]'),...JSON.parse(win.sessionStorage?.getItem(parked)||'[]')])
+    let tabCopy
+    try{tabCopy=win.sessionStorage?.getItem(parked)}catch{}
+    const copies=new Map([...JSON.parse(store.getItem(parked)||'[]'),...JSON.parse(tabCopy||'[]')])
     const entering=to!=='guest'&&!read()?.profile,revision=store.getItem(topics)
     const local=entering?Array.from({length:store.length},(_,i)=>store.key(i))
       .filter(key=>draft.test(key)).map(key=>[key,store.getItem(key)]):[]
@@ -66,31 +68,47 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
         else store.removeItem(key)
       }
     }
+    function restore(){
+      if(next){
+        const opened=backup.open(typeof next==='string'?next:JSON.stringify(next))
+        if(opened.error||!backup.add(opened))throw Error('storage')
+      }
+      for(const [key,value] of drafts)if(draft.test(key)&&typeof value==='string')store.setItem(key,value)
+    }
+    // Restore the guest first. If both histories do not fit, the signed-out
+    // account can use sessionStorage without displacing the guest's lessons.
+    if(restoring)restore()
     if(copies.size){
       try{
         store.setItem(parked,pending)
-        win.sessionStorage?.removeItem(parked)
+        if(tabCopy)win.sessionStorage.removeItem(parked)
       }catch(error){
-        if(!from||entering||!win.sessionStorage)throw error
-        win.sessionStorage.setItem(parked,pending)
+        if(!from||entering)throw error
+        try{win.sessionStorage.setItem(parked,pending)}catch{
+          // Quoting a whole backup twice can push it past the quota.
+          copies.set(from,JSON.parse(copies.get(from)))
+          store.setItem(parked,JSON.stringify([...copies]))
+        }
       }
     }else{
       store.removeItem(parked)
-      win.sessionStorage?.removeItem(parked)
+      if(tabCopy)win.sessionStorage.removeItem(parked)
     }
-    if(next){
-      const opened=backup.open(next)
-      if(opened.error||!backup.add(opened))throw Error('storage')
+    if(!restoring){
+      restore()
+      store.setItem(mark,JSON.stringify({profile:to}))
     }
-    for(const [key,value] of drafts)if(draft.test(key)&&typeof value==='string')store.setItem(key,value)
-    if(!restoring)store.setItem(mark,JSON.stringify({profile:to}))
     if(next&&!from&&!restoring)refresh()
     return local.length>0
   }
   function lost(){
     stop()
-    if(same()){switchCopy(saved()?null:profile,'guest');restart()}
-    tell({now:'out',lost:true})
+    const active=same(),out={now:'out',lost:true}
+    if(active){
+      try{switchCopy(saved()?null:profile,'guest')}catch{out.full=true}
+    }
+    tell(out)
+    if(active&&!same())restart()
     return false
   }
   async function json(res){
@@ -104,13 +122,14 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     if(!same())return Promise.resolve(lost())
     const text=backup.save()
     if(!force&&state.now==='in'&&content(text)===sent)return Promise.resolve(true)
+    const before=win.localStorage.getItem(display)
     running=call('PUT','progress',{progress:text,baseVersion:known}).then(json).then(async got=>{
       if(!same())return lost()
       const dirty=content(backup.save())!==content(text)
       const opened=backup.open(got.progress)
       if(opened.error)throw Error('progress')
       const settings=opened.data.get(display)
-      const replace=!dirty&&settings&&JSON.stringify(settings)!==win.localStorage.getItem(display)
+      const replace=settings&&before===win.localStorage.getItem(display)&&JSON.stringify(settings)!==before
       if(replace||backup.news(opened)){
         if(!backup.add(opened))throw Error('storage')
         if(replace)win.localStorage.setItem(display,JSON.stringify(settings))
@@ -140,7 +159,18 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
   const wake=()=>{if(win.document.visibilityState==='visible')look();else exchange()}
   function begin(){
     tell({now:'late',changed:state.changed})
-    if(!timer){timer=win.setInterval(()=>exchange(),every);win.document.addEventListener('visibilitychange',wake)}
+    if(!timer){
+      let elapsed=0
+      timer=win.setInterval(()=>{
+        elapsed+=every
+        if(elapsed>=60000&&win.document.visibilityState==='visible'){
+          elapsed=0
+          if(saved())return look()
+        }
+        return exchange()
+      },every)
+      win.document.addEventListener('visibilitychange',wake)
+    }
     return exchange(true)
   }
   function open(wanted=false){

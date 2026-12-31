@@ -86,6 +86,10 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
         p=await remote('create',{...input})
       }
     }catch{return}
+    return recordPayment(row,p)
+  }
+  function recordPayment(row,p){
+    const input=intent(row)
     if(!p||!Object.keys(input).every(k=>p[k]===input[k])||
       typeof p.payment!=='string'||!p.payment||!['pending','paid','cancelled','refunded'].includes(p.status))return
     if(p.status==='refunded'){
@@ -200,14 +204,21 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
       paidAt:row.paidAt,receipts:db.prepare('SELECT kind,created FROM receipts WHERE sale=? ORDER BY created').all(row.id),...(terms&&row.status==='pending'&&!recovering?next:{})}:null
     return {offer:recovering?null:offer,order,approval:terms?.approval,access:access(user,offer.product),recovering}
   }
-  // A verified notification only prompts a provider lookup. Never trust its status.
+  // Only use authenticated provider lookups, never the incoming event's status.
   async function notify(event){
-    const attempt=await remote('verify',event)
+    const verified=await remote('verify',event)
+    const refund=verified?.status==='refunded'
+    const attempt=refund?verified.attempt:verified
     requireOrder(typeof attempt==='string'&&attempt,403)
-    const row=db.prepare('SELECT id,user FROM orders WHERE attempt=? AND product=?').get(attempt,offer.product)
+    const row=db.prepare('SELECT * FROM orders WHERE attempt=? AND product=?').get(attempt,offer.product)
     requireOrder(row,404)
     // A check already in flight can carry a snapshot older than this event.
     await Promise.all([active.get(row.id),active.get('refund:'+row.id)])
+    if(refund){
+      recordPayment(row,verified)
+      requireOrder(read.get(row.user,row.product).status==='refunded')
+      return
+    }
     await run(row.user,'check',{id:row.id})
   }
   async function sweep(){
@@ -226,13 +237,20 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     const report=await remote('ledger',{merchant,product:offer.product})
     requireOrder(report?.complete===true&&report.merchant===merchant&&report.product===offer.product&&Array.isArray(report.entries))
     const ledger=report.entries
-    const refused=new Set()
-    const failed=db.prepare("SELECT orders.*,refunds.request FROM orders JOIN refunds ON orders.id=refunds.sale WHERE status='refund_failed'")
-    for(const row of failed.all()){
+    const stillPaid=new Set()
+    const requests=db.prepare("SELECT orders.*,refunds.request FROM orders JOIN refunds ON orders.id=refunds.sale WHERE status IN ('refund_failed','refunding')")
+    const byAttempt=new Map(ledger.map(p=>[p.attempt,p]))
+    for(const row of requests.all()){
       const refund=await remote('findRefund',row.request)
-      const expected={...intent(row),payment:row.payment,request:row.request}
-      requireOrder(refund?.status==='refund_failed'&&Object.keys(expected).every(k=>refund[k]===expected[k]))
-      refused.add(row.id)
+      if(row.status==='refunding'){
+        // A saved request may predate its first POST. Keep the key and let
+        // the next sweep submit it only after the whole ledger is verified.
+        requireOrder(refund===null&&byAttempt.get(row.attempt)?.refundAbsent===true)
+      }else{
+        const expected={...intent(row),payment:row.payment,request:row.request}
+        requireOrder(refund?.status==='refund_failed'&&Object.keys(expected).every(k=>refund[k]===expected[k]))
+      }
+      stillPaid.add(row.id)
     }
     const absent=new Set()
     const unbound=db.prepare("SELECT attempt FROM orders WHERE status='pending' AND payment IS NULL")
@@ -243,7 +261,6 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     try{
       const rows=db.prepare('SELECT * FROM orders').all()
       requireOrder(rows.length===ledger.length+absent.size)
-      const byAttempt=new Map(ledger.map(p=>[p.attempt,p]))
       for(const row of rows){
         const p=byAttempt.get(row.attempt),expected=intent(row)
         requireOrder(row.product===offer.product&&row.merchant===merchant)
@@ -251,7 +268,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
           requireOrder(!p&&row.status==='pending'&&!row.payment)
           continue
         }
-        const status=row.status==='refund_failed'&&refused.has(row.id)?'paid':row.status
+        const status=stillPaid.has(row.id)?'paid':row.status
         requireOrder(p&&
           Object.keys(expected).every(k=>p[k]===expected[k])&&p.payment&&p.payment===row.payment&&
           p.status===status&&['pending','paid','refunded','cancelled'].includes(status))

@@ -25,6 +25,8 @@ try{
       if(at==='GET /api/consent')return r.fulfill({json:{version:'test',text:'Тестовая редакция',digest:'test-digest'}})
       if(at==='POST /api/login'){
         const data=new URLSearchParams(req.postData())
+        if(url.searchParams.get('next')==='/lesson/3')
+          return r.fulfill({contentType:'text/html',body:'<script>location.replace("/#/profile?account=expired")</script>'})
         if(data.get('consent')!=='test'||data.get('digest')!=='test-digest'||url.searchParams.get('next')!=='/profile')return r.abort()
         inside=true
         return r.fulfill({contentType:'text/html',body:'<script>location.replace("/#/profile?account=in")</script>'})
@@ -39,6 +41,14 @@ try{
       }
       return r.abort()
     })
+    if(width===1366){
+      await page.goto(host+'/#/account?next=/lesson/3')
+      await page.locator('.ac-agree input:not([name])').check()
+      await page.locator('.ac-yandex').press('Enter')
+      await page.locator('.carry-note').filter({hasText:'Вход занял больше десяти минут'}).waitFor()
+      assert.equal(new URL(page.url()).hash,'#/lesson/3')
+      assert.equal(writes,0)
+    }
     await page.goto(host+'/#/account?next=/profile')
     await page.evaluate(k=>localStorage.setItem(k,JSON.stringify({history:[{id:3,time:12345}],last:3})),key)
     const sign=page.locator('.ac-yandex')

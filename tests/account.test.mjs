@@ -38,8 +38,13 @@ function device(c,lessons=[],name){
   me.done=()=>(JSON.parse(store.getItem(path)||'{}').history||[]).map(e=>e.id).sort((a,b)=>a-b)
   if(lessons.length)me.learn(...lessons)
   if(name)store.setItem(display,JSON.stringify({name,hints:true}))
-  const win={localStorage:store,document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},setInterval:()=>1,clearInterval(){},fetch:async(url,o)=>{me.calls++;return c.reply(me,url,o)}}
-  me.load=()=>{me.account=createAccount(win,createBackup(store,order),{normalize:n=>typeof n==='string'?n.trim():'',erase:()=>map.clear(),apply:()=>{me.applied++},restart:()=>{me.restarts++}})}
+  const session=new Map()
+  const win={localStorage:store,sessionStorage:{getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v),removeItem:k=>session.delete(k)},
+    document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},
+    setInterval(fn,ms){me.tick=fn;me.interval=ms;return 1},clearInterval(){me.tick=null},
+    fetch:async(url,o)=>{me.calls++;return c.reply(me,url,o)}}
+  me.session=win.sessionStorage
+  me.load=()=>{me.account=createAccount(win,createBackup(store,order),{normalize:n=>typeof n==='string'?n.trim():'',erase:()=>{map.clear();session.clear()},apply:()=>{me.applied++},restart:()=>{me.restarts++}})}
   me.load();me.login=()=>{c.open.add(me);me.load();return me.account.open(true)}
   return me
 }
@@ -227,6 +232,58 @@ test('при отзыве на заполненном устройстве го�
   assert.deepEqual(me.done(),[1,2])
 })
 
+test('при нехватке места на две истории гость возвращает зачёты, ученик сохраняет работу до нового входа',async()=>{
+  const c=cloud(),me=device(c,[1,2],'Гость')
+  await me.login();await me.account.settle(false)
+  me.load();await me.account.open()
+  c.down=true;me.learn(3);await me.account.exchange()
+  const parked='cyborg.account.paused.v1',set=me.store.setItem
+  me.store.setItem=(key,value)=>{
+    if((key===path&&me.store.getItem(parked))||(key===parked&&me.store.getItem(path)))
+      throw new DOMException('full','QuotaExceededError')
+    set(key,value)
+  }
+  c.down=false;c.open.clear()
+  await me.account.look()
+  assert.deepEqual(me.done(),[1,2])
+  assert.equal(me.account.get().now,'out')
+  me.store.setItem=set
+  me.load();await me.login();await me.account.settle(false)
+  me.load();await me.account.open()
+  assert.deepEqual(me.done(),[3])
+  await me.account.leave()
+  assert.deepEqual(me.done(),[1,2])
+})
+
+test('заполненное хранилище и запрет sessionStorage не оставляют отозванный профиль в открытой вкладке',async()=>{
+  const c=cloud(),me=device(c,[1,2],'Гость')
+  await me.login();await me.account.settle(false)
+  me.load();await me.account.open()
+  c.down=true;me.learn(3)
+  for(let i=1;i<=24;i++)me.store.setItem('cyborg.linux.lpic1.v1.101.'+i,JSON.stringify({at:1000+i,ok:true}))
+  await me.account.exchange()
+  const set=me.store.setItem
+  const used=()=>Array.from({length:me.store.length},(_,i)=>me.store.key(i))
+    .reduce((n,k)=>n+k.length+me.store.getItem(k).length,0)
+  const limit=used()
+  me.store.setItem=(key,value)=>{
+    const old=me.store.getItem(key)
+    if(used()+value.length+(old===null?key.length:-old.length)>limit)throw new DOMException('full','QuotaExceededError')
+    set(key,value)
+  }
+  me.session.getItem=me.session.setItem=()=>{throw new DOMException('disabled','SecurityError')}
+  c.down=false;c.open.clear()
+  await me.account.look()
+  assert.equal(me.account.get().now,'out')
+  assert.equal(me.store.getItem('cyborg.account.v1'),null)
+  assert.deepEqual(me.done(),[1,2])
+  me.store.setItem=set
+  await me.login();await me.account.settle(false)
+  me.load();await me.account.open()
+  assert.deepEqual(me.done(),[3])
+  assert.deepEqual(JSON.parse(me.store.getItem('cyborg.linux.lpic1.v1.101.24')),{at:1024,ok:true})
+})
+
 test('подтверждение устаревшего снимка гостя не переносит новых данных без повторного выбора',async()=>{
   const c=cloud(),me=device(c,[1],'Альфа')
   await me.login()
@@ -251,11 +308,24 @@ test('автоматическая пустая закладка нового б
   assert.equal((await me.login()).now,'in')
 })
 
+test('открытая вкладка без новых шагов замечает выход на всех устройствах без лишних записей',async()=>{
+  const c=cloud(),a=device(c,[1],'Ученик'),b=device(c)
+  await a.login();await a.account.settle(true);await b.login()
+  await a.account.leave(false,true)
+  const {puts}=c
+  for(let elapsed=0;elapsed<60000&&b.tick;elapsed+=b.interval)await b.tick()
+  assert.equal(c.puts,puts)
+  assert.equal(b.account.get().now,'out')
+  assert.deepEqual(b.done(),[])
+  assert.equal(b.store.getItem(display),null)
+  assert.equal(b.tick,null)
+})
+
 test('локальные черновики уроков и расследований возвращаются гостю, на сервер уходят только медали',async()=>{
   for(const accept of [false,true]){
     const c=cloud(),me=device(c,[1]),topics='cyborg.linux.topics.v1'
     const keys=['cyborg.linux.play.v3','cyborg.linux.play.v3.8','cyborg.linux.app.v1.resume.1.3',
-      'cyborg.daymayr.shop.v1','cyborg.recall.v1.30','borz-code-30']
+      'cyborg.daymayr.shop.v1','cyborg.recall.v1.30','borz-code-30','cyborg.linux.net.v1.practice.2.4']
     const cases=['cyborg.network.investigations.v2','cyborg.linux.investigations.v1']
     const raw=JSON.stringify({index:1,cases:[null,{clue:'guest-only'}],medals:[true]})
     for(const key of cases)me.store.setItem(key,raw)
@@ -287,6 +357,27 @@ test('настройки обновляются с известной верси
   for(const d of [a,b]){
     assert.deepEqual(JSON.parse(d.store.getItem(display)),{name:'Бета',hints:false})
     assert.deepEqual(d.done(),[1,2])
+  }
+})
+
+test('новый урок во время обмена не отменяет смену имени на другом устройстве',async()=>{
+  for(const editedHere of [false,true]){
+    const c=cloud(),a=device(c,[1],'Альфа'),b=device(c)
+    await a.login();await a.account.settle(true);await b.login()
+    const remote={name:'Бета',hints:false},local={name:'Гамма',hints:true}
+    a.store.setItem(display,JSON.stringify(remote))
+    await a.account.exchange()
+    b.learn(2)
+    const pending=b.account.exchange()
+    b.learn(3)
+    if(editedHere)b.store.setItem(display,JSON.stringify(local))
+    await pending
+    assert.equal(b.account.get().now,'late')
+    await b.account.exchange();await a.account.look()
+    for(const d of [a,b]){
+      assert.deepEqual(d.done(),[1,2,3])
+      assert.deepEqual(JSON.parse(d.store.getItem(display)),editedHere?local:remote)
+    }
   }
 })
 

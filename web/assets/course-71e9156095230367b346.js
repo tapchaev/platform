@@ -2221,7 +2221,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab knows the opposite: which one the student has.
-  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"d137ad7be7"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
+  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"5e1bbf7a80"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
@@ -4265,11 +4265,13 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
   // separately, and keep offline work for its owner if the session expired.
   // Preserve drafts locally. The portable backup deliberately omits them
   // and keeps only medals for investigations.
-  const draft=/^(?:borz-code-\d{1,2}|cyborg\.(?:recall\.v1\.\d{1,2}|linux\.(?:play\.v3(?:\.\d+)?|app\.v1\.resume\.\d+\.\d+|zahod\.v1\.[\w-]+|practice\.step\.v1\.\d+|investigations\.v1)|network\.investigations\.v2|daymayr\.shop\.v1))$/
+  const draft=/^(?:borz-code-\d{1,2}|cyborg\.(?:recall\.v1\.\d{1,2}|linux\.(?:play\.v3(?:\.\d+)?|app\.v1\.resume\.\d+\.\d+|net\.v1\.practice\.2\.\d+|zahod\.v1\.[\w-]+|practice\.step\.v1\.\d+|investigations\.v1)|network\.investigations\.v2|daymayr\.shop\.v1))$/
   const short=['foto','sait','avariya','sluzhba'].map(id=>'cyborg.linux.zahod.v1.'+id)
   function switchCopy(from,to){
     const store=win.localStorage
-    const copies=new Map([...JSON.parse(store.getItem(parked)||'[]'),...JSON.parse(win.sessionStorage?.getItem(parked)||'[]')])
+    let tabCopy
+    try{tabCopy=win.sessionStorage?.getItem(parked)}catch{}
+    const copies=new Map([...JSON.parse(store.getItem(parked)||'[]'),...JSON.parse(tabCopy||'[]')])
     const entering=to!=='guest'&&!read()?.profile,revision=store.getItem(topics)
     const local=entering?Array.from({length:store.length},(_,i)=>store.key(i))
       .filter(key=>draft.test(key)).map(key=>[key,store.getItem(key)]):[]
@@ -4305,31 +4307,47 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
         else store.removeItem(key)
       }
     }
+    function restore(){
+      if(next){
+        const opened=backup.open(typeof next==='string'?next:JSON.stringify(next))
+        if(opened.error||!backup.add(opened))throw Error('storage')
+      }
+      for(const [key,value] of drafts)if(draft.test(key)&&typeof value==='string')store.setItem(key,value)
+    }
+    // Restore the guest first. If both histories do not fit, the signed-out
+    // account can use sessionStorage without displacing the guest's lessons.
+    if(restoring)restore()
     if(copies.size){
       try{
         store.setItem(parked,pending)
-        win.sessionStorage?.removeItem(parked)
+        if(tabCopy)win.sessionStorage.removeItem(parked)
       }catch(error){
-        if(!from||entering||!win.sessionStorage)throw error
-        win.sessionStorage.setItem(parked,pending)
+        if(!from||entering)throw error
+        try{win.sessionStorage.setItem(parked,pending)}catch{
+          // Quoting a whole backup twice can push it past the quota.
+          copies.set(from,JSON.parse(copies.get(from)))
+          store.setItem(parked,JSON.stringify([...copies]))
+        }
       }
     }else{
       store.removeItem(parked)
-      win.sessionStorage?.removeItem(parked)
+      if(tabCopy)win.sessionStorage.removeItem(parked)
     }
-    if(next){
-      const opened=backup.open(next)
-      if(opened.error||!backup.add(opened))throw Error('storage')
+    if(!restoring){
+      restore()
+      store.setItem(mark,JSON.stringify({profile:to}))
     }
-    for(const [key,value] of drafts)if(draft.test(key)&&typeof value==='string')store.setItem(key,value)
-    if(!restoring)store.setItem(mark,JSON.stringify({profile:to}))
     if(next&&!from&&!restoring)refresh()
     return local.length>0
   }
   function lost(){
     stop()
-    if(same()){switchCopy(saved()?null:profile,'guest');restart()}
-    tell({now:'out',lost:true})
+    const active=same(),out={now:'out',lost:true}
+    if(active){
+      try{switchCopy(saved()?null:profile,'guest')}catch{out.full=true}
+    }
+    tell(out)
+    if(active&&!same())restart()
     return false
   }
   async function json(res){
@@ -4343,13 +4361,14 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
     if(!same())return Promise.resolve(lost())
     const text=backup.save()
     if(!force&&state.now==='in'&&content(text)===sent)return Promise.resolve(true)
+    const before=win.localStorage.getItem(display)
     running=call('PUT','progress',{progress:text,baseVersion:known}).then(json).then(async got=>{
       if(!same())return lost()
       const dirty=content(backup.save())!==content(text)
       const opened=backup.open(got.progress)
       if(opened.error)throw Error('progress')
       const settings=opened.data.get(display)
-      const replace=!dirty&&settings&&JSON.stringify(settings)!==win.localStorage.getItem(display)
+      const replace=settings&&before===win.localStorage.getItem(display)&&JSON.stringify(settings)!==before
       if(replace||backup.news(opened)){
         if(!backup.add(opened))throw Error('storage')
         if(replace)win.localStorage.setItem(display,JSON.stringify(settings))
@@ -4379,7 +4398,18 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
   const wake=()=>{if(win.document.visibilityState==='visible')look();else exchange()}
   function begin(){
     tell({now:'late',changed:state.changed})
-    if(!timer){timer=win.setInterval(()=>exchange(),every);win.document.addEventListener('visibilitychange',wake)}
+    if(!timer){
+      let elapsed=0
+      timer=win.setInterval(()=>{
+        elapsed+=every
+        if(elapsed>=60000&&win.document.visibilityState==='visible'){
+          elapsed=0
+          if(saved())return look()
+        }
+        return exchange()
+      },every)
+      win.document.addEventListener('visibilitychange',wake)
+    }
     return exchange(true)
   }
   function open(wanted=false){
@@ -4490,7 +4520,21 @@ function createAccountUI(React,account,owner,amount){
   const div=(className,...children)=>h('div',{className},...children)
   const returned=on&&location.hash.match(/[?&]account=(in|expired|cancelled|failed|busy|consent)$/)
   // The answer of the sign-in is shown once. A reload must not repeat it.
-  if(returned)history.replaceState(history.state,'',location.hash.slice(0,returned.index))
+  const returnKey='cyborg.account.return.v1'
+  if(returned){
+    let dest=location.hash.slice(0,returned.index)
+    // The short-lived login cookie may already be gone. Only this tab
+    // remembers the lesson, and only an internal lesson route is accepted.
+    try{
+      const lesson=sessionStorage.getItem(returnKey)
+      sessionStorage.removeItem(returnKey)
+      if(returned[1]==='expired'&&dest==='#/profile'&&/^\/lesson\/\d{1,2}$/.test(lesson))dest='#'+lesson
+    }catch{}
+    history.replaceState(history.state,'',dest)
+  }
+  const arrival=returned?.[1]==='in'&&location.hash.match(/^#\/lesson\/(\d{1,2})$/)
+  let awaitingLesson=arrival&&!schoolPath.completedLessons().has(Number(arrival[1]))
+  if(awaitingLesson)window.addEventListener('input',()=>{awaitingLesson=false},{once:true})
   const said={in:'Ты в аккаунте. Прогресс сохраняется сам.',expired:'Вход занял больше десяти минут. Начни его ещё раз.',cancelled:'Вход отменён. Прогресс в этом браузере на месте.',
     consent:'Текст согласия изменился. Прочитай его ещё раз перед входом.',
     failed:'Яндекс не ответил. Попробуй ещё раз через минуту, прогресс на месте.',busy:'Слишком много попыток входа. Подожди десять минут.'}
@@ -4503,6 +4547,17 @@ function createAccountUI(React,account,owner,amount){
   // On every page: the first exchange, a short note after signing in, and the question about two people.
   function Door(){
     const state=use(!!returned),dialog=React.useRef(null)
+    // The exported lesson router reads its own cached "me" query. Refresh
+    // that local view after sync so a completed lesson opens at its result.
+    const {refetch}=Hr.useMeQuery()
+    React.useLayoutEffect(()=>{if(state.now==='in')refetch()},[state.now,state.changed,refetch])
+    // An already mounted lesson chooses its starting screen only once.
+    // Reopen it once after login, unless the learner has started typing.
+    React.useEffect(()=>{
+      if(!awaitingLesson||state.now!=='in')return
+      awaitingLesson=false
+      if(location.hash===arrival[0]&&schoolPath.completedLessons().has(Number(arrival[1])))location.reload()
+    },[state.now])
     const [note,tell]=React.useState(returned?returned[1]:'')
     const asked=state.now==='ask'
     React.useEffect(()=>{if(asked&&!dialog.current.open)dialog.current.showModal()},[asked])
@@ -4602,7 +4657,13 @@ function createAccountUI(React,account,owner,amount){
       miss&&h('p',{id:'ac-miss',role:'alert',className:'nt-miss'},'Сначала поставь галочку: без согласия аккаунт завести нельзя.'),
       policy===false?h('p',{role:'alert'},'Не удалось загрузить согласие. Обнови страницу или продолжай без входа.'):
         policy===undefined?h('p',{role:'status'},'Загружаем условия входа…'):
-        h('form',{method:'post',action:account.href(next),onSubmit:e=>{if(!agreed){e.preventDefault();say(true);box.current.focus()}}},
+        h('form',{method:'post',action:account.href(next),onSubmit:e=>{
+          if(!agreed){e.preventDefault();say(true);box.current.focus();return}
+          try{
+            if(/^\/lesson\/\d{1,2}$/.test(next))sessionStorage.setItem(returnKey,next)
+            else sessionStorage.removeItem(returnKey)
+          }catch{}
+        }},
           h('input',{type:'hidden',name:'consent',value:policy.version}),
           h('input',{type:'hidden',name:'digest',value:policy.digest}),
           h('label',{className:'ac-agree'},h('input',{type:'checkbox',name:'remember',value:'yes'}),
