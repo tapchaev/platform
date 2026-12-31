@@ -39,7 +39,7 @@ export function mountOrder(root,{request,redirect,resume,method,helpUrl,afterRet
     if(to.protocol!=='https:'||to.username||to.password)throw Error('address')
     return to.href
   }
-  const date=ms=>new Date(ms).toLocaleString('ru-RU',{dateStyle:'long',timeStyle:'short'})
+  const date=ms=>new Date(ms).toLocaleString('ru-RU',{dateStyle:'long',timeStyle:method?'medium':'short'})
   const states={pending:'Проверяем оплату',paid:'Оплачено',cancelled:'Оплата отменена',refunding:'Проверяем возврат',refund_failed:'Возврат отклонён',refunded:'Деньги возвращены'}
   function show(data,confirm=false,restore=false){
     const {order,access}=data
@@ -61,8 +61,8 @@ export function mountOrder(root,{request,redirect,resume,method,helpUrl,afterRet
     const price=(offer.amount/100).toLocaleString('ru-RU',{style:'currency',currency:offer.currency,currencyDisplay:'code',minimumFractionDigits:2,maximumFractionDigits:2})
     status.textContent=order?states[order.status]||'Уточняем статус заказа':method?'Тестовая оплата. Реальные деньги не спишутся.':'Деньги спишутся при оплате предзаказа.'
     add('h2',offer.title)
-    if(method)add('p',method)
     add('strong',price)
+    if(method)add('p',method)
     add('p',offer.description)
     add('p','Открытие курса — '+date(offer.opens)+' по местному времени.')
     if(order){
@@ -84,6 +84,7 @@ export function mountOrder(root,{request,redirect,resume,method,helpUrl,afterRet
     if(data.approval)purchase.accepted=data.approval
     if(!order){
       if(data.approval){
+        add('p','Уже покупал курс? Проверь, что вошёл тем же способом. Если заказ не виден, не оплачивай повторно.')
         const form=add('form',''),label=document.createElement('label')
         const input=document.createElement('input')
         input.type='checkbox'
@@ -100,7 +101,7 @@ export function mountOrder(root,{request,redirect,resume,method,helpUrl,afterRet
       button('Подтвердить возврат',()=>run('refund',{id:order.id}))
       button('Отмена',()=>show(data,false,true)).focus()
     }else if(!['cancelled','refunded'].includes(order.status)){
-      if(access==='open'&&resume)button('Вернуться к уроку',resume)
+      if(access==='open'&&resume)button('Вернуться к уроку',()=>resume(access))
       button('Проверить статус',()=>run('check',{id:order.id}))
       if(order.status==='pending'&&(order.retry||order.url))
         button('Продолжить оплату этого заказа',()=>run('buy',purchase))
@@ -109,7 +110,7 @@ export function mountOrder(root,{request,redirect,resume,method,helpUrl,afterRet
         if(restore)refund.focus()
       }
     }
-    if(resume&&access!=='open'&&!confirm)button('Вернуться к текущему уроку',resume)
+    if(resume&&access!=='open'&&!confirm)button('Вернуться к текущему уроку',()=>resume(access))
     if(order)add('p','Для поддержки достаточно номера заказа. Данные карты и коды сообщать не нужно.')
     const help=add('a','Поддержка')
     help.href=support

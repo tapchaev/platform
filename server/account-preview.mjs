@@ -52,9 +52,10 @@ function localIdentity(site){
   }
 }
 
-export async function startPreview({port=4173,config={}}={}){
+export async function startPreview({port=4173,config={},course}={}){
   const {yandex,shop,consent=demoConsent,policy,offer}=config
   const external=!!(yandex||shop)
+  if(course&&external)throw Error('Local course uses simulated accounts and orders only')
   if(external&&(!config.consent||!policy?.trim()||!config.pepper||shop&&!config.database))
     throw Error('Укажите consent, policy, pepper и путь к отдельной database для тестового контура')
   if(yandex&&(!yandex.client||!yandex.secret))throw Error('Нужны настройки тестового приложения Яндекса')
@@ -77,7 +78,7 @@ export async function startPreview({port=4173,config={}}={}){
     if(!URL.canParse(req.url,site))return end(400)
     const url=new URL(req.url,site)
     if(url.origin!==site)return end(403)
-    if(url.pathname.startsWith('/api/'))return api.emit('request',req,res)
+    if(url.pathname.startsWith('/api/')||course&&url.pathname!=='/authorize')return api.emit('request',req,res)
     if(req.method!=='GET')return end(405)
     if(url.pathname!=='/course')res.setHeader('Content-Security-Policy',
       "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
@@ -102,8 +103,8 @@ export async function startPreview({port=4173,config={}}={}){
     const provider=createYooKassa({db,shopId,key:shop?shop.key:'test_fixture',returnUrl:site+'/?return=1',
       method:shop?'bank_card':'sbp',fetch:fake?.fetch,shopCreatedAt:shop?.createdAt})
     await provider.ready()
-    const terms=shop?offer:{...demoOffer,opens:Date.now()+86400000}
-    const orders=createOrders({db,merchant:shopId,offer:terms,provider,requireAcceptance:true})
+    const terms=course?.offer||(shop?offer:{...demoOffer,opens:Date.now()+86400000})
+    const orders=createOrders({db,merchant:shopId,offer:terms,provider,requireAcceptance:true,now:course?.now})
     if(fake)orders.simulate=async(user,body)=>{
       const row=db.prepare("SELECT payment FROM orders WHERE user=? AND id=? AND status='pending'").get(user,body?.id||'')
       if(!row||!fake.decide(row.payment,body?.success))throw Object.assign(Error('decision'),{status:409})
@@ -112,7 +113,8 @@ export async function startPreview({port=4173,config={}}={}){
     }
     settings={localLogin:!yandex,localBank:!!fake,policy:policy||
       'Вместо имени и почты используется синтетический профиль. В памяти стенда остаются отметка согласия, сессия и тестовый заказ. Они удаляются при остановке. Аналитики и рекламы нет.'}
-    api=createAccounts({db,site,...identity,pepper:config.pepper||random(),consent,orders,
+    api=createAccounts({db,site,...identity,pepper:config.pepper||random(),consent:course?.consent||consent,orders,
+      demoMail:!!course,serveCourse:course?.serve,
       sessionChoice:true,cookieScope:'ext'+server.address().port+'-'})
     return {site,close:async()=>{
       await new Promise(resolve=>server.close(resolve))

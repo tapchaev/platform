@@ -1,10 +1,11 @@
-// Accounts of the school: sign-in with Yandex ID and one progress record per student.
+// Accounts of the school: Yandex ID, optional email codes and one progress record per student.
 // The site itself stays static. If this program is down, lessons keep working and
 // the browser sends its progress later.
 //
 // What is kept: a keyed hash of the number Yandex issues for this site only, session
 // hashes and the progress. No e-mail, Yandex login, IP address or Yandex token is stored.
 import {createServer} from 'node:http'
+import {createMail} from './mail.mjs'
 import {createHash,createHmac,randomBytes} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import {createBackup} from '../school/backup.mjs'
@@ -49,6 +50,7 @@ export function openBase(file){
     const journal=db.prepare('PRAGMA journal_mode').get().journal_mode
     const recover=existing&&(legacy||!['wal','memory'].includes(journal))
     db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,who TEXT NOT NULL UNIQUE,created INTEGER NOT NULL,seen INTEGER NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS email_links(identity TEXT PRIMARY KEY,user INTEGER NOT NULL UNIQUE REFERENCES users ON DELETE CASCADE) STRICT;
       CREATE TABLE IF NOT EXISTS consents(user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
         version TEXT NOT NULL,digest TEXT NOT NULL,accepted INTEGER NOT NULL,PRIMARY KEY(user,version,digest)) STRICT;
       CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL) STRICT;
@@ -70,10 +72,11 @@ export function openBase(file){
   return db
 }
 
-export function createAccounts({db,site,client,secret,pepper,consent,orders,cookieScope='',sessionChoice=false,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
+export function createAccounts({db,site,client,secret,pepper,consent,orders,sendCode,demoMail=false,serveCourse,cookieScope='',sessionChoice=false,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
   if(!site||!client||!secret||!pepper||pepper.length<32)throw Error('site, client, secret and a pepper of 32+ characters are required')
   if(consent!==undefined&&![consent?.version,consent?.text].every(v=>typeof v==='string'&&v.trim()))throw Error('consent version and text required')
   const policy=consent&&{version:consent.version,text:consent.text}
+  const mail=createMail({sendCode,demoMail,site,pepper,now})
   // A change of policy invalidates any outstanding approval, including a legacy login.
   const digest=policy?hash(JSON.stringify(policy)):''
   const binding=browser=>hash(browser+':'+digest)
@@ -85,6 +88,9 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
     finish:'DELETE FROM logins WHERE state=? AND browser=? RETURNING verifier,next,expires',
     agree:'INSERT INTO consents(user,version,digest,accepted) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
     user:'INSERT INTO users(who,created,seen) VALUES(?,?,?) ON CONFLICT(who) DO UPDATE SET seen=excluded.seen RETURNING id',
+    emailOwner:'SELECT user FROM email_links WHERE identity=?',
+    email:'SELECT identity FROM email_links WHERE user=?',
+    link:'INSERT INTO email_links(identity,user) VALUES(?,?)',
     seen:'UPDATE users SET seen=? WHERE id=?',silent:'DELETE FROM users WHERE seen<=?'+keepOrders,
     open:'INSERT INTO sessions VALUES(?,?,?)',
     session:'SELECT user,expires,who,created FROM sessions JOIN users ON users.id=sessions.user WHERE hash=? AND expires>?',
@@ -97,7 +103,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
     oldLogins:'DELETE FROM logins WHERE expires<=?',oldSessions:'DELETE FROM sessions WHERE expires<=?'
   }).map(([name,sql])=>[name,db.prepare(sql)]))
 
-  // The policy promises: three years without a visit, and the account is gone.
+  // Accounts with orders are excluded from automatic removal.
   function sweep(){
     q.oldLogins.run(now());q.oldSessions.run(now())
     if(q.silent.run(now()-silence).changes)db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
@@ -137,12 +143,12 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
     const key=authKey(value),row=q.session.get(key,now())
     return row?{profile:hash(row.who+":"+row.created),user:row.user,key,expires:row.expires,value}:null
   }
-  async function body(req,raw=false){
+  async function body(req,raw=false,maximum=limit){
     if(!/^application\/json\b/.test(req.headers['content-type']||''))throw Object.assign(Error('type'),{status:415})
     const parts=[];let size=0
     for await(const part of req){
       size+=part.length
-      if(size>limit)throw Object.assign(Error('size'),{status:413})
+      if(size>maximum)throw Object.assign(Error('size'),{status:413})
       parts.push(part)
     }
     if(raw)return Buffer.concat(parts)
@@ -195,6 +201,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
       if(policy)q.agree.run(id,policy.version,digest,now())
       q.open.run(authKey(value),id,now()+(short?day/2:life))
       db.exec('COMMIT')
+      mail?.signedIn(authKey(value))
     }catch{
       if(db.isTransaction)db.exec('ROLLBACK')
       log('login failed')
@@ -235,8 +242,57 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
     }finally{if(db.isTransaction)db.exec('ROLLBACK')}
   }
 
+  async function email(req,res,starting){
+    const reject=status=>reply(res,status,{error:'email'})
+    if(req.headers.origin!==site)return reject(403)
+    if(!policy)return reject(503)
+    if(busy('email:'+String(req.headers['x-real-ip']||req.socket.remoteAddress)))return reject(429)
+    const data=await body(req,false,4096)
+    const expected=req.headers['x-profile']
+    const me=who(req)
+    if(expected!==undefined&&me&&expected!==me.profile)return reject(409)
+    const confirmed=!!me&&expected===me.profile
+    if(starting){
+      if(data?.consent!==policy.version||data.digest!==digest)return reject(403)
+      if(data.link===true){
+        if(!confirmed||!mail.fresh(me.key))return reject(403)
+        if(q.email.get(me.user))return reject(409)
+      }else if(me||expected!==undefined)return reject(409)
+      sweep()
+      const request=await mail.issue(data.email,{session:me?.key,temporary:data.remember!==true})
+      if(request.status)return reject(request.status)
+      return reply(res,200,{ok:true,demoCode:request.demoCode},{'Set-Cookie':cookie('verify',request.key,300)})
+    }
+    const proof=mail.redeem(cookies(req)('verify'),data?.code,me?.key,confirmed)
+    if(proof.status)return reject(proof.status)
+    // The verified address is an alias for exactly one user. Only a recent
+    // authenticated session can add a new alias. Never combine two profiles.
+    const set=[cookie('verify','',0)]
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      const owner=q.emailOwner.get(proof.id)?.user
+      let id=owner
+      if(me){
+        if(who(req)?.key!==me.key)return reject(403)
+        if(owner||q.email.get(me.user))return reject(409)
+        id=me.user
+      }else if(!owner)id=q.user.get(proof.id,now(),now()).id
+      if(!owner)q.link.run(proof.id,id)
+      q.seen.run(now(),id)
+      q.agree.run(id,policy.version,digest,now())
+      if(!me){
+        const value=(proof.temporary?'short.':'')+token()
+        q.open.run(authKey(value),id,now()+(proof.temporary?day/2:life))
+        set.push(cookie('session',value,proof.temporary?null:life/1000))
+      }
+      db.exec('COMMIT')
+    }finally{if(db.isTransaction)db.exec('ROLLBACK')}
+    return reply(res,200,{ok:true,linked:!!me},{'Set-Cookie':set})
+  }
+
   async function handle(req,res){
     const url=new URL(req.url,'http://x'),at=req.method+' '+url.pathname
+    if(mail&&(at==='POST /api/email/start'||at==='POST /api/email/verify'))return email(req,res,at.endsWith('/start'))
     if(at==='GET /api/healthz')return reply(res,200,{ok:!!db.prepare('SELECT 1 one').get().one})
     if(at==='GET /api/consent')return reply(res,200,policy?{...policy,digest}:null)
     if(at==='GET /api/login'||at==='POST /api/login'||at==='GET /api/login/done'){
@@ -259,13 +315,15 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
       return reply(res,200,{ok:true})
     }
     const me=who(req)
+    if(serveCourse&&!url.pathname.startsWith('/api/'))
+      return serveCourse(req,res,url,product=>me?orders?.access(me.user,product)??'closed':'guest')
     if(at==='GET /api/me'){
       if(!me)return reply(res,200,{in:false},cookies(req)('session')?{'Set-Cookie':cookie('session','',0)}:{})
       const row=q.read.get(me.user),set={}
       // Whoever keeps studying stays signed in.
       const temporary=me.value.startsWith('short.')
       if(!temporary&&me.expires-now()<life-day){q.extend.run(now()+life,me.key);q.seen.run(now(),me.user);set['Set-Cookie']=cookie('session',me.value,life/1000)}
-      return reply(res,200,{in:true,profile:me.profile,...(sessionChoice?{temporary}:{}),version:row?.version||0,changed:row?.changed||0},set)
+      return reply(res,200,{in:true,profile:me.profile,...(sessionChoice?{temporary}:{}),...(mail?{emailLinked:!!q.email.get(me.user)}:{}),version:row?.version||0,changed:row?.changed||0},set)
     }
     const expected=req.headers['x-profile']
     if(me&&(expected!==undefined||at==='PUT /api/progress')&&expected!==me.profile)return reply(res,409,{error:'profile'})
@@ -317,6 +375,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
   const cleanup=setInterval(()=>{try{sweep()}catch{log('cleanup failed')}},day).unref()
   const prune=setInterval(()=>{
     const at=now()
+    mail?.prune()
     for(const [key,v] of visits)if(v.until<=at)visits.delete(key)
   },minute).unref()
   let checking=false

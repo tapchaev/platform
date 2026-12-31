@@ -256,11 +256,14 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     restart('left')
     return true
   }
-  async function forget(){
+  async function forget(onBlocked){
     if(!same())return false
     try{
       const answer=await call('POST','forget',{confirm:true})
-      if(answer.status===409&&(await answer.clone().json()).error==='order')return false
+      if(answer.status===409&&(await answer.clone().json()).error==='order'){
+        onBlocked?.('order')
+        return false
+      }
       if((await json(answer))?.ok!==true)return false
     }catch{return false}
     stop()
@@ -269,5 +272,5 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     return true
   }
   return {open,settle,leave,forget,exchange,look,saved,href:(next='/profile')=>'/api/login?next='+encodeURIComponent(next),
-    get:()=>state,listen:f=>{heard.add(f);return ()=>heard.delete(f)}}
+    get:()=>state,profile:()=>same()?profile:'',listen:f=>{heard.add(f);return ()=>heard.delete(f)}}
 }

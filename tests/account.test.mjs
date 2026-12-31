@@ -381,6 +381,20 @@ test('новый урок во время обмена не отменяет с�
   }
 })
 
+test('удаление с заказом сообщает точную причину, профиль и прогресс остаются',async()=>{
+  const c=cloud(),me=device(c,[1])
+  await me.login();await me.account.settle(true)
+  const original=me.account.profile()
+  assert.ok(original)
+  c.reply=()=>Response.json({error:'order'},{status:409})
+  let reason
+  assert.equal(await me.account.forget(value=>{reason=value}),false)
+  assert.equal(reason,'order')
+  assert.equal(me.account.profile(),original)
+  assert.deepEqual(me.done(),[1])
+  assert.equal(me.restarts,0)
+})
+
 test('выход и удаление требуют явного подтверждения, ошибочный 200 не стирает активную копию',async()=>{
   const c=cloud(),me=device(c,[1])
   await me.login();await me.account.settle(true)
