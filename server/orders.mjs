@@ -81,7 +81,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     let p
     try{
       p=await remote('find',row.attempt)
-      if(p===null&&!row.payment&&row.merchant===merchant&&row.snapshot===snapshot){
+      if(p===null&&!row.payment&&checkout(row)){
         if(!buy)return {retry:true}
         p=await remote('create',{...input})
       }

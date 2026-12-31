@@ -188,6 +188,30 @@ test('две редакции каталога не подменяют сумм�
   assert.equal((await changed.run(1,'read')).order.status,'paid')
 })
 
+test('после обрыва до отправки и смены каталога только явный повтор оплачивает принятый снимок',async t=>{
+  const {config,control,db,posts,row}=stand(t)
+  const open=offer=>createOrders({db,merchant:config.shopId,provider:createYooKassa(config),requireAcceptance:true,offer})
+  const first=open(offer)
+  const {approval}=await first.run(1,'read')
+  const body={version:offer.version,accepted:approval}
+  control.intercept=()=>{throw Error('offline')}
+  const {order}=await first.run(1,'buy',body)
+  const attempt=row().attempt
+  assert.equal(order.url,undefined)
+  control.intercept=null
+  const next=open({...offer,amount:15000,version:'v2'})
+  await next.sweep()
+  const checked=await next.run(1,'check',{id:order.id})
+  assert.equal(checked.order.retry,true)
+  assert.equal(posts().length,0)
+  const resumed=await next.run(1,'buy',body)
+  assert.ok(resumed.order.url)
+  assert.equal(resumed.order.id,order.id)
+  assert.equal(posts().length,1)
+  assert.equal(posts()[0].key,attempt)
+  assert.equal(posts()[0].body.amount.value,'123.45')
+})
+
 test('заказ без записи согласия не продолжает оплату после включения обязательного согласия',async t=>{
   const {config,db,start,posts}=stand(t)
   const {order}=await buy(start())
