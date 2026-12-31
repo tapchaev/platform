@@ -77,7 +77,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
     if(q.silent.run(now()-silence).changes)db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
   }
   sweep()
-  setInterval(sweep,day).unref()
+
   // Addresses live only in memory, for ten minutes, to stop floods of sign-ins.
   const visits=new Map()
   function busy(ip){
@@ -108,7 +108,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
     const key=hash(value),row=q.session.get(key,now())
     return row?{profile:hash(row.who+":"+row.created),user:row.user,key,expires:row.expires,value}:null
   }
-  async function body(req){
+  async function body(req,raw=false){
     if(!/^application\/json\b/.test(req.headers['content-type']||''))throw Object.assign(Error('type'),{status:415})
     const parts=[];let size=0
     for await(const part of req){
@@ -116,6 +116,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
       if(size>limit)throw Object.assign(Error('size'),{status:413})
       parts.push(part)
     }
+    if(raw)return Buffer.concat(parts)
     try{return JSON.parse(Buffer.concat(parts).toString('utf8'))}catch{throw Object.assign(Error('json'),{status:400})}
   }
 
@@ -208,6 +209,11 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
       if(policy&&(req.method!=='POST'||!await accepted(req)))return reply(res,403,{error:'consent'})
       return start(req,res,url)
     }
+    if(orders&&at==='POST /api/order/event'){
+      const raw=await body(req,true)
+      await orders.notify({raw,headers:req.headers})
+      return reply(res,200,{ok:true})
+    }
     const me=who(req)
     if(at==='GET /api/me'){
       if(!me)return reply(res,200,{in:false})
@@ -221,7 +227,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
     if(orders&&url.pathname.startsWith('/api/order')){
       if(!me)return reply(res,401,{error:'login'})
       if(expected!==me.profile||req.method==='POST'&&req.headers.origin!==site)return reply(res,403,{error:'origin'})
-      const action={'GET /api/order':'read','POST /api/order/buy':'buy','POST /api/order/check':'check'}[at]
+      const action={'GET /api/order':'read','POST /api/order/buy':'buy','POST /api/order/check':'check','POST /api/order/refund':'refund'}[at]
       if(!action)return reply(res,404,{error:'address'})
       const data=action==='read'?undefined:await body(req)
       if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
@@ -252,11 +258,21 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
     }
     reply(res,404,{error:'address'})
   }
-  return createServer({maxHeaderSize:16384,requestTimeout:30000},(req,res)=>{
+  const server=createServer({maxHeaderSize:16384,requestTimeout:30000},(req,res)=>{
     handle(req,res).catch(e=>{
       if(!e.status)log('request failed')
       if(res.headersSent)return res.destroy()
       reply(res,e.status||500,{error:e.status?e.message:'server'},{Connection:'close'})
     })
   })
+  const cleanup=setInterval(()=>{try{sweep()}catch{log('cleanup failed')}},day).unref()
+  let checking=false
+  async function checkOrders(){
+    if(checking)return
+    checking=true
+    try{await orders.sweep()}catch{log('reconciliation failed')}finally{checking=false}
+  }
+  const timer=orders&&setInterval(checkOrders,minute).unref()
+  server.once('close',()=>{clearInterval(cleanup);clearInterval(timer)})
+  return server
 }

@@ -170,7 +170,11 @@ test('заказ переживает смену устройства, выхо�
   assert.equal((await other.call('GET','/api/order')).json.order,null)
   assert.equal((await other.call('POST','/api/order/check',{body:{id:order.id}})).status,404)
   assert.equal((await b.call('GET','/api/order')).json.order.id,order.id)
+  provider.verify=async ({raw,headers})=>headers['x-test']==='local'&&raw.toString()==='{}'?payment.attempt:null
+  assert.equal((await other.call('POST','/api/order/event',{body:{}})).status,403)
   Object.assign(payment,{status:'paid',paidAt:clock.now})
+  for(let i=0;i<2;i++)assert.equal((await other.call('POST','/api/order/event',{body:{},headers:{'X-Test':'local'}})).status,200)
+  assert.equal((await b.call('GET','/api/order')).json.order.receipts.length,1)
   assert.equal((await b.call('POST','/api/order/check',{body:{id:order.id}})).json.order.status,'paid')
   assert.equal((await a.call('POST','/api/forget',{body:{confirm:true}})).status,409)
   await b.call('POST','/api/logout-everywhere')

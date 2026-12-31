@@ -12,7 +12,7 @@ function fixture(t){
   db.exec("INSERT INTO users VALUES(1,'first',1,1),(2,'second',1,1)")
   const payments=new Map()
   const provider={
-    charges:0,creates:0,
+    checkoutOrigin:'https://bank.invalid',charges:0,creates:0,
     async find(key){return payments.get(key)??null},
     async create(input){
       this.creates++
@@ -83,4 +83,64 @@ test('тайм-аут не оставляет блокировку повтор�
   provider.find=async()=>null
   assert.equal((await orders.run(1,'check',{id:order.id})).order.retry,true)
   assert.equal(provider.creates,0)
+})
+test('сверка потерянного события, повтор, порядок, подтверждение и возврат',async t=>{
+  const {provider,orders,buy,db,options}=fixture(t)
+  const {order:{id}}=await buy()
+  const payment=provider.capture()
+  provider.verify=async event=>event.source==='fixture'?event.attempt:null
+  const event={source:'fixture',attempt:payment.attempt}
+  await assert.rejects(orders.notify({...event,source:'unknown'}),{status:403})
+  assert.equal((await orders.run(1,'read')).order.status,'pending')
+  await orders.sweep()
+  await Promise.all([orders.notify(event),orders.notify(event)])
+  assert.equal((await orders.run(1,'read')).order.status,'paid')
+  assert.equal((await orders.run(1,'read')).order.receipts.length,1)
+  await assert.rejects(orders.run(2,'refund',{id}),{status:404})
+  let refund,calls=0
+  provider.findRefund=async()=>refund??null
+  provider.refund=async input=>{
+    calls++;refund={...input,refund:'r1',status:'refunded',refundedAt:4000}
+    throw Error('lost')
+  }
+  assert.equal((await orders.run(1,'refund',{id})).order.status,'refunding')
+  refund.amount++
+  await orders.notify(event)
+  assert.equal((await orders.run(1,'read')).order.status,'refunding')
+  refund.amount--
+  const restart=createOrders(options)
+  await restart.sweep()
+  await restart.notify(event)
+  const answer=await restart.run(1,'refund',{id})
+  assert.equal(answer.order.status,'refunded')
+  assert.equal(answer.order.receipts.length,2)
+  assert.equal(db.prepare('SELECT count(*) n FROM refunds').get().n,1)
+  assert.equal(provider.charges,1)
+  assert.equal(calls,1)
+})
+test('отказ до списания не открывает доступ и не разрешает возврат',async t=>{
+  const {provider,orders,buy,db}=fixture(t)
+  const {order:{id}}=await buy()
+  const p=await provider.find(db.prepare('SELECT attempt FROM orders').get().attempt)
+  p.status='cancelled'
+  assert.equal((await orders.run(1,'check',{id})).order.status,'cancelled')
+  await assert.rejects(orders.run(1,'refund',{id}),{status:409})
+  assert.equal(provider.charges,0)
+})
+test('внешний возврат после оплаты виден при сверке даже без локального запроса',async t=>{
+  const {provider,orders,buy}=fixture(t)
+  const {order:{id}}=await buy()
+  const p=provider.capture()
+  await orders.sweep()
+  Object.assign(p,{status:'refunded',refund:'external',refundedAt:4000})
+  provider.verify=async()=>p.attempt
+  p.amount++
+  await orders.notify({})
+  assert.equal((await orders.run(1,'read')).order.status,'paid')
+  p.amount--
+  await orders.sweep()
+  await orders.notify({})
+  const answer=await orders.run(1,'check',{id})
+  assert.equal(answer.order.status,'refunded')
+  assert.equal(answer.order.receipts.length,2)
 })

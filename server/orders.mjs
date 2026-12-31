@@ -8,7 +8,9 @@ const https=url=>typeof url==='string'&&/^https:\/\//.test(url)&&URL.canParse(ur
 
 // One configured product. The adapter must look up a durable attempt key,
 // distinguish an authoritative absence (null) from failure, and deduplicate it.
-export function createOrders({db,provider,offer,merchant,now=Date.now,timeout=8000}){
+export function createOrders({db,provider,offer:config,merchant,now=Date.now,timeout=8000}){
+  const fields=['product','title','description','version','terms','support','amount','currency','opens']
+  const offer=Object.freeze(Object.fromEntries(fields.map(k=>[k,config[k]])))
   requireOrder(['product','title','description','version','terms'].every(k=>typeof offer[k]==='string'&&offer[k].trim())&&
     positive(offer.amount)&&positive(offer.opens)&&/^[A-Z]{3}$/.test(offer.currency)&&https(offer.support)&&merchant&&provider)
   db.exec(`CREATE TABLE IF NOT EXISTS orders(
@@ -16,7 +18,25 @@ export function createOrders({db,provider,offer,merchant,now=Date.now,timeout=80
     product TEXT NOT NULL, snapshot TEXT NOT NULL, merchant TEXT NOT NULL,
     created INTEGER NOT NULL, attempt TEXT UNIQUE NOT NULL, payment TEXT UNIQUE,
     status TEXT NOT NULL DEFAULT 'pending', paidAt INTEGER, UNIQUE(user,product)
-  ) STRICT;`)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS refunds(
+    sale TEXT PRIMARY KEY REFERENCES orders, request TEXT UNIQUE NOT NULL,
+    requested INTEGER NOT NULL, refund TEXT UNIQUE, refundedAt INTEGER
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS receipts(
+    sale TEXT NOT NULL REFERENCES orders, kind TEXT NOT NULL, created INTEGER NOT NULL,
+    PRIMARY KEY(sale,kind)
+  ) STRICT;
+  CREATE TRIGGER IF NOT EXISTS receipt_paid AFTER UPDATE OF status ON orders
+    WHEN NEW.status='paid' BEGIN
+      INSERT OR IGNORE INTO receipts VALUES(NEW.id,'paid',NEW.paidAt);
+    END;
+  CREATE TRIGGER IF NOT EXISTS receipt_refunded AFTER UPDATE OF refundedAt ON refunds
+    WHEN NEW.refundedAt IS NOT NULL BEGIN
+      UPDATE orders SET status='refunded' WHERE id=NEW.sale;
+      INSERT OR IGNORE INTO receipts VALUES(NEW.sale,'refunded',NEW.refundedAt);
+    END;
+  INSERT OR IGNORE INTO receipts SELECT id,'paid',paidAt FROM orders WHERE paidAt IS NOT NULL;`)
   const read=db.prepare('SELECT * FROM orders WHERE user=? AND product=?')
   const insert=db.prepare(`INSERT INTO orders(id,user,product,snapshot,merchant,created,attempt)
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(user,product) DO NOTHING`)
@@ -48,27 +68,94 @@ export function createOrders({db,provider,offer,merchant,now=Date.now,timeout=80
       }
     }catch{return}
     if(!p||!Object.keys(input).every(k=>p[k]===input[k])||
-      typeof p.payment!=='string'||!p.payment||!['pending','paid','cancelled'].includes(p.status))return
+      typeof p.payment!=='string'||!p.payment||!['pending','paid','cancelled','refunded'].includes(p.status))return
+    if(p.status==='refunded'){
+      if(!positive(p.paidAt)||!positive(p.refundedAt)||p.refundedAt<p.paidAt||
+        typeof p.refund!=='string'||!p.refund)return
+      db.exec('BEGIN IMMEDIATE')
+      try{
+        update.run('paid',p.payment,p.paidAt,row.id,p.payment)
+        const current=read.get(row.user,row.product)
+        if(current.payment===p.payment&&current.paidAt===p.paidAt&&['paid','refunding'].includes(current.status)){
+          db.prepare('INSERT OR IGNORE INTO refunds(sale,request,requested) VALUES(?,?,?)')
+            .run(row.id,'external:'+p.refund,p.refundedAt)
+          db.prepare('UPDATE refunds SET refund=?,refundedAt=? WHERE sale=? AND refundedAt IS NULL')
+            .run(p.refund,p.refundedAt,row.id)
+        }
+        db.exec('COMMIT')
+      }catch(error){db.exec('ROLLBACK');throw error}
+      return
+    }
     if(p.status==='paid'&&!positive(p.paidAt))return
+    if(row.status==='refunding')return p.status==='paid'&&p.payment===row.payment&&p.paidAt===row.paidAt
     const saved=update.run(p.status,p.payment,p.status==='paid'?p.paidAt:null,row.id,p.payment)
-    if(saved.changes&&p.status==='pending'&&https(p.url))return {url:p.url}
+    if(saved.changes&&p.status==='pending'&&https(p.url)&&new URL(p.url).origin===provider.checkoutOrigin)
+      return {url:p.url}
+  }
+  function requestRefund(row){
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      const changed=db.prepare("UPDATE orders SET status='refunding' WHERE id=? AND status='paid'").run(row.id)
+      if(changed.changes)db.prepare('INSERT INTO refunds(sale,request,requested) VALUES(?,?,?)').run(row.id,randomUUID(),now())
+      db.exec('COMMIT')
+    }catch(error){db.exec('ROLLBACK');throw error}
+  }
+  async function reconcileRefund(row){
+    const {request}=db.prepare('SELECT request FROM refunds WHERE sale=?').get(row.id)
+    const input={...intent(row),payment:row.payment,request}
+    let result
+    try{
+      result=await remote('findRefund',request)
+      if(result===null){
+        if(!await reconcile(row,false))return
+        if(read.get(row.user,row.product).status!=='refunding')return
+        result=await remote('refund',{...input})
+      }
+    }catch{return}
+    if(result?.status!=='refunded'||!positive(result.refundedAt)||result.refundedAt<row.paidAt||typeof result.refund!=='string'||!result.refund||
+       !Object.keys(input).every(k=>input[k]===result[k]))return
+    db.prepare('UPDATE refunds SET refund=?,refundedAt=? WHERE request=? AND refundedAt IS NULL')
+      .run(result.refund,result.refundedAt,request)
   }
   async function run(user,action,body){
-    requireOrder(['read','buy','check'].includes(action),404)
+    requireOrder(['read','buy','check','refund'].includes(action),404)
     if(action==='buy'){
       requireOrder(body?.version===offer.version&&Object.keys(body).length===1)
       insert.run(randomUUID(),user,offer.product,JSON.stringify(offer),merchant,now(),randomUUID())
     }
     let row=read.get(user,offer.product),next
-    if(action==='check')requireOrder(row&&row.id===body?.id,404)
-    if(row?.status==='pending'&&action!=='read'){
+    if(action==='check'||action==='refund')requireOrder(row&&row.id===body?.id,404)
+    if(action==='refund'){
+      requireOrder(['paid','refunding','refunded'].includes(row.status))
+      if(row.status==='paid')requestRefund(row)
+      row=read.get(user,offer.product)
+    }
+    if(row?.status==='refunding'&&action!=='read'){
+      const key='refund:'+row.id
+      if(!active.has(key))active.set(key,reconcileRefund(row).finally(()=>active.delete(key)))
+      await active.get(key)
+      row=read.get(user,offer.product)
+    }
+    if(['pending','paid'].includes(row?.status)&&action!=='read'){
       if(!active.has(row.id))active.set(row.id,reconcile(row,action==='buy').finally(()=>active.delete(row.id)))
       next=await active.get(row.id)
       row=read.get(user,offer.product)
     }
     const order=row?{id:row.id,created:row.created,offer:JSON.parse(row.snapshot),status:row.status,
-      paidAt:row.paidAt,...(row.status==='pending'?next:{})}:null
+      paidAt:row.paidAt,receipts:db.prepare('SELECT kind,created FROM receipts WHERE sale=? ORDER BY created').all(row.id),...(row.status==='pending'?next:{})}:null
     return {offer,order,access:'closed'}
   }
-  return {run}
+  // A verified notification only prompts a provider lookup. Never trust its status.
+  async function notify(event){
+    const attempt=await remote('verify',event)
+    requireOrder(typeof attempt==='string'&&attempt,403)
+    const row=db.prepare('SELECT id,user FROM orders WHERE attempt=? AND product=?').get(attempt,offer.product)
+    requireOrder(row,404)
+    await run(row.user,'check',{id:row.id})
+  }
+  async function sweep(){
+    const due=db.prepare("SELECT id,user FROM orders WHERE product=? AND status IN ('pending','refunding','paid')")
+    for(const row of due.all(offer.product))await run(row.user,'check',{id:row.id})
+  }
+  return {run,notify,sweep}
 }
