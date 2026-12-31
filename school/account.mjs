@@ -160,7 +160,11 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
   }
   async function forget(){
     if(!same())return false
-    try{await json(await call('POST','forget',{confirm:true}))}catch{return false}
+    try{
+      const answer=await call('POST','forget',{confirm:true})
+      if(answer.status===409)return false
+      await json(answer)
+    }catch{return false}
     stop()
     if(same()){
       const copies=new Map(JSON.parse(win.localStorage.getItem(parked)||'[]'))

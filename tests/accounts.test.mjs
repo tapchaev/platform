@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {createOrders} from '../server/orders.mjs'
 import {createAccounts,openBase,combine} from '../server/accounts.mjs'
 
 const path='cyborg.linux.path.v1',display='cyborg.linux.display.v1'
@@ -27,7 +28,8 @@ function yandex(){
 }
 async function stand(t,options={}){
   const dir=mkdtempSync(join(tmpdir(),'accounts-')),base=join(dir,'a.db'),db=openBase(base),ya=yandex(),clock={now:Date.now()},logs=[]
-  const site='http://127.0.0.1:1',server=createAccounts({db,site,client:'app',secret:'секрет',pepper:'p'.repeat(32),fetch:ya.fetch,now:()=>clock.now,log:m=>logs.push(m),...options})
+  const orders=options.shop&&createOrders({...options.shop,db,now:()=>clock.now})
+  const site='http://127.0.0.1:1',server=createAccounts({db,orders,site,client:'app',secret:'секрет',pepper:'p'.repeat(32),fetch:ya.fetch,now:()=>clock.now,log:m=>logs.push(m),...options})
   await new Promise(r=>server.listen(0,'127.0.0.1',r))
   t.after(()=>{server.close();server.closeAllConnections();db.close();rmSync(dir,{recursive:true})})
   const root='http://127.0.0.1:'+server.address().port
@@ -152,4 +154,29 @@ test('старая вкладка не видит и не перезаписыв
   for(const [method,path] of [['GET','progress'],['PUT','progress'],['POST','forget'],['POST','logout-everywhere']])
     assert.equal((await a.call(method,'/api/'+path,{headers})).status,409)
   assert.equal((await a.call('GET','/api/progress')).json.progress,null)
+})
+test('заказ переживает смену устройства, выход и очистку неактивных профилей',async t=>{
+  const offer={product:'test',version:'a',title:'Тест',description:'Демо',terms:'Тест',support:'https://example.invalid',
+    amount:100,currency:'RUB',opens:1}
+  let payment
+  const provider={find:async()=>payment??null,create:async input=>payment={...input,payment:'payment',status:'pending'}}
+  const {browser,clock,db}=await stand(t,{shop:{provider,offer,merchant:'fixture'}})
+  const a=browser(),b=browser(),other=browser()
+  await a.login('one');await b.login('one');await other.login('two')
+  const body={version:'a'}
+  assert.equal((await a.call('POST','/api/order/buy',{body,origin:'https://other.invalid'})).status,403)
+  const {order}= (await a.call('POST','/api/order/buy',{body})).json
+  assert.ok(order.id)
+  assert.equal((await other.call('GET','/api/order')).json.order,null)
+  assert.equal((await other.call('POST','/api/order/check',{body:{id:order.id}})).status,404)
+  assert.equal((await b.call('GET','/api/order')).json.order.id,order.id)
+  Object.assign(payment,{status:'paid',paidAt:clock.now})
+  assert.equal((await b.call('POST','/api/order/check',{body:{id:order.id}})).json.order.status,'paid')
+  assert.equal((await a.call('POST','/api/forget',{body:{confirm:true}})).status,409)
+  await b.call('POST','/api/logout-everywhere')
+  assert.equal((await a.call('GET','/api/order')).status,401)
+  clock.now+=1100*864e5
+  await a.login('one')
+  assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,1)
+  assert.equal((await a.call('GET','/api/order')).json.order.status,'paid')
 })

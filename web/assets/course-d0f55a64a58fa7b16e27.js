@@ -2221,7 +2221,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab knows the opposite: which one the student has.
-  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"35a0120e86"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
+  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"1d9d5dbeff"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
@@ -4399,7 +4399,11 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
   }
   async function forget(){
     if(!same())return false
-    try{await json(await call('POST','forget',{confirm:true}))}catch{return false}
+    try{
+      const answer=await call('POST','forget',{confirm:true})
+      if(answer.status===409)return false
+      await json(answer)
+    }catch{return false}
     stop()
     if(same()){
       const copies=new Map(JSON.parse(win.localStorage.getItem(parked)||'[]'))

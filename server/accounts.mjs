@@ -43,7 +43,7 @@ export function openBase(file){
   return db
 }
 
-export function createAccounts({db,site,client,secret,pepper,consent,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
+export function createAccounts({db,site,client,secret,pepper,consent,orders,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
   if(!site||!client||!secret||!pepper||pepper.length<32)throw Error('site, client, secret and a pepper of 32+ characters are required')
   if(consent!==undefined&&![consent?.version,consent?.text].every(v=>typeof v==='string'&&v.trim()))throw Error('consent version and text required')
   const policy=consent&&{version:consent.version,text:consent.text}
@@ -52,18 +52,20 @@ export function createAccounts({db,site,client,secret,pepper,consent,oauth='http
   const binding=browser=>hash(browser+':'+digest)
   const secure=site.startsWith('https://'),prefix=secure?'__Host-':''
   const back=site+'/api/login/done',life=90*day,silence=3*365*day
+  const hasOrders=db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='orders'").get()
+  const keepOrders=hasOrders?' AND NOT EXISTS (SELECT 1 FROM orders WHERE user=users.id)':''
   const q=Object.fromEntries(Object.entries({
     begin:'INSERT INTO logins VALUES(?,?,?,?,?)',
     finish:'DELETE FROM logins WHERE state=? AND browser=? RETURNING verifier,next,expires',
     agree:'INSERT INTO consents(user,version,digest,accepted) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
     user:'INSERT INTO users(who,created,seen) VALUES(?,?,?) ON CONFLICT(who) DO UPDATE SET seen=excluded.seen RETURNING id',
-    seen:'UPDATE users SET seen=? WHERE id=?',silent:'DELETE FROM users WHERE seen<=?',
+    seen:'UPDATE users SET seen=? WHERE id=?',silent:'DELETE FROM users WHERE seen<=?'+keepOrders,
     open:'INSERT INTO sessions VALUES(?,?,?)',
     session:'SELECT user,expires,who,created FROM sessions JOIN users ON users.id=sessions.user WHERE hash=? AND expires>?',
     extend:'UPDATE sessions SET expires=? WHERE hash=?',
     close:'DELETE FROM sessions WHERE hash=?',
     closeAll:'DELETE FROM sessions WHERE user=?',
-    forget:'DELETE FROM users WHERE id=?',
+    forget:'DELETE FROM users WHERE id=?'+keepOrders,
     read:'SELECT version,changed,data FROM progress WHERE user=?',
     write:'INSERT INTO progress VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET version=excluded.version,changed=excluded.changed,data=excluded.data',
     oldLogins:'DELETE FROM logins WHERE expires<=?',oldSessions:'DELETE FROM sessions WHERE expires<=?'
@@ -216,6 +218,17 @@ export function createAccounts({db,site,client,secret,pepper,consent,oauth='http
     }
     const expected=req.headers['x-profile']
     if(me&&(expected!==undefined||at==='PUT /api/progress')&&expected!==me.profile)return reply(res,409,{error:'profile'})
+    if(orders&&url.pathname.startsWith('/api/order')){
+      if(!me)return reply(res,401,{error:'login'})
+      if(expected!==me.profile||req.method==='POST'&&req.headers.origin!==site)return reply(res,403,{error:'origin'})
+      const action={'GET /api/order':'read','POST /api/order/buy':'buy','POST /api/order/check':'check'}[at]
+      if(!action)return reply(res,404,{error:'address'})
+      const data=action==='read'?undefined:await body(req)
+      if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
+      const result=await orders.run(me.user,action,data)
+      if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
+      return reply(res,200,result)
+    }
     if(at==='GET /api/progress'){
       if(!me)return reply(res,401,{error:'login'})
       const row=q.read.get(me.user)
@@ -232,7 +245,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,oauth='http
       else{
         if((await body(req))?.confirm!==true)return reply(res,400,{error:'confirm'})
         if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
-        q.forget.run(me.user)
+        if(!q.forget.run(me.user).changes)return reply(res,409,{error:'order'})
         db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
       }
       return reply(res,200,{ok:true},out)
