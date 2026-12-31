@@ -167,6 +167,9 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
     check(order?.payment)
     const p=await getPayment(order.payment,signal)
     const base=await payment(p,signal)
+    // payment() has already matched one completed full refund to this
+    // payment. Earlier canceled requests cannot reverse that result.
+    if(base.status==='refunded')return {...base,request}
     let r
     if(row.remote){
       r=await api('refunds/'+row.remote,signal)

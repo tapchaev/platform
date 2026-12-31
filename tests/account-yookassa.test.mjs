@@ -168,6 +168,92 @@ test('согласие с ценой и условиями требуется о
   assert.equal(posts().length,1)
 })
 
+test('две редакции каталога не подменяют сумму оплаты, старый заказ продолжается по принятому снимку',async t=>{
+  const {config,db,posts,fixture,row}=stand(t)
+  const open=offer=>createOrders({db,merchant:config.shopId,provider:createYooKassa(config),requireAcceptance:true,offer})
+  const first=open(offer)
+  const changed=open({...offer,amount:15000,version:'v2'})
+  const fresh=await changed.run(1,'read')
+  const original=await first.run(1,'read')
+  const {order}=await first.run(1,'buy',{version:offer.version,accepted:original.approval})
+  await assert.rejects(changed.run(1,'buy',{version:'v2',accepted:fresh.approval}),{status:409})
+  const check=await changed.run(1,'check',{id:order.id})
+  assert.equal(check.approval,original.approval)
+  assert.equal(check.order.offer.amount,offer.amount)
+  const resume=await changed.run(1,'buy',{version:check.order.offer.version,accepted:check.approval})
+  assert.equal(resume.order.url,order.url)
+  assert.equal(posts().length,1)
+  fixture.decide(row().payment,true)
+  await changed.sweep()
+  assert.equal((await changed.run(1,'read')).order.status,'paid')
+})
+
+test('заказ без записи согласия не продолжает оплату после включения обязательного согласия',async t=>{
+  const {config,db,start,posts}=stand(t)
+  const {order}=await buy(start())
+  const strict=createOrders({db,merchant:config.shopId,provider:createYooKassa(config),requireAcceptance:true,offer})
+  const check=await strict.run(1,'check',{id:order.id})
+  assert.equal(check.order.url,undefined)
+  assert.equal(check.order.retry,undefined)
+  await assert.rejects(strict.run(1,'buy',{version:offer.version,accepted:check.approval}),{status:409})
+  assert.equal(posts().length,1)
+})
+
+test('полный возврат после потери ответа и прежней отмены закрывает доступ по уведомлению',async t=>{
+  const {start,fixture,row,control,posts}=stand(t),orders=start()
+  const {order}=await buy(orders)
+  fixture.decide(row().payment,true)
+  await orders.sweep()
+  let success
+  control.intercept=async(req,send)=>{
+    const response=await send()
+    if(req.path!=='/v3/refunds')return response
+    if(req.method==='POST'){
+      success=await response.json()
+      throw Error('lost')
+    }
+    const page=await response.json()
+    return Response.json({...page,items:[{...success,id:'old',status:'canceled'},...page.items]})
+  }
+  assert.equal((await orders.run(1,'refund',{id:order.id})).order.status,'refunding')
+  const next=start()
+  const notice={raw:Buffer.from(JSON.stringify({type:'notification',event:'refund.succeeded',object:success}))}
+  await next.notify(notice)
+  assert.equal(next.access(1,offer.product),'closed')
+  await next.notify(notice)
+  await next.sweep()
+  const result=await next.run(1,'check',{id:order.id})
+  assert.equal(result.order.status,'refunded')
+  assert.equal(result.order.receipts.length,2)
+  assert.equal(posts().length,2)
+  assert.equal(fixture.counts.refunded,1)
+})
+
+test('подтверждение после старого ответа о платеже вызывает новую сверку до ответа на уведомление',async t=>{
+  const {start,fixture,row,control}=stand(t),orders=start()
+  const {order}=await buy(orders)
+  const id=row().payment
+  const gate=Promise.withResolvers(),started=Promise.withResolvers(),verified=Promise.withResolvers()
+  let count=0
+  control.intercept=async(req,send)=>{
+    const response=await send()
+    if(req.path==='/v3/payments/'+id){
+      if(++count===1){started.resolve();await gate.promise}
+      else verified.resolve()
+    }
+    return response
+  }
+  const early=orders.run(1,'check',{id:order.id})
+  await started.promise
+  fixture.decide(id,true)
+  const notification=orders.notify(event({id,status:'succeeded'}))
+  await verified.promise
+  await new Promise(resolve=>setImmediate(resolve))
+  gate.resolve()
+  await Promise.all([early,notification])
+  assert.equal(row().status,'paid')
+})
+
 test('отмена возврата провайдером завершает ожидание без второго возврата',async t=>{
   const {start,fixture,row,control,posts,db}=stand(t),orders=start()
   const {order}=await buy(orders)

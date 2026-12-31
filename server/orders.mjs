@@ -39,11 +39,23 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     END;
   INSERT OR IGNORE INTO receipts SELECT id,'paid',paidAt FROM orders WHERE paidAt IS NOT NULL;`)
   const snapshot=JSON.stringify(offer)
-  const approval=requireAcceptance?createHash('sha256').update(snapshot).digest('hex'):undefined
+  const digest=text=>createHash('sha256').update(text).digest('hex')
+  const approval=requireAcceptance?digest(snapshot):undefined
   if(approval)db.exec(`CREATE TABLE IF NOT EXISTS order_acceptances(
     sale TEXT PRIMARY KEY REFERENCES orders, digest TEXT NOT NULL, accepted INTEGER NOT NULL
   ) STRICT`)
   const read=db.prepare('SELECT * FROM orders WHERE user=? AND product=?')
+  const consent=approval&&db.prepare('SELECT digest FROM order_acceptances WHERE sale=?')
+  // An existing checkout belongs to the terms the buyer saw, even when
+  // two versions of the catalogue serve different browser tabs.
+  function checkout(row){
+    if(!row)return {version:offer.version,approval}
+    if(row.merchant!==merchant)return null
+    if(!approval)return row.snapshot===snapshot?{version:offer.version}:null
+    const accepted=consent.get(row.id)?.digest
+    if(accepted!==digest(row.snapshot))return null
+    return {version:JSON.parse(row.snapshot).version,approval:accepted}
+  }
   const insert=db.prepare(`INSERT INTO orders(id,user,product,snapshot,merchant,created,attempt)
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(user,product) DO NOTHING`)
   const update=db.prepare(`UPDATE orders SET status=?,payment=?,paidAt=? WHERE id=?
@@ -69,7 +81,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     let p
     try{
       p=await remote('find',row.attempt)
-      if(p===null&&!row.payment&&row.merchant===merchant&&row.snapshot===JSON.stringify(offer)){
+      if(p===null&&!row.payment&&row.merchant===merchant&&row.snapshot===snapshot){
         if(!buy)return {retry:true}
         p=await remote('create',{...input})
       }
@@ -145,11 +157,12 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     requireOrder(['read','buy','check','refund'].includes(action),404)
     if(action==='buy'||action==='refund')requireOrder(!locked(),503)
     if(action==='buy'){
-      requireOrder(body?.version===offer.version&&Object.keys(body).length===(approval?2:1))
-      if(approval)requireOrder(body.accepted===approval)
       const id=randomUUID(),created=now()
       db.exec('BEGIN IMMEDIATE')
       try{
+        const terms=checkout(read.get(user,offer.product))
+        requireOrder(terms&&body?.version===terms.version&&Object.keys(body).length===(approval?2:1))
+        if(approval)requireOrder(body.accepted===terms.approval)
         const saved=insert.run(id,user,offer.product,snapshot,merchant,created,randomUUID())
         if(approval&&saved.changes)
           db.prepare('INSERT INTO order_acceptances VALUES(?,?,?)').run(id,approval,created)
@@ -174,9 +187,10 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
       next=await active.get(row.id)
       row=read.get(user,offer.product)
     }
+    const terms=checkout(row),recovering=locked()
     const order=row?{id:row.id,created:row.created,offer:JSON.parse(row.snapshot),status:row.status,
-      paidAt:row.paidAt,receipts:db.prepare('SELECT kind,created FROM receipts WHERE sale=? ORDER BY created').all(row.id),...(row.status==='pending'&&!locked()?next:{})}:null
-    return {offer:locked()?null:offer,order,approval,access:access(user,offer.product),recovering:locked()}
+      paidAt:row.paidAt,receipts:db.prepare('SELECT kind,created FROM receipts WHERE sale=? ORDER BY created').all(row.id),...(terms&&row.status==='pending'&&!recovering?next:{})}:null
+    return {offer:recovering?null:offer,order,approval:terms?.approval,access:access(user,offer.product),recovering}
   }
   // A verified notification only prompts a provider lookup. Never trust its status.
   async function notify(event){
@@ -184,6 +198,8 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     requireOrder(typeof attempt==='string'&&attempt,403)
     const row=db.prepare('SELECT id,user FROM orders WHERE attempt=? AND product=?').get(attempt,offer.product)
     requireOrder(row,404)
+    // A check already in flight can carry a snapshot older than this event.
+    await Promise.all([active.get(row.id),active.get('refund:'+row.id)])
     await run(row.user,'check',{id:row.id})
   }
   async function sweep(){
