@@ -1,11 +1,12 @@
-// Accounts of the school: sign-in with Yandex ID and one progress record per student.
+// Accounts of the school: Yandex ID, optional email codes and one progress record per student.
 // The site itself stays static. If this program is down, lessons keep working and
 // the browser sends its progress later.
 //
 // What is kept: a keyed hash of the number Yandex issues for this site only, session
 // hashes and the progress. No e-mail, Yandex login, IP address or Yandex token is stored.
 import {createServer} from 'node:http'
-import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto'
+import {createMail} from './mail.mjs'
+import {createHash,createHmac,randomBytes} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import {createBackup} from '../school/backup.mjs'
 import {chapters} from '../school/path.mjs'
@@ -14,71 +15,114 @@ const order=chapters.flatMap(c=>c.ids)
 const minute=6e4,day=864e5,limit=2e6
 const token=()=>randomBytes(32).toString('base64url')
 const hash=text=>createHash('sha256').update(text).digest('base64url')
-const same=(a,b)=>a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
+// Earlier snapshots kept sessions and pending logins as bare base64url hashes.
+// The dot cannot occur in those keys, including ones written after a downgrade.
+const authKey=value=>'v2.'+hash(value)
+const hasOrders=db=>!!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='orders'").get()
 
 function memory(){
   const map=new Map()
   return {get length(){return map.size},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>{map.set(k,String(v))}}
 }
 // The same rules as for a progress file in the browser. Returns undefined for anything else.
-export function combine(stored,sent){
-  const store=memory(),backup=createBackup(store,order)
+export function combine(stored,sent,editSettings=false){
+  const store=memory(),backup=createBackup(store,order),display='cyborg.linux.display.v1'
   for(const text of [stored,sent]){
     if(!text)continue
     const opened=backup.open(text)
     if(opened.error||!backup.add(opened))return
+    // A file import fills gaps. An edit from a synced device may also
+    // replace its own settings, never those of a newer server revision.
+    if(editSettings&&text===sent&&opened.data.has(display))store.setItem(display,JSON.stringify(opened.data.get(display)))
   }
   return backup.save()
 }
 
 export function openBase(file){
   const db=new DatabaseSync(file)
-  // Deleted rows are overwritten in the file, not only unlinked.
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA busy_timeout=3000;
-    CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,who TEXT NOT NULL UNIQUE,created INTEGER NOT NULL,seen INTEGER NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS progress(user INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE,version INTEGER NOT NULL,changed INTEGER NOT NULL,data TEXT NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS logins(state TEXT PRIMARY KEY,browser TEXT NOT NULL,verifier TEXT NOT NULL,next TEXT NOT NULL,expires INTEGER NOT NULL) STRICT;`)
+  try{
+    // Deleted rows are overwritten in the file, not only unlinked.
+    db.exec('PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; BEGIN IMMEDIATE')
+    const existing=db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name IN ('users','orders')").get()
+    const legacy=db.prepare('PRAGMA user_version').get().user_version===0
+    // The old VACUUM INTO tool also works on a newer schema. Its output
+    // loses WAL mode. Check before enabling WAL, including on a failed retry.
+    const journal=db.prepare('PRAGMA journal_mode').get().journal_mode
+    const recover=existing&&(legacy||!['wal','memory'].includes(journal))
+    db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,who TEXT NOT NULL UNIQUE,created INTEGER NOT NULL,seen INTEGER NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS email_links(identity TEXT PRIMARY KEY,user INTEGER NOT NULL UNIQUE REFERENCES users ON DELETE CASCADE) STRICT;
+      CREATE TABLE IF NOT EXISTS consents(user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+        version TEXT NOT NULL,digest TEXT NOT NULL,accepted INTEGER NOT NULL,PRIMARY KEY(user,version,digest)) STRICT;
+      CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS progress(user INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE,version INTEGER NOT NULL,changed INTEGER NOT NULL,data TEXT NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS logins(state TEXT PRIMARY KEY,browser TEXT NOT NULL,verifier TEXT NOT NULL,next TEXT NOT NULL,expires INTEGER NOT NULL) STRICT;`)
+    // A snapshot from before the store existed may predate a charge.
+    if(legacy)db.exec('PRAGMA user_version=1')
+    if(recover)db.exec(`CREATE TABLE IF NOT EXISTS recovery_lock(id INTEGER PRIMARY KEY CHECK(id=1)) STRICT;
+      INSERT OR IGNORE INTO recovery_lock VALUES(1);
+      DELETE FROM sessions; DELETE FROM logins;`)
+    // Also discard credentials written by an older server after a downgrade.
+    else db.exec(`DELETE FROM sessions WHERE instr(hash,'.')=0;
+      DELETE FROM logins WHERE instr(state,'.')=0;`)
+    db.exec('COMMIT; PRAGMA journal_mode=WAL')
+  }catch(error){
+    db.close() // rolls back the entire migration
+    throw error
+  }
   return db
 }
 
-export function createAccounts({db,site,client,secret,pepper,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
+export function createAccounts({db,site,client,secret,pepper,consent,orders,sendCode,demoMail=false,serveCourse,cookieScope='',sessionChoice=false,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
   if(!site||!client||!secret||!pepper||pepper.length<32)throw Error('site, client, secret and a pepper of 32+ characters are required')
-  const secure=site.startsWith('https://'),prefix=secure?'__Host-':''
+  if(consent!==undefined&&![consent?.version,consent?.text].every(v=>typeof v==='string'&&v.trim()))throw Error('consent version and text required')
+  const policy=consent&&{version:consent.version,text:consent.text}
+  const mail=createMail({sendCode,demoMail,site,pepper,now})
+  // A change of policy invalidates any outstanding approval, including a legacy login.
+  const digest=policy?hash(JSON.stringify(policy)):''
+  const binding=browser=>hash(browser+':'+digest)
+  const secure=site.startsWith('https://'),prefix=(secure?'__Host-':'')+cookieScope
   const back=site+'/api/login/done',life=90*day,silence=3*365*day
+  const keepOrders=hasOrders(db)?' AND NOT EXISTS (SELECT 1 FROM orders WHERE user=users.id)':''
   const q=Object.fromEntries(Object.entries({
     begin:'INSERT INTO logins VALUES(?,?,?,?,?)',
-    finish:'DELETE FROM logins WHERE state=? RETURNING browser,verifier,next,expires',
+    finish:'DELETE FROM logins WHERE state=? AND browser=? RETURNING verifier,next,expires',
+    agree:'INSERT INTO consents(user,version,digest,accepted) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
     user:'INSERT INTO users(who,created,seen) VALUES(?,?,?) ON CONFLICT(who) DO UPDATE SET seen=excluded.seen RETURNING id',
-    seen:'UPDATE users SET seen=? WHERE id=?',silent:'DELETE FROM users WHERE seen<=?',
+    emailOwner:'SELECT user FROM email_links WHERE identity=?',
+    email:'SELECT identity FROM email_links WHERE user=?',
+    link:'INSERT INTO email_links(identity,user) VALUES(?,?)',
+    seen:'UPDATE users SET seen=? WHERE id=?',silent:'DELETE FROM users WHERE seen<=?'+keepOrders,
     open:'INSERT INTO sessions VALUES(?,?,?)',
-    session:'SELECT user,expires FROM sessions WHERE hash=? AND expires>?',
+    session:'SELECT user,expires,who,created FROM sessions JOIN users ON users.id=sessions.user WHERE hash=? AND expires>?',
     extend:'UPDATE sessions SET expires=? WHERE hash=?',
     close:'DELETE FROM sessions WHERE hash=?',
     closeAll:'DELETE FROM sessions WHERE user=?',
-    forget:'DELETE FROM users WHERE id=?',
+    forget:'DELETE FROM users WHERE id=?'+keepOrders,
     read:'SELECT version,changed,data FROM progress WHERE user=?',
     write:'INSERT INTO progress VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET version=excluded.version,changed=excluded.changed,data=excluded.data',
     oldLogins:'DELETE FROM logins WHERE expires<=?',oldSessions:'DELETE FROM sessions WHERE expires<=?'
   }).map(([name,sql])=>[name,db.prepare(sql)]))
 
-  // The policy promises: three years without a visit, and the account is gone.
+  // Accounts with orders are excluded from automatic removal.
   function sweep(){
     q.oldLogins.run(now());q.oldSessions.run(now())
     if(q.silent.run(now()-silence).changes)db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
   }
   sweep()
-  setInterval(sweep,day).unref()
-  // Addresses live only in memory, for ten minutes, to stop floods of sign-ins.
-  const visits=new Map()
+
+  // Keep only temporary rate-limit keys, including on a quiet server.
+  const visits=new Map(),salt=token()
   function busy(ip){
-    const at=now()
-    if(visits.size>5000)for(const [k,v] of visits)if(v.until<=at)visits.delete(k)
-    const v=visits.get(ip)
-    if(!v||v.until<=at){visits.set(ip,{n:1,until:at+10*minute});return false}
+    const at=now(),key=hash(salt+ip),v=visits.get(key)
+    if(!v||v.until<=at){
+      if(visits.size>=5000)for(const [k,entry] of visits)if(entry.until<=at)visits.delete(k)
+      if(visits.size>=5000)return true
+      visits.set(key,{n:1,until:at+10*minute})
+      return false
+    }
     return ++v.n>30
   }
-  const cookie=(name,value,age,path='/')=>prefix+name+'='+value+'; Path='+path+'; Max-Age='+age+'; HttpOnly; SameSite=Lax'+(secure?'; Secure':'')
+  const cookie=(name,value,age,path='/')=>prefix+name+'='+value+'; Path='+path+(age===null?'':'; Max-Age='+age)+'; HttpOnly; SameSite=Lax'+(secure?'; Secure':'')
   function cookies(req){
     const out={}
     for(const part of (req.headers.cookie||'').split(';')){
@@ -96,27 +140,28 @@ export function createAccounts({db,site,client,secret,pepper,oauth='https://oaut
   function who(req){
     const value=cookies(req)('session')
     if(!value)return null
-    const key=hash(value),row=q.session.get(key,now())
-    return row?{user:row.user,key,expires:row.expires,value}:null
+    const key=authKey(value),row=q.session.get(key,now())
+    return row?{profile:hash(row.who+":"+row.created),user:row.user,key,expires:row.expires,value}:null
   }
-  async function body(req){
+  async function body(req,raw=false,maximum=limit){
     if(!/^application\/json\b/.test(req.headers['content-type']||''))throw Object.assign(Error('type'),{status:415})
     const parts=[];let size=0
     for await(const part of req){
       size+=part.length
-      if(size>limit)throw Object.assign(Error('size'),{status:413})
+      if(size>maximum)throw Object.assign(Error('size'),{status:413})
       parts.push(part)
     }
+    if(raw)return Buffer.concat(parts)
     try{return JSON.parse(Buffer.concat(parts).toString('utf8'))}catch{throw Object.assign(Error('json'),{status:400})}
   }
 
   // Only places inside the course, so the address cannot lead the student elsewhere.
   const place=next=>/^\/(?:[a-z]+(?:\/\d{1,2})?)?$/.test(next||'')?next:'/profile'
   const home=(next,state)=>site+'/#'+next+'?account='+state
-  function start(req,res,url){
+  function start(req,res,url,temporary){
     sweep()
-    const state=token(),browser=token(),verifier=token(),next=place(url.searchParams.get('next'))
-    q.begin.run(hash(state),hash(browser),verifier,next,now()+10*minute)
+    const state=token(),browser=(temporary?'short.':'')+token(),verifier=token(),next=place(url.searchParams.get('next'))
+    q.begin.run(authKey(state),binding(browser),verifier,next,now()+10*minute)
     const to=new URL('/authorize',oauth)
     to.search=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:back,state,code_challenge:hash(verifier),code_challenge_method:'S256'})
     move(res,to.href,[cookie('login',browser,600)])
@@ -126,57 +171,176 @@ export function createAccounts({db,site,client,secret,pepper,oauth='https://oaut
     const answer=await fetch(new URL('/token',oauth),{method:'POST',signal,redirect:'error',body:new URLSearchParams({grant_type:'authorization_code',code,client_id:client,client_secret:secret,code_verifier:verifier})})
     if(!answer.ok)throw Error('token '+answer.status)
     const {access_token}=await answer.json()
-    if(typeof access_token!=='string')throw Error('no token')
+    if(typeof access_token!=='string'||!access_token.trim())throw Error('no token')
     const info=await fetch(new URL('/info?format=json',login),{signal,redirect:'error',headers:{Authorization:'OAuth '+access_token}})
     if(!info.ok)throw Error('info '+info.status)
     const person=await info.json()
     // A token issued to another application must not open an account here.
-    if(person.client_id!==client||typeof person.psuid!=='string'||!person.psuid)throw Error('unexpected identity')
+    if(person.client_id!==client||typeof person.psuid!=='string'||!person.psuid.trim())throw Error('unexpected identity')
     return createHmac('sha256',pepper).update(person.psuid).digest('base64url')
   }
   async function finish(req,res,url){
-    const state=url.searchParams.get('state')||'',row=q.finish.get(hash(state)),clear=cookie('login','',0)
-    const browser=cookies(req)('login')
-    if(!row||row.expires<=now()||!browser||!same(hash(browser),row.browser))return move(res,home('/profile','expired'),[clear])
-    if(url.searchParams.get('error'))return move(res,home(row.next,'cancelled'),[clear])
-    const code=url.searchParams.get('code')
-    if(!code)return move(res,home(row.next,'failed'),[clear])
-    let person
-    try{person=await identify(code,row.verifier)}catch(e){log('login: '+e.message);return move(res,home(row.next,'failed'),[clear])}
-    const old=who(req)
-    if(old)q.close.run(old.key)
-    const {id}=q.user.get(person,now(),now()),value=token()
-    q.open.run(hash(value),id,now()+life)
-    move(res,home(row.next,'in'),[clear,cookie('session',value,life/1000)])
+    const states=url.searchParams.getAll('state'),browser=cookies(req)('login')
+    const row=browser&&states.length===1&&q.finish.get(authKey(states[0]),binding(browser))
+    if(!row)return move(res,home('/profile','expired'))
+    const clear=cookie('login','',0)
+    const stop=reason=>move(res,home(row.next,reason),[clear])
+    if(row.expires<=now())return stop('expired')
+    if(url.searchParams.has('error'))return stop('cancelled')
+    const codes=url.searchParams.getAll('code')
+    if(codes.length!==1||!codes[0])return stop('failed')
+    const short=browser.startsWith('short.')
+    const value=(short?'short.':'')+token()
+    try{
+      const person=await identify(codes[0],row.verifier)
+      if(row.expires<=now())return stop('expired')
+      db.exec('BEGIN IMMEDIATE')
+      const old=who(req)
+      if(old)q.close.run(old.key)
+      const {id}=q.user.get(person,now(),now())
+      if(policy)q.agree.run(id,policy.version,digest,now())
+      q.open.run(authKey(value),id,now()+(short?day/2:life))
+      db.exec('COMMIT')
+      mail?.signedIn(authKey(value))
+    }catch{
+      if(db.isTransaction)db.exec('ROLLBACK')
+      log('login failed')
+      return stop('failed')
+    }
+    move(res,home(row.next,'in'),[clear,cookie('session',value,short?null:life/1000)])
+  }
+  async function accepted(req){
+    if(req.headers.origin!==site||req.headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded')return false
+    const parts=[]
+    let size=0
+    for await(const part of req){
+      size+=part.length
+      if(size>4096)return false
+      parts.push(part)
+    }
+    const form=new URLSearchParams(Buffer.concat(parts).toString())
+    const versions=form.getAll('consent'),digests=form.getAll('digest')
+    if(versions.length!==1||versions[0]!==policy.version||digests.length!==1||digests[0]!==digest)return false
+    return {temporary:sessionChoice&&(form.getAll('remember').length!==1||form.get('remember')!=='yes')}
   }
   async function save(req,res,me){
     const sent=await body(req)
     if(typeof sent?.progress!=='string')return reply(res,400,{error:'progress'})
-    // No await between reading and writing: two devices cannot overwrite each other.
-    const row=q.read.get(me.user),data=combine(row?.data,sent.progress)
-    if(data===undefined)return reply(res,422,{error:'progress'})
-    if(data.length>limit)return reply(res,413,{error:'size'})
-    const before=row&&JSON.stringify(JSON.parse(row.data).data)
-    if(before===JSON.stringify(JSON.parse(data).data))return reply(res,200,{version:row.version,changed:row.changed,progress:row.data})
-    const version=(row?.version||0)+1,changed=now()
-    q.write.run(me.user,version,changed,data)
-    reply(res,200,{version,changed,progress:data})
+    // Serialize the read/merge/write even with two SQLite connections.
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
+      const row=q.read.get(me.user),data=combine(row?.data,sent.progress,!!row&&sent.baseVersion===row.version)
+      if(data===undefined)return reply(res,422,{error:'progress'})
+      if(data.length>limit)return reply(res,413,{error:'size'})
+      const before=row&&JSON.stringify(JSON.parse(row.data).data)
+      if(before===JSON.stringify(JSON.parse(data).data))return reply(res,200,{version:row.version,changed:row.changed,progress:row.data})
+      const version=(row?.version||0)+1,changed=now()
+      q.write.run(me.user,version,changed,data)
+      db.exec('COMMIT')
+      reply(res,200,{version,changed,progress:data})
+    }finally{if(db.isTransaction)db.exec('ROLLBACK')}
+  }
+
+  async function email(req,res,starting){
+    const reject=status=>reply(res,status,{error:'email'})
+    if(req.headers.origin!==site)return reject(403)
+    if(!policy)return reject(503)
+    if(busy('email:'+String(req.headers['x-real-ip']||req.socket.remoteAddress)))return reject(429)
+    const data=await body(req,false,4096)
+    const expected=req.headers['x-profile']
+    const me=who(req)
+    if(expected!==undefined&&me&&expected!==me.profile)return reject(409)
+    const confirmed=!!me&&expected===me.profile
+    if(starting){
+      if(data?.consent!==policy.version||data.digest!==digest)return reject(403)
+      if(data.link===true){
+        if(!confirmed||!mail.fresh(me.key))return reject(403)
+        if(q.email.get(me.user))return reject(409)
+      }else if(me||expected!==undefined)return reject(409)
+      sweep()
+      const request=await mail.issue(data.email,{session:me?.key,temporary:data.remember!==true})
+      if(request.status)return reject(request.status)
+      return reply(res,200,{ok:true,demoCode:request.demoCode},{'Set-Cookie':cookie('verify',request.key,300)})
+    }
+    const proof=mail.redeem(cookies(req)('verify'),data?.code,me?.key,confirmed)
+    if(proof.status)return reject(proof.status)
+    // The verified address is an alias for exactly one user. Only a recent
+    // authenticated session can add a new alias. Never combine two profiles.
+    const set=[cookie('verify','',0)]
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      const owner=q.emailOwner.get(proof.id)?.user
+      let id=owner
+      if(me){
+        if(who(req)?.key!==me.key)return reject(403)
+        if(owner||q.email.get(me.user))return reject(409)
+        id=me.user
+      }else if(!owner)id=q.user.get(proof.id,now(),now()).id
+      if(!owner)q.link.run(proof.id,id)
+      q.seen.run(now(),id)
+      q.agree.run(id,policy.version,digest,now())
+      if(!me){
+        const value=(proof.temporary?'short.':'')+token()
+        q.open.run(authKey(value),id,now()+(proof.temporary?day/2:life))
+        set.push(cookie('session',value,proof.temporary?null:life/1000))
+      }
+      db.exec('COMMIT')
+    }finally{if(db.isTransaction)db.exec('ROLLBACK')}
+    return reply(res,200,{ok:true,linked:!!me},{'Set-Cookie':set})
   }
 
   async function handle(req,res){
     const url=new URL(req.url,'http://x'),at=req.method+' '+url.pathname
+    if(mail&&(at==='POST /api/email/start'||at==='POST /api/email/verify'))return email(req,res,at.endsWith('/start'))
     if(at==='GET /api/healthz')return reply(res,200,{ok:!!db.prepare('SELECT 1 one').get().one})
-    if(at==='GET /api/login'||at==='GET /api/login/done'){
+    if(at==='GET /api/consent')return reply(res,200,policy?{...policy,digest}:null)
+    if(at==='GET /api/login'||at==='POST /api/login'||at==='GET /api/login/done'){
+      if(!policy)return reply(res,503,{error:'consent'})
       if(busy(String(req.headers['x-real-ip']||req.socket.remoteAddress)))return move(res,home('/profile','busy'))
-      return at==='GET /api/login'?start(req,res,url):finish(req,res,url)
+      if(at==='GET /api/login/done')return finish(req,res,url)
+      const choice=req.method==='POST'&&await accepted(req)
+      if(!choice){
+        if(req.method==='POST'&&req.headers.origin===site&&req.headers.accept?.includes('text/html')){
+          const next=place(url.searchParams.get('next'))
+          return move(res,site+'/#/account?next='+encodeURIComponent(next)+'&account=consent')
+        }
+        return reply(res,403,{error:'consent'})
+      }
+      return start(req,res,url,choice.temporary)
+    }
+    if(orders&&at==='POST /api/order/event'){
+      const raw=await body(req,true)
+      await orders.notify({raw,headers:req.headers})
+      return reply(res,200,{ok:true})
     }
     const me=who(req)
+    if(serveCourse&&!url.pathname.startsWith('/api/'))
+      return serveCourse(req,res,url,product=>me?orders?.access(me.user,product)??'closed':'guest')
     if(at==='GET /api/me'){
-      if(!me)return reply(res,200,{in:false})
+      if(!me)return reply(res,200,{in:false},cookies(req)('session')?{'Set-Cookie':cookie('session','',0)}:{})
       const row=q.read.get(me.user),set={}
       // Whoever keeps studying stays signed in.
-      if(me.expires-now()<life-day){q.extend.run(now()+life,me.key);q.seen.run(now(),me.user);set['Set-Cookie']=cookie('session',me.value,life/1000)}
-      return reply(res,200,{in:true,version:row?.version||0,changed:row?.changed||0},set)
+      const temporary=me.value.startsWith('short.')
+      if(!temporary&&me.expires-now()<life-day){q.extend.run(now()+life,me.key);q.seen.run(now(),me.user);set['Set-Cookie']=cookie('session',me.value,life/1000)}
+      return reply(res,200,{in:true,profile:me.profile,...(sessionChoice?{temporary}:{}),...(mail?{emailLinked:!!q.email.get(me.user)}:{}),version:row?.version||0,changed:row?.changed||0},set)
+    }
+    const expected=req.headers['x-profile']
+    if(me&&(expected!==undefined||at==='PUT /api/progress')&&expected!==me.profile)return reply(res,409,{error:'profile'})
+    if(orders&&url.pathname.startsWith('/api/order')){
+      if(!me)return reply(res,401,{error:'login'})
+      if(expected!==me.profile||req.method==='POST'&&req.headers.origin!==site)return reply(res,403,{error:'origin'})
+      if(at==='GET /api/order/access')return reply(res,200,{access:orders.access(me.user,url.searchParams.get('product'))})
+      const action={
+        'GET /api/order':'read','POST /api/order/buy':'buy','POST /api/order/check':'check',
+        'POST /api/order/refund':'refund','POST /api/order/simulate':orders.simulate&&'simulate'
+      }[at]
+      if(!action)return reply(res,404,{error:'address'})
+      const data=action==='read'?undefined:await body(req)
+      if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
+      const result=action==='simulate'?await orders.simulate(me.user,data):await orders.run(me.user,action,data)
+      if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
+      return reply(res,200,result)
     }
     if(at==='GET /api/progress'){
       if(!me)return reply(res,401,{error:'login'})
@@ -191,16 +355,36 @@ export function createAccounts({db,site,client,secret,pepper,oauth='https://oaut
       if(at==='PUT /api/progress')return save(req,res,me)
       if(at==='POST /api/logout')q.close.run(me.key)
       else if(at==='POST /api/logout-everywhere')q.closeAll.run(me.user)
-      else{q.forget.run(me.user);db.exec('PRAGMA wal_checkpoint(TRUNCATE)')}
+      else{
+        if((await body(req))?.confirm!==true)return reply(res,400,{error:'confirm'})
+        if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
+        if(!q.forget.run(me.user).changes)return reply(res,409,{error:'order'})
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+      }
       return reply(res,200,{ok:true},out)
     }
     reply(res,404,{error:'address'})
   }
-  return createServer({maxHeaderSize:16384,requestTimeout:30000},(req,res)=>{
+  const server=createServer({maxHeaderSize:16384,requestTimeout:30000},(req,res)=>{
     handle(req,res).catch(e=>{
-      if(!e.status)log('request: '+e.message)
+      if(!e.status)log('request failed')
       if(res.headersSent)return res.destroy()
       reply(res,e.status||500,{error:e.status?e.message:'server'},{Connection:'close'})
     })
   })
+  const cleanup=setInterval(()=>{try{sweep()}catch{log('cleanup failed')}},day).unref()
+  const prune=setInterval(()=>{
+    const at=now()
+    mail?.prune()
+    for(const [key,v] of visits)if(v.until<=at)visits.delete(key)
+  },minute).unref()
+  let checking=false
+  async function checkOrders(){
+    if(checking)return
+    checking=true
+    try{await orders.sweep()}catch{log('reconciliation failed')}finally{checking=false}
+  }
+  const timer=orders&&setInterval(checkOrders,minute).unref()
+  server.once('close',()=>{clearInterval(cleanup);clearInterval(prune);clearInterval(timer)})
+  return server
 }

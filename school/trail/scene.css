@@ -372,7 +372,7 @@ body:has(.dm-story-heading){overflow-x:clip}
   #root .ed-home .co-line{flex-wrap:nowrap;padding:0}#root .co-marks{display:grid;grid-template-columns:auto;gap:0;padding-right:8px;text-align:right}#root .co-marks>*{min-height:24px;justify-content:flex-end}#root .co-marks>a{min-height:44px}
   #root .ed-home .co-line:has(>.co-pending){flex-wrap:wrap;gap:0}#root .ed-home .co-line>.co-pending{width:100%;max-width:none;padding-left:46px}
   #root .ed-home .co-tools .co-kind{flex:1 1 100%}#root .ed-home .co-kind select{flex:1;min-width:0}
-  #root .ed-home .srv-card h2{font-size:clamp(28px,8.5vw,36px)}
+  #root .ed-home .srv-card h2{font-size:clamp(28px,8.5vw,40px)}
   #root .ed-home .srv-act{margin-top:0;gap:8px 20px}
   #root .ed-home .srv-card{padding:20px;gap:12px}#root .ed-home .srv-act>a{width:100%;box-sizing:border-box;justify-content:center}
   #root .ed-home .srv-act>.tr-quiet{justify-content:flex-start}
@@ -539,3 +539,14 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root main.wrap:has(.ed-links) :is(.responses,.pilot-composer)>.td-form{margin:0;padding:8px 12px 10px 14px;border-radius:12px;background:var(--term);box-sizing:border-box}
 #root main.wrap:has(.ed-links) :is(.studyDesk,.fl.pilot) form.td-form :is(input,input:focus,input:focus-visible){outline:0!important;box-shadow:none!important;border:0!important}
 #root main.wrap:has(.ed-links) :is(.studyDesk,.fl.pilot) form.td-form,#root main.wrap:has(.ed-links) :is(.studyDesk,.fl.pilot) form.td-form:focus-within{outline:0!important;box-shadow:none!important;border:0!important}
+
+/* Sign-in and the optional second way into the same profile. */
+#root form.ac-mail,#root .cb-in form.ac-mail{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:12px;max-width:28rem;margin:16px 0 24px;overflow-wrap:anywhere}
+#root form.ac-mail input,#root .cb-in form.ac-mail input{box-sizing:border-box;width:100%;min-width:0;padding:10px 12px;border:1px solid var(--soft);border-radius:var(--key);font:500 18px/1.4 var(--ed-font);background:none;color:var(--ink)}
+#root .ac-mail #ac-code{max-width:12em;font-family:var(--code);letter-spacing:.24em}
+#root .ac-mail label{color:var(--ink);font-weight:650}
+#root .ac-mail p,#root .cb-in .ac-mail p{margin:0;color:var(--soft);font-size:16px;line-height:1.45}
+#root .ac-mail p[role=alert],#root .cb-in .ac-mail p[role=alert]{color:var(--ink);font-weight:650}
+#root .ac-mail output{font:700 18px/1.3 var(--code);color:var(--ink)}
+#root .ac-mail button{min-height:44px;font-size:16px}
+#root .ac-mail button:disabled{opacity:1;color:var(--soft);text-decoration:none;cursor:default}

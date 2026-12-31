@@ -7,6 +7,14 @@
   serial: 1
   vars:
     accounts_port: 8090
+    accounts_mail: false
+    accounts_volumes:
+      - "{{ home }}/releases/{{ revision }}:/app:ro"
+      - "{{ home }}/data:/data"
+      - "{{ home }}/keys/accounts.json:/run/secrets/accounts.json:ro"
+    # Optional dedicated directory. Rotation uses atomic file replacement.
+    mail_volumes:
+      - "{{ home }}/postbox:/run/postbox:ro"
     accounts_image: node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f  # 24-alpine
     site_url: https://cyberobarg.ru
     home: /opt/daymayr-linux/accounts
@@ -14,7 +22,7 @@
     account_id: 10017
     project: "{{ playbook_dir | dirname }}"
     revision: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' rev-parse --verify HEAD') }}"
-    program: [server/accounts.mjs, server/main.mjs, server/copy.mjs, school/backup.mjs, school/path.mjs]
+    program: [server/accounts.mjs, server/mail.mjs, server/main.mjs, server/copy.mjs, school/backup.mjs, school/path.mjs]
   tasks:
     - name: Check release and port
       ansible.builtin.assert:
@@ -52,6 +60,25 @@
         owner: "{{ account_id }}"
         group: "{{ account_id }}"
         mode: "0400"
+    - name: Check the optional mail directory and short-lived token
+      when: accounts_mail | bool
+      block:
+        - name: Inspect the mail files without reading their content
+          ansible.builtin.stat:
+            path: "{{ home }}/postbox{{ item }}"
+            get_checksum: false
+            get_mime: false
+          loop: ["", "/iam"]
+          register: postbox_files
+        - name: Require a private readable token and directory
+          ansible.builtin.assert:
+            that:
+              - postbox_files.results[0].stat.isdir | default(false)
+              - postbox_files.results[1].stat.isreg | default(false)
+              - postbox_files.results[0].stat.uid == account_id
+              - postbox_files.results[1].stat.uid == account_id
+              - postbox_files.results[0].stat.mode == "0700"
+              - postbox_files.results[1].stat.mode == "0400"
     - name: Create folders for this revision
       ansible.builtin.file:
         path: "{{ home }}/releases/{{ revision }}/{{ item }}"
@@ -119,10 +146,7 @@
           SECRETS: /run/secrets/accounts.json
         # Only the web server of this host may talk to it.
         published_ports: ["127.0.0.1:{{ accounts_port }}:8090"]
-        volumes:
-          - "{{ home }}/releases/{{ revision }}:/app:ro"
-          - "{{ home }}/data:/data"
-          - "{{ home }}/keys/accounts.json:/run/secrets/accounts.json:ro"
+        volumes: "{{ accounts_volumes + (mail_volumes if accounts_mail | bool else []) }}"
         labels:
           org.opencontainers.image.revision: "{{ revision }}"
           com.daymayr.service: accounts

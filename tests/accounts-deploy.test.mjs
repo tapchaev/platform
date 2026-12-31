@@ -5,6 +5,7 @@ import {execFileSync,spawnSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {join,posix} from 'node:path'
 import {openBase} from '../server/accounts.mjs'
+import {createOrders} from '../server/orders.mjs'
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
@@ -29,6 +30,44 @@ test('копия снимается с работающей базы и не з�
   assert.match(execFileSync(process.execPath,copy,{encoding:'utf8'}),/accounts: 1/)
   assert.notEqual(spawnSync(process.execPath,copy).status,0)
   db.close()
+})
+test('обычный снимок не переносит сессии и не открывает возвращённую покупку даже при прямой установке',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'accounts-direct-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const original=join(dir,'a.db'),snapshot=join(dir,'b.db')
+  const db=openBase(original)
+  t.after(()=>db.close())
+  db.exec(`INSERT INTO users VALUES(1,'profile',1,1);
+    INSERT INTO sessions VALUES('session',1,9999999999999);
+    INSERT INTO logins VALUES('pending','browser','verifier','/',9999999999999)`)
+  const offer={product:'fixture',title:'Тест',description:'Материалы',version:'1',amount:12345,
+    currency:'RUB',opens:1,support:'https://example.invalid/help',terms:'Тест'}
+  let payment,charges=0
+  const provider={
+    find:async()=>payment??null,
+    create:async input=>{charges++;return payment={...input,payment:'paid',status:'paid',paidAt:2}},
+    ledger:async scope=>({...scope,complete:true,entries:[payment]})
+  }
+  const setup=db=>createOrders({db,offer,provider,merchant:'fixture'})
+  const orders=setup(db)
+  const {order}=await orders.run(1,'buy',{version:'1'})
+  const counts=db=>['sessions','logins','recovery_lock'].map(table=>db.prepare('SELECT count(*) n FROM '+table).get().n)
+  execFileSync(process.execPath,['server/copy.mjs',original,snapshot],{stdio:'pipe'})
+  assert.deepEqual(counts(db),[1,1,0])
+  assert.equal(orders.access(1,'fixture'),'open')
+  payment={...payment,status:'refunded',refund:'returned',refundedAt:3}
+  const copy=openBase(snapshot),recovered=setup(copy)
+  t.after(()=>copy.close())
+  assert.deepEqual(counts(copy),[0,0,1])
+  assert.equal(recovered.access(1,'fixture'),'closed')
+  await assert.rejects(recovered.run(1,'buy',{version:'1'}),{status:503})
+  await assert.rejects(recovered.run(1,'refund',{id:order.id}),{status:503})
+  await recovered.resumeAfterRestore()
+  await recovered.resumeAfterRestore()
+  assert.deepEqual(counts(copy),[0,0,0])
+  assert.equal((await recovered.run(1,'read')).order.status,'refunded')
+  assert.equal(recovered.access(1,'fixture'),'closed')
+  assert.equal(charges,1)
 })
 // Docker и сеть понарошку, база и проверка настоящие.
 test('восстановление ставит копию на место, а негодную не пускает',t=>{
@@ -63,4 +102,14 @@ test('ключи создаются одной командой, секрет н
   assert.deepEqual(JSON.parse(sent),{client:'a'.repeat(32),secret,pepper:'p'.repeat(64)})
   assert.deepEqual(readdirSync(keys).sort(),['accounts.json','backup.crt'])
   assert.equal(run('b'.repeat(32)+'\n'+secret+'\n','other').status,1);assert.equal(readFileSync(join(keys,'accounts.json'),'utf8'),sent)
+})
+test('ошибка связи с владельцем не оставляет готовую базу восстановления',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'accounts-invalid-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const from=join(dir,'bad.db'),to=join(dir,'restored.db')
+  const db=openBase(from)
+  db.exec("PRAGMA foreign_keys=OFF; INSERT INTO sessions VALUES('fixture',999,1)")
+  db.close()
+  assert.notEqual(spawnSync(process.execPath,['server/copy.mjs',from,to,'--restore']).status,0)
+  assert.deepEqual(readdirSync(dir).filter(name=>name.startsWith('restored')),[])
 })
