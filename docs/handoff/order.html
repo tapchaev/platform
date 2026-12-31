@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Мой заказ · Тестовый экран CyberObarg</title>
+<style>
+  :root{color-scheme:dark;background:#0a0a0a;color:#f6f6f6;font:1rem/1.5 system-ui,sans-serif}
+  body{max-width:38rem;margin:auto;padding:clamp(1rem,5vw,4rem);overflow-wrap:anywhere}
+  header,p{color:#ccc}
+  header{padding-bottom:1rem;border-bottom:1px solid #444}
+  h1,h2,h3{line-height:1.2;letter-spacing:-.02em}
+  h1{font-size:clamp(2rem,6vw,3rem)}
+  h2{margin-bottom:.4rem}
+  h3{margin-top:2rem;font-size:1rem}
+  strong{font-size:1.6rem}
+  [role=status]{color:#fff;font-weight:600}
+  button,a{display:block;width:100%;box-sizing:border-box;font:inherit;color:inherit;text-align:center;padding:.75rem;margin:.75rem 0}
+  button{border:1px solid #888;border-radius:.5rem;background:transparent;cursor:pointer}
+  button:first-of-type{background:#fff;color:#111;font-weight:600}
+  :focus-visible{outline:3px solid #96ceff;outline-offset:3px}
+</style>
+<header>CyberObarg · Тестовый экран</header>
+<main><h1>Мой заказ</h1><p>Для проверки нужен локальный стенд.</p></main>
+<script type="module">
+  import {mountOrder} from '../../school/order.mjs'
+  mountOrder(document.querySelector('main'),window.orderTest??{
+    request:async()=>({order:null,offer:null})
+  })
+</script>
+</html>

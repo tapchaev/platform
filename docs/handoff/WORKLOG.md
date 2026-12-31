@@ -10,7 +10,7 @@
 | [ ] | EXT-02 | Сессии, выход, удаление | На проверке | 02.1 · feature/ext-02 · PR ожидается |
 | [ ] | EXT-03 | Перенос гостевого прогресса и синхронизация | На проверке | 03.1 · feature/ext-03 · PR ожидается |
 | [ ] | EXT-04 | Платный предзаказ со списанием | На проверке | 04.1 · feature/ext-04 · PR ожидается |
-| [ ] | EXT-05 | Мой заказ и сохранённые условия | Открыто | — |
+| [ ] | EXT-05 | Мой заказ и сохранённые условия | На проверке | 05.1 · feature/ext-05 · PR ожидается |
 | [ ] | EXT-06 | Серверное право на продукт | Открыто | — |
 | [ ] | EXT-07 | Уведомления, сверка и возвраты | На проверке | 07.2 · feature/ext-07 · PR ожидается |
 | [ ] | EXT-08 | Резервная копия и восстановление | Открыто | — |
@@ -155,4 +155,10 @@ git log -1 --format=%H
 - Codex, feature/ext-07, база и зависимость 471a1e48fdb5a6a0772949425190f6fefa258a43. LAUNCH-01 / AUTH-01 / GO-01. PR ожидается.
 - server/orders.mjs, tests/account-orders.test.mjs
 - review и skeptic, регрессии 8 и 9 воспроизведены. Сбой отдельной записи больше не прерывает обработку остальных, зависший возврат проверяется по платежу. node --test tests/account-orders.test.mjs 9/9. Без миграций.
+- Проверка владельцем — `node --test --test-concurrency=1 tests/account*.test.mjs` в отдельной копии. Среда, роли, общие ограничения и откат указаны в матрице ниже или выше.
+
+### 2026-12-31 · EXT-05 · правка 1 · Добавить изолированный экран заказа и сценарии браузера
+- Codex, feature/ext-05, база и зависимость faa2b4d18b18ca5fbd138cda5ac201c4ee7c0e91. LAUNCH-01 / AUTH-01 / GO-01. PR ожидается.
+- docs/handoff/order.html, school/order.mjs, tests/account-auth-browser.mjs, tests/account-order-browser.mjs, tests/account-orders.test.mjs
+- frontend, ux, editor, support, hints, method, novice. Снимок вместо текущей цены, явное продолжение той же попытки, восстановление статуса, подтверждение возврата и помощь. После замечания новичка mountOrder(root,{request:orderRequest(profile),redirect,resume}) принимает возврат к текущему уроку, нужен маршрут команды. Отдельный docs/handoff/order.html без адаптера недоступен для продажи. Проверять node tests/account-order-browser.mjs и node tests/account-auth-browser.mjs с Playwright и axe-core. Chrome и WebKit 1366/390/320, имитация устройств, Pa11y 8 экранов без ошибок, профиль 43/43. Firefox 1589 не открыл профиль. Без миграций, убрать компонент при откате.
 - Проверка владельцем — `node --test --test-concurrency=1 tests/account*.test.mjs` в отдельной копии. Среда, роли, общие ограничения и откат указаны в матрице ниже или выше.
