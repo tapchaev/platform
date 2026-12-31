@@ -83,9 +83,9 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     }
     await begin()
   }
-  async function leave(anyway=false){
+  async function leave(anyway=false,everywhere=false){
     if(!await exchange(true)&&!anyway)return false
-    try{await call('POST','logout')}catch{if(!anyway)return false}
+    try{await json(await call('POST',everywhere?'logout-everywhere':'logout'))}catch{return false}
     stop();keep(null);erase()
     tell({now:'out'})
     restart('left')
@@ -93,7 +93,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
   }
   // The account goes, the progress in this browser stays with the student.
   async function forget(){
-    try{await json(await call('POST','forget'))}catch{return false}
+    try{await json(await call('POST','forget',{confirm:true}))}catch{return false}
     stop();keep(null);tell({now:'out'})
     return true
   }

@@ -183,6 +183,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,oauth='http
   }
   async function save(req,res,me){
     const sent=await body(req)
+    if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
     if(typeof sent?.progress!=='string')return reply(res,400,{error:'progress'})
     // No await between reading and writing: two devices cannot overwrite each other.
     const row=q.read.get(me.user),data=combine(row?.data,sent.progress)
@@ -226,14 +227,19 @@ export function createAccounts({db,site,client,secret,pepper,consent,oauth='http
       if(at==='PUT /api/progress')return save(req,res,me)
       if(at==='POST /api/logout')q.close.run(me.key)
       else if(at==='POST /api/logout-everywhere')q.closeAll.run(me.user)
-      else{q.forget.run(me.user);db.exec('PRAGMA wal_checkpoint(TRUNCATE)')}
+      else{
+        if((await body(req))?.confirm!==true)return reply(res,400,{error:'confirm'})
+        if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
+        q.forget.run(me.user)
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+      }
       return reply(res,200,{ok:true},out)
     }
     reply(res,404,{error:'address'})
   }
   return createServer({maxHeaderSize:16384,requestTimeout:30000},(req,res)=>{
     handle(req,res).catch(e=>{
-      if(!e.status)log('request: '+e.message)
+      if(!e.status)log('request failed')
       if(res.headersSent)return res.destroy()
       reply(res,e.status||500,{error:e.status?e.message:'server'},{Connection:'close'})
     })

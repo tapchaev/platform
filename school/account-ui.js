@@ -57,9 +57,9 @@ function createAccountUI(React,account,owner,amount){
       state.now==='late'?'Нет связи. Прогресс уйдёт в аккаунт сам, когда она вернётся':
       !schoolPath.saved()||!viewSettings.stored()?'Браузер не даёт сохранить прогресс. Он пропадёт, когда закроешь страницу':
       state.lost?'Вход закончился. Прогресс в этом браузере на месте':'Прогресс только в этом браузере'
-    async function leave(anyway){
+    async function leave(anyway,everywhere=false){
       go('leaving')
-      if(!await account.leave(anyway))go('stuck')
+      if(!await account.leave(anyway,everywhere))go('stuck')
     }
     return h(React.Fragment,null,
       h('p',{className:'ac-state','data-now':state.now,role:'status'},text),
@@ -67,8 +67,9 @@ function createAccountUI(React,account,owner,amount){
       inside&&!step&&h('button',{type:'button',className:'tr-calm',onClick:()=>go('ask')},'Выйти'),
       inside&&!!step&&h('div',{className:'tr-found',role:'group','aria-label':'Выход'},
         h('p',null,h('b',null,step==='stuck'?'Последние шаги ещё не в аккаунте.':'Выйти из аккаунта?')),
-        h('p',null,step==='stuck'?'Если выйти сейчас, они пропадут.':'Прогресс останется в аккаунте. Из этого браузера уберём имя и уроки.'),
+        h('p',null,step==='stuck'?'Проверь связь. Выход требует ответа сервера. Если выйти без сохранения, последние шаги пропадут.':'Прогресс останется в аккаунте. Из этого браузера уберём имя и уроки.'),
         div('tr-move-act',h('button',{type:'button',className:'tr-calm'+(step==='stuck'?' tr-erase':''),disabled:step==='leaving',onClick:()=>leave(step==='stuck')},step==='stuck'?'Выйти и потерять':step==='leaving'?'Сохраняю…':'Выйти'),
+          h('button',{type:'button',className:'tr-calm',disabled:step==='leaving',onClick:()=>leave(step==='stuck',true)},'Выйти на всех устройствах'),
           h('button',{type:'button',className:'tr-quiet',disabled:step==='leaving',onClick:stay},'Остаться'))))
   }
   // The last row of the settings. Without an account it is the file and erasing.
@@ -77,7 +78,7 @@ function createAccountUI(React,account,owner,amount){
     if(!['in','late'].includes(state.now))return children
     async function remove(){
       wait(true);fail('')
-      if(!await account.forget()){wait(false);fail('Нет связи с сервером. Аккаунт на месте, попробуй ещё раз.')}
+      if(!await account.forget()){wait(false);fail('Удаление не подтверждено. Проверь связь и войди снова. Если есть заказ, обратись в поддержку.')}
     }
     return h(strictUI.Row,{name:'Аккаунт',act:'Удалить'},
       h('p',null,h('b',null,'Удалить аккаунт и всё, что в нём сохранено?')),
