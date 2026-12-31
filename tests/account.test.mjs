@@ -17,11 +17,17 @@ function cloud(){
     if(!c.open.has(who))return json(401,{})
     if(headers['X-Profile']!==c.profile)return json(409,{})
     if(at==='GET /api/progress')return json(200,{version:c.version,changed:1,progress:c.data})
-    if(at==='PUT /api/progress'){c.puts++;const next=combine(c.data,JSON.parse(body).progress);if(!c.data||JSON.stringify(JSON.parse(next).data)!==JSON.stringify(JSON.parse(c.data).data)){c.data=next;c.version++}return json(200,{version:c.version,changed:2,progress:c.data})}
+    if(at==='PUT /api/progress'){
+      const {progress,baseVersion}=JSON.parse(body)
+      c.puts++
+      const next=combine(c.data,progress,baseVersion===c.version)
+      if(!c.data||JSON.stringify(JSON.parse(next).data)!==JSON.stringify(JSON.parse(c.data).data)){c.data=next;c.version++}
+      return json(200,{version:c.version,changed:2,progress:c.data})
+    }
     if(at==='POST /api/logout')c.open.delete(who)
     if(at==='POST /api/logout-everywhere')c.open.clear()
     if(at==='POST /api/forget'){c.open.clear();c.data=null;c.version=0}
-    return json(200,{})
+    return json(200,{ok:true})
   }
   return c
 }
@@ -82,9 +88,20 @@ test('выход сначала сохраняет, потом стирает; �
   assert.deepEqual([me.account.get(),me.done()],[{now:'out',lost:true},[]])
   await me.login();assert.deepEqual(me.done(),[1,2,3])
 })
-test('удаление аккаунта оставляет прогресс в браузере',async()=>{
-  const c=cloud(),me=device(c,[1,2]);await me.login();await me.account.settle(true);assert.equal(await me.account.forget(),true)
-  assert.deepEqual([c.data,me.done(),me.account.get().now],[null,[1,2],'out'])
+test('после удаления профиль не становится локальным гостем, отложенная история гостя возвращается',async()=>{
+  for(const accept of [true,false]){
+    const c=cloud(),me=device(c,[1,2],'Гость')
+    await me.login();await me.account.settle(accept)
+    if(!accept){me.load();await me.account.open()}
+    me.learn(3)
+    me.store.setItem(display,JSON.stringify({name:'Ученик'}))
+    await me.account.exchange()
+    assert.equal(await me.account.forget(),true)
+    assert.deepEqual([c.data,me.done(),me.account.get().now],[null,accept?[]:[1,2],'out'])
+    assert.equal(JSON.parse(me.store.getItem(display))?.name,accept?undefined:'Гость')
+    assert.equal(me.store.getItem('cyborg.account.v1'),null)
+    assert.equal(me.store.getItem('cyborg.account.paused.v1'),null)
+  }
 })
 test('отказ сохраняет гостя отдельно даже при совпадении имён',async()=>{
   for(const initial of [[],[1]]){
@@ -164,4 +181,154 @@ test('локальные снимки коротких занятий возвр
     await me.account.leave()
     for(const key of keys)assert.equal(me.store.getItem(key),'guest-only')
   }
+})
+
+test('при выходе новый зачёт из соседней вкладки ждёт следующего входа своего владельца',async()=>{
+  const c=cloud(),me=device(c,[1])
+  await me.login();await me.account.settle(true)
+  const enter=Promise.withResolvers(),wait=Promise.withResolvers(),reply=c.reply
+  c.reply=async(...args)=>{
+    if(args[1]==='/api/logout'){enter.resolve();await wait.promise}
+    return reply(...args)
+  }
+  const leave=me.account.leave()
+  await enter.promise
+  me.learn(2)
+  wait.resolve()
+  assert.equal(await leave,true)
+  assert.deepEqual(me.done(),[])
+  c.profile='other';const first=c.data;c.data=null
+  await me.login()
+  assert.deepEqual(me.done(),[])
+  await me.account.leave()
+  c.profile='first';c.data=first
+  await me.login()
+  assert.deepEqual(me.done(),[1,2])
+})
+
+test('при отзыве на заполненном устройстве гостю не остаются имя и зачёты, несохранённый шаг восстановим',async()=>{
+  const c=cloud(),me=device(c,[1],'Ученик')
+  await me.login();await me.account.settle(true)
+  c.down=true;me.learn(2);await me.account.exchange();c.down=false
+  const set=me.store.setItem
+  me.store.setItem=(key,value)=>{
+    if(key==='cyborg.account.paused.v1'&&me.store.getItem(path))throw new DOMException('full','QuotaExceededError')
+    set(key,value)
+  }
+  c.open.clear()
+  await me.account.look()
+  assert.equal(me.account.get().now,'out')
+  assert.deepEqual(me.done(),[])
+  assert.equal(me.store.getItem(display),null)
+  me.load();await me.account.open(true)
+  assert.equal(me.account.get().now,'out')
+  me.store.setItem=set
+  await me.login()
+  assert.deepEqual(me.done(),[1,2])
+})
+
+test('подтверждение устаревшего снимка гостя не переносит новых данных без повторного выбора',async()=>{
+  const c=cloud(),me=device(c,[1],'Альфа')
+  await me.login()
+  me.learn(2)
+  me.store.setItem(display,JSON.stringify({name:'Бета'}))
+  await me.account.settle(true)
+  assert.equal(c.puts,0)
+  const state=me.account.get()
+  assert.equal(state.now,'ask')
+  assert.equal(state.names.here,'Бета')
+  assert.equal(state.here.lessons,2)
+  await me.account.settle(false)
+  me.load();await me.account.open()
+  assert.deepEqual(me.done(),[])
+  await me.account.leave()
+  assert.deepEqual(me.done(),[1,2])
+})
+
+test('автоматическая пустая закладка нового браузера не вызывает вопрос о переносе',async()=>{
+  const c=cloud(),me=device(c)
+  me.store.setItem(path,JSON.stringify({checked:[],steps:{},choices:{},last:1,history:[]}))
+  assert.equal((await me.login()).now,'in')
+})
+
+test('локальные черновики уроков и расследований возвращаются гостю, на сервер уходят только медали',async()=>{
+  for(const accept of [false,true]){
+    const c=cloud(),me=device(c,[1]),topics='cyborg.linux.topics.v1'
+    const keys=['cyborg.linux.play.v3','cyborg.linux.play.v3.8','cyborg.linux.app.v1.resume.1.3',
+      'cyborg.daymayr.shop.v1','cyborg.recall.v1.30','borz-code-30']
+    const cases=['cyborg.network.investigations.v2','cyborg.linux.investigations.v1']
+    const raw=JSON.stringify({index:1,cases:[null,{clue:'guest-only'}],medals:[true]})
+    for(const key of cases)me.store.setItem(key,raw)
+    for(const key of keys)me.store.setItem(key,'guest-only')
+    me.store.setItem(topics,'44,45')
+    await me.login();await me.account.settle(accept)
+    if(!accept){me.load();await me.account.open()}
+    assert.equal(c.data.includes('guest-only'),false)
+    for(const key of keys)assert.equal(me.store.getItem(key),null)
+    for(const key of cases){
+      assert.equal(me.store.getItem(key)?.includes('guest-only')||false,false)
+      assert.equal(!!JSON.parse(c.data).data[key]?.medals[0],accept)
+    }
+    await me.account.leave()
+    for(const key of cases)assert.equal(me.store.getItem(key),raw)
+    for(const key of keys)assert.equal(me.store.getItem(key),'guest-only')
+    assert.equal(me.store.getItem(topics),'44,45')
+  }
+})
+
+test('настройки обновляются с известной версии, устаревшее устройство не возвращает прежнее имя',async()=>{
+  const c=cloud(),a=device(c,[1],'Альфа'),b=device(c)
+  await a.login();await a.account.settle(true);await b.login()
+  a.store.setItem(display,JSON.stringify({name:'Бета',hints:false}))
+  await a.account.exchange()
+  b.learn(2)
+  await b.account.exchange()
+  await a.account.look()
+  for(const d of [a,b]){
+    assert.deepEqual(JSON.parse(d.store.getItem(display)),{name:'Бета',hints:false})
+    assert.deepEqual(d.done(),[1,2])
+  }
+})
+
+test('выход и удаление требуют явного подтверждения, ошибочный 200 не стирает активную копию',async()=>{
+  const c=cloud(),me=device(c,[1])
+  await me.login();await me.account.settle(true)
+  const reply=c.reply
+  c.reply=(...args)=>args[2].method==='POST'?Response.json({ok:false}):reply(...args)
+  me.learn(2)
+  assert.equal(await me.account.forget(),false)
+  assert.equal(await me.account.leave(),false)
+  assert.deepEqual(me.done(),[1,2])
+  assert.equal(me.account.get().now,'in')
+  assert.equal(me.restarts,0)
+})
+
+test('при отказе перенос не очищает оригинал, если не хватает места для отдельной копии',async()=>{
+  const c=cloud(),me=device(c,[1],'Гость')
+  await me.login()
+  const set=me.store.setItem
+  me.store.setItem=(key,value)=>{
+    if(key==='cyborg.account.paused.v1')throw new DOMException('full','QuotaExceededError')
+    set(key,value)
+  }
+  await me.account.settle(false)
+  assert.equal(me.account.get().full,true)
+  assert.deepEqual(me.done(),[1])
+  assert.equal(c.puts,0)
+  assert.equal(me.store.getItem('cyborg.account.v1'),null)
+  me.store.setItem=set
+  await me.account.settle(false)
+  me.load();await me.account.open();await me.account.leave()
+  assert.deepEqual(me.done(),[1])
+})
+
+test('после отката и повторного обновления изменённый гостевой черновик не затирает соседний',async()=>{
+  const c=cloud(),me=device(c,[1])
+  const a='cyborg.linux.play.v3.3',b='cyborg.linux.play.v3.4'
+  me.store.setItem('cyborg.account.paused.v1',JSON.stringify([['guest-local',[[a,'old'],[b,'keep']]]]))
+  me.store.setItem(a,'new')
+  await me.login();await me.account.settle(false)
+  me.load();await me.account.open();await me.account.leave()
+  assert.equal(me.store.getItem(a),'new')
+  assert.equal(me.store.getItem(b),'keep')
 })

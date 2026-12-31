@@ -2221,7 +2221,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab knows the opposite: which one the student has.
-  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"f9135e9d33"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
+  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"d137ad7be7"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
@@ -4241,12 +4241,20 @@ const carryUI=createCarryUI(P,carry,(...forms)=>strictUI.plural(...forms))
 // The Lab and a saved file have no accounts.
 const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},every=5000}){
   const mark='cyborg.account.v1',parked='cyborg.account.paused.v1'
-  let state={now:'off'},known=0,sent='',running=null,opening=null,timer=0,profile=''
+  const path='cyborg.linux.path.v1',display='cyborg.linux.display.v1',topics='cyborg.linux.topics.v1'
+  let state={now:'off'},known=0,sent='',running=null,opening=null,timer=0,profile='',proposed=''
   const heard=new Set()
   const tell=next=>{state=next;for(const f of heard)f()}
   const read=()=>{try{return JSON.parse(win.localStorage.getItem(mark))}catch{return null}}
   const same=()=>profile&&read()?.profile===profile
   const content=text=>JSON.stringify(JSON.parse(text).data)
+  const saved=()=>same()&&content(backup.save())===sent
+  function refresh(){
+    // Let the course merge the actual new history before it redraws.
+    const newValue=win.localStorage.getItem(path)
+    if(newValue&&win.StorageEvent)win.dispatchEvent(new win.StorageEvent('storage',{key:path,newValue}))
+    apply()
+  }
   const fingerprint=async text=>Array.from(new Uint8Array(
     await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))).join('.')
   const call=(method,at,body)=>win.fetch('/api/'+at,{method,credentials:'same-origin',cache:'no-store',
@@ -4255,43 +4263,72 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
   function stop(){win.clearInterval(timer);timer=0;win.document.removeEventListener('visibilitychange',wake)}
   // The host clears all course keys and reloads other tabs. Keep the guest
   // separately, and keep offline work for its owner if the session expired.
-  // Local-only guest drafts are outside the server backup format.
-  const drafts=['foto','sait','avariya','sluzhba'].map(id=>'cyborg.linux.zahod.v1.'+id)
-  function parkDrafts(store,copies){
-    const values=drafts.map(key=>store.getItem(key))
-    if(!values.some(v=>v!==null))return
-    copies.set('guest-drafts',values)
-    store.setItem(parked,JSON.stringify([...copies]))
-    for(const key of drafts)store.removeItem(key)
-  }
+  // Preserve drafts locally. The portable backup deliberately omits them
+  // and keeps only medals for investigations.
+  const draft=/^(?:borz-code-\d{1,2}|cyborg\.(?:recall\.v1\.\d{1,2}|linux\.(?:play\.v3(?:\.\d+)?|app\.v1\.resume\.\d+\.\d+|zahod\.v1\.[\w-]+|practice\.step\.v1\.\d+|investigations\.v1)|network\.investigations\.v2|daymayr\.shop\.v1))$/
+  const short=['foto','sait','avariya','sluzhba'].map(id=>'cyborg.linux.zahod.v1.'+id)
   function switchCopy(from,to){
-    const store=win.localStorage,copies=new Map(JSON.parse(store.getItem(parked)||'[]'))
-    if(to!=='guest'&&!read()?.profile)parkDrafts(store,copies)
-    if(from)copies.set(from,backup.save())
-    const next=copies.get(to)
-    copies.delete(to)
-    if(from||to==='guest'||read()?.profile){
-      // Refuse to clear the active copy if there is no space to park it.
-      if(from){
-        if(backup.open(copies.get(from)).error)throw Error('storage')
-        store.setItem(parked,JSON.stringify([...copies]))
-      }
-      erase()
+    const store=win.localStorage
+    const copies=new Map([...JSON.parse(store.getItem(parked)||'[]'),...JSON.parse(win.sessionStorage?.getItem(parked)||'[]')])
+    const entering=to!=='guest'&&!read()?.profile,revision=store.getItem(topics)
+    const local=entering?Array.from({length:store.length},(_,i)=>store.key(i))
+      .filter(key=>draft.test(key)).map(key=>[key,store.getItem(key)]):[]
+    if(local.length){
+      // Keep the original format for progress and the four short lessons
+      // so a browser can return to the preceding course build.
+      const other=local.filter(([key])=>!short.includes(key))
+      if(other.length)copies.set('guest-local',[...new Map([...(copies.get('guest-local')||[]),...other])])
+      if(other.length!==local.length)copies.set('guest-drafts',short.map(key=>store.getItem(key)))
     }
-    if(to==='guest'&&copies.has('guest-drafts')){
-      const values=copies.get('guest-drafts')
-      drafts.forEach((key,i)=>{if(typeof values[i]==='string')store.setItem(key,values[i])})
+    if(from)copies.set(from,backup.save())
+    const next=copies.get(to),restoring=to==='guest'
+    const drafts=restoring?copies.get('guest-local')||[]:[]
+    if(restoring&&copies.has('guest-drafts')){
+      copies.get('guest-drafts').forEach((value,i)=>drafts.push([short[i],value]))
       copies.delete('guest-drafts')
     }
-    if(copies.size)store.setItem(parked,JSON.stringify([...copies]))
-    else store.removeItem(parked)
-    if(next&&!backup.add(backup.open(next)))throw Error('storage')
-    if(to!=='guest')store.setItem(mark,JSON.stringify({profile:to}))
-    if(next&&!from&&to!=='guest')apply()
+    if(restoring)copies.delete('guest-local')
+    copies.delete(to)
+    // Refuse a voluntary transfer before touching the guest if storage is full.
+    // On expiry, release the active data and marker first to avoid needing
+    // twice their space. Only a fresh login for this profile can import them.
+    const pending=JSON.stringify([...copies])
+    if(entering&&(from||local.length))store.setItem(parked,pending)
+    if(from||restoring||read()?.profile){
+      erase()
+      if(revision!==null)store.setItem(topics,revision)
+    }
+    if(local.length){
+      const clean=backup.open(backup.save()).data
+      for(const [key] of local){
+        if(clean.has(key)&&key.includes('.investigations.'))store.setItem(key,JSON.stringify(clean.get(key)))
+        else store.removeItem(key)
+      }
+    }
+    if(copies.size){
+      try{
+        store.setItem(parked,pending)
+        win.sessionStorage?.removeItem(parked)
+      }catch(error){
+        if(!from||entering||!win.sessionStorage)throw error
+        win.sessionStorage.setItem(parked,pending)
+      }
+    }else{
+      store.removeItem(parked)
+      win.sessionStorage?.removeItem(parked)
+    }
+    if(next){
+      const opened=backup.open(next)
+      if(opened.error||!backup.add(opened))throw Error('storage')
+    }
+    for(const [key,value] of drafts)if(draft.test(key)&&typeof value==='string')store.setItem(key,value)
+    if(!restoring)store.setItem(mark,JSON.stringify({profile:to}))
+    if(next&&!from&&!restoring)refresh()
+    return local.length>0
   }
   function lost(){
     stop()
-    if(same()){switchCopy(content(backup.save())===sent?null:profile,'guest');restart()}
+    if(same()){switchCopy(saved()?null:profile,'guest');restart()}
     tell({now:'out',lost:true})
     return false
   }
@@ -4306,21 +4343,24 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
     if(!same())return Promise.resolve(lost())
     const text=backup.save()
     if(!force&&state.now==='in'&&content(text)===sent)return Promise.resolve(true)
-    running=call('PUT','progress',{progress:text}).then(json).then(async got=>{
+    running=call('PUT','progress',{progress:text,baseVersion:known}).then(json).then(async got=>{
       if(!same())return lost()
       const dirty=content(backup.save())!==content(text)
       const opened=backup.open(got.progress)
       if(opened.error)throw Error('progress')
-      if(backup.news(opened)){
+      const settings=opened.data.get(display)
+      const replace=!dirty&&settings&&JSON.stringify(settings)!==win.localStorage.getItem(display)
+      if(replace||backup.news(opened)){
         if(!backup.add(opened))throw Error('storage')
-        apply()
+        if(replace)win.localStorage.setItem(display,JSON.stringify(settings))
+        refresh()
       }
       known=got.version
       sent=dirty?'':content(backup.save())
       if(sent){
         const saved=await fingerprint(sent)
         if(!same())return lost()
-        win.localStorage.setItem(mark,JSON.stringify({profile,saved}))
+        win.localStorage.setItem(mark,JSON.stringify({profile,saved,version:known}))
       }
       tell({now:dirty?'late':'in',changed:got.changed})
       return true
@@ -4343,13 +4383,18 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
     return exchange(true)
   }
   function open(wanted=false){
+    win.addEventListener?.('storage',ownerChanged)
     if(opening)return opening
     if(state.now!=='off'||!wanted&&!read())return Promise.resolve(state)
     opening=connect().finally(()=>{opening=null})
     return opening
   }
+  function ownerChanged(event){
+    if(event.key===mark&&(state.now==='ask'||(read()?.profile||'')!==profile))restart()
+  }
   async function connect(){
     profile=read()?.profile||''
+    known=read()?.version||0
     if(profile&&read()?.saved){
       const current=content(backup.save())
       if(await fingerprint(current)===read()?.saved)sent=current
@@ -4362,16 +4407,20 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
     if(!me.in){if(profile)lost();else tell({now:'out',lost:false});return state}
     if(!me.profile)return state
     if(profile&&profile!==me.profile){
-      if(same()){switchCopy(content(backup.save())===sent?null:profile,me.profile);restart()}
+      if(same()){switchCopy(saved()?null:profile,me.profile);restart()}
       return state
     }
     profile=me.profile
     state={now:'off',changed:me.changed}
     if(!same()){
-      const local=backup.open(backup.save())
+      const text=backup.save(),local=backup.open(text)
       if(local.error)return state
-      // Even one unfinished step or just a name requires explicit consent.
-      if(local.data.size){
+      // The course initializes a blank bookmark on the first guest visit.
+      const item=local.data.get(path)
+      const blank=item&&item.last===1&&!item.history.length&&!item.checked.length&&
+        !Object.keys(item.steps).length&&!Object.keys(item.choices).length&&!item.again&&!item.route&&!item.place
+      if(local.data.size>Number(!!blank)){
+        proposed=content(text)
         const got=await json(await call('GET','progress')).catch(()=>null)
         const theirs=got?.progress&&backup.open(got.progress)
         if(!got||theirs?.error)return state
@@ -4379,7 +4428,9 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
         tell({now:'ask',names,account:theirs?.file||{lessons:0,net:0,app:0,works:0},here:local.here})
         return state
       }
-      switchCopy(null,profile)
+      try{
+        if(switchCopy(null,profile))restart()
+      }catch{tell({now:'out',full:true});return state}
     }
     await begin()
     return state
@@ -4387,28 +4438,29 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
   async function settle(mine){
     if(state.now!=='ask')return
     if(read()?.profile)return restart()
-    if(!mine){
-      switchCopy('guest',profile)
-      state={now:'off'}
-      return restart()
+    const current=backup.save()
+    if(mine&&content(current)!==proposed){
+      const local=backup.open(current)
+      if(local.error)return
+      proposed=content(current)
+      tell({...state,updated:true,names:{...state.names,here:normalize(local.mine)},here:local.here})
+      return
     }
-    const store=win.localStorage,copies=new Map(JSON.parse(store.getItem(parked)||'[]'))
-    parkDrafts(store,copies)
-    if(copies.has(profile)){
-      if(!backup.add(backup.open(copies.get(profile))))return
-      copies.delete(profile)
-      store.setItem(parked,JSON.stringify([...copies]))
-      apply()
-    }
-    store.setItem(mark,JSON.stringify({profile}))
+    let reload
+    try{reload=switchCopy(mine?null:'guest',profile)}catch{tell({...state,full:true});return}
+    if(!mine){state={now:'off'};return restart()}
     await begin()
+    if(reload)restart()
   }
   async function leave(anyway=false,everywhere=false){
     if(!await exchange(true)&&!anyway)return false
-    if(!same()||!anyway&&content(backup.save())!==sent)return false
-    try{await json(await call('POST',everywhere?'logout-everywhere':'logout'))}catch{return false}
+    const leaving=content(backup.save())
+    if(!same()||!anyway&&leaving!==sent)return false
+    try{
+      if((await json(await call('POST',everywhere?'logout-everywhere':'logout')))?.ok!==true)return false
+    }catch{return false}
     stop()
-    if(same())switchCopy(null,'guest')
+    if(same())switchCopy(content(backup.save())===leaving?null:profile,'guest')
     tell({now:'out'})
     restart('left')
     return true
@@ -4417,19 +4469,15 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
     if(!same())return false
     try{
       const answer=await call('POST','forget',{confirm:true})
-      if(answer.status===409)return false
-      await json(answer)
+      if(answer.status===409&&(await answer.clone().json()).error==='order')return false
+      if((await json(answer))?.ok!==true)return false
     }catch{return false}
     stop()
-    if(same()){
-      const copies=new Map(JSON.parse(win.localStorage.getItem(parked)||'[]'))
-      if(copies.has('guest')||copies.has('guest-drafts')){switchCopy(null,'guest');restart()}
-      else win.localStorage.removeItem(mark)
-    }
+    if(same()){switchCopy(null,'guest');restart()}
     tell({now:'out'})
     return true
   }
-  return {open,settle,leave,forget,exchange,look,href:(next='/profile')=>'/api/login?next='+encodeURIComponent(next),
+  return {open,settle,leave,forget,exchange,look,saved,href:(next='/profile')=>'/api/login?next='+encodeURIComponent(next),
     get:()=>state,listen:f=>{heard.add(f);return ()=>heard.delete(f)}}
 })(window,progressFile,{
   normalize:viewSettings.normalize,erase:eraseRecords,restart:startAgain,
@@ -4469,7 +4517,9 @@ function createAccountUI(React,account,owner,amount){
         h('h2',{id:'account-ask'},'Перенести прогресс из браузера?'),
         h('dl',null,h('dt',null,'В аккаунте'+(state.names.account?', '+state.names.account:'')),h('dd',null,amount(state.account)),
           h('dt',null,'Здесь'+(state.names.here?', '+state.names.here:'')),h('dd',null,amount(state.here))),
-        h('p',null,'Переноси только свои результаты. Если пропустить перенос, гостевой прогресс вернётся в браузер после выхода.'),
+        h('p',null,'Переноси только свои результаты. Если пропустить перенос, гостевой прогресс вернётся после выхода. Местные черновики останутся в этом браузере у гостя.'),
+        state.updated&&h('p',{role:'alert'},'В другой вкладке изменился прогресс. Проверь новые данные перед переносом.'),
+        state.full&&h('p',{role:'alert'},'Не хватает места для отдельной копии. Освободи место в браузере и повтори выбор.'),
         div('tr-move-act',h('button',{type:'button',className:'tr-go',onClick:()=>account.settle(true)},'Перенести в аккаунт'),
           h('button',{type:'button',className:'tr-calm',onClick:()=>account.settle(false)},'Не переносить'))),
       shown&&h('p',{className:'carry-note',role:'status'},said[note],note!=='in'&&h('button',{type:'button',className:'tr-quiet',onClick:()=>tell('')},'Понятно')))
@@ -4477,7 +4527,7 @@ function createAccountUI(React,account,owner,amount){
   // One quiet line under the result of a lesson.
   function Saved(){
     const state=use(true),here=schoolPath.saved()
-    if(state.now==='in')return 'Результат сохранён в аккаунте.'
+    if(state.now==='in')return account.saved()?'Результат сохранён в аккаунте.':'Результат пока в браузере. Сохраняем в аккаунте.'
     if(state.now==='late')return 'Результат пока в браузере. Повторим сохранение автоматически.'
     if(!here)return 'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.'
     if(state.now==='out')return h(React.Fragment,null,'Результат сохранён в этом браузере. ',h('a',{href:'#/account?next='+location.hash.slice(1).split('?')[0]},'Войти, чтобы продолжить на любом устройстве'))
@@ -4492,7 +4542,9 @@ function createAccountUI(React,account,owner,amount){
     // «Выйти» of the header leads here, where the same question is asked.
     React.useEffect(()=>{if(/[?&]leave=1\b/.test(search))go('ask')},[search])
     const stay=()=>{go('');if(search)location.replace('#/profile')}
-    const text=state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
+    const text=state.full?'Недостаточно места в браузере. Освободи место и обнови страницу.':
+      state.now==='in'&&!account.saved()?'Прогресс пока в браузере. Сохраняем в аккаунте':
+      state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
       state.now==='late'?'Прогресс пока в браузере. Повторим сохранение автоматически':
       !schoolPath.saved()||!viewSettings.stored()?'Браузер не даёт сохранить прогресс. Он пропадёт, когда закроешь страницу':
       state.lost?'Вход закончился. Войди снова, чтобы продолжить':'Прогресс только в этом браузере'

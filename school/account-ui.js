@@ -31,7 +31,9 @@ function createAccountUI(React,account,owner,amount){
         h('h2',{id:'account-ask'},'Перенести прогресс из браузера?'),
         h('dl',null,h('dt',null,'В аккаунте'+(state.names.account?', '+state.names.account:'')),h('dd',null,amount(state.account)),
           h('dt',null,'Здесь'+(state.names.here?', '+state.names.here:'')),h('dd',null,amount(state.here))),
-        h('p',null,'Переноси только свои результаты. Если пропустить перенос, гостевой прогресс вернётся в браузер после выхода.'),
+        h('p',null,'Переноси только свои результаты. Если пропустить перенос, гостевой прогресс вернётся после выхода. Местные черновики останутся в этом браузере у гостя.'),
+        state.updated&&h('p',{role:'alert'},'В другой вкладке изменился прогресс. Проверь новые данные перед переносом.'),
+        state.full&&h('p',{role:'alert'},'Не хватает места для отдельной копии. Освободи место в браузере и повтори выбор.'),
         div('tr-move-act',h('button',{type:'button',className:'tr-go',onClick:()=>account.settle(true)},'Перенести в аккаунт'),
           h('button',{type:'button',className:'tr-calm',onClick:()=>account.settle(false)},'Не переносить'))),
       shown&&h('p',{className:'carry-note',role:'status'},said[note],note!=='in'&&h('button',{type:'button',className:'tr-quiet',onClick:()=>tell('')},'Понятно')))
@@ -39,7 +41,7 @@ function createAccountUI(React,account,owner,amount){
   // One quiet line under the result of a lesson.
   function Saved(){
     const state=use(true),here=schoolPath.saved()
-    if(state.now==='in')return 'Результат сохранён в аккаунте.'
+    if(state.now==='in')return account.saved()?'Результат сохранён в аккаунте.':'Результат пока в браузере. Сохраняем в аккаунте.'
     if(state.now==='late')return 'Результат пока в браузере. Повторим сохранение автоматически.'
     if(!here)return 'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.'
     if(state.now==='out')return h(React.Fragment,null,'Результат сохранён в этом браузере. ',h('a',{href:'#/account?next='+location.hash.slice(1).split('?')[0]},'Войти, чтобы продолжить на любом устройстве'))
@@ -54,7 +56,9 @@ function createAccountUI(React,account,owner,amount){
     // «Выйти» of the header leads here, where the same question is asked.
     React.useEffect(()=>{if(/[?&]leave=1\b/.test(search))go('ask')},[search])
     const stay=()=>{go('');if(search)location.replace('#/profile')}
-    const text=state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
+    const text=state.full?'Недостаточно места в браузере. Освободи место и обнови страницу.':
+      state.now==='in'&&!account.saved()?'Прогресс пока в браузере. Сохраняем в аккаунте':
+      state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
       state.now==='late'?'Прогресс пока в браузере. Повторим сохранение автоматически':
       !schoolPath.saved()||!viewSettings.stored()?'Браузер не даёт сохранить прогресс. Он пропадёт, когда закроешь страницу':
       state.lost?'Вход закончился. Войди снова, чтобы продолжить':'Прогресс только в этом браузере'

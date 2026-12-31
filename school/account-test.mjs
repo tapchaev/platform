@@ -101,7 +101,7 @@ async function start(){
         notice('Профиль не удалён. Проверь вход и обратись в поддержку, если есть заказ.')
         return
       }
-      if(!res.ok)throw Error('offline')
+      if(!res.ok||(await res.json())?.ok!==true)throw Error('offline')
       channel.postMessage('logout')
       leave()
     }catch{notice('Сервер не подтвердил операцию. Проверь связь и повтори попытку.')}

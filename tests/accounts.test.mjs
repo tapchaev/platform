@@ -79,6 +79,20 @@ test('одновременная запись с двух устройств н�
   await Promise.all([[a,1],[b,2],[a,3],[b,4],[a,11],[b,35]].map(([who,id])=>who.call('PUT','/api/progress',{body:{progress:file([id])}})))
   assert.deepEqual(lessons((await a.call('GET','/api/progress')).json.progress).sort((x,y)=>x-y),[1,2,3,4,11,35])
 })
+test('только с известной версии можно обновлять имя, в том числе при конфликте с другой вкладкой',async t=>{
+  const {browser}=await stand(t),a=browser(),b=browser()
+  await a.login('student');await b.login('student')
+  const send=async(device,id,name,baseVersion)=>{
+    const progress=file([id],{[display]:{name,hints:false}})
+    const result=await device.call('PUT','/api/progress',{body:{progress,baseVersion}})
+    assert.equal(result.status,200)
+    return JSON.parse(result.json.progress).data[display].name
+  }
+  assert.equal(await send(a,1,'Альфа',0),'Альфа')
+  assert.equal(await send(a,1,'Бета',1),'Бета')
+  assert.equal(await send(b,2,'Гамма',1),'Бета')
+  assert.deepEqual(lessons((await a.call('GET','/api/progress')).json.progress),[1,2])
+})
 test('вход чужой ссылкой, повторно, с опозданием и с чужим токеном не проходит',async t=>{
   const s=await stand(t),me=s.browser(),thief=s.browser()
   const p=await me.begin();s.ya.grant('c1','marat',p.get('code_challenge'))

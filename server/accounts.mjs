@@ -20,12 +20,15 @@ function memory(){
   return {get length(){return map.size},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>{map.set(k,String(v))}}
 }
 // The same rules as for a progress file in the browser. Returns undefined for anything else.
-export function combine(stored,sent){
-  const store=memory(),backup=createBackup(store,order)
+export function combine(stored,sent,editSettings=false){
+  const store=memory(),backup=createBackup(store,order),display='cyborg.linux.display.v1'
   for(const text of [stored,sent]){
     if(!text)continue
     const opened=backup.open(text)
     if(opened.error||!backup.add(opened))return
+    // A file import fills gaps. An edit from a synced device may also
+    // replace its own settings, never those of a newer server revision.
+    if(editSettings&&text===sent&&opened.data.has(display))store.setItem(display,JSON.stringify(opened.data.get(display)))
   }
   return backup.save()
 }
@@ -192,17 +195,21 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
   }
   async function save(req,res,me){
     const sent=await body(req)
-    if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
     if(typeof sent?.progress!=='string')return reply(res,400,{error:'progress'})
-    // No await between reading and writing: two devices cannot overwrite each other.
-    const row=q.read.get(me.user),data=combine(row?.data,sent.progress)
-    if(data===undefined)return reply(res,422,{error:'progress'})
-    if(data.length>limit)return reply(res,413,{error:'size'})
-    const before=row&&JSON.stringify(JSON.parse(row.data).data)
-    if(before===JSON.stringify(JSON.parse(data).data))return reply(res,200,{version:row.version,changed:row.changed,progress:row.data})
-    const version=(row?.version||0)+1,changed=now()
-    q.write.run(me.user,version,changed,data)
-    reply(res,200,{version,changed,progress:data})
+    // Serialize the read/merge/write even with two SQLite connections.
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
+      const row=q.read.get(me.user),data=combine(row?.data,sent.progress,!!row&&sent.baseVersion===row.version)
+      if(data===undefined)return reply(res,422,{error:'progress'})
+      if(data.length>limit)return reply(res,413,{error:'size'})
+      const before=row&&JSON.stringify(JSON.parse(row.data).data)
+      if(before===JSON.stringify(JSON.parse(data).data))return reply(res,200,{version:row.version,changed:row.changed,progress:row.data})
+      const version=(row?.version||0)+1,changed=now()
+      q.write.run(me.user,version,changed,data)
+      db.exec('COMMIT')
+      reply(res,200,{version,changed,progress:data})
+    }finally{if(db.isTransaction)db.exec('ROLLBACK')}
   }
 
   async function handle(req,res){
