@@ -15,7 +15,7 @@ export function orderRequest(profile){
 
 // The host supplies an authenticated, profile-bound transport and the payment redirect.
 // Only a fresh buy response may navigate. Returning to the page only reads the order.
-export function mountOrder(root,{request,redirect,resume}){
+export function mountOrder(root,{request,redirect,resume,method,helpUrl,afterReturn=false}){
   let busy=false,closed=false,support='',knownId=''
   const heading=document.createElement('h1'),status=document.createElement('p'),body=document.createElement('div')
   heading.tabIndex=-1
@@ -40,7 +40,7 @@ export function mountOrder(root,{request,redirect,resume}){
     return to.href
   }
   const date=ms=>new Date(ms).toLocaleString('ru-RU',{dateStyle:'long',timeStyle:'short'})
-  const states={pending:'Проверяем оплату',paid:'Оплачено',cancelled:'Оплата отменена',refunding:'Проверяем возврат',refunded:'Деньги возвращены'}
+  const states={pending:'Проверяем оплату',paid:'Оплачено',cancelled:'Оплата отменена',refunding:'Проверяем возврат',refund_failed:'Возврат отклонён',refunded:'Деньги возвращены'}
   function show(data,confirm=false,restore=false){
     const {order,access}=data
     knownId=order?.id||''
@@ -57,10 +57,11 @@ export function mountOrder(root,{request,redirect,resume}){
       button('Обновить',()=>run('read'))
       return
     }
-    support=secure(offer.support)
+    support=helpUrl||secure(offer.support)
     const price=(offer.amount/100).toLocaleString('ru-RU',{style:'currency',currency:offer.currency,currencyDisplay:'code',minimumFractionDigits:2,maximumFractionDigits:2})
-    status.textContent=order?states[order.status]||'Уточняем статус заказа':'Деньги спишутся при оплате предзаказа.'
+    status.textContent=order?states[order.status]||'Уточняем статус заказа':method?'Тестовая оплата. Реальные деньги не спишутся.':'Деньги спишутся при оплате предзаказа.'
     add('h2',offer.title)
+    if(method)add('p',method)
     add('strong',price)
     add('p',offer.description)
     add('p','Открытие курса — '+date(offer.opens)+' по местному времени.')
@@ -70,15 +71,30 @@ export function mountOrder(root,{request,redirect,resume}){
       for(const receipt of order.receipts||[]){
         if(receipt.kind==='refunded')add('p','Возврат подтверждён — '+date(receipt.created))
       }
-      if(order.status==='pending')add('p','Если деньги уже списались, повторно платить не нужно. Проверь статус заказа.')
+      if(order.status==='pending')add('p',method?'Если завершил тестовую оплату, проверь статус заказа.':'Если деньги уже списались, повторно платить не нужно. Проверь статус заказа.')
       if(order.status==='paid')add('p',access==='open'?'Курс доступен.':access==='waiting'?'Доступ появится в день открытия.':'Доступ пока не подтверждён. Проверь статус или напиши в поддержку.')
+      if(order.status==='refund_failed')add('p','Банк не подтвердил возврат. Деньги не возвращены. Обратись в поддержку с номером заказа.')
       if(order.status==='refunding')add('p','Запрос уже отправлен. Проверь статус позже.')
       if(order.status==='refunded')add('p','Доступ по этому заказу закрыт.')
-      if(order.status==='cancelled')add('p','Чтобы оформить новый заказ, напиши в поддержку.')
+      if(order.status==='cancelled')add('p',method?'Тестовый платёж отменён. Доступ не выдан.':'Чтобы оформить новый заказ, напиши в поддержку.')
     }
     add('h3','Условия предзаказа · '+offer.version)
     add('p',offer.terms).style.whiteSpace='pre-line'
-    if(!order)button('Перейти к оплате',()=>run('buy',{version:offer.version}))
+    const purchase={version:offer.version}
+    if(data.approval)purchase.accepted=data.approval
+    if(!order){
+      if(data.approval){
+        const form=add('form',''),label=document.createElement('label')
+        const input=document.createElement('input')
+        input.type='checkbox'
+        input.required=true
+        label.append(input,'Принимаю условия предзаказа и подтверждаю сумму '+price)
+        const pay=document.createElement('button')
+        pay.textContent=method?'Перейти к оплате · '+price:'Перейти к оплате'
+        form.append(label,pay)
+        form.onsubmit=event=>{event.preventDefault();if(input.checked)run('buy',purchase)}
+      }else button('Перейти к оплате',()=>run('buy',purchase))
+    }
     else if(confirm){
       add('p','Запросить возврат '+price+'? После возврата доступ по этому заказу закроется.')
       button('Подтвердить возврат',()=>run('refund',{id:order.id}))
@@ -87,7 +103,7 @@ export function mountOrder(root,{request,redirect,resume}){
       if(access==='open'&&resume)button('Вернуться к уроку',resume)
       button('Проверить статус',()=>run('check',{id:order.id}))
       if(order.status==='pending'&&(order.retry||order.url))
-        button('Продолжить оплату этого заказа',()=>run('buy',{version:offer.version}))
+        button('Продолжить оплату этого заказа',()=>run('buy',purchase))
       if(order.status==='paid'){
         const refund=button('Запросить возврат',()=>show(data,true))
         if(restore)refund.focus()
@@ -105,11 +121,15 @@ export function mountOrder(root,{request,redirect,resume}){
     body.replaceChildren()
     status.textContent=action==='buy'?'Готовим оплату…':action==='refund'?'Отправляем запрос на возврат…':'Проверяем заказ…'
     try{
-      const data=await request(action,params)
+      let data=await request(action,params)
+      if(afterReturn&&action==='read'&&data.order?.status==='pending'){
+        afterReturn=false
+        data=await request('check',{id:data.order.id})
+      }
       if(closed)return
       if(action==='buy'&&data.order?.status==='pending'&&data.order.url){
         status.textContent='Переходим к оплате…'
-        await redirect(secure(data.order.url))
+        await redirect(secure(data.order.url),data.order)
         if(closed)return
       }
       show(data)

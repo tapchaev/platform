@@ -43,14 +43,14 @@ export function openBase(file){
   return db
 }
 
-export function createAccounts({db,site,client,secret,pepper,consent,orders,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
+export function createAccounts({db,site,client,secret,pepper,consent,orders,cookieScope='',sessionChoice=false,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
   if(!site||!client||!secret||!pepper||pepper.length<32)throw Error('site, client, secret and a pepper of 32+ characters are required')
   if(consent!==undefined&&![consent?.version,consent?.text].every(v=>typeof v==='string'&&v.trim()))throw Error('consent version and text required')
   const policy=consent&&{version:consent.version,text:consent.text}
   // A change of policy invalidates any outstanding approval, including a legacy login.
   const digest=policy?hash(JSON.stringify(policy)):''
   const binding=browser=>hash(browser+':'+digest)
-  const secure=site.startsWith('https://'),prefix=secure?'__Host-':''
+  const secure=site.startsWith('https://'),prefix=(secure?'__Host-':'')+cookieScope
   const back=site+'/api/login/done',life=90*day,silence=3*365*day
   const hasOrders=db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='orders'").get()
   const keepOrders=hasOrders?' AND NOT EXISTS (SELECT 1 FROM orders WHERE user=users.id)':''
@@ -87,7 +87,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
     if(!v||v.until<=at){visits.set(ip,{n:1,until:at+10*minute});return false}
     return ++v.n>30
   }
-  const cookie=(name,value,age,path='/')=>prefix+name+'='+value+'; Path='+path+'; Max-Age='+age+'; HttpOnly; SameSite=Lax'+(secure?'; Secure':'')
+  const cookie=(name,value,age,path='/')=>prefix+name+'='+value+'; Path='+path+(age===null?'':'; Max-Age='+age)+'; HttpOnly; SameSite=Lax'+(secure?'; Secure':'')
   function cookies(req){
     const out={}
     for(const part of (req.headers.cookie||'').split(';')){
@@ -123,9 +123,9 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
   // Only places inside the course, so the address cannot lead the student elsewhere.
   const place=next=>/^\/(?:[a-z]+(?:\/\d{1,2})?)?$/.test(next||'')?next:'/profile'
   const home=(next,state)=>site+'/#'+next+'?account='+state
-  function start(req,res,url){
+  function start(req,res,url,temporary){
     sweep()
-    const state=token(),browser=token(),verifier=token(),next=place(url.searchParams.get('next'))
+    const state=token(),browser=(temporary?'short.':'')+token(),verifier=token(),next=place(url.searchParams.get('next'))
     q.begin.run(hash(state),binding(browser),verifier,next,now()+10*minute)
     const to=new URL('/authorize',oauth)
     to.search=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:back,state,code_challenge:hash(verifier),code_challenge_method:'S256'})
@@ -154,7 +154,8 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
     if(url.searchParams.has('error'))return stop('cancelled')
     const codes=url.searchParams.getAll('code')
     if(codes.length!==1||!codes[0])return stop('failed')
-    const value=token()
+    const short=browser.startsWith('short.')
+    const value=(short?'short.':'')+token()
     try{
       const person=await identify(codes[0],row.verifier)
       if(row.expires<=now())return stop('expired')
@@ -163,14 +164,14 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
       if(old)q.close.run(old.key)
       const {id}=q.user.get(person,now(),now())
       if(policy)q.agree.run(id,policy.version,digest,now())
-      q.open.run(hash(value),id,now()+life)
+      q.open.run(hash(value),id,now()+(short?day/2:life))
       db.exec('COMMIT')
     }catch{
       if(db.isTransaction)db.exec('ROLLBACK')
       log('login failed')
       return stop('failed')
     }
-    move(res,home(row.next,'in'),[clear,cookie('session',value,life/1000)])
+    move(res,home(row.next,'in'),[clear,cookie('session',value,short?null:life/1000)])
   }
   async function accepted(req){
     if(req.headers.origin!==site||req.headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded')return false
@@ -181,8 +182,10 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
       if(size>4096)return false
       parts.push(part)
     }
-    const versions=new URLSearchParams(Buffer.concat(parts).toString()).getAll('consent')
-    return versions.length===1&&versions[0]===policy.version
+    const form=new URLSearchParams(Buffer.concat(parts).toString())
+    const versions=form.getAll('consent')
+    if(versions.length!==1||versions[0]!==policy.version)return false
+    return {temporary:sessionChoice&&form.get('remember')!=='yes'}
   }
   async function save(req,res,me){
     const sent=await body(req)
@@ -206,8 +209,9 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
     if(at==='GET /api/login'||at==='POST /api/login'||at==='GET /api/login/done'){
       if(busy(String(req.headers['x-real-ip']||req.socket.remoteAddress)))return move(res,home('/profile','busy'))
       if(at==='GET /api/login/done')return finish(req,res,url)
-      if(policy&&(req.method!=='POST'||!await accepted(req)))return reply(res,403,{error:'consent'})
-      return start(req,res,url)
+      const choice=policy&&req.method==='POST'&&await accepted(req)
+      if(policy&&!choice)return reply(res,403,{error:'consent'})
+      return start(req,res,url,choice?.temporary)
     }
     if(orders&&at==='POST /api/order/event'){
       const raw=await body(req,true)
@@ -219,8 +223,9 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
       if(!me)return reply(res,200,{in:false})
       const row=q.read.get(me.user),set={}
       // Whoever keeps studying stays signed in.
-      if(me.expires-now()<life-day){q.extend.run(now()+life,me.key);q.seen.run(now(),me.user);set['Set-Cookie']=cookie('session',me.value,life/1000)}
-      return reply(res,200,{in:true,profile:me.profile,version:row?.version||0,changed:row?.changed||0},set)
+      const temporary=me.value.startsWith('short.')
+      if(!temporary&&me.expires-now()<life-day){q.extend.run(now()+life,me.key);q.seen.run(now(),me.user);set['Set-Cookie']=cookie('session',me.value,life/1000)}
+      return reply(res,200,{in:true,profile:me.profile,...(sessionChoice?{temporary}:{}),version:row?.version||0,changed:row?.changed||0},set)
     }
     const expected=req.headers['x-profile']
     if(me&&(expected!==undefined||at==='PUT /api/progress')&&expected!==me.profile)return reply(res,409,{error:'profile'})
@@ -228,11 +233,14 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,oaut
       if(!me)return reply(res,401,{error:'login'})
       if(expected!==me.profile||req.method==='POST'&&req.headers.origin!==site)return reply(res,403,{error:'origin'})
       if(at==='GET /api/order/access')return reply(res,200,{access:orders.access(me.user,url.searchParams.get('product'))})
-      const action={'GET /api/order':'read','POST /api/order/buy':'buy','POST /api/order/check':'check','POST /api/order/refund':'refund'}[at]
+      const action={
+        'GET /api/order':'read','POST /api/order/buy':'buy','POST /api/order/check':'check',
+        'POST /api/order/refund':'refund','POST /api/order/simulate':orders.simulate&&'simulate'
+      }[at]
       if(!action)return reply(res,404,{error:'address'})
       const data=action==='read'?undefined:await body(req)
       if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
-      const result=await orders.run(me.user,action,data)
+      const result=action==='simulate'?await orders.simulate(me.user,data):await orders.run(me.user,action,data)
       if(who(req)?.key!==me.key)return reply(res,401,{error:'login'})
       return reply(res,200,result)
     }

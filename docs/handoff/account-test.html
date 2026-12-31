@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аккаунт · CyberObarg</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--muted:#b2b4b1;--line:#343634;--light:#eff1ec;--lime:#c0f68b;background:#0d0e0e;color:var(--light);font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(95%,66rem);padding:0 1rem;overflow-wrap:anywhere}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{height:auto;min-height:5rem;border-bottom:1px solid var(--line);padding:.9rem 0}
+.brand{font-weight:740;font-size:1.13rem;letter-spacing:-.04em;text-decoration:none}
+.brand b{color:var(--lime);font:700 1.17rem monospace;margin-right:.45rem}
+.pilot{color:var(--lime);font-size:.82rem;display:inline-flex;align-items:center;gap:.45rem}
+.pilot:before{content:'';width:.44rem;height:.44rem;background:currentColor;border-radius:50%}
+main,footer{max-width:33rem;margin:auto}
+main{padding:clamp(2rem,7vh,5rem) 0 2rem}
+h1,h2,h3,p{margin:0 0 1rem}
+h1{font-size:clamp(2rem,6vw,2.85rem);line-height:1.08;letter-spacing:-.048em}
+h2{font-size:1.4rem;line-height:1.23;letter-spacing:-.025em}
+h3{font-size:1rem;margin-top:1.7rem}
+p{color:var(--muted)}
+strong{display:block;font-size:1.75rem;line-height:1.3;margin-bottom:.75rem}
+label{display:flex;gap:.75rem;align-items:flex-start;font-size:.95rem;cursor:pointer;padding:.6rem 0}
+input{width:1.16rem;height:1.16rem;flex:none;margin:.13rem 0;accent-color:var(--lime)}
+button,a,summary{color:inherit;font:inherit;cursor:pointer;text-underline-offset:.2rem}
+button{border:1px solid var(--line);padding:.85rem 1rem;width:100%;margin:.5rem 0;background:#191a1a;color:inherit;border-radius:.7rem;font-weight:600;line-height:1.38}
+form button,.primary,#order div>button:first-of-type{background:var(--light);color:#101110;border-color:transparent}
+form button{margin-top:1.1rem}
+button:hover,a:hover,summary:hover{filter:brightness(1.13);text-decoration:underline}
+button:disabled{opacity:.55}
+:focus-visible{outline:3px solid var(--lime);outline-offset:4px}
+#signin button b{font-size:1.25rem;color:#c31b14;margin-right:.6rem}
+#guest{display:block;margin-top:.7rem;text-align:center;padding:.5rem}
+details{border-top:1px solid var(--line);font-size:.93rem}
+summary{padding:1rem 0}
+details p{white-space:pre-line}
+#info{margin-top:1.65rem}
+#mode{font-size:.92rem;color:#ced1cc;border-left:2px solid #797e74;padding:.15rem 0 .15rem 1rem;margin-bottom:1rem}
+#account{padding:1.4rem 0 0;margin-top:1.6rem;border-top:1px solid var(--line)}
+#account p,footer{font-size:.87rem;color:var(--muted)}
+#account button{font-size:.93rem}
+#order [role=status]{color:var(--lime)}
+#order h2{margin-top:1.6rem}
+#order a{display:inline-block;padding:.65rem 0}
+#notice{color:#ffd2a1}
+dialog{background:#191a1a;color:inherit;width:min(92%,26rem);padding:1.65rem;border:1px solid #484a47;border-radius:1rem}
+dialog::backdrop{background:#000b}
+footer{padding:1.3rem 0 2rem;border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+@media(max-width:440px){header{gap:.4rem;min-height:4rem}.brand{font-size:1rem}.pilot{font-size:.74rem}body{width:100%}main{padding-top:2rem}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="/"><b aria-hidden="true">&gt;_</b>CyberObarg</a><span class="pilot">Тестовый стенд</span></header>
+<main>
+<p id="notice" role="alert" hidden></p>
+<section id="login" hidden>
+  <h1>Вход в аккаунт</h1>
+  <p>Войди через Яндекс ID, чтобы оформить предзаказ или проверить оплату. При первом входе создадим профиль.</p>
+  <p id="mode"></p>
+  <form id="signin" action="/api/login?next=/order" method="post">
+    <label><input name="consent" type="checkbox" required><span>Даю <a href="#consent">согласие на обработку данных</a></span></label>
+    <label><input name="remember" value="yes" type="checkbox">Запомнить вход на этом устройстве на 90 дней</label>
+    <button><b aria-hidden="true">Я</b>Войти с Яндекс ID</button>
+  </form>
+  <a id="guest" href="/course#/profile">Продолжить курс без входа</a>
+</section>
+<p id="loading" role="status">Проверяем вход…</p>
+<section id="order" hidden></section>
+<section id="account" hidden>
+  <h2>Аккаунт</h2>
+  <p id="session"></p>
+  <button id="leave">Выйти на этом устройстве</button>
+  <button id="everywhere">Выйти на всех устройствах</button>
+  <button id="delete">Удалить аккаунт</button>
+</section>
+<section id="info" aria-label="Документы и настройки">
+  <details id="cookies"><summary>Файлы cookie</summary>
+    <p>До входа этот экран не ставит cookie. При переходе к Яндексу используем техническую cookie на 10 минут. Она связывает ответ с твоим браузером.</p>
+    <p>После входа cookie сессии действует до закрытия браузера, на сервере — не дольше 12 часов. При выборе «Запомнить вход» срок составляет 90 дней и продлевается при посещениях. Выйди, чтобы удалить её. Рекламных и аналитических cookie нет.</p>
+  </details>
+  <details id="privacy"><summary>Политика обработки данных</summary><p></p></details>
+  <details id="consent"><summary>Согласие на обработку данных</summary><p></p></details>
+  <details id="support"><summary>Помощь на стенде</summary><p>На этом стенде нет реального списания. Для повторной проверки открой «Мой заказ» и обнови статус. Если нужна помощь, передай разработчику только номер тестового заказа. Пароль, данные карты и код из банка не нужны.</p></details>
+</section>
+</main>
+<footer><span>CyberObarg · Тестовая ветка</span><a href="#cookies">О cookie</a></footer>
+<dialog id="bank" aria-labelledby="bank-title">
+<h2 id="bank-title">Оплата через СБП</h2>
+<p>Локальная имитация ЮKassa. Деньги не спишутся, банк не откроется.</p>
+<strong id="total"></strong>
+<button class="primary" id="pay">Подтвердить тестовую оплату</button>
+<button id="cancel">Отменить платёж</button>
+<button id="later">Вернуться к заказу</button>
+</dialog>
+<dialog id="forget" aria-labelledby="delete-title"><h2 id="delete-title">Удалить профиль?</h2>
+<p>Удалим прогресс и закроем все сессии. Если к профилю привязан заказ, удаление приостановим до обращения в поддержку.</p>
+<button id="confirm">Удалить профиль</button><button id="stay">Оставить профиль</button></dialog>
+<script type="module" src="/school/account-test.mjs"></script>
+</body></html>

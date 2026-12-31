@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 
 function requireOrder(ok,status=409){
   if(!ok)throw Object.assign(Error('order'),{status})
@@ -8,7 +8,7 @@ const https=url=>typeof url==='string'&&/^https:\/\//.test(url)&&URL.canParse(ur
 
 // One configured product. The adapter must look up a durable attempt key,
 // distinguish an authoritative absence (null) from failure, and deduplicate it.
-export function createOrders({db,provider,offer:config,merchant,now=Date.now,timeout=8000}){
+export function createOrders({db,provider,offer:config,merchant,now=Date.now,timeout=8000,requireAcceptance=false}){
   const fields=['product','title','description','version','terms','support','amount','currency','opens']
   const offer=Object.freeze(Object.fromEntries(fields.map(k=>[k,config[k]])))
   requireOrder(['product','title','description','version','terms'].every(k=>typeof offer[k]==='string'&&offer[k].trim())&&
@@ -38,6 +38,11 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
       INSERT OR IGNORE INTO receipts VALUES(NEW.sale,'refunded',NEW.refundedAt);
     END;
   INSERT OR IGNORE INTO receipts SELECT id,'paid',paidAt FROM orders WHERE paidAt IS NOT NULL;`)
+  const snapshot=JSON.stringify(offer)
+  const approval=requireAcceptance?createHash('sha256').update(snapshot).digest('hex'):undefined
+  if(approval)db.exec(`CREATE TABLE IF NOT EXISTS order_acceptances(
+    sale TEXT PRIMARY KEY REFERENCES orders, digest TEXT NOT NULL, accepted INTEGER NOT NULL
+  ) STRICT`)
   const read=db.prepare('SELECT * FROM orders WHERE user=? AND product=?')
   const insert=db.prepare(`INSERT INTO orders(id,user,product,snapshot,merchant,created,attempt)
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(user,product) DO NOTHING`)
@@ -78,7 +83,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
       try{
         update.run('paid',p.payment,p.paidAt,row.id,p.payment)
         const current=read.get(row.user,row.product)
-        if(current.payment===p.payment&&current.paidAt===p.paidAt&&['paid','refunding'].includes(current.status)){
+        if(current.payment===p.payment&&current.paidAt===p.paidAt&&['paid','refunding','refund_failed'].includes(current.status)){
           db.prepare('INSERT OR IGNORE INTO refunds(sale,request,requested) VALUES(?,?,?)')
             .run(row.id,'external:'+p.refund,p.refundedAt)
           db.prepare('UPDATE refunds SET refund=?,refundedAt=? WHERE sale=? AND refundedAt IS NULL')
@@ -108,15 +113,19 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     let result
     try{
       result=await remote('findRefund',request)
-      if(result!==null&&result?.status!=='refunded')return reconcile(row,false)
+      if(result!==null&&!['refunded','refund_failed'].includes(result?.status))return reconcile(row,false)
       if(result===null){
         if(!await reconcile(row,false))return
         if(locked()||read.get(row.user,row.product).status!=='refunding')return
         result=await remote('refund',{...input})
       }
     }catch{return}
-    if(result?.status!=='refunded'||!positive(result.refundedAt)||result.refundedAt<row.paidAt||typeof result.refund!=='string'||!result.refund||
-       !Object.keys(input).every(k=>input[k]===result[k]))return
+    if(!result||typeof result.refund!=='string'||!result.refund||!Object.keys(input).every(k=>input[k]===result[k]))return
+    if(result.status==='refund_failed'){
+      db.prepare("UPDATE orders SET status='refund_failed' WHERE id=? AND status='refunding'").run(row.id)
+      return
+    }
+    if(result.status!=='refunded'||!positive(result.refundedAt)||result.refundedAt<row.paidAt)return
     db.prepare('UPDATE refunds SET refund=?,refundedAt=? WHERE request=? AND refundedAt IS NULL')
       .run(result.refund,result.refundedAt,request)
   }
@@ -126,7 +135,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     if(product!==offer.product)return 'closed'
     try{
       const row=read.get(user,product)
-      if(locked()||!['paid','refunding'].includes(row?.status)||!row.payment||!positive(row.paidAt))return 'closed'
+      if(locked()||!['paid','refunding','refund_failed'].includes(row?.status)||!row.payment||!positive(row.paidAt))return 'closed'
       const saved=JSON.parse(row.snapshot)
       if(saved.product!==product||!positive(saved.opens))return 'closed'
       return now()>=saved.opens?'open':'waiting'
@@ -136,8 +145,16 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     requireOrder(['read','buy','check','refund'].includes(action),404)
     if(action==='buy'||action==='refund')requireOrder(!locked(),503)
     if(action==='buy'){
-      requireOrder(body?.version===offer.version&&Object.keys(body).length===1)
-      insert.run(randomUUID(),user,offer.product,JSON.stringify(offer),merchant,now(),randomUUID())
+      requireOrder(body?.version===offer.version&&Object.keys(body).length===(approval?2:1))
+      if(approval)requireOrder(body.accepted===approval)
+      const id=randomUUID(),created=now()
+      db.exec('BEGIN IMMEDIATE')
+      try{
+        const saved=insert.run(id,user,offer.product,snapshot,merchant,created,randomUUID())
+        if(approval&&saved.changes)
+          db.prepare('INSERT INTO order_acceptances VALUES(?,?,?)').run(id,approval,created)
+        db.exec('COMMIT')
+      }catch(error){db.exec('ROLLBACK');throw error}
     }
     let row=read.get(user,offer.product),next
     if(action==='check'||action==='refund')requireOrder(row&&row.id===body?.id,404)
@@ -152,14 +169,14 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
       await active.get(key)
       row=read.get(user,offer.product)
     }
-    if(['pending','paid'].includes(row?.status)&&action!=='read'){
+    if(['pending','paid','refund_failed'].includes(row?.status)&&action!=='read'){
       if(!active.has(row.id))active.set(row.id,reconcile(row,action==='buy').finally(()=>active.delete(row.id)))
       next=await active.get(row.id)
       row=read.get(user,offer.product)
     }
     const order=row?{id:row.id,created:row.created,offer:JSON.parse(row.snapshot),status:row.status,
       paidAt:row.paidAt,receipts:db.prepare('SELECT kind,created FROM receipts WHERE sale=? ORDER BY created').all(row.id),...(row.status==='pending'&&!locked()?next:{})}:null
-    return {offer:locked()?null:offer,order,access:access(user,offer.product),recovering:locked()}
+    return {offer:locked()?null:offer,order,approval,access:access(user,offer.product),recovering:locked()}
   }
   // A verified notification only prompts a provider lookup. Never trust its status.
   async function notify(event){
@@ -170,7 +187,7 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     await run(row.user,'check',{id:row.id})
   }
   async function sweep(){
-    const due=db.prepare("SELECT id,user FROM orders WHERE product=? AND status IN ('pending','refunding','paid')")
+    const due=db.prepare("SELECT id,user FROM orders WHERE product=? AND status IN ('pending','refunding','paid','refund_failed')")
     let failed=false
     for(const row of due.all(offer.product)){
       try{await run(row.user,'check',{id:row.id})}catch{failed=true}
@@ -185,6 +202,14 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
     const report=await remote('ledger',{merchant,product:offer.product})
     requireOrder(report?.complete===true&&report.merchant===merchant&&report.product===offer.product&&Array.isArray(report.entries))
     const ledger=report.entries
+    const refused=new Set()
+    const failed=db.prepare("SELECT orders.*,refunds.request FROM orders JOIN refunds ON orders.id=refunds.sale WHERE status='refund_failed'")
+    for(const row of failed.all()){
+      const refund=await remote('findRefund',row.request)
+      const expected={...intent(row),payment:row.payment,request:row.request}
+      requireOrder(refund?.status==='refund_failed'&&Object.keys(expected).every(k=>refund[k]===expected[k]))
+      refused.add(row.id)
+    }
     const absent=new Set()
     const unbound=db.prepare("SELECT attempt FROM orders WHERE status='pending' AND payment IS NULL")
     for(const {attempt} of unbound.all()){
@@ -202,9 +227,10 @@ export function createOrders({db,provider,offer:config,merchant,now=Date.now,tim
           requireOrder(!p&&row.status==='pending'&&!row.payment)
           continue
         }
+        const status=row.status==='refund_failed'&&refused.has(row.id)?'paid':row.status
         requireOrder(p&&
           Object.keys(expected).every(k=>p[k]===expected[k])&&p.payment&&p.payment===row.payment&&
-          p.status===row.status&&['pending','paid','refunded','cancelled'].includes(row.status))
+          p.status===status&&['pending','paid','refunded','cancelled'].includes(status))
         if(row.paidAt)requireOrder(p.paidAt===row.paidAt)
         if(row.status==='refunded'){
           const r=db.prepare('SELECT refund,refundedAt FROM refunds WHERE sale=?').get(row.id)

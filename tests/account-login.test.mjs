@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {createAccounts,openBase} from '../server/accounts.mjs'
 
 const consent={version:'test-1',text:'Только тестовая версия'}
-async function stand(t){
+async function stand(t,options={}){
   const db=openBase(':memory:'),site='https://school.example',clock={time:Date.now()}
-  const server=createAccounts({db,site,consent,client:'app',secret:'test',pepper:'x'.repeat(32),
+  const server=createAccounts({...options,db,site,consent,client:'app',secret:'test',pepper:'x'.repeat(32),
     now:()=>clock.time,log:()=>{},fetch:async url=>Response.json(url.pathname==='/token'?{access_token:'test'}:{client_id:'app',psuid:'user'})})
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   t.after(()=>{server.close();db.close()})
@@ -58,4 +58,39 @@ test('ошибка создания сессии откатывает и рег�
   const finish=await begin()
   assert.match((await finish()).headers.get('location'),/lesson\/3\?account=failed$/)
   for(const name of ['users','sessions','consents'])assert.equal(db.prepare('SELECT count(*) n FROM '+name).get().n,0)
+})
+
+test('cookie входа, временная и продлеваемая сессии изолированы, выход отзывает доступ',async t=>{
+  const {request,clock}=await stand(t,{sessionChoice:true,cookieScope:'ext-'})
+  const origin='https://school.example'
+  const visit=async remember=>{
+    const form=new URLSearchParams({consent:consent.version})
+    if(remember)form.set('remember','yes')
+    const start=await request('/api/login',{method:'POST',headers:{origin},body:form})
+    const login=start.headers.get('set-cookie')
+    assert.match(login,/^__Host-ext-login=.*; Path=\/; Max-Age=600; HttpOnly; SameSite=Lax; Secure$/)
+    const address=new URL(start.headers.get('location'))
+    assert.equal(address.origin,'https://oauth.yandex.ru')
+    assert.equal(address.searchParams.get('redirect_uri'),origin+'/api/login/done')
+    assert.equal(address.searchParams.get('code_challenge_method'),'S256')
+    const response=await request('/api/login/done?code=ok&state='+address.searchParams.get('state'),{headers:{cookie:login.split(';')[0]}})
+    const [clear,session]=response.headers.getSetCookie()
+    assert.match(clear,/^__Host-ext-login=; Path=\/; Max-Age=0;/)
+    assert.match(session,/^__Host-ext-session=.*; HttpOnly; SameSite=Lax; Secure$/)
+    assert.equal(session.includes('Max-Age=7776000'),remember)
+    assert.equal(session.includes('Max-Age='),remember)
+    return session.split(';')[0]
+  }
+  const short=await visit(false),long=await visit(true)
+  const me=cookie=>request('/api/me',{headers:{cookie}})
+  assert.equal((await (await me(short)).json()).temporary,true)
+  clock.time+=11*3600000
+  assert.equal((await me(short)).headers.has('set-cookie'),false)
+  clock.time+=3600000
+  assert.equal((await (await me(short)).json()).in,false)
+  clock.time+=2*86400000
+  assert.match((await me(long)).headers.get('set-cookie'),/Max-Age=7776000/)
+  const leave=await request('/api/logout',{method:'POST',headers:{cookie:long,origin}})
+  assert.match(leave.headers.get('set-cookie'),/Max-Age=0/)
+  assert.equal((await (await me(long)).json()).in,false)
 })
