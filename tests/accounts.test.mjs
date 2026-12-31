@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
 import {createOrders} from '../server/orders.mjs'
 import {createAccounts,openBase,combine} from '../server/accounts.mjs'
 
@@ -33,7 +34,8 @@ async function stand(t,options={}){
   const site=options.site||'http://127.0.0.1:1',consent={version:'test',text:'Тест'}
   const server=createAccounts({db,orders,site,consent,client:'app',secret:'секрет',pepper:'p'.repeat(32),fetch:ya.fetch,now:()=>clock.now,log:m=>logs.push(m),...options})
   await new Promise(r=>server.listen(0,'127.0.0.1',r))
-  t.after(()=>{server.close();server.closeAllConnections();db.close();rmSync(dir,{recursive:true})})
+  const stop=()=>{server.close();server.closeAllConnections();db.close()}
+  t.after(()=>{if(db.isOpen)stop();rmSync(dir,{recursive:true})})
   const root='http://127.0.0.1:'+server.address().port
   // Браузер с собственными cookie.
   const browser=()=>{
@@ -56,7 +58,7 @@ async function stand(t,options={}){
       return result}
     return {jar,call,begin,start,login}
   }
-  return {browser,ya,clock,logs,db,dir,base}
+  return {browser,ya,clock,logs,db,dir,base,stop}
 }
 
 test('прогресс двух устройств складывается, два ученика не видят друг друга',async t=>{
@@ -210,6 +212,168 @@ test('заказ переживает смену устройства, выхо�
   await a.login('one')
   assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,1)
   assert.equal((await a.call('GET','/api/order')).json.order.status,'paid')
+})
+function migrationShop(){
+  const offer={product:'fixture',title:'Тест',description:'Демо',version:'1',amount:100,
+    opens:1,terms:'Тест',currency:'RUB',support:'https://example.invalid/'}
+  let payment
+  const provider={
+    find:async()=>payment??null,
+    create:async input=>payment={...input,status:'paid',payment:'test',paidAt:Date.now()},
+    ledger:async scope=>({...scope,complete:true,entries:payment?[payment]:[]})
+  }
+  return {offer,merchant:'fixture',provider}
+}
+for(const consent of [false,true])test('прямая установка старой копии '+(consent?'с согласием и заказом':'до согласий')+' отзывает прежний вход только один раз',async t=>{
+  const shop=consent&&migrationShop()
+  const source=await stand(t,{shop}),owner=source.browser(),pending=source.browser()
+  await owner.login('one')
+  const {profile}=(await owner.call('GET','/api/me')).json
+  await owner.call('PUT','/api/progress',{body:{progress:file([2])}})
+  const order=shop&&(await owner.call('POST','/api/order/buy',{body:{version:'1'}})).json.order
+  const session=owner.jar.get('session'),request=await pending.begin(),login=pending.jar.get('login')
+  const restore=join(source.dir,'legacy.db')
+  // The old copy command ran VACUUM INTO without sanitizing the snapshot.
+  source.db.prepare('VACUUM INTO ?').run(restore)
+  const legacy=new DatabaseSync(restore),hash=value=>createHash('sha256').update(value).digest('base64url')
+  try{
+    legacy.exec('PRAGMA user_version=0')
+    legacy.prepare('UPDATE sessions SET hash=?').run(hash(session))
+    legacy.prepare('UPDATE logins SET state=?').run(hash(request.get('state')))
+    if(!consent){
+      legacy.exec('DROP TABLE consents')
+      legacy.prepare('UPDATE logins SET browser=?').run(hash(login))
+    }
+  }finally{legacy.close()}
+  assert.equal((await owner.call('POST','/api/logout-everywhere')).status,200)
+  assert.equal((await owner.call('GET','/api/progress')).status,401)
+
+  const restored=await stand(t,{restore,shop}),old=restored.browser()
+  const headers={cookie:'session='+session,'X-Profile':profile}
+  assert.deepEqual((await old.call('GET','/api/me',{headers})).json,{in:false})
+  assert.equal((await old.call('GET','/api/progress',{headers})).status,401)
+  assert.equal((await old.call('PUT','/api/progress',{headers,body:{progress:file([3])}})).status,401)
+  if(shop)assert.equal((await old.call('GET','/api/order',{headers})).status,401)
+  restored.ya.grant('pending','one',request.get('code_challenge'))
+  const callback='/api/login/done?code=pending&state='+request.get('state')
+  assert.match((await old.call('GET',callback,{headers:{cookie:'login='+login}})).to,/account=expired$/)
+  const count=table=>restored.db.prepare('SELECT count(*) n FROM '+table).get().n
+  assert.deepEqual(['sessions','logins','consents'].map(count),[0,0,Number(consent)])
+
+  const fresh=restored.browser(),second=restored.browser()
+  await fresh.login('one')
+  assert.deepEqual(['users','consents'].map(count),[1,1])
+  if(shop){
+    const result=(await fresh.call('GET','/api/order')).json
+    assert.deepEqual([result.order.status,result.access,result.recovering],['paid','closed',true])
+    assert.equal((await fresh.call('POST','/api/order/buy',{body:{version:'1'}})).status,503)
+    assert.equal((await fresh.call('POST','/api/order/refund',{body:{id:order.id}})).status,503)
+    await createOrders({...shop,db:restored.db}).resumeAfterRestore()
+  }else{
+    const orders=createOrders({...migrationShop(),db:restored.db})
+    assert.equal((await orders.run(1,'read')).recovering,true)
+    await orders.resumeAfterRestore()
+    assert.equal((await orders.run(1,'read')).recovering,false)
+  }
+  const next=await second.begin()
+  restored.stop()
+  const restarted=await stand(t,{restore,shop}),current=restarted.browser()
+  current.jar.set('session',fresh.jar.get('session'))
+  assert.equal((await current.call('GET','/api/me')).json.profile,profile)
+  assert.deepEqual(lessons((await current.call('GET','/api/progress')).json.progress),[2])
+  if(shop){
+    const result=(await current.call('GET','/api/order',{headers:{'X-Profile':profile}})).json
+    assert.deepEqual([result.order.id,result.access,result.recovering],[order.id,'open',false])
+  }
+  restarted.ya.grant('new','one',next.get('code_challenge'))
+  const done=await restarted.browser().call('GET','/api/login/done?code=new&state='+next.get('state'),{headers:{cookie:'login='+second.jar.get('login')}})
+  assert.match(done.to,/account=in$/)
+})
+test('снимок до появления магазина не позволяет оплатить позднейший заказ повторно',async t=>{
+  const source=await stand(t),a=source.browser(),shop=migrationShop()
+  await a.login('one')
+  const file=join(source.dir,'before-orders.db')
+  source.db.exec('PRAGMA user_version=0')
+  source.db.prepare('VACUUM INTO ?').run(file)
+  let charges=0
+  const {create}=shop.provider
+  shop.provider.create=input=>{charges++;return create(input)}
+  const paid=await createOrders({...shop,db:source.db}).run(1,'buy',{version:'1'})
+  assert.equal(paid.order.status,'paid')
+  const restored=await stand(t,{restore:file,shop}),buyer=restored.browser()
+  await buyer.login('one')
+  const orders=createOrders({...shop,db:restored.db})
+  assert.equal((await orders.run(1,'read')).recovering,true)
+  await assert.rejects(orders.resumeAfterRestore(),{status:409})
+  assert.equal((await buyer.call('POST','/api/order/buy',{body:{version:'1'}})).status,503)
+  assert.equal(charges,1)
+})
+test('старая утилита копирования новой базы не возвращает отозванную сессию и незавершённый вход',async t=>{
+  const source=await stand(t),a=source.browser()
+  await a.login('one')
+  await source.browser().begin()
+  const session=a.jar.get('session'),file=join(source.dir,'legacy-vacuum.db')
+  source.db.prepare('VACUUM INTO ?').run(file)
+  assert.equal((await a.call('POST','/api/logout-everywhere')).status,200)
+  const restored=await stand(t,{restore:file,shop:migrationShop()})
+  const b=restored.browser()
+  b.jar.set('session',session)
+  assert.deepEqual((await b.call('GET','/api/me')).json,{in:false})
+  assert.equal(restored.db.prepare('SELECT count(*) n FROM logins').get().n,0)
+  assert.equal(restored.db.prepare('SELECT id FROM recovery_lock').get().id,1)
+})
+test('старая пустая таблица заказов требует сверки, повторный запуск сохраняет явную блокировку и версию',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'accounts-lock-')),file=join(dir,'a.db'),shop=migrationShop()
+  let db=openBase(file)
+  t.after(()=>{if(db.isOpen)db.close();rmSync(dir,{recursive:true,force:true})})
+  const restart=()=>{db.close();db=openBase(file)}
+  const locked=()=>!!db.prepare('SELECT 1 FROM recovery_lock').get()
+  createOrders({...shop,db})
+  restart()
+  assert.equal(locked(),false)
+  db.exec('DROP TABLE recovery_lock; PRAGMA user_version=0')
+  restart()
+  assert.equal(locked(),true)
+  restart()
+  assert.equal(locked(),true)
+  await createOrders({...shop,db}).resumeAfterRestore()
+  restart()
+  assert.equal(locked(),false)
+  db.exec(`PRAGMA user_version=42; INSERT INTO recovery_lock VALUES(1);
+    INSERT INTO users VALUES(1,'profile',1,1);
+    INSERT INTO sessions VALUES('v3.session',1,9999999999999);
+    INSERT INTO logins VALUES('v3.pending','browser','verifier','/',9999999999999)`)
+  restart()
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,42)
+  assert.equal(locked(),true)
+  assert.equal(db.prepare('SELECT hash FROM sessions').get()?.hash,'v3.session')
+  assert.equal(db.prepare('SELECT state FROM logins').get()?.state,'v3.pending')
+})
+test('ошибка миграции старых входов оставляет обе таблицы целыми для повтора',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'accounts-migration-')),file=join(dir,'a.db')
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const original=openBase(file)
+  createOrders({...migrationShop(),db:original})
+  original.exec(`DROP TABLE recovery_lock; PRAGMA user_version=0;
+    INSERT INTO users VALUES(1,'profile',1,1);
+    INSERT INTO sessions VALUES('session',1,9999999999999);
+    INSERT INTO logins VALUES('pending','browser','verifier','/',9999999999999);
+    CREATE TRIGGER broken BEFORE DELETE ON logins BEGIN SELECT RAISE(ABORT,'offline'); END`)
+  original.close()
+  assert.throws(()=>openBase(file),/offline/)
+  const count=db=>['sessions','logins'].map(table=>db.prepare('SELECT count(*) n FROM '+table).get().n)
+  const check=new DatabaseSync(file)
+  try{
+    assert.deepEqual(count(check),[1,1])
+    assert.equal(check.prepare('PRAGMA user_version').get().user_version,0)
+    assert.equal(check.prepare("SELECT 1 FROM sqlite_schema WHERE name='recovery_lock'").get(),undefined)
+    check.exec('DROP TRIGGER broken')
+  }finally{check.close()}
+  const retry=openBase(file)
+  try{
+    assert.deepEqual(count(retry),[0,0])
+    assert.equal(retry.prepare('SELECT id FROM recovery_lock').get().id,1)
+  }finally{retry.close()}
 })
 test('копия на ходу, пустая БД, новый вход, потерянное событие, возврат и повтор',async t=>{
   const offer={product:'fixture',title:'Тест',description:'Материалы',version:'1',amount:12345,

@@ -14,6 +14,10 @@ const order=chapters.flatMap(c=>c.ids)
 const minute=6e4,day=864e5,limit=2e6
 const token=()=>randomBytes(32).toString('base64url')
 const hash=text=>createHash('sha256').update(text).digest('base64url')
+// Earlier snapshots kept sessions and pending logins as bare base64url hashes.
+// The dot cannot occur in those keys, including ones written after a downgrade.
+const authKey=value=>'v2.'+hash(value)
+const hasOrders=db=>!!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='orders'").get()
 
 function memory(){
   const map=new Map()
@@ -35,14 +39,34 @@ export function combine(stored,sent,editSettings=false){
 
 export function openBase(file){
   const db=new DatabaseSync(file)
-  // Deleted rows are overwritten in the file, not only unlinked.
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA busy_timeout=3000;
-    CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,who TEXT NOT NULL UNIQUE,created INTEGER NOT NULL,seen INTEGER NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS consents(user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
-      version TEXT NOT NULL,digest TEXT NOT NULL,accepted INTEGER NOT NULL,PRIMARY KEY(user,version,digest)) STRICT;
-    CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS progress(user INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE,version INTEGER NOT NULL,changed INTEGER NOT NULL,data TEXT NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS logins(state TEXT PRIMARY KEY,browser TEXT NOT NULL,verifier TEXT NOT NULL,next TEXT NOT NULL,expires INTEGER NOT NULL) STRICT;`)
+  try{
+    // Deleted rows are overwritten in the file, not only unlinked.
+    db.exec('PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; BEGIN IMMEDIATE')
+    const existing=db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name IN ('users','orders')").get()
+    const legacy=db.prepare('PRAGMA user_version').get().user_version===0
+    // The old VACUUM INTO tool also works on a newer schema. Its output
+    // loses WAL mode. Check before enabling WAL, including on a failed retry.
+    const journal=db.prepare('PRAGMA journal_mode').get().journal_mode
+    const recover=existing&&(legacy||!['wal','memory'].includes(journal))
+    db.exec(`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,who TEXT NOT NULL UNIQUE,created INTEGER NOT NULL,seen INTEGER NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS consents(user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+        version TEXT NOT NULL,digest TEXT NOT NULL,accepted INTEGER NOT NULL,PRIMARY KEY(user,version,digest)) STRICT;
+      CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,expires INTEGER NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS progress(user INTEGER PRIMARY KEY REFERENCES users ON DELETE CASCADE,version INTEGER NOT NULL,changed INTEGER NOT NULL,data TEXT NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS logins(state TEXT PRIMARY KEY,browser TEXT NOT NULL,verifier TEXT NOT NULL,next TEXT NOT NULL,expires INTEGER NOT NULL) STRICT;`)
+    // A snapshot from before the store existed may predate a charge.
+    if(legacy)db.exec('PRAGMA user_version=1')
+    if(recover)db.exec(`CREATE TABLE IF NOT EXISTS recovery_lock(id INTEGER PRIMARY KEY CHECK(id=1)) STRICT;
+      INSERT OR IGNORE INTO recovery_lock VALUES(1);
+      DELETE FROM sessions; DELETE FROM logins;`)
+    // Also discard credentials written by an older server after a downgrade.
+    else db.exec(`DELETE FROM sessions WHERE instr(hash,'.')=0;
+      DELETE FROM logins WHERE instr(state,'.')=0;`)
+    db.exec('COMMIT; PRAGMA journal_mode=WAL')
+  }catch(error){
+    db.close() // rolls back the entire migration
+    throw error
+  }
   return db
 }
 
@@ -55,8 +79,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
   const binding=browser=>hash(browser+':'+digest)
   const secure=site.startsWith('https://'),prefix=(secure?'__Host-':'')+cookieScope
   const back=site+'/api/login/done',life=90*day,silence=3*365*day
-  const hasOrders=db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='orders'").get()
-  const keepOrders=hasOrders?' AND NOT EXISTS (SELECT 1 FROM orders WHERE user=users.id)':''
+  const keepOrders=hasOrders(db)?' AND NOT EXISTS (SELECT 1 FROM orders WHERE user=users.id)':''
   const q=Object.fromEntries(Object.entries({
     begin:'INSERT INTO logins VALUES(?,?,?,?,?)',
     finish:'DELETE FROM logins WHERE state=? AND browser=? RETURNING verifier,next,expires',
@@ -111,7 +134,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
   function who(req){
     const value=cookies(req)('session')
     if(!value)return null
-    const key=hash(value),row=q.session.get(key,now())
+    const key=authKey(value),row=q.session.get(key,now())
     return row?{profile:hash(row.who+":"+row.created),user:row.user,key,expires:row.expires,value}:null
   }
   async function body(req,raw=false){
@@ -132,7 +155,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
   function start(req,res,url,temporary){
     sweep()
     const state=token(),browser=(temporary?'short.':'')+token(),verifier=token(),next=place(url.searchParams.get('next'))
-    q.begin.run(hash(state),binding(browser),verifier,next,now()+10*minute)
+    q.begin.run(authKey(state),binding(browser),verifier,next,now()+10*minute)
     const to=new URL('/authorize',oauth)
     to.search=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:back,state,code_challenge:hash(verifier),code_challenge_method:'S256'})
     move(res,to.href,[cookie('login',browser,600)])
@@ -152,7 +175,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
   }
   async function finish(req,res,url){
     const states=url.searchParams.getAll('state'),browser=cookies(req)('login')
-    const row=browser&&states.length===1&&q.finish.get(hash(states[0]),binding(browser))
+    const row=browser&&states.length===1&&q.finish.get(authKey(states[0]),binding(browser))
     if(!row)return move(res,home('/profile','expired'))
     const clear=cookie('login','',0)
     const stop=reason=>move(res,home(row.next,reason),[clear])
@@ -170,7 +193,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,cook
       if(old)q.close.run(old.key)
       const {id}=q.user.get(person,now(),now())
       if(policy)q.agree.run(id,policy.version,digest,now())
-      q.open.run(hash(value),id,now()+(short?day/2:life))
+      q.open.run(authKey(value),id,now()+(short?day/2:life))
       db.exec('COMMIT')
     }catch{
       if(db.isTransaction)db.exec('ROLLBACK')
