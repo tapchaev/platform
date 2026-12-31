@@ -8,7 +8,7 @@ const topic=(n,key)=>{
   const l=lessons.find(l=>l.n===n)
   return deck.find(c=>c.lesson===l.id).topics.find(t=>t.keys.includes(key))
 }
-test('every one of the 249 VirtualBox criteria has exactly one hint',()=>{
+test('every one of the 250 VirtualBox criteria has exactly one hint',()=>{
   let count=0
   assert.equal(deck.length,47)
   for(const l of lessons){
@@ -22,7 +22,7 @@ test('every one of the 249 VirtualBox criteria has exactly one hint',()=>{
       assert.ok(hints[0].question.endsWith('?')&&hints[0].answer.length>5)
     }
   }
-  assert.equal(count,249)
+  assert.equal(count,250)
 })
 test('a rubric without a hint stops the build',()=>{
   assert.throws(()=>createLabCards([{...lessons[0],checks:{...lessons[0].checks,extra:'Новая проверка'}}]),/Review mapping/)

@@ -366,7 +366,7 @@ zahod.hello($('#start-table'),who.firstChild)
 // The same header as in the course: name and progress.
 function updateAccount(){
   const name=window.studentDisplay.values().name
-  const passed=window.linuxPath.mine().text
+  const passed='Linux · '+window.linuxPath.mine().text
   // The Lab and a saved file have no accounts, and whoever is in needs no door.
   if($('.tr-in'))try{$('.tr-in').hidden=!!localStorage.getItem('cyborg.account.v1')||location.host==='127.0.0.1:58618'||location.protocol==='file:'}catch{}
   $('.tr-ava').dataset.initial=Array.from(name||'Я')[0].toUpperCase()
@@ -388,8 +388,10 @@ function updateStart() {
   if (!back) return
   const id = Number(start.href.split('/').at(-1)), own = path.mine()
   $('#start-next').href = start.href
-  $('#start-next strong').textContent = start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+path.label(id)
-  $('#start-next small').textContent = start.finished ? 'Все 49 уроков пройдены. Работы на сервере смотри в разделе «Мой прогресс»' :
+  $('#start-next strong').textContent = start.app ? 'Своё приложение · Урок '+start.app+' из 3' :
+    start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+path.label(id)
+  $('#start-next small').textContent = start.app ? (start.begun?'Продолжить занятие':'Начать занятие')+' после Linux для разработчика' :
+    start.finished ? 'Все 49 уроков пройдены. Работы на сервере смотри в разделе «Мой прогресс»' :
     own.dev ? 'Linux для разработчика, пройдено '+own.text :
     'Глава «'+path.chapterOf(id).title+'», '+(own.done?'пройдено '+own.text:start.begun?'урок уже начат':'начни отсюда')
 }

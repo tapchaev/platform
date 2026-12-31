@@ -221,6 +221,8 @@ await preview(async({open,url})=>{
   await boot.click()
   await p.locator('.vm-session[data-view=desk]').waitFor({timeout:18000})
   await ssh.locator('#off').waitFor({timeout:16000})
+  // The frame can be ready before the entry animation releases the keyboard.
+  await p.locator('#root[inert]').waitFor({state:'detached',timeout:16000})
   assert.equal(vm.state,'running')
   assert.equal(await p.locator('.vm-next').count(),0)
   // One click followed by keyboard navigation. Deliberate double-clicks at

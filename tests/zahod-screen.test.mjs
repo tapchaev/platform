@@ -139,6 +139,13 @@ test('авария — при возврате остаются файл, про
   assert.match(back.find('.say').innerHTML,/LOG_LEVEL=info/)
   back.key('Escape')
   back.enter('sudo systemctl restart shop','curl -i -X POST http://localhost/order')
+  assert.equal(state().state.done,false)
+  assert.match(back.find('.say').innerHTML,/No space left.*31 ГБ/)
+  const diagnosis=mount()
+  diagnosis.enter('1')
+  assert.equal(state().state.done,false)
+  diagnosis.enter('2')
+  assert.equal(state().state.orders,1)
   assert.equal(state().state.done,true)
 })
 test('служба — можно пройти клавиатурой, в ожидании форма скрыта, ответ и PID меняются',t=>{

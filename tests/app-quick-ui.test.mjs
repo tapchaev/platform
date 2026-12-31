@@ -101,8 +101,12 @@ test('перед повторной аварией история термина
   ui.send('systemctl restart orders')
   ui.send('curl http://shop.lab:80/')
   ui.click('Дальше')
-  ui.find('sort').props.win()
-  ui.render()
+  for(const code of ['502','500','504','502']){
+    const {data,choose}=ui.find('sort').props
+    choose(data.bins.findIndex(([id])=>id===code))
+    ui.render()
+  }
+  assert.ok(ui.find('Дальше'))
   ui.click('Дальше')
   assert.equal(ui.saved(),9)
   assert.deepEqual(ui.find('terminal').props.log,[])
@@ -281,13 +285,15 @@ test('закладка не хранит ключ, текст и ответ. П�
   const ui=mount(2,5,store)
   ui.send('ls -l /etc/orders.env');ui.send('sudo -u www-data cat /etc/orders.env')
   assert.match(ui.find('terminal').props.log.at(-1).out,/PAY_KEY=pay-/)
-  assert.deepEqual(JSON.parse(store.getItem(draft)),{completed:0,step:4,moves:[0,1]})
+  const saved=store.getItem(draft)
+  assert.deepEqual(JSON.parse(saved),{completed:0,version:2,step:4,moves:[0,1]})
   const main=store.getItem(key)
   for(const raw of ['{','null',...[[2],[0,0],[0,'orders'],['__proto__'],[3,2,1,0]].map(moves=>JSON.stringify({completed:0,step:4,moves}))]){
     store.setItem(draft,raw)
     assert.equal(ui.reopen().find('window').props.note,'Выполнено 0 из 4')
     assert.equal(store.getItem(key),main)
   }
+  store.setItem(draft,saved)
   store.setItem=()=>{throw Error('disabled')}
   ui.send('chmod 600 /etc/orders.env')
   assert.ok(ui.find('nx-error'))

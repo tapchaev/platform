@@ -10,16 +10,23 @@ export function workRun(lesson,n,initial,line){
   const step=lesson.steps[n]
   let state=initial,passed=false,bad=false,advice='',more='',field,next
   const output=[],assist=step.help==='show'?'Сверь ввод с примером.':'Если нужно, открой подсказку.'
+  if(step.form?.length===1&&!line.trim())return {state,passed:false,bad:true,out:'',
+    field:step.form[0][0],advice:'Поле пустое. Введи ответ и примени его.'}
   // A successful clear is itself the most recent command in a shell.
   if(!step.form&&line.trim()==='clear'){
     if(typeof state.code==='number'&&'last' in state)state={...state,code:0,last:'clear'}
     return {state,passed:false,cleared:true,bad:false,out:'',advice:''}
   }
+  // A pasted line break must not silently join two shell commands.
+  if(!step.form&&/[\r\n]/.test(line.trim()))
+    return {state,passed:false,bad:true,out:'',advice:'Вводи по одной команде. Нажми Enter после каждой. Ничего не изменилось.'}
   // Preserve quoted spaces, regular expressions and literal pipes.
   const prepared=step.form?line:line.replace(/"[^"]*"|'[^']*'|&&/g,x=>x==='&&'?' && ':x)
   const chunks=step.form?[line]:prepared.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g)
   if(!chunks||!step.form&&chunks.join('').replace(/\s/g,'')!==line.replace(/\s/g,''))
     return {state,passed:false,bad:true,out:'',advice:'Проверь, у каждой ли кавычки есть пара.'}
+  if(!step.form&&chunks.some((word,i)=>word==='&&'&&(chunks[i-1]?.endsWith('&')||chunks[i+1]?.startsWith('&'))))
+    return {state,passed:false,bad:true,out:'',advice:'После знака фонового запуска `&` не ставят `&&`. Введи команды по очереди. Ничего не запустилось.'}
   const commands=['']
   for(const word of chunks){
     if(word==='&&'&&!step.form)commands.push('')
@@ -28,7 +35,7 @@ export function workRun(lesson,n,initial,line){
   if(commands.includes('')||commands.length>8)return {state,passed:false,bad:true,out:'',advice:'Вводи по одной команде. По обе стороны от «&&» нужна команда.'}
   for(const cmd of commands){
     // Editors share the model with the shell, but only a form can submit its fields.
-    const res=lesson.run(state,cmd,!!step.form)
+    const res=lesson.run(state,cmd,!!step.form,step)
     if(!res){
       const [verb]=cmd.split(' ')
       advice=step.form?'Проверь значения в полях. Изменения не применены.':
@@ -37,6 +44,16 @@ export function workRun(lesson,n,initial,line){
         'Такой вариант в тренажёре не выполняется. Проверь команду, пробелы и имена. '+assist
       bad=true
       break
+    }
+    // Keep the original failure observable until the diagnostic step is done.
+    // Check the effect in the model so that equivalent commands behave alike.
+    if(res.patch&&!res.error){
+      for(const key of Object.keys(res.patch)){
+        if(state[key]===res.patch[key])continue
+        const guard=step.beforeChange?.[key]||lesson.steps.find((t,i)=>i>=n&&t.preserveUntil?.[key])?.preserveUntil[key]
+        if(guard){advice=guard;bad=true;break}
+      }
+      if(advice)break
     }
     more=step.feedback?.[res.proof]||res.more
     if(res.out)output.push(res.out)
@@ -60,6 +77,24 @@ export function workRun(lesson,n,initial,line){
     advice=more||step.more||(first?'Первая команда выполнена. Посмотри на результат и продолжай со следующей.':'Сверь результат с заданием. '+assist)
   }
   return {state,out:output.join('\n'),passed,bad,advice,...(field?{field}:{}),...(passed&&next?{next}:{})}
+}
+
+// A partially successful command can leave the learner ahead of the example.
+// Check the model without applying its patch or granting any progress.
+export function workExample(lesson,n,state){
+  const base=lesson.steps[n]
+  const change=base.example?.(state,base)
+  const step=change?{...base,...change}:base
+  if(step.form)return step
+  const trial=workRun(lesson,n,state,step.cmd)
+  if(trial.passed)return step
+  const commands=step.cmd.split(' && ')
+  for(let i=1;i<commands.length;i++){
+    const cmd=commands.slice(i).join(' && ')
+    if(workRun(lesson,n,state,cmd).passed)return {...step,cmd,parts:undefined,hint:'Продолжи с оставшейся команды.'}
+  }
+  const generic=!trial.advice||/открой подсказку|сверь ввод с примером/i.test(trial.advice)
+  return {...step,cmd:undefined,recovery:generic?'Для этой задачи восстанови данные начала шага.':trial.advice}
 }
 
 // A portable bookmark contains only a step number. Rebuild the known starting

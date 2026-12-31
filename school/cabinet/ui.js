@@ -10,8 +10,9 @@ function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
   const lessonLink=id=>h('a',{href:'#/lesson/'+id},'Урок '+number(id)+'. '+courseTitles[id])
 
   function Steps({next,choices,topics,unlocked,exam}){
-    const list=[]
-    if(next){
+    const list=[],app=path.appAfter()
+    if(app)list.push([app.href,'Своё приложение · Урок '+app.app+' из 3',app.begun?'Продолжить, место сохранено':'После Linux для разработчика'])
+    else if(next){
       const begun=lessonStarted(next,choices)
       list.push(['#/lesson/'+next,'Урок '+path.label(next)+'. '+courseTitles[next],
         begun?'Продолжить, место сохранено':order[0]===next?'Начни отсюда, знать ничего не нужно':'Глава «'+path.chapterOf(next).title+'»'])
@@ -85,6 +86,7 @@ function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
         ['Сети руками',netUI.count(),netUI.total,'#/net'],['Заявки Амины',chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,chapters.filter(c=>c.ticket).length,'#linux-lab']]:
       [['Уроки',started+nets,free.length+3,'#/courses'],['Работы на сервере',...served(free),'#/courses?kind=left']]
     return h('section',{className:'cb-course','aria-labelledby':'cb-course'},h('h2',{id:'cb-course'},whole?'Весь курс':'Бесплатный модуль'),
+      !whole&&h('p',null,'4 урока Linux и 3 урока по сетям'),
       h('ul',{className:'cb-two'},...rows.map(([name,value,max,href])=>h(Meter,{key:name,name,value,max,href}))),
       ...pending.map(id=>h('a',{key:id,className:'cb-step',href:courseLab.href(id)},
         h('span',null,h('strong',null,pendingWorkLabel(id)),h('small',null,'Урок '+number(id)+'. '+courseTitles[id]+' · Открыть на сервере')))),

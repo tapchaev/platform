@@ -25,7 +25,7 @@ pre{white-space:pre-wrap;font:500 16px/1.5 var(--mono)}
 .road i[data-is=now]{background:var(--jacket)}
 .guide,.desk,.view,.win,.fin>div,.say{min-width:0}
 .guide p,.fin p{margin-top:14px}
-.sample{padding:12px 16px;border:1px solid #4a4a4a;border-radius:4px}
+.sample{padding:4px 14px;border-left:3px solid var(--jacket);color:var(--white)}
 .sample code{font-size:18px;line-height:1.5;white-space:pre-wrap}
 .hint,.foot,.caption,.storage{color:var(--gray);font:500 16px/1.4 var(--text)}
 .caption{margin-top:10px;font-variant-numeric:tabular-nums}
@@ -109,6 +109,7 @@ pre{white-space:pre-wrap;font:500 16px/1.5 var(--mono)}
   .desk{gap:10px}
   .term{height:clamp(172px,32dvh,264px)}
   .play .term{grid-row:1}
+  .play .term:has(.out:empty){height:auto;align-self:start;padding-block:8px}
   .term.reading pre{font-size:14px}
   .play[data-entry=sluzhba] .pg{min-height:110px;max-height:142px}
   .play[data-entry=sluzhba] .term{height:clamp(152px,23dvh,204px)}
@@ -128,7 +129,7 @@ pre{white-space:pre-wrap;font:500 16px/1.5 var(--mono)}
   .slot{font-size:14px}
   .dead,.store,.site{padding:16px}
   .site p{font-size:18px}
-  .sample,.pg pre{padding:10px 12px}
+  .sample{padding:4px 10px}.pg pre{padding:10px 12px}
   .pg pre{font-size:14px}
   .pile{padding:0 10px}
   .pile .bar{margin-inline:-10px}

@@ -28,9 +28,9 @@ test('49 lessons · two simulator lessons and 47 distinct VM tasks in the approv
   }
 })
 
-test('All 249 VM checks match the rubric used in practice and review',()=>{
+test('All 250 VM checks match the rubric used in practice and review',()=>{
   const cards=createLabCards(lessons)
-  assert.equal(work.reduce((n,t)=>n+t.count,0),249)
+  assert.equal(work.reduce((n,t)=>n+t.count,0),250)
   for(const lesson of lessons){
     assert.deepEqual(cards.find(c=>c.lesson===lesson.id).checks,lesson.checks)
     const t=work.find(t=>t.id===lesson.id)

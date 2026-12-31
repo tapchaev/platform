@@ -153,3 +153,22 @@ test('№3 · перепутанные имена при cp -i видны пос
   await page.send('cp -i ~/notes.txt docs/project_brief.txt','n')
   assert.equal(page.step(),13)
 })
+
+test('№3–4 · визит в /home или / не обнуляет частично выполненный шаг при перезагрузке',async()=>{
+  for(const path of ['/home','/']){
+    const folders=lesson(3,2)
+    await folders.send('mkdir src assets','cd '+path)
+    folders.reload()
+    assert.deepEqual(folders.lines(),['mkdir src assets','cd '+path])
+    await folders.send('pwd')
+    assert.equal(folders.terminal().log.at(-1).out,path)
+    await folders.send('cd ~/daymayr_project','mkdir docs backups')
+    assert.equal(folders.step(),4)
+
+    const viewed=lesson(4,8)
+    await viewed.send('ls css js','cd '+path)
+    viewed.reload()
+    await viewed.send('ls ~/project_alpha/images')
+    assert.equal(viewed.step(),10)
+  }
+})

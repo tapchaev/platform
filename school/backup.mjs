@@ -15,7 +15,7 @@ export function createBackup(store,order){
   // The account service has no lesson catalogue. Keep counts by permanent lesson ID
   // in this standalone function, checked against every rubric in backup.test.mjs.
   const totals={3:6,4:5,5:4,6:4,7:11,8:6,9:7,10:3,11:4,12:4,13:4,14:9,15:10,16:7,17:3,18:3,19:3,
-    20:4,21:6,22:5,23:8,24:4,25:4,26:6,27:6,28:4,29:4,30:6,31:5,32:5,33:4,34:4,35:4,36:5,37:5,38:5,
+    20:4,21:6,22:5,23:8,24:4,25:4,26:6,27:6,28:4,29:4,30:6,31:5,32:5,33:4,34:4,35:5,36:5,37:5,38:5,
     39:7,40:4,41:4,42:6,43:6,44:4,45:6,46:5,47:4,48:6,49:10}
   function known(key){
     const q=question.exec(key)
@@ -28,7 +28,7 @@ export function createBackup(store,order){
   function valid(id,r){
     if(!time(r?.time)||typeof r.example!=='boolean'||!Number.isInteger(r.total)||!Number.isInteger(r.passed)||r.passed<0||r.passed>r.total)return false
     // Two earlier rubrics had one fewer check. Only their independent passes survive.
-    if(r.total!==totals[id]&&!((id===21||id===49)&&r.total===totals[id]-1&&full(r)))return false
+    if(r.total!==totals[id]&&!((id===21||id===35||id===49)&&r.total===totals[id]-1&&full(r)))return false
     return r.failed===undefined||Array.isArray(r.failed)&&r.failed.length===r.total-r.passed&&
       new Set(r.failed).size===r.failed.length&&r.failed.every(k=>typeof k==='string'&&/^[\w-]{1,80}$/.test(k))
   }

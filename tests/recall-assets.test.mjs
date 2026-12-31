@@ -12,6 +12,33 @@ const tab=()=>{const data=new Map();return {getItem:k=>data.get(k),setItem:(k,v)
 const stage=(storage=tab())=>init(first,createChecker,check,changes,storage)
 const root='~/daymayr_project',assets=root+'/assets'
 
+test('№3 · после cd в одной строке действуют те же правила для mkdir',()=>{
+  for(const path of ['fonts/','./fonts/','-p fonts','--parents ./fonts']){
+    assert.ok(stage().run(3,'cd assets && mkdir '+path).ok,path)
+  }
+  for(const line of ['cd assets && mkdir fonts/extra','cd assets && mkdir assets/fonts/','cd assets "&&" mkdir fonts/','cd assets && mkdir fonts/ && pwd'])
+    assert.equal(stage().run(3,line).ok,false,line)
+})
+
+test('№5 · пропущенная точка объясняет, почему файл не будет скрытым',()=>{
+  const s=stage()
+  for(const name of ['env_vars','./env_vars','~/env_vars']){
+    const result=s.run(11,'touch '+name)
+    assert.ok(!result.ok)
+    assert.match(result.error,/точк.*виден/)
+  }
+  assert.ok(s.run(11,'touch .env_vars').ok)
+})
+
+test('№6 · цель ссылки отсчитывается от images, и после возврата сохраняется именно введённый путь',()=>{
+  const storage=tab(),s=stage(storage)
+  const bad=s.run(35,'ln -s winter/coat.jpg images/coat.jpg')
+  assert.equal(bad.ok,false)
+  assert.match(bad.error,/images\/winter/)
+  assert.equal(s.run(35,'ln -s ./../winter/coat.jpg images/coat.jpg').ok,true)
+  assert.match(stage(storage).output(35,check(35,'ls -l images').output),/20 Nov .* -> \.\/\.\.\/winter\/coat.jpg/)
+})
+
 test('№3 · переход в assets не засчитывает создание папки и не открывает проверку списка',()=>{
   const s=stage()
   assert.equal(s.run(3,'mkdir fonts').ok,false)
@@ -149,4 +176,13 @@ test('№3 · экран показывает текущую папку, под�
   await done.children[0].props.onClick()
   assert.ok(finished&&s.open(3))
   assert.equal(s.prompt(3),root)
+})
+
+test('№3–4 · подробный список даёт размеры и время, каталог и снимок различимы',()=>{
+  const photos=check(4,'ls -l images').output
+  for(const name of ['photo1.jpg','photo2.png','photo3.gif']){
+    const row=photos.split('\n').find(line=>line.endsWith(' '+name))
+    assert.match(row,/^-rw-r--r-- 1 student student +[1-9]\d* +\w+ +\d+ \d\d:\d\d /)
+  }
+  assert.match(check(3,'ls -la assets').output,/drwxr-xr-x 2 student student +4096 +\w+ +\d+ \d\d:\d\d fonts/)
 })

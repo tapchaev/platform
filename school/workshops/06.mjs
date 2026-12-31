@@ -20,13 +20,15 @@ export function chapter06(){
 
   // В двух уроках запрос идёт прямо к одному BIND. Локальный hosts сюда не попадает.
   function query(records,c){
-    const [tool,...words]=c.toLowerCase().split(' ')
+    // У имён DNS регистр не важен, у ключей утилит важен: host -T и -t различаются.
+    const [tool,...words]=c.split(' ')
     if(!['dig','host','nslookup'].includes(tool))return null
     let server,q,type='',tcp=false,short=false,recurse=true
     if(tool==='dig'){
       for(let i=0;i<words.length;i++){
         const w=words[i]
         if(w.startsWith('@')&&!server)server=w.slice(1)
+        else if(w==='-t'&&!type&&/^(a|ptr|soa|ns)$/i.test(words[i+1]))type=words[++i].toLowerCase()
         else if(w==='+short')short=true
         else if(w==='+tcp'||w==='+vc')tcp=true
         else if(w==='+norecurse')recurse=false
@@ -34,21 +36,28 @@ export function chapter06(){
           type='ptr';q=words[++i]
           if(!/^\d+\.\d+\.\d+\.\d+$/.test(q))return fail('После -x нужен сам IPv4. Полное имя обратной зоны запрашивают с типом PTR без -x.')
         }
-        else if(['a','ptr','soa','ns'].includes(w)&&!type)type=w
+        else if(/^(a|ptr|soa|ns)$/i.test(w)&&!type)type=w.toLowerCase()
         else if(!q&&!/^[-+@]/.test(w))q=w
         else return null
       }
     }else{
-      if(tool==='host'&&words[0]==='-t'){type=words[1];words.splice(0,2)}
-      if(tool==='nslookup'&&/^-type=(a|ptr)$/.test(words[0]))type=words.shift().split('=')[1]
+      if(tool==='host'){
+        while(words[0]?.startsWith('-')){
+          const option=words.shift()
+          if(option==='-T')tcp=true
+          else if(option==='-t'&&!type&&/^(a|ptr)$/i.test(words[0]))type=words.shift().toLowerCase()
+          else return null
+        }
+      }
+      if(tool==='nslookup'&&/^-type=(a|ptr)$/i.test(words[0]))type=words.shift().split('=')[1].toLowerCase()
       if(words.length>2)return null
       q=words[0]
       server=words[1]
-      if(/^\d+\.\d+\.\d+\.\d+$/.test(q))type='ptr'
+      if(!type&&/^\d+\.\d+\.\d+\.\d+$/.test(q))type='ptr'
     }
     if(server!==dnsIP)return fail('Запрашивай именно net-01 (192.168.56.53). У dig сервер идёт после @, у nslookup и host он последний.')
     if(!q)return fail('Укажи полное имя или адрес для обратного поиска.')
-    q=q.replace(/\.$/,'')
+    q=q.toLowerCase().replace(/\.$/,'')
     type=type||'a'
     if(!['a','ptr','soa','ns'].includes(type))return null
     const ptr=type==='ptr',top=type==='soa'||type==='ns'
@@ -61,7 +70,8 @@ export function chapter06(){
       type==='ns'?fqdn('ns'):ptr?fqdn(name):ip(name)
     const proof=exists?(top?type+(short?'-short':recurse?'-rd':''):(ptr?'ptr-':'a-')+name+(tcp?'-tcp':'')):
       short?'empty':(ptr?'missing-ptr-':'missing-')+name
-    const result={proof,bad:!exists}
+    // NXDOMAIN — полученный ответ. В отличие от host и nslookup, dig завершился успешно.
+    const result={proof,bad:!exists&&tool!=='dig'}
     if(type==='soa'&&(short||recurse))result.more=short?'Убери +short, чтобы увидеть флаги ответа.':'Флаг aa есть, но rd означает запрос рекурсии. Отключи её ключом +norecurse.'
     if(ptr&&exists)result.patch={ptr:ip(name)+' → '+value}
     if(tool==='dig'){
@@ -78,6 +88,7 @@ export function chapter06(){
   }
 
   const zoneFields=edit('Прямая зона · serial','A · имя и адрес','Обратная зона · serial','PTR · полное имя с точкой')
+  const zoneGroups=[[0,'Прямая зона · имя → адрес'],[2,'Обратная зона · адрес → имя']]
   function recordsForm(s,c){
     const fields=c.trim().split('|').map(x=>x.trim())
     if(fields.length!==4)return fail('Нужны два номера версий и две полные строки записей.')
@@ -117,6 +128,7 @@ export function chapter06(){
   }
   function bind(s,c,form){
     if(!form&&c.includes('|'))return noPipe()
+    if(!form&&/^[а-яё]/i.test(c))return null
     if(s.machine==='client-01'&&!/^(?:sudo )?(?:dig|host|nslookup) /.test(c))return fail('Здесь открыт клиент для запросов DNS. Файлы BIND находятся на net-01.')
     if(form&&s.studioDraft){
       const [type,file,address,...extra]=c.split('|').map(v=>v.trim())
@@ -129,7 +141,9 @@ export function chapter06(){
     const command=c.replace(/^sudo /,'')
     if(/^(dig|nslookup|host) /.test(command)){
       const answer=query(s.live,command)
-      // NXDOMAIN ожидается в первом задании клиента, но прерывает цепочку на сервере.
+      // На сервере объясняем отсутствие записей, которые ещё не опубликованы.
+      if(answer?.proof?.startsWith('missing-')&&s.machine==='net-01')
+        answer.more='Пока сервер отвечает NXDOMAIN. Сверь версии зон на диске и в памяти.'
       if(answer?.bad&&s.machine==='net-01')return fail('Сервер не нашёл запись. Сверь имя и версии зон в памяти.',answer.out)
       return answer
     }
@@ -193,10 +207,12 @@ export function chapter06(){
         'nslookup portal.game.test 192.168.56.53',[['nslookup','Запрашивает DNS'],['portal.game.test','Имя портала'],[dnsIP,'Сервер, у которого спрашиваем. #53 в ответе обозначает порт']],seen('missing-portal'),{more:'Нужен прямой запрос имени. Если короткий ответ пуст, убери +short, чтобы увидеть причину.'}),
       goal('Границы зон','NXDOMAIN означает, что запрошенного имени нет. О доступности сайта пока ничего не знаем. На net-01 установлен BIND9. Прочти объявления зон в `/etc/bind/named.conf.local`.',
         'cat /etc/bind/named.conf.local','Выведи содержимое файла командой cat. Сопоставь каждое имя с путём file.',seen('zones'),{set:net}),
-      goal('Кто хранит записи','Зона — часть пространства имён под управлением сервера. Прочти файл прямой зоны game.test. Найди NS (сервер зоны) и его запись A (IPv4). Первое число в скобках SOA — версия файла.',
-        'cat '+forwardPath,'Путь к файлу был в строке с game.test. TTL задаёт время хранения ответа в кеше.',seen('read-a')),
-      show('Две записи для портала','Добавь portal с адресом 192.168.56.10 и подними обе версии SOA. Для обратного поиска BIND допишет к 10 имя зоны. Получится 10.56.168.192.in-addr.arpa. Справа в PTR укажи имя портала с точкой.',
-        '2|portal IN A 192.168.56.10|2|10 IN PTR portal.game.test.',[['serial','Свой номер версии у каждой зоны'],['IN','Класс Internet. В обеих зонах он действует по умолчанию, поэтому IN можно опустить'],['portal IN A','К короткому имени добавится game.test'],['10 IN PTR','По адресу можно узнать имя, например для журнала'],['Точка в конце','Без неё к имени добавится обратная зона']],s=>!!s.disk.portal,{form:zoneFields}),
+      goal('Кто хранит записи','Зона — часть пространства имён под управлением сервера. Прочти файл прямой зоны game.test. Найди NS (сервер зоны) и его запись A (IPv4). В записи SOA первое число в скобках задаёт версию зоны.',
+        'cat '+forwardPath,'Путь к файлу был в строке с game.test. TTL задаёт время хранения ответа в кеше.',seen('read-a'),
+        {parts:[['SOA','Параметры зоны. По номеру версии другие серверы могут заметить обновление'],['NS','Имя сервера, который отвечает за зону'],['A','IPv4-адрес этого сервера']]}),
+      show('Две записи для портала','Редактор уже увеличил обе версии SOA на 1. Свяжи portal с адресом 192.168.56.10. В обратной зоне BIND дополнит 10 до 10.56.168.192.in-addr.arpa. Справа в PTR нужно полное имя с точкой.',
+        '2|portal IN A 192.168.56.10|2|10 IN PTR portal.game.test.',[['serial','Свой номер версии у каждой зоны'],['IN','Класс Internet. В обеих зонах он действует по умолчанию, поэтому IN можно опустить'],['portal IN A','К короткому имени добавится game.test'],['10 IN PTR','По адресу можно узнать имя, например для журнала'],['Точка в конце','Без неё к имени добавится обратная зона']],s=>!!s.disk.portal,
+        {form:zoneFields,groups:zoneGroups,values:s=>[String(s.live.a+1),'',String(s.live.r+1),'']}),
       show('Пробная загрузка','Файлы изменились. Проверь конфигурацию вместе с загрузкой всех основных зон. В выводе должны появиться обе новые версии. Клиенты пока получают прежние ответы.',
         checkConfig,[['sudo','Доступ к файлам сервера'],['named-checkconf','Проверка конфигурации BIND'],['-z','Пробует загрузить и зоны']],s=>s.config,{next:nextZoneStep,more:'Одна проверка синтаксиса без -z пропустит проблемы в записях.'}),
       show('Прямая зона','Проверь файл game.test отдельно. В выводе сверяй имя зоны, номер версии и итог OK. Такая проверка заметит ошибку формата, но не опечатку в допустимом адресе.',
@@ -210,10 +226,10 @@ export function chapter06(){
         'dig @192.168.56.53 game.test SOA +norecurse',[['dig','Показывает ответ DNS и его флаги'],['@192.168.56.53','Выбирает сервер'],['game.test SOA','Запрос версии и параметров зоны'],['+norecurse','Не просить сервер искать ответ у других']],seen('soa'),{set:client,more:'Для чтения флагов оставь полный ответ, без +short.'}),
       goal('Адрес портала','Повтори первый запрос с client-01. У nslookup вверху адрес сервера, который ответил, а под Name — адрес портала. Сверь его с заявкой Амины.',
         'nslookup portal.game.test 192.168.56.53','После имени портала укажи IP net-01.',lookup('portal','a')),
-      show('Путь от адреса к имени','Теперь в отчёте только IP 192.168.56.10. Спроси у того же сервера короткий ответ PTR. Сравни его с исходным именем портала.',
+      show('Путь от адреса к имени','Теперь в отчёте только IP 192.168.56.10. Спроси у того же сервера запись PTR и сравни её с исходным именем портала. Для краткого ответа у dig есть +short.',
         'dig @192.168.56.53 -x 192.168.56.10 +short',[['-x','Разворачивает адрес и запрашивает PTR'],['+short','Оставляет только значение записи']],lookup('portal','ptr')),
       alone('Второй стенд','Добавь на net-01 обе записи для game1.game.test с адресом 192.168.56.21. Сохрани портал. Для каждой зоны введи новую версию или +1. Редактор прибавит единицу к её опубликованному номеру.',
-        '+1|game1 IN A 192.168.56.21|+1|21 IN PTR game1.game.test.','Сверь версии в окне BIND. В файлы попадут числа. Справа в PTR нужно полное имя с точкой.',s=>!!s.disk.game1,{form:zoneFields,set:net}),
+        '+1|game1 IN A 192.168.56.21|+1|21 IN PTR game1.game.test.','Сверь версии в окне BIND. В файлы попадут числа. Справа в PTR нужно полное имя с точкой.',s=>!!s.disk.game1,{form:zoneFields,groups:zoneGroups,set:net}),
       alone('Контроль новой версии','Перед применением проверь общий конфиг с загрузкой зон и оба файла отдельно. Старые проверки относятся к прошлой версии.',
         checkConfig+' && '+checkA+' && '+checkR,'Понадобятся named-checkconf с флагом загрузки и два вызова named-checkzone. Пути можно снова посмотреть в named.conf.local.',
         bothZones,{next:nextZoneStep,more:'В окне net-01 видны уже проверенные части. Проверь оставшиеся.'}),
@@ -241,12 +257,29 @@ export function chapter06(){
   const example='<html>\n<head><title>Example Domain</title></head>\n<body><h1>Example Domain</h1></body>\n</html>'
   const resolved=s=>s.stale?'192.168.56.9':ip('portal')
   const sectionNames={addr:'адреса IPv4',route:'маршруты',ports:'TCP-сокеты с процессами'}
+  const sectionCommands={addr:'ip -4 addr show',route:'ip route show',ports:'sudo ss -tlnp'}
   const missingSections=report=>Object.keys(sectionNames).filter(k=>!report.includes(k))
   const reportReady=s=>!missingSections(s.report).length
+  function reportExample({report}){
+    const missing=missingSections(report)
+    if(!missing.length)return {cmd:'cat '+reportPath,text:'Три раздела уже записаны. Прочти сводку и сверь её содержимое.'}
+    // Модель хранит до девяти разделов. Пример не перезаписывает частичную сводку без предупреждения.
+    const restart=report.length+missing.length>9
+    const sections=restart?Object.keys(sectionCommands):missing
+    const cmd=sections.map((key,i)=>sectionCommands[key]+(i||report.length&&!restart?' >> ':' > ')+reportPath).join(' && ')
+    if(restart)return {cmd,text:'В файле слишком много повторов. Пример начнёт сводку заново и заменит старые строки.'}
+    return report.length?{cmd,text:'Дополни '+reportPath+' без замены готовых разделов.',hint:reportAdvice(report)}:{cmd}
+  }
+  function readReportExample(s){
+    if(reportReady(s))return
+    const fix=reportExample(s)
+    return {...fix,text:(fix.text||'Добавь три раздела сводки.')+' Затем прочти весь файл.',cmd:fix.cmd+' && cat '+reportPath}
+  }
   function reportAdvice(report){
     const missing=missingSections(report)
     if(!missing.length)return 'Все три раздела есть. Прочти сводку целиком.'
-    return 'Добавь через >> '+missing.map(k=>sectionNames[k]).join(', ')+'.'+
+    return 'Готово '+(3-missing.length)+' из 3. Добавь через >> '+sectionNames[missing[0]]+'.'+
+      (missing.length>1?' Затем добавь '+missing.slice(1).map(k=>sectionNames[k]).join(', ')+'.':'')+
       (missing.includes('ports')&&report.includes('listen')?' Порты видны без процессов. Для имён процессов нужны sudo и ключ p.':'')
   }
   const localFields=edit('Имя в /etc/hosts','Действие · удалить или закомментировать')
@@ -262,16 +295,17 @@ export function chapter06(){
     const read=redirect?redirect[1]:command
     const key=/^ip (?:-4 )?(?:addr(?:ess)?|a)(?: show| list)?$/.test(read)?'addr':
       /^ip (?:-4 )?(?:route|r)(?: show| list)?$/.test(read)?'route':
-      /^ss -(?=[tlnp]*t)(?=[tlnp]*l)(?=[tlnp]*n)[tlnp]+$/.test(read)?'ports':''
+      /^ss(?: -[tlnp]+)+$/.test(read)&&['t','l','n'].every(flag=>read.includes(flag))?'ports':''
     const sections={addr,route:routes,ports:sockets}
     if(key){
       const out=key==='ports'&&(!c.startsWith('sudo ')||!read.includes('p'))?sockets.replace(/ +users:.*| Process/g,''):sections[key]
-      if(!redirect)return {proof:key==='ports'&&out===sockets?'ports-full':key,out}
+      if(!redirect)return {proof:key==='ports'&&out===sockets?'ports-full':key,out,
+        more:key==='ports'&&out!==sockets?'Видны порты без имён процессов. Добавь к ss ключ -p и запусти команду через sudo.':undefined}
       if(redirect[3]!==reportPath)return fail('Сводку ждут в '+reportPath+'. Сверь путь, чтобы не потерять другие файлы.')
       const prior=redirect[2]==='>'?[]:s.report
       if(prior.length>=9)return fail('В сводке много повторов. Начни её заново с одного знака > и добавь к ней остальные разделы.')
       const report=[...prior,key==='ports'&&out!==sockets?'listen':key]
-      return {patch:{report},more:(redirect[2]==='>'&&s.report.length?'Знак > заменил файл. ':'')+reportAdvice(report)}
+      return {patch:{report},proof:'write-report',more:(redirect[2]==='>'&&s.report.length?'Знак > заменил файл. ':'')+reportAdvice(report)}
     }
     if(command==='cat '+reportPath)
       return s.report.length?{out:s.report.map(k=>k==='listen'?sockets.replace(/ +users:.*| Process/g,''):sections[k]).join('\n'),proof:'read-report',
@@ -282,7 +316,7 @@ export function chapter06(){
       return {out:dest+(dest===gateway?' dev enp0s8 src 10.0.2.15':' dev enp0s9 src 192.168.56.20')+' uid 1000\n    cache',proof:'via-'+dest}
     }
     if(command.startsWith('ping ')){
-      const ping=/^ping (?:-4 )?(?:-c ?([1-4]) (\S+)|(\S+) -c ?([1-4]))$/.exec(command)
+      const ping=/^ping (?:-4 )?(?:-c ?([1-4]) (?:-4 )?(\S+)|(\S+) -c ?([1-4]))$/.exec(command)
       if(!ping)return fail('Ограничь проверку ключом -c и числом от 1 до 4. Адрес или имя бери из заявки.')
       const target=ping[2]||ping[3],count=Number(ping[1]||ping[4])
       if(![gateway,ip('portal'),dnsIP,portal].includes(target))return fail('Сверь адрес. Здесь проверяем шлюз, портал и внутренний DNS.')
@@ -310,7 +344,8 @@ export function chapter06(){
       if(s.backup&&!s.stale)return fail('Сохрани исходную копию. Правки в рабочем файле уже начались.')
       return {patch:{backup:true}}
     }
-    if(/^curl (?:-I|--head|-sI|-Is) http:\/\/portal\.game\.test\/?$/.test(command)){
+    if(/^curl(?: (?:-[sSI4]+|--head|--silent|--show-error|--ipv4))+ http:\/\/portal\.game\.test\/?$/.test(command)&&
+      /(?:-[sS4]*I|--head)/.test(command)){
       if(s.stale)return fail('Имя указывает на недоступный узел. Сравни ответы системы и DNS.','curl: (7) Failed to connect to portal.game.test port 80: No route to host')
       return {out:'HTTP/1.1 200 OK\nServer: nginx/1.24.0 (Ubuntu)\nContent-Type: text/html\nConnection: keep-alive',proof:'http',patch:observation(s,'httpOK')}
     }
@@ -365,7 +400,7 @@ export function chapter06(){
       goal('Убери старую привязку','В редакторе hosts удали или закомментируй только строку портала. Сохрани localhost. Если снова записать IP портала вручную, при следующем переезде проблема вернётся.',
         'portal.game.test|удалить','Введи полное имя с устаревшим адресом. Можно удалить строку или оставить её как комментарий с # в начале.',s=>!s.stale,{form:localFields}),
       show('Ответ для приложений','Проверь, какой адрес теперь получает обычная программа. Здесь getent следует порядку источников системы. Сравни результат с прямым запросом к BIND.',
-        'getent hosts portal.game.test',[['getent','Обращается к системной службе поиска'],['hosts','Ищет адрес по имени с учётом /etc/hosts и DNS']],(s,p)=>s.systemIP===ip('portal')&&['system-'+portal,'http'].includes(p)),
+        'getent hosts portal.game.test',[['getent','Обращается к системной службе поиска'],['hosts','Ищет адрес по имени с учётом /etc/hosts и DNS']],(s,p)=>s.systemIP===ip('portal')&&['system-'+portal,'http'].includes(p),{checkNext:true}),
       show('Ответ сайта','Для Амины важно, отвечает ли сайт. Получи заголовки по HTTP без загрузки страницы. Строка 200 OK означает успешный ответ на этот запрос.',
         'curl -I http://portal.game.test/',[['curl','Выполняет запрос к указанному адресу'],['-I','Запрашивает заголовки методом HEAD'],['http://','Здесь используется TCP-порт 80']],seen('http')),
       show('За пределами подсети','Для отчёта проверь путь к учебной копии Example Domain на 192.0.2.10. Здесь все узлы смоделированы. Звёздочка означает, что ответ на пробу не пришёл. Смотри, есть ли ответы дальше.',
@@ -382,11 +417,14 @@ export function chapter06(){
         'testapp.local|127.0.0.1','На client-01 у интерфейса lo была строка inet 127.0.0.1/8. Возьми адрес до косой черты. Маску в hosts не пишут.',s=>s.local,{form:edit('Имя в /etc/hosts','IPv4')}),
       alone('Проверь новое имя','Спроси у системы адрес testapp.local так, как это сделало бы приложение. Прямой запрос к DNS пропустит локальную запись.',
         'getent hosts testapp.local','Вспомни getent и базу имён компьютеров.',seen('system-testapp.local')),
-      alone('Сводка для смены','Сохрани адреса IPv4, маршруты и слушающие TCP-порты с процессами в /tmp/network_summary.txt. Создай файл первым выводом, остальные добавь в конец.',
-        'ip -4 addr show > /tmp/network_summary.txt && ip route show >> /tmp/network_summary.txt && sudo ss -tlnp >> /tmp/network_summary.txt',
-        'Повтори три проверки. Знак > начинает файл заново, >> дописывает. Если потерял раздел, добавь его через >>.',reportReady,{more:'Сверь окно сводки. Отправь вывод недостающих проверок в файл.'}),
+      alone('Сводка для смены','Собери /tmp/network_summary.txt по одному разделу за раз. Включи адреса IPv4, маршруты и слушающие TCP-порты с процессами в любом порядке. После каждого ввода сверяй, что осталось.',
+        reportExample({report:[]}).cmd,
+        'Знак > начинает файл заново, >> добавляет раздел в конец. Для первой строки вспомни, как смотрел адреса клиента.',
+        (s,p)=>reportReady(s)&&['write-report','read-report'].includes(p),
+        {example:reportExample,checkNext:true,more:'Сверь окно сводки. Отправь вывод недостающих проверок в файл.'}),
       alone('Передай результат','Прочти сводку целиком. Проверь, что в одном файле видны адрес client-01, строка default и LISTEN с именами процессов.',
-        'cat /tmp/network_summary.txt','Выведи содержимое network_summary.txt из /tmp.',(s,p)=>p==='read-report'&&reportReady(s)&&s.local&&s.download&&!s.stale,{more:'Если > затёр часть отчёта, добавь пропавший вывод через >> и перечитай файл.'})
+        'cat /tmp/network_summary.txt','Выведи содержимое network_summary.txt из /tmp.',(s,p)=>p==='read-report'&&reportReady(s)&&s.local&&s.download&&!s.stale,
+        {example:readReportExample,more:'Если > затёр часть отчёта, добавь пропавший вывод через >> и перечитай файл.'})
     ]
   }
 
@@ -399,9 +437,18 @@ export function chapter06(){
   const postURL=id=>blogURL+'/?p='+id
   const postAt=(s,id)=>s.news[id]||(String(id)==='18'?s.incoming:null)
   const postFields=edit('ID в редакторе','Заголовок','Текст новости','Действие · черновик или публикация')
+  const offer='Пальто стоило 9 900 ₽, теперь 8 900 ₽. К размерам 48 и 50 добавили 52.'
+  const offerSeen=s=>s.mailId==='18'&&s.incoming?.public&&s.guest?.id==='18'&&s.guest.status==='200 OK'&&
+    s.guest.body===s.incoming.title+' · '+s.incoming.body
   const goodCopy=s=>s.mainCopy&&s.siteCopy
   function blogForm(s,c){
     const fields=c.split('|').map(v=>v.trim())
+    if(s.mailId==='18'){
+      if(!offerSeen(s))return fail('Сначала прочти исправленную ссылку от лица гостя. Одних заголовков недостаточно.')
+      if(!/^8[ \u00a0\u202f]?900(?:\s*₽)?$/.test(fields[0]))return fieldError(0,'Сверь текущую цену в тексте гостевого ответа. Первая сумма относится к прошлой цене.')
+      if(fields.length!==2||fields[1]!=='52')return fieldError(1,'Введи один новый размер. Два размера были в продаже и раньше.')
+      return {patch:{offerChecked:true},proof:'offer',out:'Гость видит пальто за 8 900 ₽. Новый размер — 52.'}
+    }
     if((fields.length===3)!==(s.machine==='blog-01'))return fail('На сервере редактируют Nginx. Установщик и записи WordPress открыты на reader-01.')
     const invalid=fields.findIndex(v=>!v||/[\r\n<>]/.test(v))
     if(invalid>=0)return fieldError(invalid,'Заполни поле обычным текстом без HTML. Пароли здесь не нужны.')
@@ -454,15 +501,18 @@ export function chapter06(){
       out:(publish?'Опубликовано':'Черновик сохранён')+' · '+postURL(first)}
   }
   function visit(s,c){
-    const args=c.slice(5).split(' '),url=args.pop()
-    if(url.startsWith('-')&&url.includes('http://'))return fail('Между флагом curl и ссылкой нужен пробел. Это два отдельных аргумента.')
-    if(args.some(v=>!/^(-[sSiI]+|--head|--include|--silent|--show-error)$/.test(v)))return fail('Проверь ключи curl. Для заголовков подходит -I, для заголовков с текстом — -i.')
+    const words=c.slice(5).split(' '),args=words.filter(v=>v.startsWith('-'))
+    if(args.some(v=>v.includes('http://')))return fail('Между флагом curl и ссылкой нужен пробел. Это два отдельных аргумента.')
+    if(words.length-args.length!==1)return fail('Передай curl одну ссылку гостя. Параметры можно поставить до или после неё.')
+    if(args.some(v=>!/^(-[sSiI4]+|--head|--include|--silent|--show-error|--ipv4)$/.test(v)))return fail('Проверь ключи curl. Для заголовков подходит -I, для заголовков с текстом — -i.')
+    const url=words.find(v=>!v.startsWith('-'))
     const req=/^(['"]?)http:\/\/127\.0\.0\.1:48021\/?(?:\?p=(\d+))?\1$/.exec(url)
     if(!req)return fail('Используй учебную ссылку с reader-01. Сохрани порт 48021, для записи добавь /?p= и её ID. Ссылку с вопросительным знаком удобно взять в кавычки.')
     const id=req[2],head=args.some(v=>v==='--head'||v.includes('I'))
-    const headers=head||args.some(v=>v==='--include'||/^-[sSiI]*i/.test(v))
+    const headers=head||args.some(v=>v==='--include'||/^-[sSiI4]*i/.test(v))
+    // У curl без --fail код HTTP не прерывает цепочку при успешной передаче.
     const page=(code,body,proof,extra='')=>({out:(headers?'HTTP/1.1 '+code+'\nServer: nginx/1.24.0 (Ubuntu)\n'+extra+'Content-Type: text/html; charset=UTF-8':'')+
-      (head?'':(headers?'\n\n':'')+body),proof,bad:/^[45]/.test(code)})
+      (head?'':(headers?'\n\n':'')+body),proof})
     if(!s.live)return page('502 Bad Gateway','<h1>502 Bad Gateway</h1>',headers&&!id?'502':'upstream')
     if(!s.installed)return page('302 Found','',headers&&!id?'setup':'empty','Location: '+blogURL+'/wp-admin/setup-config.php\n')
     const post=postAt(s,id)
@@ -471,7 +521,7 @@ export function chapter06(){
       response.patch={guest:{id,status:'404 Not Found',body:head?'':'Страница не найдена'},previewed:s.previewed||!!post&&response.proof==='404-17'}
       return response
     }
-    const article=p=>'<h1>'+p.title+'</h1>\n<p>'+p.body+'</p>'
+    const article=p=>'<h1>'+p.title+'</h1>\n<p>'+p.body+'</p>'+(p===s.incoming?'\n<p>'+offer+'</p>':'')
     const content=id?article(post):[postAt(s,18),postAt(s,17)].filter(p=>p?.public).map(article).join('\n')
     const response=page('200 OK','<title>john_coffee</title>\n'+content,head?'headers':id?'guest-'+id:'home')
     if(id)response.patch={guest:{id,status:'200 OK',body:head?'':post.title+' · '+post.body}}
@@ -480,6 +530,7 @@ export function chapter06(){
   function wordpress(s,c,form){
     if(form)return blogForm(s,c)
     if(c.includes('|'))return noPipe()
+    if(/^[а-яё]/i.test(c))return null
     const command=c.replace(/^sudo /,'')
     if(command.startsWith('curl '))return s.machine==='reader-01'?visit(s,command):fail('Порт 48021 принадлежит учебному читателю. На blog-01 сервис слушает 80.')
     if(s.machine!=='blog-01')return fail('На reader-01 проверяй гостевую ссылку. Настройки служб доступны на blog-01.')
@@ -536,7 +587,7 @@ export function chapter06(){
   const blogLesson={
     start:{...reader,mainCopy:false,siteCopy:false,fixed:false,tested:false,live:false,db:false,access:false,installed:false,previewed:false,news:{}},
     prompt,complete:['nginx','php8.3-fpm','mariadb','/run/php/',main,main+'.bak',site,site+'.bak'],
-    end:['Гость прочитал обе новости','Первую запись пришлось опубликовать, у второй исправить ссылку в письме. На практике для john_coffee сохраняй адрес с портом 48021 до конца установки. В самопроверке сохрани конфиг и проверь новость от лица гостя.'],
+    end:['Гость видит новую цену и размер','Первую запись опубликовали, у второй исправили ссылку. В гостевом ответе подтвердились цена 8 900 ₽ и размер 52. В самопроверке сохрани конфиг и проверь другую новость.'],
     panels:s=>[
       ['blog-01 · WordPress',[['Копии конфигов',String(+s.mainCopy + +s.siteCopy)+' из 2'],['Правка Nginx',s.fixed?s.tested?'Проверена':'Ждёт проверки':'Старая версия',s.fixed&&!s.tested],
         ['Сокет Nginx',!s.routeSeen?'Путь не проверен':s.fixed&&!s.live?
@@ -548,7 +599,8 @@ export function chapter06(){
           return ['№'+id,post?(post.public?'Опубликовано · ':'Черновик · ')+post.title+'\n'+postURL(id):'Пока нет',!!post&&!post.public]
         }),
         ...(s.mailId?[['В письме',postURL(s.mailId)]]:[]),
-        ...(s.guest?[['Запрос №'+s.guest.id,s.guest.status+'\n'+(s.guest.body||'Без тела ответа'),s.guest.status.startsWith('4')]]:[])]]
+        ...(s.guest?[['Запрос №'+s.guest.id,s.guest.status+'\n'+(s.guest.body||'Без тела ответа')+
+          (s.guest.id==='18'&&s.guest.body&&s.guest.status==='200 OK'?'\n'+offer:''),s.guest.status.startsWith('4')]]:[])]]
     ],
     run:wordpress,
     steps:[
@@ -574,8 +626,9 @@ export function chapter06(){
         'sudo mariadb -e "CREATE DATABASE IF NOT EXISTS wordpress_db"',[['mariadb','Клиент базы данных'],['-e','Выполнить один запрос из кавычек'],['CREATE DATABASE','Создать базу с указанным именем'],['IF NOT EXISTS','Пропустить создание, если уже сделал это раньше']],seen('blog-db'),{set:blog}),
       show('Права только для блога','Для приложения подготовлена локальная учётка wordpress_user. Разреши ей создавать и менять таблицы только в новой базе. Системные базы и другие сайты ей не нужны.',
         'sudo mariadb -e "GRANT ALL PRIVILEGES ON wordpress_db.* TO \'wordpress_user\'@\'localhost\'"',[['GRANT ALL PRIVILEGES','Разрешает операции в указанной области'],['wordpress_db.*','Все таблицы одной базы'],["'wordpress_user'@'localhost'",'Отдельный пользователь приложения с локальным входом']],s=>s.access),
-      goal('Мастер WordPress','В мастере reader-01 укажи созданную базу и локальную учётку, узел localhost, стандартный префикс wp_ и название из заявки. Учебный пароль и отдельная учётка редактора уже подготовлены.',
-        'wordpress_db|wordpress_user|localhost|wp_|john_coffee','В «Прошлых шагах» открой «Права только для блога». База идёт после ON до точки, логин после TO. Имя сайта — john_coffee.',s=>s.installed,{form:edit('База','Пользователь MariaDB','Сервер базы','Префикс таблиц','Название сайта'),set:reader}),
+      goal('Мастер WordPress','На reader-01 укажи базу и учётку из выданных прав. Затем впиши название блога из заявки кофейни. Узел localhost и префикс таблиц wp_ уже заданы. Учебный пароль вводить не нужно.',
+        'wordpress_db|wordpress_user|localhost|wp_|john_coffee','В «Прошлых шагах» открой «Права только для блога». База идёт после ON до точки, логин после TO. Имя сайта — john_coffee.',s=>s.installed,
+        {form:edit('База','Пользователь MariaDB','Сервер базы','Префикс таблиц','Название сайта'),groups:[[0,'Подключение к MariaDB'],[3,'Параметры WordPress']],values:['','','localhost','wp_',''],set:reader}),
       goal('Новость на согласование','Открыта запись №17. Придумай заголовок и текст про кофе на показе. Редактор просит оставить её в черновиках до согласования. Сохрани и посмотри на ссылку.',
         '17|Кофе на показе|В субботу угощаем гостей фильтр-кофе.|черновик','Номер возьми из редактора. Заголовок и основной текст должны отличаться.',s=>!!s.news[17]&&!s.news[17].public,{form:postFields}),
       show('Что видит гость','Запроси ссылку на запись №17 без входа. Смотри и статус, и тело ответа. Даже когда главная работает, у отдельной новости могут быть свои ограничения.',
@@ -590,8 +643,11 @@ export function chapter06(){
       alone('Почему снова 404','Сверь статус «Примерки пальто» в редакторе и оба адреса. Укажи ID нужной новости и выбери, что исправить перед рассылкой. Текст новости сохрани.',
         '18|исправить ссылку','Проверь, открыта ли запись гостям и совпадает ли число после ?p= в письме с её номером.',s=>s.mailId==='18',
         {form:edit('ID новости в редакторе','Действие · опубликовать или исправить ссылку')}),
-      alone('Письмо для покупателей','Открой обновлённую ссылку без входа. Проверь, что в ответе есть текст «Примерки пальто». Заголовков HTTP для этого мало.',
-        "curl -i '"+postURL(18)+"'",'Передай curl исправленный адрес из письма и запроси тело ответа.',(s,p)=>s.mailId==='18'&&p==='guest-18',{more:'Нужен текст именно второй записи. Заглавная I вернёт только заголовки.'})
+      alone('Письмо для покупателей','Открой обновлённую ссылку без входа. В тексте «Примерки пальто» найди новую цену и добавленный размер. Заголовков HTTP для этого мало.',
+        "curl -i '"+postURL(18)+"'",'Передай curl исправленный адрес из письма и запроси тело ответа.',(s,p)=>offerSeen(s)&&p==='guest-18',{more:'Нужен текст именно второй записи. Заглавная I вернёт только заголовки.'}),
+      alone('Что увидел покупатель','Амина просит сверить витрину перед рассылкой. По ответу гостю укажи, сколько сейчас стоит пальто и какой размер добавили.',
+        '8900|52','Сравни прежнюю и нынешнюю цену. В списке размеров найди тот, которого раньше не было.',
+        (s,p)=>offerSeen(s)&&s.offerChecked&&p==='offer',{form:edit('Цена сейчас · рубли','Новый размер')})
     ]
   }
   return {23:dns,45:diagnostics,6:blogLesson}

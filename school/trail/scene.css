@@ -372,7 +372,9 @@ body:has(.dm-story-heading){overflow-x:clip}
   #root .ed-home .co-line{flex-wrap:nowrap;padding:0}#root .co-marks{display:grid;grid-template-columns:auto;gap:0;padding-right:8px;text-align:right}#root .co-marks>*{min-height:24px;justify-content:flex-end}#root .co-marks>a{min-height:44px}
   #root .ed-home .co-line:has(>.co-pending){flex-wrap:wrap;gap:0}#root .ed-home .co-line>.co-pending{width:100%;max-width:none;padding-left:46px}
   #root .ed-home .co-tools .co-kind{flex:1 1 100%}#root .ed-home .co-kind select{flex:1;min-width:0}
-  #root .ed-home .srv-card{padding:26px 20px}#root .ed-home .srv-act>a{width:100%;box-sizing:border-box;justify-content:center}
+  #root .ed-home .srv-card h2{font-size:clamp(28px,8.5vw,36px)}
+  #root .ed-home .srv-act{margin-top:0;gap:8px 20px}
+  #root .ed-home .srv-card{padding:20px;gap:12px}#root .ed-home .srv-act>a{width:100%;box-sizing:border-box;justify-content:center}
   #root .ed-home .srv-act>.tr-quiet{justify-content:flex-start}
 }
 #root .ed-home .co-tools .co-kind select{width:16em;flex:1 1 auto;min-width:0}

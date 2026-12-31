@@ -6,6 +6,14 @@ export const ok=(out='',note='')=>({out,note})
 export const ownProcesses=()=>ok('  PID TTY          TIME CMD\n  890 pts/0    00:00:00 bash\n  908 pts/0    00:00:00 ps',
   'Обычный ps показывает свои процессы в этом терминале. Службу другого пользователя ищи в ps aux.')
 export const miss=(note,out='')=>({out,note,bad:true})
+export function connectionFailure(flags,reason=''){
+  const quiet=flags.some(a=>a==='--silent'||/^-[^-]*s/.test(a))
+  const show=flags.some(a=>a==='--show-error'||/^-[^-]*S/.test(a))
+  const muted=quiet&&!show
+  const out=muted?'':'curl: (7) Connection refused'
+  const note=muted?'Соединение не установлено. Ключ -s скрыл ошибку. Повтори запрос с -sS, чтобы её увидеть.':reason
+  return reason?miss(note,out):ok(out,note)
+}
 export function unknown(line,known){
   const cmd=line.replace(/^sudo\s+/,'').split(/\s+/)[0]
   if(/[а-яё]/i.test(cmd))return miss('Похоже, включена русская раскладка. Команды пишут латиницей.')
@@ -178,7 +186,11 @@ const tones=['#ffd9b8|#6b2413','#cfe9d8|#123f33','#f6d5dc|#5c1631','#d5e2f7|#173
 export const tone=n=>tones[[...n].reduce((a,c)=>a+c.codePointAt(0),0)%tones.length].split('|')
 export const sitePage=(s,foot)=>{const[a,b]=tone(s.n);return `<div class="site" style="--a:${a};--b:${b}"><h3>${esc(s.n)}</h3>${s.l.map(x=>`<p>${esc(x)}</p>`).join('')}${foot||''}</div>`}
 export const pack=s=>{const b=new TextEncoder().encode(JSON.stringify([s.n,...s.l]));return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
-export const unpack=t=>{const a=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));return {n:String(a[0]).slice(0,28),l:a.slice(1,4).map(x=>String(x).slice(0,60))}}
+export const unpack=t=>{
+  const a=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))))
+  const clip=(s,n)=>[...String(s)].slice(0,n).join('')
+  return {n:clip(a[0],28),l:a.slice(1,4).map(x=>clip(x,60))}
+}
 
 // Сначала знакомство, если имени ещё нет, потом первый урок.
 export const lessons=()=>globalThis.studentDisplay?.values().name?'#/lesson/1':'#/register?next=/lesson/1'

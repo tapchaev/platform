@@ -72,7 +72,10 @@ function createStudio(React,path){
     const active=next?path.chapterOf(next.id):chapters.at(-1)
     const c=mode==='chapter'?chapters[Number(params.id)-1]:active
     // After the last lesson: what can be done in the browser comes first, the server stays a choice.
-    const extra=mode==='home'&&!next&&{...pending?
+    const app=mode==='home'&&path.appAfter()
+    const extra=app?{app:app.app,title:'Своё приложение на сервере',note:'В трёх уроках запустишь службу на Python, вынесешь настройки в отдельный файл и подключишь Nginx.',
+      href:app.href,cta:(app.begun?'Продолжить урок ':'Начать урок ')+app.app+' из 3',tag:'Linux для разработчика · '+path.mine().text}:
+      mode==='home'&&!next&&{...pending?
       {title:'Ты на вершине',note:'Все 49 уроков позади, теперь путь выбираешь ты. А у Амины осталась заявка: «'+tasks[pending-1]+'». Разберёшься?',href:ticket(pending),cta:'Открыть заявку'}:
       netUI.count()<netUI.total?
       {title:'Ты на вершине',note:'Курс Linux позади, теперь путь выбираешь ты. Рядом второй курс: собираешь сеть из проводов, свитча и роутера и видишь, как компьютеры находят друг друга.',href:'#/net',cta:'Открыть курс по сетям'}:
@@ -324,8 +327,10 @@ function createStudio(React,path){
   }
   // Every lesson ends the same way: one button for the next step, the other way on is quiet.
   function Next({id,skip,quiet,className='tr-go'}){
+    const app=path.appAfter(id)
+    if(app)return link(app.href,'Своё приложение · Урок '+app.app+' из 3',className)
     const next=path.after(id)
-    return link(next?lesson(next):'#/project',!next?'К магазину Амины':(number(next)<number(id)?'К пропущенному уроку ':skip?'Пропустить, к уроку ':quiet?'Дальше, к уроку ':'Дальше · Урок ')+number(next),className)
+    return link(next?lesson(next):'#/project',!next?'К магазину Амины':(path.label(next)<path.label(id)?'К пропущенному уроку ':skip?'Пропустить, к уроку ':quiet?'Дальше, к уроку ':'Дальше · Урок ')+path.label(next),className)
   }
   function OnServer({id}){
     courseLab.useReceipt(id)

@@ -141,7 +141,7 @@ export function chapter05(){
       if(secure&&!output.startsWith('~/'))return {out:'bash: '+output+': Permission denied',error:'Файл открывает оболочка student. Для записи выбери домашнюю папку через `~/`.'}
       return {error:'Проверь имя и папку отчёта. Тренажёр пишет только в файлы из заявки.'}
     }
-    let rows=failure?[]:data,kind='read',counted,bad=false,more
+    let rows=failure?[]:data,kind='read',counted,bad=false,more,cut=false
     for(const [i,tokens] of stages.entries()){
       const [verb,...args]=tokens.map(w=>w.value)
       const flags=args.join(' ')
@@ -166,6 +166,7 @@ export function chapter05(){
         if(part.more)more=part.more
       }else if((verb==='head'||verb==='tail')&&/^(?:-n ?[1-9]\d?|-[1-9]\d?)?$/.test(flags)){
         const n=Number(flags.replace(/\D/g,''))||10
+        if(n<rows.length)cut=true
         rows=verb==='head'?rows.slice(0,n):rows.slice(-n)
         kind=verb
       }else if(i>0&&verb==='sort'&&['','-u','--unique'].includes(flags)){
@@ -185,7 +186,7 @@ export function chapter05(){
         error:'Оболочка уже обнулила `'+output+'`. '+failure.error+' Проверь и восстанови отчёт.'}
     }
     if(output)return {patch:{files:{...s.files,[output]:rows}},bad,more}
-    return {out:rows.join('\n'),proof:observe(file,rows,kind,counted),bad,more}
+    return {out:rows.join('\n'),proof:observe(file,rows,kind,counted,cut),bad,more}
   }
 
   const logDir='/var/log/nginx'
@@ -244,12 +245,14 @@ export function chapter05(){
     }
     if(verb==='mv'&&args.length>=2&&local(args.at(-1))==='old_logs'){
       if(!s.old)return {error:'Подготовь папку old_logs, иначе mv с одним файлом может просто переименовать его.'}
+      if(same(s.old,old))return {error:'Все три журнала уже перенесены. Проверь содержимое папки через `ls old_logs`.'}
       const chosen=args.slice(0,-1).map(local).flatMap(n=>['*.log.*.gz','*.log.?.gz','*.gz'].includes(n)?n==='*.gz'&&s.archive?[...loose,bundle]:loose:n)
       if(!chosen.length||chosen.some(n=>!loose.includes(n)))return {error:'В папку можно переместить только оставшиеся нумерованные .gz. Не трогай текущий журнал и готовый архив.'}
       return {patch:{old:[...new Set([...s.old,...chosen])].sort(),checked:false}}
     }
     if(verb==='tar'){
       const [opts,dest,dir]=args
+      if(/^-[ctzv]*f.+/.test(opts)||/^\w*f\w*f/.test(opts))return {error:'В этой задаче нужно одно имя архива. Оставь одну f последней среди флагов, затем укажи имя через пробел.'}
       if(dest&&local(dest)===bundle+'/')return {error:'Архив — файл. Убери слеш после его имени. После имени папки old_logs слеш допустим.'}
       if(!dest||local(dest)!==bundle||!/^[-]?[ctzvf]+$/.test(opts)||!opts.endsWith('f'))return
       if(opts.includes('c')&&!opts.includes('t')&&dir&&local(dir)==='old_logs'&&args.length===3){
@@ -269,6 +272,7 @@ export function chapter05(){
     if(verb==='rm'){
       if(!/^rm (?:-r|-R|--recursive) (?:-- )?(?:\.\/|\/var\/log\/nginx\/)?old_logs\/?$/.test(c))
         return {error:'В этом упражнении можно убрать только временную папку old_logs без масок и принудительного удаления.'}
+      if(clean(s))return {error:'Временная папка уже убрана. Проверь через `ls`, что архив и текущий журнал на месте.'}
       if(!s.old)return missing('old_logs')
       if(!s.checked||!packed(s)||!same(s.old,old))return {error:'Тренажёр сохранил оригиналы. Собери все три файла и выведи состав актуального архива перед удалением.'}
       return {patch:{old:null}}
@@ -382,11 +386,12 @@ export function chapter05(){
   function requests(s,line){
     const files=s.next?{...shopSources,'access.log':second}:shopSources
     const targets=Object.keys(reports).filter(file=>s.next||file.startsWith('project/'))
-    const result=extract(s,line,'~',files,targets,(file,rows,kind,counted)=>{
+    const result=extract(s,line,'~',files,targets,(file,rows,kind,counted,cut)=>{
       if(Object.hasOwn(shopSources,file)){
         if(same(rows,shop.slice(0,3)))return 'sample'
-        if(same(rows,shop.filter(v=>v.includes('404'))))return 'loose'
-        if(same(rows,shop.filter(v=>[403,404].includes(statusOf(v)))))return 'pair'
+        if(cut)return 'excerpt'
+        if(kind==='selection'&&same(rows,shop.filter(v=>v.includes('404'))))return 'loose'
+        if(kind==='selection'&&same(rows,shop.filter(v=>[403,404].includes(statusOf(v)))))return 'pair'
         if(same(rows,reports['project/errors.log']))return 'errors'
         if(same(rows,urls))return 'paths'
         if(same(rows,urls.filter(v=>/\.(jpeg|png)$/.test(v))))return 'pictures'
@@ -402,6 +407,7 @@ export function chapter05(){
       const current=result.patch?.files||s.files
       const broken=targets.find(file=>s.files[file]&&!same(current[file],reports[file])&&current[file]===s.files[file])
       if(broken)result.more='Проверь `~/'+broken+'`. Восстанови его из исходной выгрузки, сохрани порядок и повторы из задания.'
+      else if(result.proof==='excerpt')result.more='После head или tail виден только отрывок. Примени фильтр ко всему журналу, чтобы не пропустить другие ответы.'
       else if(current['project/errors.log']?.some(row=>statusOf(row)===200))result.more=codeHint
     }
     return result
@@ -546,7 +552,14 @@ export function chapter05(){
       const dirs=args.filter(v=>v!=='-p'&&v!=='--parents').map(v=>path(v,project).replace(/\/$/,'')).flatMap(v=>
         /^data\/\{(?:processed,archive|archive,processed)\}$/.test(v)?['data/processed','data/archive']:[v])
       if(!dirs.length||dirs.some(v=>!['data/processed','data/archive'].includes(v)))return
-      return {patch:{folders:[...new Set([...s.folders,...dirs.map(v=>v.slice(5))])]}}
+      const folders=new Set(s.folders),parents=args.includes('-p')||args.includes('--parents'),errors=[]
+      for(const path of dirs){
+        const name=path.slice(5)
+        if(!parents&&folders.has(name))errors.push("mkdir: cannot create directory '"+path+"': File exists")
+        folders.add(name)
+      }
+      const patch={folders:[...folders]}
+      return errors.length?{patch,bad:true,out:errors.join('\n'),more:'Папка уже есть. Укажи только недостающую или добавь `-p`, чтобы повтор пропускал готовые папки.'}:{patch}
     }
     if(verb==='sort')return sortMetrics(s,c)
     if(verb==='wc'&&['-l','--lines'].includes(args[0])&&args.length===3&&args[1]!=='<'){

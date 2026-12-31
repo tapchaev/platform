@@ -31,11 +31,11 @@ function createCourseLab(React,path,work,labCards){
     return Array.isArray(r.failed)&&r.failed.length===r.total-r.passed&&new Set(r.failed).size===r.failed.length&&
       r.failed.every(k=>typeof k==='string'&&Object.hasOwn(keys||{},k))
   }
-  // Two published rubrics gained one check. An earlier independent pass
-  // remains earned, but does not prove the new restore or secret check.
+  // Three published rubrics gained one check. An earlier independent pass
+  // remains earned, but does not prove the additional check.
   function previous(id,r){
     const task=byID(id)
-    return task&&(id===21&&task.count===6||id===49&&task.count===10)&&r?.total===task.count-1&&
+    return task&&(id===21&&task.count===6||id===35&&task.count===5||id===49&&task.count===10)&&r?.total===task.count-1&&
       r.passed===r.total&&r.example===false&&(r.failed===undefined||Array.isArray(r.failed)&&!r.failed.length)&&Number.isSafeInteger(r.time)&&r.time>0&&r.time<8640000000000000
   }
   function earlier(id){
@@ -407,7 +407,7 @@ function createCourseLab(React,path,work,labCards){
           onLoad:hello}),
         state!=='ready'&&h(Bench,{state,id,ids:task.ids,kind:task.kind,href:href(task),again:()=>{set('loading');retry(v=>v+1)}})),
         h('div',{className:'vm-result',role:'status'},
-          former&&h('span',null,'Сдано по прежним условиям. Отдельно проверь ',id===21?'восстановление данных.':'доступ к секрету.'),
+          former&&h('span',null,'Сдано по прежним условиям. Отдельно проверь ',id===21?'восстановление данных.':id===35?'копию data.conf.bak.':'доступ к секрету.'),
           success&&!receipt.example&&[15,36,38,39,49].includes(task.n)&&h('span',null,receipt.verified?'Проверено после перезапуска.':'Сейчас работает. После перезапуска ещё не проверяли.'),
           receipt&&(success||!exam&&state!=='ready')&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ '+format.success:passed?'Результат сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
           (passed||state==='ready')&&h(studioUI.Next,{id,skip:!passed,className:passed?'vm-next':'vm-skip'}),

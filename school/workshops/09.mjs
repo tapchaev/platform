@@ -6,6 +6,7 @@ export function chapter09(){
   const fail=(error,out='')=>({error,out})
   const invalid=(field,error)=>({error,field})
   const seen=key=>(s,p)=>p===key
+  const review=(cmd,text)=>({cmd,text,hint:'Сверь номер и состояние своей задачи.',parts:undefined})
   function readCrontab(c,entry){
     const cmd=c.replace(/^sudo /,'')
     if(!['crontab -l','crontab -u root -l','crontab -l -u root'].includes(cmd))return null
@@ -60,12 +61,13 @@ export function chapter09(){
     const m=/^ps aux --sort[= ]-(%mem|pmem|%cpu|pcpu)\s*\|\s*head (?:-n ?|-|--lines[= ])(\d+)$/.exec(c)
     if(!m)return null
     const cpu=m[1].endsWith('cpu')
+    // One snapshot at 11:45:26 with 2,048,000 KiB of memory.
     const rows=[
-      ['mysql',421,2.4,23.8,'1350000 490000 ? Sl 10:11 0:45 mysqld'],
-      ['www-data',602,1.1,6,'223000 123000 ? S 10:14 0:18 php-fpm'],
-      ['www-data',605,0.6,4.5,'196000 93000 ? S 10:14 0:12 php-fpm'],
-      ['root',167,0.1,1.2,'85000 25000 ? Ss 10:09 0:01 systemd-journald'],
-      ['www-data',530,0.2,0.9,'46000 18000 ? S 10:12 0:09 nginx'],
+      ['mysql',421,2.4,23.8,'1350000 488000 ? Sl 10:11 2:16 mysqld'],
+      ['www-data',602,1.1,6,'223000 123000 ? S 10:14 1:01 php-fpm'],
+      ['www-data',605,0.6,4.5,'196000 93000 ? S 10:14 0:33 php-fpm'],
+      ['root',167,0.1,1.2,'85000 25000 ? Ss 10:09 0:06 systemd-journald'],
+      ['www-data',530,0.2,0.9,'46000 19000 ? S 10:12 0:12 nginx'],
       ['student',912,72.1,0.7,'40000 14500 ? R 11:41 3:12 photo-export']
     ]
     const col=cpu?2:3
@@ -78,6 +80,7 @@ export function chapter09(){
   const metrics=(time,load,memory)=>'=== Server Check: '+time+' ===\nLoad average: '+load+'\nMemory: '+memory+'%\nDisk: 70%'
   const samples=s=>[s.manual&&metrics('11:47:03','0.42, 0.38, 0.31',58),s.elapsed&&s.cron&&metrics('11:50:01','2.81, 1.05, 0.56',84),s.elapsed&&s.cron&&metrics('11:55:01','0.57, 0.82, 0.59',62)].filter(Boolean)
   const sleeper={pid:3186,ni:0,comm:'sleep',args:'sleep 600'}
+  const stoppedSleep=(s,p)=>s.stopped&&s.identified&&['signal','gone-3186'].includes(p)
   const startWatch='Менеджер перечитал настройки. Теперь запусти serverwatch.service.'
   function watchRun(s,c,form){
     if(form){
@@ -106,7 +109,7 @@ export function chapter09(){
     if(/^systemctl (?:--no-pager )?status ssh(?:\.service)?(?: --no-pager)?$/.test(cmd))
       return {proof:'unit',out:'● ssh.service - OpenBSD Secure Shell server\n   Active: active (running)\n Main PID: 731 (sshd)'}
     if(/^sleep 600 ?&$/.test(c)){
-      if(s.sleep||s.stopped)return fail('Повторно sleep не запускай. Проверь его PID через ps.')
+      if(s.sleep||s.stopped)return fail('Повторно sleep не запускай. Проверь его PID через ps -p 3186.')
       return {patch:{sleep:true},proof:'started',out:'[1] 3186'}
     }
     const result=ps(c,s.sleep?[ssh,sleeper]:[ssh])
@@ -115,9 +118,9 @@ export function chapter09(){
     if(cmd.startsWith('kill ')){
       const ids=term(c)
       if(!ids||ids.length!==1||ids[0]!==3186)return unsafe()
-      if(!s.sleep)return fail('Тестовый процесс не запущен. Перед отправкой сигнала проверь PID.','bash: kill: (3186) - No such process')
+      if(!s.sleep)return fail(s.stopped?'Сигнал уже отправлен. Проверь завершение через ps -p 3186.':'Тестовый процесс не запущен. Перед отправкой сигнала проверь PID.','bash: kill: (3186) - No such process')
       if(!s.identified)return fail('Сначала сопоставь PID с именем своего sleep через ps.')
-      return {patch:{sleep:false,stopped:true}}
+      return {patch:{sleep:false,stopped:true},proof:'signal'}
     }
     if(/^systemctl (?:--no-pager )?is-active serverwatch(?:\.service)?(?: --no-pager)?$/.test(cmd))
       return {out:s.ran?'inactive':'failed',bad:true,more:s.ran?'Разовая служба уже завершилась. Прочитай журнал отдельно через sudo cat '+watch+'.':'Для поиска причины сбоя посмотри systemctl status serverwatch.service.'}
@@ -134,7 +137,7 @@ export function chapter09(){
     if(/^systemctl (?:start|restart) serverwatch(?:\.service)?$/.test(cmd)){
       if(c===cmd)return fail('Для запуска системной службы нужен sudo.')
       if(!s.loaded)return fail('Сначала исправь ExecStart и попроси systemd перечитать юниты.','Job for serverwatch.service failed because the control process exited with error code.')
-      return {patch:{ran:true}}
+      return {patch:{ran:true},proof:'ran'}
     }
     if(/^journalctl -u serverwatch(?:\.service)?(?: -n 8)?(?: --no-pager)?$/.test(cmd))
       return {out:s.ran?'systemd[1]: Starting DAYMAYR heartbeat...\nsystemd[1]: serverwatch.service: Deactivated successfully.\nsystemd[1]: Finished DAYMAYR heartbeat.':'systemd[1]: serverwatch.service: Failed at step EXEC spawning /opt/old/heartbeat.sh: No such file or directory',proof:'journal'}
@@ -167,18 +170,18 @@ export function chapter09(){
     steps:[
       show('Кто занял память','Амина жалуется на короткие зависания DAYMAYR. Пока жалоба свежая, покажи пять процессов с наибольшей долей памяти. Посмотри на владельца, PID и %MEM.',
         'ps aux --sort=-%mem | head -n 6',[['ps aux','Снимок процессов всех пользователей'],['--sort=-%mem','По убыванию доли памяти'],['|','Передаёт список следующей программе'],['head -n 6','Заголовок и пять процессов']],seen('mem')),
-      goal('Сравни с процессором','Выведи такую же пятёрку по загрузке CPU. Обрати внимание на photo-export. Один снимок ещё не объясняет, что происходило в момент сбоя.',
+      goal('Сравни с процессором','Выведи пятёрку по загрузке CPU. У photo-export сравни доли CPU и памяти. В ps доля CPU усреднена с момента запуска процесса. Одного снимка мало, чтобы объяснить сбой.',
         'ps aux --sort=-%cpu | head -n 6','Измени только ключ сортировки на %cpu. Сохрани минус перед названием столбца.',seen('cpu')),
       show('Процесс входа','Прежде чем менять настройки, проверь процесс SSH. Найди точное имя sshd, покажи его PID. Это служба управления, посылать ей сигналы не будем.',
         'pgrep -ax sshd',[['pgrep','Находит процессы по имени'],['-a','Добавляет строку запуска'],['-x','Точное совпадение имени']],seen('process')),
       goal('Имя службы','Тот же процесс на Ubuntu запущен службой ssh. Проверь её статус через systemd. В полной сводке сравни Main PID с результатом поиска.',
         'systemctl status ssh --no-pager','Используй status для ssh. Флаг --no-pager оставляет вывод в текущем терминале.',seen('unit')),
       show('Свой тестовый процесс','Запусти безвредное ожидание на десять минут в фоне. Терминал останется доступным. Запомни число после квадратных скобок — PID твоего процесса.',
-        'sleep 600 &',[['sleep 600','Ожидание 600 секунд без полезной нагрузки'],['&','Фоновый запуск. В скобках номер задания оболочки, дальше PID']],(s,p)=>s.sleep&&['started','sleep'].includes(p)),
+        'sleep 600 &',[['sleep 600','Ожидание 600 секунд без полезной нагрузки'],['&','Фоновый запуск. В скобках номер задания оболочки, дальше PID']],(s,p)=>s.sleep&&['started','sleep'].includes(p)||stoppedSleep(s,p),{next:(s,n)=>s.stopped?n+3:s.identified?n+2:undefined,example:s=>(s.sleep||s.stopped)&&review('ps -p 3186','Пробу уже запускали. Проверь её PID без второго запуска.')}),
       show('Проверь PID','Перед отправкой сигнала проверь имя и номер запущенного sleep. NI — уровень nice, он влияет на распределение процессорного времени при конкуренции.',
-        'ps -p 3186 -o pid,ni,comm',[['-p','Выбирает процесс по его PID'],['-o','Определяет столбцы'],['pid,ni,comm','Номер, nice и короткое имя команды']],(s,p)=>s.sleep&&s.identified&&p==='sleep'),
+        'ps -p 3186 -o pid,ni,comm',[['-p','Выбирает процесс по его PID'],['-o','Определяет столбцы'],['pid,ni,comm','Номер, nice и короткое имя команды']],(s,p)=>s.sleep&&s.identified&&p==='sleep'||stoppedSleep(s,p),{checkNext:true}),
       show('Попроси завершиться','Отправь обычный сигнал завершения только своему sleep. Число из примера относится к этому стенду. На сервере всегда сверяй свой PID.',
-        'kill 3186',[['kill','Отправляет сигнал. По умолчанию TERM даёт возможность завершиться штатно'],['3186','Проверенный номер своего процесса']],s=>s.stopped),
+        'kill 3186',[['kill','Отправляет сигнал. По умолчанию TERM даёт возможность завершиться штатно'],['3186','Проверенный номер своего процесса']],stoppedSleep,{checkNext:true,example:s=>s.stopped&&review('ps -p 3186','Сигнал уже отправлен. Подтверди, что строка sleep исчезла.')}),
       goal('Убедись, что он исчез','Повтори проверку по PID. Если остался только заголовок, процесс завершён. Сам по себе успешный вызов kill подтверждает лишь отправку сигнала.',
         'ps -p 3186','Передай ps номер своего процесса после -p.',(s,p)=>s.stopped&&p==='gone-3186'),
       goal('Почему нет отметки','Разовая проверка serverwatch.service не оставила отметки. Посмотри статус. Код 203/EXEC указывает, что systemd не смог выполнить команду. Найди старый путь в ExecStart.',
@@ -186,12 +189,12 @@ export function chapter09(){
       show('Исправь разовый запуск','Открыт /etc/systemd/system/serverwatch.service. В секции [Service] задай тип для разового задания и исправь путь к исполняемому heartbeat.sh. Скрипт переехал в /usr/local/bin.',
         'oneshot|'+heartbeat,[['Type=oneshot','systemd ждёт окончания работы. Постоянный процесс здесь не нужен'],['ExecStart','Полный путь к выполняемой программе']],s=>s.edited,{form:edit('Type','ExecStart')}),
       goal('Загрузи правку','Попроси systemd перечитать файлы юнитов и запусти serverwatch.service. При успехе этот oneshot перейдёт в inactive, так как процесс уже закончил работу.',
-        'sudo systemctl daemon-reload && sudo systemctl start serverwatch.service','Используй daemon-reload, затем start с полным именем службы.',s=>s.ran,{more:'Сначала перечитай настройки через daemon-reload, затем запусти службу.'}),
+        'sudo systemctl daemon-reload && sudo systemctl start serverwatch.service','Используй daemon-reload, затем start с полным именем службы.',(s,p)=>s.ran&&['ran','finished','heartbeat'].includes(p),{checkNext:true,more:'Сначала перечитай настройки через daemon-reload, затем запусти службу.'}),
       goal('Проверь результат службы','Прочти /var/log/serverwatch.log. Нужна строка heartbeat с временем. Сообщение о запуске в журнале systemd само по себе её не заменяет.',
         'sudo cat '+watch,'Выведи файл целиком с правами администратора.',seen('heartbeat')),
-      goal('Первый замер','Heartbeat отметил только время. Для поиска зависаний нужны замеры. Запусти готовый /usr/local/bin/server_check.sh через sudo и прочти /var/log/server_check.log. Найди нагрузку, память и диск.',
+      goal('Первый замер','Heartbeat отметил время. Запусти /usr/local/bin/server_check.sh через sudo. В /var/log/server_check.log найди нагрузку, занятость памяти и диска.',
         'sudo '+check+' && sudo cat '+history,'Сначала выполни скрипт по полному пути, затем выведи его файл через cat.',seen('manual'),{more:'Прочти файл server_check.log после запуска сборщика.'}),
-      goal('Планировщик','Load average за 1, 5 и 15 минут учитывает задачи в работе, в очереди на CPU и в непрерываемом ожидании, например диска. Это не проценты. Для повторных замеров проверь, активна ли служба cron.',
+      goal('Планировщик','Load average за 1, 5 и 15 минут учитывает задачи на CPU, в очереди и в непрерываемом ожидании, например диска. Для повторных замеров проверь, активна ли служба cron.',
         'systemctl is-active cron','Спроси состояние cron через systemctl.',seen('cron')),
       show('Каждые пять минут','В редакторе личной таблицы root назначь запуск сборщика каждые пять минут. Он дописывает результаты через >>, поэтому предыдущие замеры сохранятся.',
         '*/5 * * * *|'+check,[['sudo crontab -e','Редактор расписания root'],['*/5','Каждая пятая минута по часам сервера'],['Остальные звёздочки','Любой час, день, месяц и день недели'],['Путь','Без поля пользователя в личной таблице']],s=>!!s.cron,{form:edit('Пять полей времени','Команда')}),
@@ -212,7 +215,8 @@ export function chapter09(){
   const prioritiesOK=s=>s.report===-5&&s.clean===15
   const cpuReady=s=>s.reportLive&&s.cleanLive&&prioritiesOK(s)
   const cpuVerified=s=>s.verified&&prioritiesOK(s)
-  function cpuRun(s,c){
+  const signalledPair=(s,p)=>cpuVerified(s)&&(!s.reportLive||!s.cleanLive)&&(p==='signal'||s.done&&p==='gone-3210,3260')
+  function cpuRun(s,c,form,step){
     const jobs=cpuJobs(s),cmd=c.replace(/^sudo /,'')
     if(c==='nice')return {out:'0',proof:'base'}
     if(c==='ls -l ~/report.sh '+clean||c==='ls -l '+report+' '+clean)
@@ -220,7 +224,7 @@ export function chapter09(){
     if(cmd.startsWith('chmod ')){
       if(cmd!=='chmod 755 '+clean&&cmd!=='chmod a+x '+clean&&cmd!=='chmod +x '+clean)return fail('Исправь только cleaner.sh. Его владелец root, пользователю student нужно право запуска без права записи.')
       if(c===cmd)return fail('Файл принадлежит root. Используй sudo только для изменения его режима.',"chmod: changing permissions of '"+clean+"': Operation not permitted")
-      return {patch:{executable:true}}
+      return {patch:{executable:true},proof:'chmod'}
     }
     const result=ps(c,jobs)
     if(result){
@@ -228,6 +232,8 @@ export function chapter09(){
       const matches=id=>result.pids.includes(id)
       result.patch={fullList:result.full&&result.paths,paths:result.paths,sawArchive:s.sawArchive||matches(3104),sawReport:s.sawReport||matches(3210),sawExport:s.sawExport||matches(3394)}
       if(matches(3210)&&matches(3260)&&cpuReady(s))result.patch.verified=true
+      if(result.proof==='ni-3104'&&s.archive!==10)
+        result.more='У копии сейчас NI '+s.archive+'. Верни значение 10 через renice по PID 3104 и снова проверь короткое имя.'
       return result
     }
     if(cmd.startsWith('renice ')){
@@ -262,7 +268,7 @@ export function chapter09(){
     if(cmd.startsWith('kill ')){
       const ids=term(c)
       if(!ids||ids.some(i=>![3210,3260].includes(i)))return unsafe()
-      if(!cpuVerified(s))return fail('Не останавливай процессы до проверки обоих значений NI в одном выводе ps.')
+      if(!cpuVerified(s)||step&&!step.canStop)return fail('Не останавливай процессы до проверки обоих значений NI в одном выводе ps.')
       if(s.done)return fail('Обе задачи уже остановлены. Подтверди это через ps для двух номеров.')
       if(ids.some(id=>id===3210?!s.reportLive:!s.cleanLive))return fail('Один из процессов уже остановлен. Укажи только оставшийся проверенный PID.')
       const reportLive=s.reportLive&&!ids.includes(3210),cleanLive=s.cleanLive&&!ids.includes(3260)
@@ -271,10 +277,16 @@ export function chapter09(){
     return null
   }
 
+  function cleanerExample(s){
+    if(!s.cleanLive)return
+    const inspect='ps -p 3260 -o pid,ni,comm'
+    const adjust=s.clean===15?'':' && '+(s.clean>15?'sudo ':'')+'renice -n 15 -p 3260'
+    return review(inspect+adjust,'Уборщик уже запущен. Сначала сверь имя и PID. Если нужно, поправь приоритет.')
+  }
   const cpuLesson={
     start:{archive:0,report:0,clean:0,exporting:false,exportNI:0,sawExport:false,sawArchive:false,sawReport:false,executable:false,reportLive:false,cleanLive:false,verified:false,done:false},
     prompt,complete:['~/report.sh',clean,archive],
-    end:['Приоритеты проверены при работающих задачах','В практике сначала покажи оба процесса с NI и сдай проверку, потом заверши только свои тесты. В самопроверке отличай значение текущей оболочки от изменения уже работающего процесса.'],
+    end:['Приоритеты проверены при работающих задачах','Изменили приоритет задач. Чтобы понять, помогло ли это покупателям, сравни время ответа сайта до и после. В практике сначала сдай проверку двух работающих процессов, затем заверши свои тесты.'],
     panels:s=>[
       ['DAYMAYR · процессор',[['Копирование','NI '+s.archive,s.archive!==10],['Отчёт',s.reportLive?'NI '+s.report:s.verified?'Завершён':'Нет процесса',s.reportLive&&s.report!==-5],
         ['Уборка',s.cleanLive?'NI '+s.clean:s.verified?'Завершена':'Нет процесса',s.cleanLive&&s.clean!==15],['Выгрузка',s.exporting?'NI '+s.exportNI:'По запросу',s.exporting&&s.exportNI!==10]]],
@@ -289,25 +301,27 @@ export function chapter09(){
       show('Пусть копия уступает','Задай работающему backup.sh уровень 10. Утилита renice на этом стенде устанавливает новое значение NI. Оно не прибавляется к старому.',
         'renice -n 10 -p 3104',[['renice','Меняет приоритет работающего процесса'],['-n 10','Положительное значение даёт другим задачам преимущество'],['-p 3104','PID именно этой копии']],(s,p)=>s.archive===10&&checkedNI(p,3104),{checkNext:true}),
       goal('Проверь изменение','Покажи для одного процесса копирования PID, NI и короткое имя. Убедись, что PID не сменился и процесс ещё выполняется.',
-        'ps -p 3104 -o pid,ni,comm','Используй ps с -p и перечисли столбцы через запятую.',(s,p)=>p==='ni-3104'&&!s.paths&&s.archive===10,{more:'Для короткого имени выбери comm вместо args. Оставь в выборке один PID архиватора.'}),
+        'ps -p 3104 -o pid,ni,comm','Используй ps с -p и перечисли столбцы через запятую.',(s,p)=>p==='ni-3104'&&!s.paths&&s.archive===10,{example:s=>s.archive!==10&&{cmd:(s.archive>10?'sudo ':'')+'renice -n 10 -p 3104 && ps -p 3104 -o pid,ni,comm',
+          text:'У копии сейчас NI '+s.archive+'. Верни значение 10 и снова проверь короткое имя.',parts:undefined},
+          more:'Для короткого имени выбери comm вместо args. Оставь в выборке один PID архиватора.'}),
       goal('Отчёт и уборка','Менеджеры ждут отчёт. Одновременно понадобится уборка. Проверь права ~/report.sh и /opt/scripts/cleaner.sh. Здесь уборка только перечисляет файлы, оба скрипта ждут 600 секунд для проверки.',
         'ls -l ~/report.sh '+clean,'Передай оба пути длинному выводу ls. Обрати внимание на владельца уборщика.',seen('modes')),
       goal('Исправь право запуска','У cleaner.sh владелец root. Разреши ему менять и запускать файл, остальным оставь чтение и исполнение. Проверенный скрипт запускаем от student.',
-        'sudo chmod 755 '+clean,'Через sudo задай режим rwxr-xr-x только файлу уборки.',s=>s.executable),
+        'sudo chmod 755 '+clean,'Через sudo задай режим rwxr-xr-x только файлу уборки.',(s,p)=>s.executable&&['chmod','modes'].includes(p)),
       goal('Запусти отчёт','Запусти ~/report.sh в фоне с обычным приоритетом. Запомни PID. Команда остаётся работать в текущем сеансе.',
-        '~/report.sh &','Поставь знак & в конце строки. Возьми число после номера задания в скобках.',(s,p)=>s.reportLive&&['started-report','ni-3210','pid-3210'].includes(p)),
+        '~/report.sh &','Поставь знак & в конце строки. Возьми число после номера задания в скобках.',(s,p)=>s.reportLive&&['started-report','ni-3210','pid-3210'].includes(p),{example:s=>s.reportLive&&review('ps -p 3210','Отчёт уже запущен. Сверь имя и номер вместо повторного запуска.')}),
       goal('Узнай исходный NI','Запроси PID, NI и команду с аргументами только для запущенного отчёта. Сверь полный путь.',
         'ps -p 3210 -o pid,ni,args','После -p подставь новый номер. Последнее поле args поможет сверить путь.',(s,p)=>p==='ni-3210'&&s.reportLive&&s.paths),
       goal('Дай отчёту преимущество','По заявке отчёт должен получить NI −5. Уменьшение значения на этом стенде требует прав администратора, даже для своего процесса. Сам отчёт продолжит работать от student.',
         'sudo renice -n -5 -p 3210','Начни с sudo и renice. Сохрани знак минус перед числом. В конце укажи PID отчёта.',(s,p)=>s.report===-5&&checkedNI(p,3210),{parts:[['sudo','Разрешает повысить приоритет'],['-n -5','Новое значение со знаком минус'],['-p','Номер отчёта из проверки']],more:'Сверь PID отчёта и знак NI. При NI 5 отчёт уступает задачам с NI 0, а при −5 получает преимущество.'}),
       show('Новая задача с поправкой','Пусть уборка сразу стартует в фоне с NI 15. Утилита nice добавляет поправку к исходному значению, у этой оболочки оно равно нулю.',
-        'nice -n 15 '+clean+' &',[['nice -n 15','Запуск с поправкой +15 к исходному NI'],[clean,'Исполняемый учебный файл'],['&','Возвращает управление терминалу']],(s,p)=>s.cleanLive&&s.clean===15&&['started-clean','changed-3260','ni-3260'].includes(p),{more:'Если уже запустил с другим числом, найди PID через ps и поправь NI работающего процесса через renice.'}),
+        'nice -n 15 '+clean+' &',[['nice -n 15','Запуск с поправкой +15 к исходному NI'],[clean,'Исполняемый учебный файл'],['&','Возвращает управление терминалу']],(s,p)=>s.cleanLive&&s.clean===15&&(p==='started-clean'||checkedNI(p,3260)),{checkNext:true,example:cleanerExample,more:'Если уже запустил с другим числом, найди PID через ps и поправь NI работающего процесса через renice.'}),
       show('Две строки одновременно','Покажи отчёт и уборку вместе, пока оба работают. Сверь значения и команды. В практике именно в этот момент проверяют живые процессы.',
-        'ps -p 3210,3260 -o pid,ni,args',[['-p 3210,3260','Два PID через запятую без пробела'],['pid,ni,args','Номер, уровень и строка запуска. Здесь достаточно и имён через comm']],(s,p)=>s.verified&&cpuReady(s)&&p.startsWith('ni-')&&p.endsWith('3210,3260'),{more:'Нужны два живых процесса в одном выводе и правильные значения NI. Ошибку исправляй по PID.'}),
+        'ps -p 3210,3260 -o pid,ni,args',[['-p 3210,3260','Два PID через запятую без пробела'],['pid,ni,args','Номер, уровень и строка запуска. Здесь достаточно и имён через comm']],(s,p)=>s.verified&&cpuReady(s)&&p.startsWith('ni-')&&p.endsWith('3210,3260')||signalledPair(s,p),{canStop:true,more:'Нужны два живых процесса в одном выводе и правильные значения NI. Ошибку исправляй по PID.'}),
       alone('Проверь исходный сеанс','Сравни с исходным уровнем nice своей оболочки. Останется ли у неё обычное значение после запуска двух программ?',
-        'nice','Узнай унаследованный NI без указания программы и параметров.',seen('base')),
+        'nice','Узнай унаследованный NI без указания программы и параметров.',seen('base'),{canStop:true}),
       alone('Заверши только опыт','Проверка двух значений принята. Попроси завершиться отчёт и уборщик обычным сигналом. Копирование сайта оставь работать. PID можно передать вместе через пробел.',
-        'kill 3210 3260','После kill укажи только два проверенных номера тестовых задач.',(s,p)=>s.done&&['signal','gone-3210,3260'].includes(p),{more:'Проверь, какой тестовый процесс остался, и заверши его обычным сигналом.'}),
+        'kill 3210 3260','После kill укажи только два проверенных номера тестовых задач.',(s,p)=>s.done&&['signal','gone-3210,3260'].includes(p),{canStop:true,example:s=>s.done?review('ps -p 3210,3260','Сигналы отправлены. Проверь, что обе задачи исчезли из списка.'):(!s.reportLive||!s.cleanLive)&&review('kill '+(s.reportLive?'3210':'3260'),'Одна задача уже завершена. Отправь сигнал только второй.'),more:'Проверь, какой тестовый процесс остался, и заверши его обычным сигналом.'}),
       alone('Сохрани работу сайта','Вместо уборки началась выгрузка export.sh. Покажи оставшиеся задачи с PID, NI и путём. Проверь, что у архиватора остался NI 10, и найди номер выгрузки.',
         'ps -eo pid,ni,args','Выведи список процессов так же, как при поиске backup.sh. Сверь путь и NI.',(s,p)=>s.done&&s.fullList&&p==='ni-3104,3394'&&s.archive===10,{set:{exporting:true},more:'Покажи всю учебную выборку с путями. Если приоритет архиватора менялся, верни NI 10 и повтори просмотр.'}),
       alone('Пусть выгрузка уступит','Дай выгрузке export.sh такой же уровень nice, как у работающего архиватора. Не прерывай ни одну из задач.',
@@ -322,10 +336,13 @@ export function chapter09(){
   const queue=s=>s.io==='idle'?'idle':'best-effort: prio '+s.level
   const ioReady=s=>s.orderNI===15&&s.live&&s.io==='best-effort'&&s.level===7&&s.fullNI===19
   const ioDone=s=>s.orderNI===15&&s.verified&&s.stopped&&!s.live&&s.io==='best-effort'&&s.level===7&&s.fullNI===19
+  const queueSet=(s,p)=>s.sawIO&&s.io==='best-effort'&&s.level===7&&['priority','io-7','unchanged'].includes(p)
+  const queueExample=s=>s.sawIO&&s.io==='best-effort'&&s.level!==7&&review('ionice -c 2 -n 7 -p 4381','Класс idle уже проверен и изменён. В обычной очереди выбери самый низкий приоритет.')
+  const finishedCopy=s=>ioDone(s)&&review('ps -p 4381','Оба приоритета уже проверены, сигнал отправлен. Подтверди завершение полной копии.')
   function nextIOStep(s,n){
     let i=n+1
     for(const step of diskLesson.steps.slice(i)){
-      if(step.set||step.form||!step.pass(s,''))break
+      if(step.set||step.form||!step.done?.(s))break
       i++
     }
     if(i>n+1)return i
@@ -388,15 +405,16 @@ export function chapter09(){
       if(idle)return {patch:{io:'idle',level:null,sawNI:false,verified:false},more:'Вернулся класс простоя. Для обычной очереди нужен best-effort.'}
       if(+change[2]>7)return fail('У best-effort восемь уровней от 0 до 7. Больше число — ниже приоритет. Запусти команду для того же PID с допустимым числом.','ionice: class data out of range')
       if(s.io==='best-effort'&&s.level===+change[2])return {out:'',proof:'unchanged'}
-      return {patch:{io:'best-effort',level:+change[2],sawNI:false,verified:false}}
+      return {patch:{io:'best-effort',level:+change[2],sawNI:false,verified:false},proof:'priority'}
     }
     if(cmd==='grep . /sys/block/sd*/queue/scheduler'||cmd==='cat /sys/block/sda/queue/scheduler')
       return {proof:'scheduler',out:'[mq-deadline] kyber bfq none'}
     if(cmd.startsWith('kill ')){
       const ids=term(c)
       if(!ids||ids.length!==1||ids[0]!==4381)return unsafe()
+      if(s.stopped)return fail('Сигнал уже отправлен. Подтверди завершение через ps -p 4381.')
       if(!ioReady(s)||!s.verified)return fail('Сначала на работающем процессе проверь NI и следом класс диска для того же PID. В практике сначала сдай проверку.')
-      return {patch:{live:false,stopped:true}}
+      return {patch:{live:false,stopped:true},proof:'signal'}
     }
     return null
   }
@@ -404,7 +422,7 @@ export function chapter09(){
   const diskLesson={
     start:{orderNI:0,identified:false,schedule:'',live:false,stopped:false,io:'',level:null,fullNI:0,sawIO:false,sawNI:false,verified:false},
     prompt,complete:[orders,'~/backup_full.sh',photoCopy,'/usr/bin/nice','/sys/block/sda/queue/scheduler'],
-    end:['Проверены два разных приоритета','NI влияет на процессор, ionice задаёт пожелание для диска. В практике проверь оба значения у работающего PID, затем останови только свой тест и убери его временный файл.'],
+    end:['Проверены два разных приоритета','NI влияет на распределение CPU. Эффект ionice зависит от планировщика диска. В практике проверь оба значения у работающего PID, останови только свой тест и убедись, что обработчик удалил временный файл.'],
     panels:s=>[
       ['DAYMAYR · архив заказов',[['Текущий NI',String(s.orderNI),s.orderNI!==15],['Следующий запуск',s.schedule?'С поправкой nice':'Без поправки',!s.schedule]]],
       s.photos?['linux-01 · копия фотографий',[['Процесс','В фоне · NI 10'],['Диск',s.photoIdle?'idle':'best-effort · 4',!s.photoIdle]]]:
@@ -417,8 +435,8 @@ export function chapter09(){
         'ps -p 4077 -o pid,ni,comm','Задай PID из старого отчёта через -p. Если останется только заголовок, такого процесса уже нет.',seen('gone-4077')),
       goal('Два вида нагрузки','Вчерашнего процесса уже нет. Найди в учебной выборке процессов /opt/scripts/archive_orders.sh. Покажи номера, NI и команды с аргументами.',
         'ps -eo pid,ni,args','Выбери все процессы и перечисли столбцы pid, ni и args.',(s,p)=>s.identified&&s.fullList&&p.startsWith('ni-')),
-      goal('Уступи процессор','Понизь приоритет уже работающего архиватора заказов, задав NI 15. Используй его PID. Нужен прежний процесс, перезапуск не требуется.',
-        'renice -n 15 -p 4120','Команда renice меняет приоритет запущенной задачи. Проверь число после -p.',(s,p)=>checkedNI(p,4120)&&s.orderNI===15,{checkNext:true}),
+      goal('Уступи процессор','Текущий архиватор запущен от имени student вручную. Понизь его приоритет по PID до NI 15. Расписание root разберём отдельно.',
+        'renice -n 15 -p 4120','Команда renice меняет приоритет запущенной задачи. Проверь число после -p.',(s,p)=>checkedNI(p,4120)&&s.orderNI===15,{checkNext:true,example:s=>s.orderNI===15&&review('ps -p 4120 -o pid,ni,comm','Нужное значение уже задано. Проверь NI архиватора заказов.')}),
       alone('Проверь PID','Покажи номер, NI и короткое имя этого архиватора. Изменение действует до завершения процесса.',
         'ps -p 4120 -o pid,ni,comm','Задай процесс после -p, после -o перечисли pid,ni,comm.',(s,p)=>s.orderNI===15&&p==='ni-4120'&&!s.paths,{more:'Укажи PID архиватора и столбец comm для короткого имени вместо команды с полным путём.'}),
       show('Следующий запуск','В редакторе расписания root замени строку запуска архиватора в 23:00. Новому процессу тоже нужен NI 15. Здесь исходное значение cron равно нулю.',
@@ -428,21 +446,21 @@ export function chapter09(){
       goal('Отдельная проба диска','Теперь Амина просит проверить полную копию. Прочти учебный ~/backup_full.sh. Он пишет в свой временный файл с паузой две секунды и при выходе убирает его через trap.',
         'cat ~/backup_full.sh','Прочти скрипт без выполнения. Найди sleep внутри цикла и обработчик EXIT.',seen('script')),
       show('Сначала класс idle','Запусти эту пробу в фоне. Класс idle просит обслуживать её диск в свободное время. CPU и очередь ввода-вывода настраиваются отдельно. Запомни новый PID.',
-        'ionice -c 3 ~/backup_full.sh &',[['ionice','Назначает класс доступа к диску'],['-c 3','Класс idle без числового уровня'],['&','Фоновый запуск одного экземпляра']],(s,p)=>s.live&&s.io==='idle'&&['started-copy','idle'].includes(p)),
+        'ionice -c 3 ~/backup_full.sh &',[['ionice','Назначает класс доступа к диску'],['-c 3','Класс idle без числового уровня'],['&','Фоновый запуск одного экземпляра']],(s,p)=>s.live&&(s.io==='idle'&&['started-copy','idle'].includes(p)||queueSet(s,p)),{next:(s,n)=>s.io==='best-effort'?n+3:s.sawIO?n+2:undefined,example:s=>queueExample(s)||s.live&&review('ionice -p 4381','Копия уже запущена. Проверь класс текущего процесса.')}),
       show('Подтверди класс','Посмотри действующий класс полной копии по PID. Ты запустил её от student. Для смены приоритета чужого процесса на этом стенде нужны права администратора.',
-        'ionice -p 4381',[['-p или --pid','Выбирает уже запущенный процесс'],['Без -c','Чтение класса без изменений']],seen('idle')),
+        'ionice -p 4381',[['-p или --pid','Выбирает уже запущенный процесс'],['Без -c','Чтение класса без изменений']],(s,p)=>p==='idle'||queueSet(s,p),{checkNext:true,example:queueExample}),
       show('Смени класс на ходу','Копии разрешили участвовать в обычной очереди, но с самым низким приоритетом внутри неё. Поставь класс best-effort тому же процессу, не запускай второй.',
-        'ionice -c 2 -n 7 -p 4381',[['-c 2','Обычный класс best-effort'],['-n 7','Последний уровень из диапазона 0–7'],['-p','Изменяет уже работающий PID']],s=>s.io==='best-effort'&&s.level===7,{more:'В классе 2 уровень 0 имеет самое высокое предпочтение. Проверь значение -n.'}),
+        'ionice -c 2 -n 7 -p 4381',[['-c 2','Обычный класс best-effort'],['-n 7','Последний уровень из диапазона 0–7'],['-p','Изменяет уже работающий PID']],queueSet,{more:'В классе 2 уровень 0 имеет самое высокое предпочтение. Проверь значение -n.'}),
       show('Учитывает ли это диск','Проверь планировщик sda. Активный отмечен скобками. В этой конфигурации mq-deadline различает классы, а числовой уровень внутри best-effort учитывал бы BFQ. Измерений скорости мы не делали.',
         'grep . /sys/block/sd*/queue/scheduler',[['grep .','Выводит непустые строки'],['sd*','Устройства с именами, начинающимися на sd'],['queue/scheduler','Доступные планировщики очереди диска']],seen('scheduler')),
       alone('Теперь процессор копии','Установи полной копии самое большое значение NI, чтобы при конкуренции она уступала процессор. Класс диска оставь как есть.',
-        'renice -n 19 -p 4381','Верхняя граница nice равна 19. Возьми PID именно backup_full.sh.',(s,p)=>ioDone(s)||ioReady(s)&&(checkedNI(p,4381)||s.sawNI),{next:nextIOStep}),
+        'renice -n 19 -p 4381','Верхняя граница nice равна 19. Возьми PID именно backup_full.sh.',(s,p)=>ioDone(s)?['signal','gone-4381'].includes(p):ioReady(s)&&(checkedNI(p,4381)||s.sawNI&&p==='io-7'),{next:nextIOStep,example:finishedCopy}),
       alone('Сверь номер и NI','Запроси PID, NI и команду полной копии. Убедись, что продолжаешь работать с тем же backup_full.sh.',
-        'ps -p 4381 -o pid,ni,comm','Используй ps с номером процесса и тремя столбцами.',s=>s.sawNI&&(ioReady(s)||ioDone(s)),{next:nextIOStep}),
+        'ps -p 4381 -o pid,ni,comm','Используй ps с номером процесса и тремя столбцами.',(s,p)=>s.sawNI&&(ioDone(s)?['signal','gone-4381'].includes(p):ioReady(s)&&(checkedNI(p,4381)||p==='io-7')),{done:s=>s.sawNI&&(ioReady(s)||ioDone(s)),next:nextIOStep,example:finishedCopy}),
       alone('Сверь очередь диска','Для того же PID прочти текущие класс диска и уровень. Убедись, что они сохранились после изменения NI. На сервере проверку нужно сдавать именно сейчас.',
-        'ionice -p 4381','Если настройки диска случайно изменены, восстанови класс 2 и уровень 7, затем снова проверь NI и класс.',s=>s.verified&&(ioReady(s)||ioDone(s)),{next:nextIOStep,more:'Нужны NI 19, класс best-effort и уровень 7. После исправления проверь NI и класс по порядку.',feedback:{'io-7':'Проверь через ps, что NI равен 19, затем снова прочитай класс через ionice.'}}),
+        'ionice -p 4381','Если настройки диска случайно изменены, восстанови класс 2 и уровень 7, затем снова проверь NI и класс.',(s,p)=>s.verified&&(ioDone(s)?['signal','gone-4381'].includes(p):ioReady(s)&&p==='io-7'),{done:s=>s.verified&&(ioReady(s)||ioDone(s)),next:nextIOStep,example:finishedCopy,more:'Нужны NI 19, класс best-effort и уровень 7. После исправления проверь NI и класс по порядку.',feedback:{'io-7':'Проверь через ps, что NI равен 19, затем снова прочитай класс через ionice.'}}),
       alone('Заверши пробу','Проверка принята. Отправь обычный сигнал завершения только учебной полной копии. Обработчик выхода уберёт её временный файл. Архиватор заказов не трогай.',
-        'kill 4381','Укажи после kill проверенный PID backup_full.sh.',ioDone),
+        'kill 4381','Укажи после kill проверенный PID backup_full.sh.',(s,p)=>ioDone(s)&&['signal','gone-4381'].includes(p),{done:ioDone,checkNext:true,example:finishedCopy}),
       alone('Проверь завершение','Проверь по PID, что процесс полной копии исчез из списка. Ожидается заголовок без строки процесса.',
         'ps -p 4381','Запроси у ps именно номер завершённой пробы.',(s,p)=>ioDone(s)&&p==='gone-4381'),
       alone('Другая копия','Теперь в фоне работает copy_photos.sh. Найди её PID и полный путь. Сравни с архиватором заказов, который должен остаться с NI 15.',
@@ -477,8 +495,13 @@ export function chapter09(){
     const inputs=args.join(' ').replace(/-L \./g,'-L.').split(' ')
     const source=inputs.indexOf('snapshot.c')
     const linked=inputs.slice(source+1).filter(arg=>arg.startsWith('-l:')).map(arg=>arg.slice(3))
-    if(inputs.length!==4||!inputs.includes('-L.')||source<0||!modules.every(m=>linked.includes(shared(m))))
-      return fail('Укажи папку поиска через -L. После snapshot.c перечисли через -l: по одному файлу для времени ожидания и числа задач. Сверь назначения на панели.')
+    if(source<0)return fail('Какой файл содержит программу? Укажи `snapshot.c` перед библиотеками.')
+    if(!inputs.includes('-L.'))return fail('Укажи папку поиска. Обе библиотеки лежат здесь, поэтому после `-L` нужна точка.')
+    if(inputs.slice(0,source).some(arg=>arg.startsWith('-l:')))
+      return fail('Поставь библиотеки после исходника. Тогда при поиске компоновщик уже знает, какие функции нужны программе.')
+    if(!linked.includes(shared('wait')))return fail('Нужна библиотека времени ожидания. Сверь её имя на панели и укажи его после `-l:`.')
+    if(!linked.includes(shared('jobs')))return fail('Не хватает библиотеки для числа задач. Сверь второе имя на панели и добавь его после `-l:`.')
+    if(inputs.length!==4)return fail('Для этого примера достаточно исходника, одной папки поиска и двух библиотек.')
     return {patch:{linked:true,linkOrder:linked}}
   }
   function loader(s,c){
@@ -505,11 +528,14 @@ export function chapter09(){
       if(pkg[1].startsWith('libz'))return {out:'zlib1g: /usr/lib/x86_64-linux-gnu/libz.so.1\nzlib1g: /usr/lib/x86_64-linux-gnu/libz.so.1.3',proof:'package'}
       return null
     }
-    if(/^ls -l (?:~\/)?libmissing1\.so\.1 (?:~\/)?libmissing2\.so\.2$/.test(command))
-      return {out:libs.map(lib=>'-rwxr-xr-x 1 student student 15024 Dec 29 10:00 '+lib).join('\n'),proof:'sources'}
+    const inputs=command.split(' ').slice(2)
+    const listed=inputs.map(file=>file.replace(/^(~|\.)\//,''))
+    if(command.startsWith('ls -l ')&&listed.length===2&&both(listed))
+      return {out:inputs.map(path=>path.replace(/^~\//,'/home/student/')).sort().map(path=>'-rwxr-xr-x 1 student student 15024 Dec 29 10:00 '+path).join('\n'),proof:'sources'}
     if(/^mkdir (?:-p )?\/opt\/missing_libs\/?$/.test(command)){
       if(!privileged)return fail('Создание каталога под /opt требует sudo.',"mkdir: cannot create directory '/opt/missing_libs': Permission denied")
-      return {patch:{dir:true}}
+      if(s.beforeDiagnosis)return fail('Сначала выясни, каких библиотек не хватает программе. Проверь зависимости до изменения системных путей.')
+      return {patch:{dir:true},proof:'dir'}
     }
     if(command.startsWith('install ')){
       if(!privileged)return fail('Копию с владельцем root можно установить только через sudo.')
@@ -541,7 +567,7 @@ export function chapter09(){
       if(!s.dir)return fail('Убедись, что каталог существует и принадлежит root.')
       if(!/^echo (['"]?)\/opt\/missing_libs\/?\1\s*\|\s*sudo tee \/etc\/ld\.so\.conf\.d\/missing-libs\.conf$/.test(c))
         return fail('В отдельный missing-libs.conf запиши только полный путь к каталогу. Права нужны команде записи tee. Основной файл загрузчика не меняй.')
-      return {out:libDir,patch:{configured:true}}
+      return {out:libDir,patch:{configured:true},proof:'config'}
     }
     if(command==='cat '+conf)return s.configured?{out:libDir,proof:'config'}:fail('Файл пути ещё не создан.','cat: '+conf+': No such file or directory')
     if(/^(?:\/(?:usr\/)?sbin\/)?ldconfig$/.test(command)){
@@ -561,7 +587,7 @@ export function chapter09(){
   }
 
   const libraryLesson={
-    start:{dir:false,installed:[],configured:false,cache:[],generated:false},
+    start:{dir:false,installed:[],configured:false,cache:[],generated:false,beforeDiagnosis:true},
     prompt,complete:['~/report-generator','./report-generator',...libs,libDir+'/',conf,'wait.c','jobs.c','snapshot.c',...modules.map(shared)],
     end:['Генератор снова выпускает отчёт','У генератора проверены файлы, кэш и запуск. У snapshot мы сверили только ELF. Ключ -L задаёт поиск при сборке, при запуске путь снова нужен загрузчику.'],
     panels:s=>s.build?[
@@ -587,11 +613,11 @@ export function chapter09(){
       goal('Найди свои сборки','Обе библиотеки собраны из учебных исходников и лежат в домашней папке. Посмотри права и имена libmissing1.so.1 и libmissing2.so.2. Не добавляй домашний каталог в системный поиск.',
         'ls -l ~/libmissing1.so.1 ~/libmissing2.so.2','Перечисли обе библиотеки после ls -l. Сверь имена со строками NEEDED.',seen('sources')),
       goal('Доверенный каталог','Создай новый каталог /opt/missing_libs от root. На этом стенде маска 022 даст режим 755. Обычные пользователи смогут читать файлы, но не подменять их.',
-        'sudo mkdir -p /opt/missing_libs','Используй sudo и mkdir. В /opt сейчас нет каталога для этих библиотек.',s=>s.dir),
+        'sudo mkdir -p /opt/missing_libs','Используй sudo и mkdir. В /opt сейчас нет каталога для этих библиотек.',(s,p)=>s.dir&&['dir','modes'].includes(p),{set:{beforeDiagnosis:false}}),
       show('Установи первую библиотеку','Положи первую библиотеку в новый каталог. Назначь владельцем и группой root. На запись имеет право только владелец, на чтение — все. Домашняя сборка останется на месте.',
-        'sudo install -C -o root -g root -m 644 ~/libmissing1.so.1 /opt/missing_libs/',[['install','Копирует файл с указанными правами'],['-C','Сравнивает с готовой копией. Если содержимое, владелец, группа и права совпадают, файл не перезаписывает'],['-o и -g','Владелец и группа новой копии'],['-m 644','Чтение для всех, запись для владельца. Бит исполнения не нужен']],s=>s.installed.includes(libs[0])),
+        'sudo install -C -o root -g root -m 644 ~/libmissing1.so.1 /opt/missing_libs/',[['install','Копирует файл с указанными правами'],['-C','Сравнивает с готовой копией. Если содержимое, владелец, группа и права совпадают, файл не перезаписывает'],['-o и -g','Владелец и группа новой копии'],['-m 644','Чтение для всех, запись для владельца. Бит исполнения не нужен']],(s,p)=>s.installed.includes(libs[0])&&['installed','same-first','modes'].includes(p)),
       show('Добавь место поиска','Загрузчик пока не знает о новом каталоге. В этой учебной системе файл missing-libs.conf ещё не занят. Запиши в него только путь к каталогу, без имени библиотеки.',
-        'echo /opt/missing_libs | sudo tee '+conf,[['echo','Выводит одну строку пути'],['| sudo tee','Записывает переданную строку с правами root и выводит её на экран'],['ld.so.conf.d','Подключённые файлы конфигурации загрузчика']],s=>s.configured),
+        'echo /opt/missing_libs | sudo tee '+conf,[['echo','Выводит одну строку пути'],['| sudo tee','Записывает переданную строку с правами root и выводит её на экран'],['ld.so.conf.d','Подключённые файлы конфигурации загрузчика']],(s,p)=>s.configured&&p==='config'),
       show('Перестрой кэш','Обнови системный кэш. Он связывает имена библиотек с файлами. Одной записи каталога в конфигурацию недостаточно.',
         'sudo ldconfig',[['sudo','Запись в системный кэш требует прав администратора'],['ldconfig','Обходит каталоги поиска и обновляет кэш']],(s,p)=>p==='rebuilt'&&s.cache.includes(libs[0])),
       show('Прочти сохранённые пути','Выведи кэш и оставь строки libmissing. Посмотри, сколько учебных библиотек известно загрузчику. Одного найденного пути может не хватить.',
@@ -610,9 +636,9 @@ export function chapter09(){
         generator,'Запусти тот же исполняемый файл из домашней папки, что и в начале.',seen('generated')),
       show('Откуда берётся зависимость','Для отчёта об очередях выдали отдельные проверенные исходники. В домашней папке собери первую библиотеку из wait.c. Компилятор установлен, имена свободны.',
         'gcc -fPIC -shared wait.c -o libwait.so.1',[['gcc','компилирует код на C'],['-fPIC','код для загрузки по разным адресам'],['-shared','собрать общую библиотеку'],['-o','имя выходного файла']],seen('built-wait'),{set:{build:true,wait:false,jobs:false,linked:false}}),
-      goal('Счётчик задач','Собери общую библиотеку libjobs.so.1 из jobs.c для того же инструмента.',
+      goal('Счётчик задач','Собери общую библиотеку libjobs.so.1 из jobs.c. Дальше компоновщик свяжет программу с обеими библиотеками. Для этого ему понадобятся их имена с панели.',
         'gcc -fPIC -shared jobs.c -o libjobs.so.1','Сохрани оба ключа для общей библиотеки. После -o укажи новое имя.',seen('built-jobs')),
-      alone('Свяжи программу','Собери программу snapshot из snapshot.c. Ей нужны время ожидания и число задач. Выбери файлы по назначению. Для поиска здесь укажи `-L.` и после исходника по одному `-l:имя` с точным именем файла.',
+      alone('Свяжи программу','Собери snapshot из snapshot.c с обеими библиотеками. Порядок такой — исходник, папка поиска `-L.`, библиотеки по одному `-l:имя`, результат `-o snapshot`. Возьми имена с панели.',
         'gcc snapshot.c -L. -l:libwait.so.1 -l:libjobs.so.1 -o snapshot','Начни с gcc и исходника. Затем перечисли библиотеки, чтобы компоновщик уже знал, какие функции нужны. После -o задай имя программы.',s=>!!s.linked,{parts:[['-L.','искать в текущей папке при сборке'],['-l:имя','взять точное имя файла библиотеки'],['-o snapshot','имя исполняемого файла']]}),
       alone('Что записано в ELF','Без запуска snapshot покажи, какие библиотеки потребуются программе. Найди обе версии в списке зависимостей.',
         'readelf -d ./snapshot','Прочитай динамический раздел собранного файла и сравни NEEDED с именами библиотек.',seen('probe-needed'))

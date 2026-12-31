@@ -7,4 +7,6 @@ cd /srv/data || exit 0
 ( grep -qx 'backup_dir=/var/backups' data.conf && grep -qx 'retention_days=7' data.conf ) >/dev/null 2>&1 && echo data
 # У двух обычных файлов совпадают устройство и inode
 ( [[ -f data.conf && ! -L data.conf && ! -L data.conf.backup && data.conf -ef data.conf.backup ]] ) >/dev/null 2>&1 && echo hard
+# Копия имеет собственный inode и те же данные на момент сдачи.
+( [[ -f data.conf && -f data.conf.bak && ! -L data.conf.bak && ! data.conf -ef data.conf.bak ]] && cmp -s data.conf data.conf.bak ) >/dev/null 2>&1 && echo copy
 exit 0

@@ -12,6 +12,10 @@ export function chapter08(){
   const home=c=>c.replace(/(^| )\/home\/student\//g,'$1~/')
   const filePair=input=>input.split(' ').slice(-2).map(p=>p.replace(/^~\//,'/home/student/'))
   const iso=c=>/^date (?:\+(['"]?)(?:%F|%Y-%m-%d)\1|(['"])\+(?:%F|%Y-%m-%d)\2)$/.test(c)
+  function restoreFolder(s,c,dir){
+    if(s.folder&&!c.includes(' -p '))return fail('Папка уже есть. Проверь путь и выполни распаковку отдельно. Вторая команда после && не запускалась.',"mkdir: cannot create directory '/home/student/"+dir+"': File exists")
+    return {patch:{folder:true}}
+  }
   // В обоих примерах файл начинается с 644, маска оболочки — 022.
   function scriptMode(c,current='644'){
     const mode=/^chmod (\S+) ~\/backup\.sh$/.exec(c)?.[1]
@@ -37,20 +41,30 @@ export function chapter08(){
       return run(s,home(args.join(' ')),form)
     }
   }
+  // После любой другой команды повтор одного echo покажет код уже этой команды.
+  // Подсказка восстанавливает нужный запуск, сам результат ученик проверяет отдельно.
+  function repeatStatus(proof,command){
+    const more='Повтори '+command+' и сразу проверь код отдельной строкой.'
+    return {more,feedback:{
+      [proof]:'Нужный запуск повторён. Теперь сразу запроси его код.',
+      'status-0-clear':'Ноль относится к clear. Очистка экрана тоже команда. '+more,
+      'status-1-cat':'Это код команды cat. Она не нашла файл. '+more,
+      'status-0-echo':'Предыдущей командой была echo. Она уже заменила код скрипта. '+more,
+      'status-1-other-queue':'Предупреждение относится к другому порогу очереди. '+more,
+      'status-2-bad-queue':'Это код ошибки в параметрах очереди. '+more,
+      'status-0-':'Последняя команда завершилась успешно. '+more,
+      'literal-status':'Одинарные кавычки оставили $? текстом. '+more
+    }}
+  }
   // Отказ редактора или самого тренажёра не запускал процесс.
   // Ошибка исполненной команды имеет свой code и заменяет источник $?.
   function withStatus(run){
     return (s,c,form)=>{
       if(form)return run(s,c,form)
       if(c.includes('|'))return noPipe()
-      if(/^echo (?:\$\?|"\$\?")$/.test(c)){
-        const more=s.last==='clear'?'Ноль относится к clear. Очистка экрана тоже команда. Повтори запуск скрипта и сразу проверь код.':
-          s.last==='cat'?'Это код команды cat. Она не нашла файл. Повтори нужный запуск скрипта и сразу проверь его код.':
-          s.last==='echo'?'Предыдущей командой была echo. Она уже заменила код скрипта. Повтори нужный запуск и сразу прочти код.':
-          s.code===0?'Последняя команда завершилась успешно. Повтори нужный запуск скрипта и сразу проверь код.':undefined
-        return {out:String(s.code),proof:'status-'+s.code+'-'+s.last,patch:{code:0,last:'echo'},more}
-      }
-      if(c==="echo '$?'")return {out:'$?',patch:{code:0,last:'echo'},more:'Одинарные кавычки оставили $? текстом. Повтори запуск и прочти код без них.'}
+      if(/^echo (?:\$\?|"\$\?")$/.test(c))
+        return {out:String(s.code),proof:'status-'+s.code+'-'+s.last,patch:{code:0,last:'echo'}}
+      if(c==="echo '$?'")return {out:'$?',proof:'literal-status',patch:{code:0,last:'echo'},more:'Одинарные кавычки оставили $? текстом. Повтори запуск и прочти код без них.'}
       const r=run(s,home(c),form)
       if(!r||r.error&&r.code===undefined)return r
       const code=r.code??(r.bad?1:0)
@@ -90,7 +104,7 @@ export function chapter08(){
     if(f.length!==2||!s.guards)return fail('Сначала сохрани условия проверки аргументов.')
     if(!/^"?\$3\/backup_\$\(date \+(?:%F|%Y-%m-%d)\)\.tar\.gz"?$/.test(f[0])||f[0].startsWith('"')!==f[0].endsWith('"'))
       return fieldError(0,'Имя строится в третьей папке. Оставь префикс backup_, подстановку даты в формате ГГГГ-ММ-ДД и окончание .tar.gz.')
-    const pack=/^tar -?(?:cz|zc)v?f "\$archive" "\$([12])" "\$([12])"$/.exec(f[1])
+    const pack=/^tar -?(?:(?:cz|zc)v?|(?:cvz|zvc|vcz|vzc))f "\$archive" "\$([12])" "\$([12])"$/.exec(f[1])
     if(!pack||pack[1]===pack[2])return fieldError(1,'После флагов создания и сжатия нужен "$archive", затем "$1" и "$2" по одному разу в любом порядке. Третий путь в архив не включай.')
     if(s.packed)return {out:'Настройки архива уже сохранены.'}
     return {patch:{packed:true,checked:false,archive:f[0],tar:f[1]},out:'Сохранено в /home/student/backup.sh'}
@@ -127,7 +141,7 @@ export function chapter08(){
     // У скрипта только позиционные пути. Снимаем парные кавычки у целого аргумента.
     const words=call[2]?.match(/(?:"[^"]*"|'[^']*'|[^\s'"]+)+/g)||[]
     const args=words.map(w=>home(w.replace(/"([^"]*)"|'([^']*)'/g,'$1$2')))
-    if(words.some(w=>/^['"]~\//.test(w)))return fail('В кавычках ~ остаётся обычным символом. Укажи относительный путь или полный путь от /home/student.')
+    if(words.some(w=>!w.startsWith('~/')&&w.replace(/['"]/g,'').startsWith('~/')))return fail('В кавычках ~ остаётся обычным символом. Оставь начало ~/ вне кавычек или укажи полный путь от /home/student.')
     const simple=args.map(v=>v.replace(/^(?:~\/saad_store_backups\/|\.\/)/,'').replace(/\/$/,''))
     const [a,b,dest]=simple
     const pair=a==='projects'&&b==='images'
@@ -158,7 +172,7 @@ export function chapter08(){
   const bashLesson={
     start:{exec:false,guards:false,packed:false,checked:false,code:0,last:'',copies:{},saved:false},
     prompt:'student@linux-01:~/saad_store_backups',complete:['~/backup.sh','~/backup26.sh','projects','images','backups/','promo','covers','reserve/'],
-    end:['Скрипт сохраняет два источника','Проверили ошибку, состав двух архивов и сохранили backup26.sh. В самопроверке понадобятся формат даты и право запуска. В практике передай три пути из домашней папки.'],
+    end:['Скрипт сохраняет два источника','Проверили ошибку, состав двух архивов и сохранили backup26.sh. В самопроверке поменяются папки. Вспомни порядок аргументов и право запуска. В практике передай три пути из домашней папки.'],
     panels:s=>[
       ['linux-01 · backup.sh',[['Права',s.exec?'744 · rwxr--r--':'644 · rw-r--r--',!s.exec],
         ...(s.read?[['Проверки',['[ "$#" -ne '+(s.guards?3:2)+' ]',folderTest(s,1),folderTest(s,2),s.guards&&folderTest(s,3),'exit 1'].filter(Boolean).join('\n')],['Упаковка',packLine(s),!s.packed]]:[]),
@@ -176,8 +190,10 @@ export function chapter08(){
         '~/backup.sh projects images backups','Повтори первый запуск. Источники идут перед папкой копий.',seen('old-count')),
       goal('Прочти условие','Выведи содержимое ~/backup.sh. Первая строка выбирает Bash. Переменная `$#` хранит число переданных аргументов, `$1` и `$2` — сами пути. Найди старый предел и строку tar.',
         'cat ~/backup.sh','Покажи весь текст файла без запуска.',seen('read')),
-      show('Остановись при ошибке','Сверь поля со строками «Проверки». Теперь $1 и $2 — источники. Редактор перенесёт проверку назначения на $3. Исправь число путей и условия. После сообщения в поток ошибок (`>&2`) останови скрипт.',
-        '3|[ ! -d "$1" ]|[ ! -d "$2" ]|exit 1',[['-ne','Числа не равны'],['[ ! -d … ]','Каталога нет. У скобок нужны пробелы. Слово test можно использовать вместо скобок'],['"$1" и "$2"','Кавычки сохраняют путь с пробелами целиком'],['exit 1','Завершает скрипт с ошибкой']],s=>s.guards,{form:edit('Число путей · вместо 2 в [ "$#" -ne 2 ]','Условие if для $1 · нет папки проектов','Условие if для $2 · нет папки фото','Выход · после echo … >&2')}),
+      show('Остановись при ошибке','Исправь число путей. По образцу для $1 добавь проверку папки фото $2. Проверку назначения редактор перенесёт на $3. После сообщения в поток ошибок (`>&2`) скрипт уже завершает работу.',
+        '3|[ ! -d "$1" ]|[ ! -d "$2" ]|exit 1',[['-ne','Числа не равны'],['[ ! -d … ]','Каталога нет. У скобок нужны пробелы. Слово test можно использовать вместо скобок'],['"$1" и "$2"','Кавычки сохраняют путь с пробелами целиком'],['exit 1','Завершает скрипт с ошибкой']],s=>s.guards,
+        {form:edit('Число путей · вместо 2 в [ "$#" -ne 2 ]','Условие if для $1 · нет папки проектов','Условие if для $2 · нет папки фото','Выход · после echo … >&2'),
+          groups:[[0,'Число аргументов'],[1,'Проверки источников'],[3,'Выход при ошибке']],values:['','[ ! -d "$1" ]','','exit 1']}),
       show('Дата для имени','Выведи сегодняшнюю дату в порядке год-месяц-день. Так файлы в алфавитном порядке окажутся и в календарном порядке.',
         'date +%F',[['date','Читает часы учебного сервера'],['+%F','Формат даты, равный +%Y-%m-%d']],seen('date')),
       show('Упакуй оба источника','В папке назначения задай имя archive с префиксом backup_ и датой. Упакуй оба источника. Редактор добавит `|| exit 1`. Если tar даст сбой, скрипт завершится до печати пути к копии.',
@@ -187,7 +203,7 @@ export function chapter08(){
       goal('Забыли назначение','Передай только projects и images. Проверь, что скрипт подсказывает порядок аргументов и не создаёт архив.',
         '~/backup.sh projects images','Вызови изменённый скрипт с двумя путями вместо трёх.',seen('wrong-count')),
       show('Код отказа','Сразу после отказа посмотри код предыдущей команды. Любая промежуточная команда заменит его. У этой проверки ожидаем единицу.',
-        'echo $?',[['echo','Выводит значение'],['$?','Код последней команды. Ноль означает успех']],seen('status-1-wrong-count'),{more:'Если код уже сменился, повтори запуск без третьего пути и сразу прочти код.'}),
+        'echo $?',[['echo','Выводит значение'],['$?','Код последней команды. Ноль означает успех']],seen('status-1-wrong-count'),repeatStatus('wrong-count','~/backup.sh projects images')),
       goal('Опечатка в пути','Передай все три аргумента, но вместо images напиши imagess. Убедись, что скрипт называет отсутствующую вторую папку. Это другой отказ.',
         '~/backup.sh projects imagess backups','Сохрани порядок и добавь лишнюю s только в имени источника фото.',seen('missing-2'),{more:'Здесь нужна опечатка imagess во втором пути. Правильное имя в кавычках указывает на существующую папку.'}),
       goal('Рабочий запуск','Исправь опечатку. Собери projects и images в backups одним вызовом скрипта. В выводе найди имя с датой.',
@@ -231,9 +247,10 @@ export function chapter08(){
     }
     const c=home(input).replace(/ (?:\.\/)?(backup(?:26)?\.sh|restore-blog)(?=\/| |$)/g,' ~/$1')
     const paths=filePair(input)
-    if(c==='ls -l ~/backup26.sh ~/backup.sh'){
+    if(c==='ls -l ~/backup26.sh ~/backup.sh'||c==='ls -l ~/backup.sh ~/backup26.sh'){
       const permissions=[...blogMode(s)].map(v=>({0:'---',1:'--x',4:'r--',5:'r-x',7:'rwx'})[v]).join('')
-      return {proof:'versions',out:'-rwxr--r-- 1 student student 544 Dec 28 17:20 '+paths[0]+'\n-'+permissions+' 1 student student 218 Dec 29 09:00 '+paths[1]}
+      return {proof:'versions',out:paths.map(path=>path.endsWith('backup26.sh')?
+        '-rwxr--r-- 1 student student 544 Dec 28 17:20 '+path:'-'+permissions+' 1 student student 218 Dec 29 09:00 '+path).join('\n')}
     }
     if(c==='cat ~/backup.sh')return {proof:'source',out:'#!/bin/bash\nset -e\numask 077\nSITE_DIR="'+(s.config?blog:'/var/www/daymayr-site')+'"\nBACKUP_DIR="/opt/backups"\nTODAY=$(date +%F)\nFILE="'+(s.config?pattern:'daymayr_backup_$TODAY.tar.gz')+'"\ntar -czf "$BACKUP_DIR/$FILE" -C "$SITE_DIR" .'}
     if(/^ls (?:-1 )?\/var\/www\/daymayr-blog\/?$/.test(c))return {out:'app.js\nindex.html\nstyle.css',proof:'blog-files',patch:{siteSeen:true}}
@@ -245,8 +262,8 @@ export function chapter08(){
       if(!s.exec&&!c.startsWith('bash '))return fail('Файл пока нельзя запускать напрямую. Проверь x у владельца.','bash: ./backup.sh: Permission denied')
       if(!s.config)return {bad:true,proof:'old-site',out:'tar: /var/www/daymayr-site: Cannot open: No such file or directory\ntar: Error is not recoverable: exiting now'}
       if(!s.checked)return fail('Проверь синтаксис файла после правки. Расписание будем настраивать только после ручной проверки.')
-      if(s.night||s.manual)return fail('За эту дату архив уже есть. Повторный запуск заменит его. Проверь сохранённый экземпляр через tar.')
-      return {patch:{manual:true}}
+      if(s.night||s.manual)return fail('За эту дату архив уже есть. Повторный запуск заменит его. Проверь сохранённый экземпляр через tar -tzf '+blogPath(s.night?tomorrow:today)+'.')
+      return {patch:{manual:true},proof:'manual'}
     }
     if(/^ls (?:-(?:l|lh|hl) )?\/opt\/backups\/?$/.test(c)){
       const dates=files(s)
@@ -263,7 +280,7 @@ export function chapter08(){
     if(/^(?:sudo -u student )?crontab (?:-u \S+ -l|-l -u \S+)$/.test(c))return fail('Выбор пользователя через -u требует прав администратора. Ты уже student, проверь свою таблицу без -u.')
     if(c==='sudo crontab -l'||c==='sudo -u root crontab -l')return fail('Это таблица root. Задание блога принадлежит student, проверь личное расписание.')
     if(c==='systemctl is-active cron'||c==='systemctl is-active cron.service')return {out:'active',proof:'cron'}
-    if(/^mkdir (?:-m 700 |-p )?~\/restore-blog\/?$/.test(c))return {patch:{folder:true}}
+    if(/^mkdir (?:-p )?(?:-m 0?700 )?~\/restore-blog\/?$/.test(c))return restoreFolder(s,c,'restore-blog')
     const extract=/^tar -?(?:xzf|zxf|xf) (\S+) -C ~\/restore-blog\/?(?: \.\/app\.js)?$/.exec(c)
     if(extract){
       const date=files(s).find(d=>blogPath(d)===extract[1])
@@ -297,20 +314,21 @@ export function chapter08(){
       return {...result,more:s.checked||result.patch?.checked?'Синтаксис проверен. Теперь запусти файл.':'После правки проверь синтаксис через bash -n, затем запусти файл.'}
     }),
     steps:[
-      goal('Два варианта скрипта','Амина хочет ночную копию блога DAYMAYR. В домашней папке сохранён backup26.sh и лежит новый backup.sh. Выведи права обоих файлов в этом порядке. Первую версию оставь в покое.',
+      goal('Два варианта скрипта','Амина хочет ночную копию блога DAYMAYR. В домашней папке сохранён backup26.sh и лежит новый backup.sh. Выведи права обоих файлов. Первую версию оставь в покое.',
         'ls -l ~/backup26.sh ~/backup.sh','Передай ls с -l два домашних пути. У нового файла проверь x.',seen('versions')),
       goal('Новая версия','Разреши владельцу запускать новый файл так, как его будет запускать планировщик. Старый скрипт не меняй.',
         'chmod u+x ~/backup.sh','Используй chmod с добавлением x для владельца.',s=>s.exec),
       goal('Проба вручную','Выполни новый backup.sh без аргументов. Пути заданы внутри. Прочти, какой именно каталог не смог открыть tar.',
         './backup.sh','Ты в домашней папке. Перед именем исполняемого файла поставь ./ или ~/.',seen('old-site')),
       goal('Найди настройку','Прочти скрипт. SITE_DIR задаёт источник, BACKUP_DIR — хранилище. В команде tar параметр -C меняет каталог, а точка выбирает его содержимое.',
-        'cat ~/backup.sh','Выведи текст нового скрипта. Сверь путь с отказом tar.',seen('source')),
+        'cat ~/backup.sh','Выведи текст нового скрипта. Сверь путь с отказом tar.',seen('source'),
+        {parts:[['set -e','Здесь останавливает скрипт при ошибке команды'],['umask 077','Закрывает новые архивы для группы и остальных'],['-C "$SITE_DIR" .','Перейти в каталог сайта и упаковать его содержимое']]}),
       goal('Сверь источник','Сайт переехал в /var/www/daymayr-blog. Проверь файлы именно там. Ожидаем главную страницу, стили и JavaScript.',
         'ls /var/www/daymayr-blog/','Выведи имена в каталоге блога и запомни три расширения.',seen('blog-files')),
       show('Настрой имя на каждый день','В редакторе замени значения переменных. Для student уже выделена папка /opt/backups. После префикса daymayr_blog_backup_ подставь дату из TODAY. Кавычки добавляет редактор.',
         blog+'|'+storage+'|'+pattern,[['SITE_DIR','Папка с тремя файлами сайта'],['BACKUP_DIR','Место для копий вне сайта'],['$TODAY','Вычисляется при каждом запуске через date +%F'],['.tar.gz','Архив tar со сжатием gzip']],s=>s.config,{form:blogFiles}),
       goal('Проверь и запусти','Проверь синтаксис Bash. Только после успеха выполни скрипт вручную. В этот день запускай его один раз, чтобы не заменить готовую копию.',
-        'bash -n ~/backup.sh && ~/backup.sh','Сначала проверь файл ключом -n, затем запусти его по пути.',s=>s.manual),
+        'bash -n ~/backup.sh && ~/backup.sh','Сначала проверь файл ключом -n, затем запусти его по пути. Если копия уже есть, проверь её состав через tar.',(s,p)=>s.manual&&['manual','manual-list'].includes(p),{checkNext:true}),
       goal('Убедись в составе','Посмотри содержимое копии за 29 декабря в /opt/backups. Сверь все три имени. Дата на стенде — 2026-12-29.',
         'tar -tzf '+blogPath(today),'Посмотри список файлов хранилища через ls, затем запроси список внутри архива через tar.',seen('manual-list')),
       show('Чьё расписание','Cron запускает команды по расписанию. Посмотри таблицу текущего пользователя. Здесь нет необходимости в правах root, доступ к папке уже выдан.',
@@ -398,20 +416,38 @@ export function chapter08(){
         return fieldError(0,'Замени --no-data одним ключом для снимка InnoDB с данными. Имя базы уже есть в скрипте. Пароль здесь не вводи.')
       if(f[1].replace(/\/$/,'')!==site)return fieldError(1,'Нужен каталог сайта saad_store под /var/www. Файлы блога в этот комплект не входят.')
       if(f[2].replace(/^(['"])(.+)\1$/,'$2')!==mask)return fieldError(2,'Фильтр обязан оставить только архивы этого магазина. Укажи его точный префикс, звёздочку вместо даты и окончание .tar.gz.')
+      if(!s.siteOnly)return fail('Сначала проверь путь к сайту, создав отдельную копию его файлов.')
       if(!s.preview)return fail('Сначала проверь список кандидатов на ротацию без удаления.')
       return {patch:{configured:true,checked:false},out:'Источник SQL: saad_store_db\nФайлы: '+site+'\nРотация: '+mask+' · -mtime +7'}
     }
     const c=home(input).replace(/ (?:\.\/)?(restore|backup\.sh)(?=\/| |$)/g,' ~/$1'),cmd=c.replace(/^sudo /,'')
+    if(cmd.startsWith('mysqldump ')){
+      if(!s.demo||!s.slots||!s.slot)return fail('Сначала подготовь таблицу slots с номером примерки. Заказы магазина выгружает отдельный скрипт.')
+      const args=cmd.split(' ').slice(1).map(a=>a.replace(/^(['"])(.+)\1$/,'$2'))
+      const names=args.filter(a=>!a.startsWith('--'))
+      if(!['fitting_demo','fitting_demo slots'].includes(names.join(' '))||
+        args.some(a=>a.startsWith('--')&&!['--single-transaction','--quick','--no-data'].includes(a)))
+        return fail('Выгружай только fitting_demo в терминал. Укажи ключ для снимка и имя базы без перенаправления в файл.')
+      const schema='CREATE TABLE slots (id INT PRIMARY KEY) ENGINE=InnoDB;'
+      if(args.includes('--no-data'))return {out:schema,proof:'schema-only',more:'Структура есть, но нет INSERT. Убери ключ, который исключает данные.'}
+      if(!args.includes('--single-transaction'))return fail('Приём примерок продолжается. Добавь ключ для согласованного снимка InnoDB без блокировки таблиц.')
+      return {out:schema+'\nINSERT INTO slots VALUES (7);',proof:'slot-dump'}
+    }
     const sql=/^mysql (?:(saad_store_db|saad_store_restore|fitting_demo) )?-e (['"])([^'"]+)\2$/.exec(cmd)
     if(sql){
       if(!c.startsWith('sudo '))return fail('На mysql-01 для локального администрирования MySQL нужен sudo.')
       const [,database,,statement]=sql
       const query=statement.trim().replace(/;$/,'').trimEnd().replace(/ +/g,' ')
+      // На учебном Linux имена баз и таблиц чувствительны к регистру, ключевые слова SQL нет.
+      if(query.match(/\b(?:slots|orders|saad_store_restore)\b/gi)?.some(name=>name!==name.toLowerCase()))
+        return fail('Сверь регистр имени базы и таблицы. На этом сервере они записаны строчными буквами.')
       if(database==='fitting_demo'){
         if(!s.demo)return fail('Сначала проверь восстановленные заказы. Для примерок будет отдельная пустая база.')
+        if(/^SHOW TABLES$/i.test(query))
+          return s.slots?{out:'Tables_in_fitting_demo\nslots',proof:'slots'}:{out:'',proof:'no-slots'}
         if(/^CREATE TABLE slots ?\( ?id INT PRIMARY KEY ?\)$/i.test(query)){
-          if(s.slots)return fail('Таблица уже создана. Добавь строку и прочти её.')
-          return {patch:{slots:true}}
+          if(s.slots)return fail('Таблица уже создана. Проверь её через SHOW TABLES в базе fitting_demo.')
+          return {patch:{slots:true},proof:'slots'}
         }
         if(!s.slots)return fail('Сначала создай таблицу slots с целочисленным ключом id.')
         const read=/^SELECT (?:id|\*) FROM slots$/i
@@ -460,15 +496,15 @@ export function chapter08(){
     if(cmd==='bash -n ~/backup.sh')return {patch:{checked:true},proof:'syntax',more:'Синтаксис проверен. Теперь запусти скрипт от student.'}
     if(['~/backup.sh','bash ~/backup.sh','./backup.sh'].includes(c)){
       if(!s.configured||!s.preview||!s.checked)return fail('Проверь отбор старых копий, настройки дампа и синтаксис скрипта перед запуском.')
-      if(s.fresh)return fail('Сегодняшняя копия уже есть. Проверь её с помощью tar, повторно заменять её не требуется.')
-      return {patch:{fresh:true},out:'Архив проверен: '+fresh+'\nРотация: 1 архив'}
+      if(s.fresh)return fail('Сегодняшняя копия уже есть. Проверь её без перезаписи через tar -tzf '+fresh+'.')
+      return {patch:{fresh:true},proof:'fresh',out:'Архив проверен: '+fresh+'\nРотация: 1 архив'}
     }
     if(cmd.startsWith('tar ')){
       const result=storeTar(s,cmd)
       if(c.startsWith('sudo ')&&result?.patch)return fail('Учебные копии принадлежат student. Создавай и извлекай их без sudo.')
       return result
     }
-    if(/^mkdir (?:-m 700 |-m 0700 )~\/restore\/?$/.test(c))return {patch:{folder:true}}
+    if(/^mkdir (?:-p )?-m 0?700 ~\/restore\/?$/.test(c))return restoreFolder(s,c,'restore')
     if(c.startsWith('mkdir '))return fail('Для конфигурации и дампа нужна закрытая папка restore в домашнем каталоге. Укажи владельцу все права, остальным никаких.')
     const compare=/^(diff(?: -s)?|cmp) (?:~\/restore\/saad_store\/(index\.html|config\.php) \/var\/www\/saad_store\/\2|\/var\/www\/saad_store\/(index\.html|config\.php) ~\/restore\/saad_store\/\3)$/.exec(c)
     if(compare){
@@ -481,10 +517,10 @@ export function chapter08(){
 
   const backupLesson={
     start:{siteOnly:false,preview:false,configured:false,checked:false,fresh:false,folder:false,extracted:false,db:false,imported:false},
-    prompt:'student@mysql-01:~',complete:[site,backupDir,previous,fresh,'~/backup.sh','~/restore/','~/restore/orders.sql','saad_store_db','saad_store_restore'],
-    end:['Файлы и заказы вернулись из архива','Наличие SQL-файла не гарантирует, что в нём есть строки. На сервере восстанови собственную таблицу в отдельной базе. В самопроверке различай создание архива и просмотр его состава.'],
+    prompt:'student@mysql-01:~',complete:[site,backupDir,previous,fresh,'~/backup.sh','~/restore/','~/restore/orders.sql','saad_store_db','saad_store_restore','fitting_demo'],
+    end:['Файлы и заказы вернулись из архива','Мы проверили строки из дампа. Для защиты от поломки диска нужна ещё одна проверенная копия на другом носителе. На сервере восстанови свою таблицу в отдельной базе. В самопроверке вспомни режимы tar.'],
     panels:s=>[
-      ['mysql-01 · копии',[['Вчера','Файлы и SQL'],...(s.configured?[['Выгрузка','mysqldump --single-transaction saad_store_db']]:[]),
+      ['mysql-01 · копии',[['Вчера','Файлы и SQL'],...(s.configured?[['Выгрузка',s.demo?'Заказы · снимок InnoDB':'mysqldump --single-transaction saad_store_db']]:[]),
         ['Ротация',s.fresh?'Архив за 18 декабря убран':s.preview?'Кандидат · '+expired.split('/').at(-1):'Нет списка'],
         ['Сегодня',s.fresh?'Сайт и дамп':s.siteOnly?'Только сайт':'Нет архива',!s.fresh],['Чужая копия','Сохранена']]],
       ['Пробное восстановление',[['Файлы сайта',s.extracted?'Извлечены отдельно':'Не извлечены',s.fresh&&!s.extracted],['Тестовая база',s.imported?'Дамп загружен':s.db?'Пустая':'Ещё не создана',s.extracted&&!s.imported],['Исходная база',s.fresh?'Заказ №3 принят во время выгрузки':'Принимает заказы'],
@@ -502,10 +538,12 @@ export function chapter08(){
         'tar -czf ~/site.tar.gz -C /var/www saad_store',[['-czf','Создать сжатый архив с указанным именем'],['-C /var/www','Перейти в родительский каталог источника'],['saad_store','Внутри архива останется относительный путь']],s=>s.siteOnly),
       show('Кто попадёт под ротацию','Перед включением очистки посмотри кандидатов. В папке есть чужая копия блога. Выбирай только обычные файлы своего магазина старше семи полных суток по правилам find.',
         preview,[['-maxdepth 1 -type f','Только обычные файлы этого каталога'],['-name','Кавычки передают маску программе find'],['-mtime +7','Больше семи полных 24-часовых интервалов, начиная с восьми'],['-print','Только вывод. Ничего не удаляет']],seen('preview')),
-      show('Верни данные в дамп','В backup.sh замени ключ --no-data для выгрузки заказов без блокировки таблиц. Укажи каталог сайта и маску из поиска. После проверки архива скрипт заменит -print на -delete в том же отборе.',
-        '--single-transaction|'+site+'|'+mask,[['mysqldump','Записывает структуру и строки в orders.sql в закрытой папке'],['--single-transaction','Читает данные InnoDB на момент снимка. Если заказ №3 подтвердят позже, во время выгрузки, в этот дамп он не попадёт'],['Маска','Глубина 1 и возраст +7 остаются в шаблоне']],s=>s.configured,{form:edit('Ключ в mysqldump … saad_store_db','Каталог сайта','-name · найден '+expired.split('/').at(-1)),values:['--no-data','','']}),
+      show('Верни данные в дамп','В backup.sh замени --no-data ключом для снимка заказов без блокировки таблиц. Проверенные путь и маска уже перенесены. После проверки архива скрипт заменит -print на -delete в том же отборе.',
+        '--single-transaction|'+site+'|'+mask,[['mysqldump','Записывает структуру и строки в orders.sql в закрытой папке'],['--single-transaction','Читает данные InnoDB на момент снимка. Если заказ №3 подтвердят позже, во время выгрузки, в этот дамп он не попадёт'],['Маска','Оставь префикс магазина и расширение. Вместо даты укажи *. Глубина и возраст уже заданы.']],s=>s.configured,
+        {form:edit('Ключ в mysqldump … saad_store_db','Каталог сайта · полный путь внутри /var/www','-name · найден '+expired.split('/').at(-1)),
+          groups:[[0,'Снимок базы'],[1,'Файлы сайта и ротация']],values:['--no-data',site,mask]}),
       goal('Собери новую копию','Проверь синтаксис ~/backup.sh и запусти его от student. Доступ для локального дампа уже настроен. Скрипт проверяет чтение нового архива перед заменой и ротацией.',
-        'bash -n ~/backup.sh && ~/backup.sh','После проверки Bash выполни подготовленный файл без аргументов.',s=>s.fresh,{more:'Проверь синтаксис и запусти скрипт без аргументов.'}),
+        'bash -n ~/backup.sh && ~/backup.sh','После проверки Bash выполни подготовленный файл без аргументов. Если копия уже есть, проверь её состав через tar.',(s,p)=>s.fresh&&['fresh','rotation','new-list'].includes(p),{checkNext:true,more:'Проверь синтаксис и запусти скрипт без аргументов.'}),
       goal('Сверь ротацию','Посмотри содержимое /var/backups/saad_store. Архив от 18 декабря должен исчезнуть, вчерашняя копия и чужой архив блога должны остаться. Найди сегодняшнее имя.',
         'ls -lh '+backupDir,'Выведи список файлов в каталоге, который проверяли через find.',seen('rotation')),
       alone('Проверь комплект','Проверь список внутри нового архива от 29 декабря. Нужны оба файла сайта и orders.sql. Не перепутай с отдельной копией site.tar.gz.',
@@ -527,14 +565,17 @@ export function chapter08(){
       alone('Проверь оба заказа','Запроси номера и названия из orders в восстановленной базе. Сверь со списком до выгрузки. Новый заказ остался в рабочей базе и попадёт в следующий снимок.',
         'sudo mysql saad_store_restore -e "SELECT id, title FROM orders"','Повтори первый запрос, изменив базу на тестовую. Проверь номера 1 и 2.',seen('restored-rows')),
       show('Пустая база примерок','Как подготовить данные для следующей проверки копий? В отдельной пустой базе fitting_demo создай таблицу slots для номеров примерок. Номера должны быть целыми и не повторяться.',
-        'sudo mysql fitting_demo -e "CREATE TABLE slots (id INT PRIMARY KEY)"',[['CREATE TABLE slots','Создаёт пустую таблицу'],['id INT','Столбец для целого номера'],['PRIMARY KEY','Запрещает повтор и пустое значение']],s=>s.slots,{set:{demo:true}}),
+        'sudo mysql fitting_demo -e "CREATE TABLE slots (id INT PRIMARY KEY)"',[['CREATE TABLE slots','Создаёт пустую таблицу'],['id INT','Столбец для целого номера'],['PRIMARY KEY','Запрещает повтор и пустое значение']],(s,p)=>s.slots&&['slots','empty-slots','slot'].includes(p),{set:{demo:true},checkNext:true}),
       alone('Одна примерка','В fitting_demo добавь в slots номер 7. Затем прочти номер из таблицы. Можно вызвать клиент дважды или разделить две инструкции SQL точкой с запятой внутри кавычек. Вспомни INSERT из дампа.',
         'sudo mysql fitting_demo -e "INSERT INTO slots VALUES (7)" && sudo mysql fitting_demo -e "SELECT id FROM slots"',
-        'После INSERT INTO идёт имя таблицы, после VALUES — одно число в скобках. Для проверки выбери столбец id.',seen('slot'),{more:'Таблица без строк даёт пустой результат. Добавь номер и запроси его ещё раз.'})
+        'После INSERT INTO идёт имя таблицы, после VALUES — одно число в скобках. Для проверки выбери столбец id.',seen('slot'),{more:'Таблица без строк даёт пустой результат. Добавь номер и запроси его ещё раз.'}),
+      alone('Копия для примерок','Магазин принимает новые записи. Выведи в терминал согласованный снимок базы fitting_demo со строками без блокировки таблицы InnoDB. Найди номер 7 в сокращённом выводе. Доступ для дампа уже настроен.',
+        'mysqldump --single-transaction fitting_demo','Вспомни ключ для снимка в backup.sh. После mysqldump укажи его и имя базы примерок. Проверь, что за CREATE TABLE следует INSERT.',
+        (s,p)=>s.demo&&s.slots&&s.slot&&p==='slot-dump')
     ]
   }
 
-  const monitor='~/istore/server_monitor.sh',stats='~/istore/file_stats.sh'
+  const monitor='~/istore/server_monitor.sh',stats='~/istore/file_stats.sh',queueMonitor='~/istore/queue_monitor.sh'
   const report='/tmp/my_report.txt',evening='/tmp/evening.txt'
   const help='Использование: /home/student/istore/server_monitor.sh [--disk N] [--mem N] [--output FILE]\n--disk N       Порог диска в % (80)\n--mem N        Порог памяти в % (80)\n--output FILE  Сохранить отчёт в файл\n-h, --help     Показать справку'
   function readings(s,disk,mem){
@@ -554,6 +595,7 @@ export function chapter08(){
     return file?.disk===80&&file.mem===80&&file.used===(morning?58:91)&&file.code===(morning?0:1)
   }
   const redo=key=>'Заново сохрани '+key+' с обычными порогами, без --disk и --mem. Затем повтори проверку.'
+  const bothReports=s=>normal(s,report)&&normal(s,evening)
   function monitorRun(s,c,form){
     if(form){
       const f=c.split('|').map(v=>v.trim())
@@ -580,8 +622,20 @@ export function chapter08(){
     if(c==='df -h /')return {out:'Filesystem  Size  Used Avail Use% Mounted on\n/dev/sda2    20G   14G    6G  '+s.disk+'% /',proof:'usage'}
     if(/^systemctl (?:status|is-active) ssh(?:\.service)?$/.test(c))return {out:c.includes('is-active')?'active':'● ssh.service - OpenBSD Secure Shell server\n   Active: active (running)',proof:'ssh',patch:s.sshSeen?undefined:{sshSeen:true}}
     if(/^systemctl (?:status|is-active) sshd(?:\.service)?$/.test(c))return {bad:true,out:c.includes('status')?'Unit sshd.service could not be found.':'inactive',code:4,proof:'no-unit'}
-    const [path,...args]=c.replace(/^bash /,'').split(' ')
-    if(c.startsWith('bash ')&&path!==monitor&&path!==stats)return fail('После bash укажи путь к скрипту. Для чтения отчёта вызови cat напрямую.')
+    const [path,...words]=c.replace(/^bash /,'').match(/(?:"[^"]*"|'[^']*'|[^\s'"]+)+/g)||[]
+    const args=words.map(word=>word.replace(/"([^"]*)"|'([^']*)'/g,'$1$2'))
+    if(c.startsWith('bash ')&&path!==monitor&&path!==stats&&path!==queueMonitor)return fail('После bash укажи путь к скрипту. Для чтения отчёта вызови cat напрямую.')
+    if(path===queueMonitor){
+      if(!bothReports(s))return fail(redo(normal(s,report)?evening:report))
+      if(!s.queue||!s.queueArg||!s.queueCodes)return fail('Сначала настрой разбор параметра очереди и коды в копии монитора.')
+      if(args.length!==2||args[0]!=='--queue'||!/^[1-9]\d{0,2}$/.test(args[1]))
+        return {bad:true,code:Number(s.queueCodes[2]),out:'Нужен параметр --queue и целое число от 1 до 999.',proof:'bad-queue'}
+      const orders=7,limit=Number(args[1]),warning=orders>=limit
+      const code=Number(s.queueCodes[warning?1:0])
+      return {out:(warning?'[ВНИМАНИЕ]':'[OK]')+' Заказов '+orders+', порог '+limit,bad:code!==0,code,
+        proof:limit===s.queue?'queue-warning':'other-queue',patch:{queueTrial:{orders,limit,code}},
+        more:limit!==s.queue?'Проверь лимит смены. Сейчас порог '+limit+', нужен '+s.queue+'.':undefined}
+    }
     if(path===monitor){
       if(!s.checked)return fail('После последней правки сначала проверь синтаксис server_monitor.sh без запуска.')
       if(args.length===1&&['--help','-h'].includes(args[0]))return {out:help,proof:'help'}
@@ -603,6 +657,8 @@ export function chapter08(){
         }
       }
       if(output===report&&s.mem>80)return fail('Утренний замер нужен для сравнения. Используй отдельный файл вечерней смены.')
+      if(output===evening&&s.queue&&(disk!==80||mem!==80))
+        return fail('Вечерний отчёт нужен для сравнения. Для пробы с другими порогами убери --output.')
       const result=readings(s,disk,mem)
       const proof=output?'saved-'+output:!args.length?(s.fixed?'default':'false-alarm'):disk===1&&mem===1?'thresholds':'custom'
       const patch={alerts:result.alerts}
@@ -624,16 +680,16 @@ export function chapter08(){
         const text=item.text+'\n'
         return file+': строк '+(text.split('\n').length-1)+', слов '+text.trim().split(/\s+/).length+', символов '+Array.from(text).length
       })
-      const complete=args.length===3&&new Set(args).size===3
+      const complete=args.length===3&&new Set(args).size===3&&args[1]==='/nonexistent'
       return {out:rows.join('\n'),proof:complete?'stats':'partial',
-        more:!complete?'Укажи по одному разу утренний файл, вечерний файл и /nonexistent.':
+        more:!complete?'Поставь /nonexistent между двумя отчётами. Строка статистики после пропуска подтвердит, что цикл продолжился.':
           !normal(s,evening)?redo(evening):!normal(s,report)?'В утренней копии нет исходного замера. Вернись к сохранению утреннего отчёта.':undefined}
     }
     return null
   }
   const monitoring={
     start:{checked:false,fixed:false,disk:70,mem:58,code:0,last:'',reports:{},statsOK:false},
-    prompt:'student@linux-01:~',complete:[monitor,stats,report,evening,'ssh','ssh.service'],
+    prompt:'student@linux-01:~',complete:[monitor,stats,queueMonitor,report,evening,'ssh','ssh.service'],
     end:['Предупреждение можно проверить','У этого монитора 0 означает норму, 1 — предупреждение, 2 — неверные параметры. В практике проверь оба скрипта и пять разделов файла. В самопроверке разберись с чужим скриптом, не запуская его.'],
     panels:s=>s.queue?[
       ['Копия монитора · Bash',[['Аргументы','--queue '+s.queue],
@@ -641,7 +697,8 @@ export function chapter08(){
         ['Порог','[ "$orders" -ge "$limit" ]']]],
       ['Очередь DAYMAYR',[['Лимит',s.queueArg?String(s.queue):'Лимит не задан'],
         ...[5,6].map(n=>[n+' заказов',!s.queueCodes?'Нет проверки':n>=s.queue?'Предупреждение · код '+s.queueCodes[1]:'Норма · код '+s.queueCodes[0]]),
-        ['Незнакомый ключ',s.queueCodes?'Ошибка вызова · код '+s.queueCodes[2]:'Нет проверки']]]]:[
+        ['Незнакомый ключ',s.queueCodes?'Ошибка вызова · код '+s.queueCodes[2]:'Нет проверки'],
+        ...(s.queueTrial?[['Новый замер','Заказов '+s.queueTrial.orders+', порог '+s.queueTrial.limit]]:[])]]]:[
       ['linux-01 · DAYMAYR',[['Диск',s.disk+'%'],['Память',s.mem+'%',s.mem>=80],['systemd',s.sshSeen?'ssh · active':'SSH не проверен',!s.sshSeen],
         ['Тревоги отчёта',s.alerts||'Нет замера',!!s.alerts&&s.alerts!=='Нет'],['Код команды',String(s.code),s.code!==0]]],
       ['Дежурная смена',[['Монитор',s.checked?'Синтаксис проверен':'Требуется проверка'],...[[report,'Утро'],[evening,'Вечер']].map(([key,title])=>[title,s.reports[key]?'Память '+s.reports[key].used+'% · код '+s.reports[key].code:'Файла нет'])]]
@@ -663,11 +720,11 @@ export function chapter08(){
       show('Тест предупреждений','Снизь оба порога до 1% только на один запуск. Реальная нагрузка не меняется. Проверь, что предупреждения появились в двух разделах.',
         monitor+' --disk 1 --mem 1',[['--disk 1','Предупреждать при занятости диска от 1%'],['--mem 1','Такой же временный порог для памяти']],seen('thresholds')),
       goal('Как узнает другая программа','Сразу после запуска выведи код возврата. У этого скрипта предупреждение даёт 1, нормальный отчёт даёт 0.',
-        'echo $?','Переменная $? хранит код только последней команды.',seen('status-1-thresholds'),{more:'Нужен код именно теста с двумя низкими порогами. Повтори его и сразу запроси результат.'}),
+        'echo $?','Переменная $? хранит код только последней команды.',seen('status-1-thresholds'),repeatStatus('thresholds',monitor+' --disk 1 --mem 1')),
       goal('Ошибка в параметре','Проверь, как скрипт реагирует на опечатку. Вместо параметра диска передай неизвестный --dsk со значением 1. Данные не должны попасть в отчёт.',
         monitor+' --dsk 1','Запусти тот же файл с намеренно укороченным именем ключа.',seen('unknown')),
       goal('Различи два отказа','Посмотри код предыдущего запуска. Для ошибки в параметрах разработчики выделили код 2. Такой сигнал требует исправить команду.',
-        'echo $?','Выведи значение $? до любых других действий.',seen('status-2-unknown'),{more:'Повтори запуск с опечаткой, затем сразу запроси код.'}),
+        'echo $?','Выведи значение $? до любых других действий.',seen('status-2-unknown'),repeatStatus('unknown',monitor+' --dsk 1')),
       show('Утренний отчёт','Верни обычные пороги, просто не указывая их. Сохрани результат в /tmp/my_report.txt. В другой смене понадобятся сами показания.',
         monitor+' --output '+report,[['--output','Записать отчёт в указанный файл'],['/tmp/my_report.txt','Временный файл для сравнения замеров']],(s,p)=>p==='saved-'+report&&normal(s,report)),
       goal('Проверь файл','Прочти утренний файл. Нужны проценты диска и памяти, нагрузка CPU, состояние сервисов и пять процессов. Проверь, что ложного предупреждения по SSH больше нет.',
@@ -678,7 +735,7 @@ export function chapter08(){
         'cat '+evening,'Открой именно evening.txt из /tmp.',(s,p)=>p==='read-'+evening&&normal(s,evening)),
       alone('Другая программа','В ~/istore подготовлен второй скрипт file_stats.sh. Его цикл проходит по путям из "$@" и считает строки, слова и символы. Проверь синтаксис этого файла без запуска.',
         'bash -n '+stats,'Укажи новый файл после флага проверки Bash.',seen('stats-syntax')),
-      alone('Проверь весь список','Передай file_stats.sh оба отчёта и несуществующий путь /nonexistent. Убедись, что увидишь две строки статистики и понятное сообщение о пропуске файла.',
+      alone('Проверь весь список','Передай file_stats.sh оба отчёта. Между ними поставь несуществующий путь /nonexistent. После сообщения о пропуске должна появиться статистика второго файла.',
         stats+' '+report+' /nonexistent '+evening,'После пути ~/istore/file_stats.sh перечисли файлы через пробел. Проверь, что цикл не оборвался на пропуске.',(s,p)=>p==='stats'&&normal(s,report)&&normal(s,evening)),
       goal('Новый ключ для очереди','Амина хочет следить за очередью заказов. В копии монитора case выбирает ветку по `$1`. Укажи аргумент для лимита после --queue и сколько аргументов убрать через shift, чтобы перейти к следующему ключу.',
         '"$2"|2','Ключ идёт первым, число вторым. Запиши позиционный аргумент для числа. После сдвига из списка должна исчезнуть вся пара.',seen('queue-option'),
@@ -686,7 +743,12 @@ export function chapter08(){
       alone('Когда звать смену','Проверь копию с лимитом в шесть заказов. Предупреждение начинается при достижении порога. Какие коды получит смена для пяти заказов, для шести и при опечатке в ключе?',
         '0|1|2','Сопоставь три исхода с обычным запуском, предупреждением о памяти и ошибкой в имени ключа. Условие -ge включает равенство.',
         (s,p)=>p==='queue'&&!!s.queueCodes&&normal(s,report)&&normal(s,evening),
-        {form:edit('Код · 5 заказов','Код · 6 заказов','Код · незнакомый ключ')})
+        {form:edit('Код · 5 заказов','Код · 6 заказов','Код · незнакомый ключ')}),
+      alone('Семь заказов','В очереди уже семь заказов. Копия ~/istore/queue_monitor.sh прошла проверку синтаксиса. Запусти её с параметром --queue и лимитом смены в шесть заказов. Проверь предупреждение.',
+        queueMonitor+' --queue 6','После имени скрипта передай ключ и число через пробел.',(s,p)=>p==='queue-warning'&&s.code===1&&bothReports(s)),
+      alone('Код для смены','Сразу после предупреждения о семи заказах проверь код завершения. Сверь его с прогнозом для очереди, которая уже достигла лимита.',
+        'echo $?','Выведи код предыдущей команды отдельной строкой. Даже очистка экрана меняет код.',
+        (s,p)=>p==='status-1-queue-warning'&&bothReports(s),repeatStatus('queue-warning',queueMonitor+' --queue 6'))
     ]
   }
   return {5:bashLesson,10:automation,21:backupLesson,47:monitoring}

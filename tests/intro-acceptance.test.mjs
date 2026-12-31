@@ -81,3 +81,15 @@ test('сам исправил Whoami при знакомстве — можно 
   assert.equal(replay(1,['hostname','whoami']).warm?.length||0,0)
   assert.equal(replay(1,['hostname','who am i','whoami']).warm?.length||0,0)
 })
+
+test('№2 · подробный список отражает структуру каталогов и владельца /home',()=>{
+  const ready=replay(2,[...start,'mkdir images'])
+  const home=attempt(ready,'ls -la ~').log.at(-1).out
+  assert.match(home,/^d.{9} 4 student student .* \.$/m)
+  assert.match(home,/^d.{9} 3 root root .* \.\.$/m)
+  assert.match(home,/^d.{9} 3 student student .* sites$/m)
+  const nested=attempt(ready,'ls -al').log.at(-1).out
+  assert.match(nested,/^d.{9} 3 student student .* \.$/m)
+  assert.match(nested,/^d.{9} 3 student student .* \.\.$/m)
+  assert.match(nested,/^d.{9} 2 student student .* images$/m)
+})

@@ -53,6 +53,15 @@ test('self-checks use the skill taught in the corresponding lesson or a prior on
       const last=new Map(ex.sample.split('\n').map(line=>line.split(/\s+/).slice(1).reverse()))
       assert.deepEqual([...last].filter(([,state])=>state==='ERROR').map(([name])=>name),['coat-08.jpg'])
       assert.match(ex.output,/ERROR coat-08\.jpg/)
+    }else if(id===16){
+      const taught=workshops[12]()[id].steps
+      const probe=taught.find(t=>t.name==='Повтори пробу').cmd
+      assert.equal(ex.command.split(' ').slice(0,-1).join(' '),probe.split(' ').slice(0,-1).join(' '))
+      assert.notEqual(ex.command,probe)
+      const target=ex.command.split(' ').at(-1)
+      assert.ok(ex.task.includes(target)&&ex.output.includes(target))
+      assert.ok(ex.sample.includes(target.slice(0,target.lastIndexOf('.')+1))&&!ex.sample.includes(target))
+      assert.match(ex.output,/4 packets transmitted, 4 received, 0% packet loss/)
     }else if(id===49){
       const taught=workshops[15]()[id].steps
       assert.ok(taught.some(t=>t.cmd.startsWith(ex.command+' && ')))
@@ -100,7 +109,7 @@ test('paths, spacing, quotes and pipe syntax, including the literal archive date
   for(const [id,line] of [[3,'ls   ./assets/'],[4,'ls "images"'],[11,'ls --all'],[24,"grep '\" 40[34] ' ~/project/access.log"],[15,"grep -F 'coat-08.jpg' /var/log/photostock.log"],[42,"grep -c 'ERROR' data/raw/events.log"],[49,'curl --cacert /etc/ssl/certs/daymayr.crt https://daymayr.test/index.php'],[12,'sudo systemctl is-enabled nginx.service']]){
     assert.equal(check(id,line).ok,true,line)
   }
-  for(const [id,line] of [[42,'grep -c ./ERROR data/raw/events.log'],[42,'grep ./-c ERROR data/raw/events.log'],[49,'curl ./-I http://daymayr.test'],[23,'nslookup ./git.office.local 10.0.1.10'],[3,'ls warehouse'],[4,'ls -a project_catalog'],[3,"ls 'assets"],[42,'grep -c ERROR'],[12,'systemctl is-active nginx'],[21,"tar -tzf '"+changes[21].insert+"'"],[15,"ls /var/photostock/queue '|' wc -l"],[16,'ping 10.10.10.3'],[49,'curl -I https://daymayr.test']]){
+  for(const [id,line] of [[42,'grep -c ./ERROR data/raw/events.log'],[42,'grep ./-c ERROR data/raw/events.log'],[49,'curl ./-I http://daymayr.test'],[23,'nslookup ./git.office.local 10.0.1.10'],[3,'ls warehouse'],[4,'ls -a project_catalog'],[3,"ls 'assets"],[42,'grep -c ERROR'],[12,'systemctl is-active nginx'],[21,"tar -tzf '"+changes[21].insert+"'"],[15,"ls /var/photostock/queue '|' wc -l"],[16,'ping 10.20.5.21'],[49,'curl -I https://daymayr.test']]){
     assert.equal(check(id,line).ok,false,line)
   }
   assert.match(check(12,'systemctl status nginx').output,/Loaded:.*; enabled;/)
@@ -111,6 +120,7 @@ test('paths, spacing, quotes and pipe syntax, including the literal archive date
 test('alternate inputs preserve the requested command and show the corresponding output',()=>{
   const alternatives=[
     [31,'umask -S','u=rwx,g=rx,o=rx'],
+    [31,'umask -p','umask 0022'],
     [26,'apt show "curl"'],[26,"apt show 'curl'"],
     [18,'  /usr/bin/nice '],[38,'dpkg --search /usr/bin/curl'],
     [32,'lsblk --fs'],[32,'sudo lsblk -f']

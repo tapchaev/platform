@@ -384,7 +384,12 @@ test('31 · после первого сигнала проверенный PID 
     assert.match(board(31,again.state),/Тестовые процессы 1/)
     yes(31,13,'kill '+last,again.state)
     const chain=no(31,13,'kill '+first+' && '+launch+' && kill 3210 3260')
-    assert.deepEqual(chain.state,partial.state)
+    assert.equal(chain.bad,true)
+    assert.match(chain.advice,/фонов/)
+    assert.deepEqual(chain.state,before(31,13))
+    // A valid list with an unknown command does run the first part.
+    const interrupted=no(31,13,'kill '+first+' && unknown && kill 3210 3260')
+    assert.deepEqual(interrupted.state,partial.state)
   }
 })
 

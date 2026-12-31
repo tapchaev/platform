@@ -1120,7 +1120,17 @@ test('27 · список и извлечение из ночного архив�
 
 test('28 · в форме меняется только ключ дампа, в панели видна полная команда',()=>{
   const l=lesson(28),step=l.steps[5]
-  assert.deepEqual(step.values,['--no-data','',''])
+  const state=at(28,6)
+  assert.ok(state.siteOnly&&state.preview)
+  assert.deepEqual(step.values,['--no-data','/var/www/saad_store','saad_store-backup-*.tar.gz'])
+  assert.equal(miss(28,6,step.values.join('|'),state).field,'field0')
+  const repaired=step.values.with(0,'--single-transaction')
+  assert.deepEqual(ok(28,6,repaired.join('|'),state).state,ok(28,6).state)
+  for(const [field,value] of [[1,''],[1,'/var/www'],[1,'/var/www/daymayr-blog'],[2,''],[2,'*.tar.gz'],[2,'saad_store-backup-2026-12-18.tar.gz']]){
+    const invalid=miss(28,6,repaired.with(field,value).join('|'),state)
+    assert.equal(invalid.field,step.form[field][0])
+    assert.deepEqual(invalid.state,state)
+  }
   assert.equal(step.cmd.split('|')[0],'--single-transaction')
   for(const option of ['--no-data','--single-transaction --no-data','mysqldump --single-transaction other_db']){
     const bad=step.cmd.split('|').with(0,option).join('|')

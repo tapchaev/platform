@@ -10,8 +10,12 @@ const recallFirst=(()=>{
   let schedule
   try{if(done.has(10))schedule=sessionStorage.getItem(key+'.schedule')}catch{}
   const absolute='/home/student/project_catalog/winter/coat.jpg'
-  let longLink=false
-  try{longLink=done.has(35)&&sessionStorage.getItem(key+'.absolute')==='1'}catch{}
+  const relative='../winter/coat.jpg'
+  let linkPath=relative
+  try{
+    const saved=sessionStorage.getItem(key+'.link')
+    if(done.has(35))linkPath=[relative,'./'+relative,absolute].includes(saved)?saved:sessionStorage.getItem(key+'.absolute')==='1'?absolute:relative
+  }catch{}
   let reverse=false
   try{reverse=done.has(22)&&sessionStorage.getItem(key+'.reverse')==='1'}catch{}
   const save=()=>{try{sessionStorage.setItem(key,JSON.stringify([...done]))}catch{}}
@@ -55,8 +59,9 @@ const recallFirst=(()=>{
           try{sessionStorage.setItem(key+'.reverse',reverse?'1':'0')}catch{}
         }
         if(id===35){
-          longLink=/winter\/coat\.jpg/.test(line)&&!line.includes('../')
-          try{sessionStorage.setItem(key+'.absolute',longLink?'1':'0')}catch{}
+          const operand=line.replace(/['"]/g,'')
+          linkPath=operand.includes('./'+relative)?'./'+relative:operand.includes(relative)?relative:absolute
+          try{sessionStorage.setItem(key+'.link',linkPath)}catch{}
         }
         done.add(id);save()
       }
@@ -68,7 +73,7 @@ const recallFirst=(()=>{
       if(id===10&&schedules.has(schedule))return schedule
       if(id===22&&reverse)return text.replace('vdc1[1] vdb1[0]','vdb1[1] vdc1[0]')
         .replace(/(17|33)( +[01] +active sync +\/dev\/vd)([bc])1/g,(_,minor,middle,disk)=>disk==='b'?'33'+middle+'c1':'17'+middle+'b1')
-      return id===35&&longLink?text.replace('18 Nov',absolute.length+' Nov').replace('../winter/coat.jpg',absolute):text
+      return id===35?text.replace('18 Nov',linkPath.length+' Nov').replace(relative,linkPath):text
     },
     reset(id){if(id===3)setAssets(false);done.delete(id);save()}}
 })()

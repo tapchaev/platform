@@ -11,11 +11,13 @@ import {changes} from '../school/recall.mjs'
 import {familiar} from '../school/recall-more.mjs'
 const ids=chapters.flatMap(c=>c.ids)
 const models=Object.assign({},playLessons,...Object.values(workshops).map(create=>create()))
-const table=readFileSync(new URL('../docs/audit/2026-12-30/skills.tsv',import.meta.url),'utf8').trim().split('\n').slice(1)
+const table=readFileSync(new URL('../docs/audit/2026-12-31/skills.tsv',import.meta.url),'utf8').trim().split('\n').slice(1)
 
 test('Все критерии серверных работ связаны с доступными упражнениями или переносом',()=>{
   const keys=new Map(lessons.flatMap(l=>Object.keys(l.checks).map(key=>[l.no+'-'+key,l])))
-  assert.equal(keys.size,249)
+  assert.equal(keys.size,250)
+  assert.equal(table.length,keys.size)
+  assert.ok(table.find(v=>v.startsWith('47\t14\t47\tprobe\t')).split('\t')[5].split(',').includes('47.С1'))
   for(const row of table){
     const [no,id,work,code,check,steps,names,kind,goal,...rest]=row.split('\t')
     const key=no+'-'+code,task=keys.get(key)

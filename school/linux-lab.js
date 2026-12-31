@@ -7,9 +7,9 @@ function prepareLinuxFrame(source,target){
   copy.querySelector('.kicker b').textContent='Заявки Амины'
   copy.querySelector('#tickets span').textContent='Все заявки'
   copy.querySelector('#tickets').insertAdjacentHTML('beforebegin','<button id="tour" aria-haspopup="dialog">Я с нуля</button>')
-  copy.querySelector('.cap h2').innerHTML='<svg class="ico"><use href="#angle"/></svg>daymayr'
+  copy.querySelector('#help').insertAdjacentHTML('beforebegin','<button id="intro" aria-haspopup="dialog">Я с нуля</button>')
+  copy.querySelector('.cap h2').innerHTML='<svg class="ico"><use href="#angle"/></svg>Тренажёр daymayr'
   copy.querySelector('#inspect').setAttribute('aria-label','Проверки на сервере')
-  copy.querySelector('#shell').placeholder='Введи команду или help'
   template.content.append(copy)
 }
 function linuxExtras({$,open,active,action,esc,stand,currentIndex}){
@@ -115,7 +115,7 @@ function linuxExtras({$,open,active,action,esc,stand,currentIndex}){
     const consolePanel=$('.console')
     consolePanel.hidden=false
     consolePanel.querySelector("form").hidden=false
-    $('#shell').placeholder=first?'Введи команду':'Введи команду или help'
+    $('#shell').placeholder=first?'Введи команду':'Команда или help'
     $('#help').hidden=first&&s.done
     if(!first)return
     const started=s.started||s.history.length>0, fixed=!!s.fixes.length
@@ -131,7 +131,7 @@ function linuxExtras({$,open,active,action,esc,stand,currentIndex}){
     consolePanel.hidden=!started
     main.dataset.stage=started?String(stage):'start'
     guide.innerHTML='<ol>'+labels.map((label,i)=>'<li '+(stage===i?'aria-current="step"':'')+'><span>'+(i<stage?'✓':i+1)+'</span>'+label+'</li>').join('')+'</ol>'+
-      '<h3>Аслан</h3><p>'+(started?prompt:'Вернём на витрину обложку осенней коллекции DAYMAYR. Ты работаешь на учебной копии сервера. Если застрянешь, открой подсказку.')+'</p>'+
+      '<h3>Аслан</h3><p>'+(started?prompt:'Верни обложку на витрину. Это учебная копия сервера.')+'</p>'+
       (!started?action('begin','Начать диагностику →'):s.done?'<div class="case-links">'+action('report','Разбор решения')+'<button id="next">Следующая заявка →</button></div>':
         '<div class="case-links"><button id="journal">Журнал · '+s.tests+'</button>'+
         (s.history.at(-1)?.id?'<button id="interpret">Разобрать вывод</button>':'')+

@@ -179,7 +179,10 @@ export function buildWeb(html,dir,out=dir,workshops={}){
   if(start<0||end<0)throw Error('Missing lesson export')
   const all=JSON.parse(js.slice(start+3,end)),index={},files={}
   for(const [id,data] of Object.entries(all)){
-    index[id]={project:data.project}
+    // The catalog distinguishes a self-check from a full walkthrough without
+    // downloading all reference material for a chapter.
+    const turns=data.dialogue.filter((t,i,all)=>t.role==='student'&&all[i-1]?.role!=='student').length
+    index[id]={project:data.project,turns}
     files[id]=asset('lesson-'+id,'json',JSON.stringify(data))
   }
   if(Object.keys(files).length!==49)throw Error('Expected 49 lessons')

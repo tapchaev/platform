@@ -4,14 +4,20 @@ function folder(name,items,project){
   // The result should match the requested format when a learner adds a flag.
   const extra=project+'/'+name
   const list=items.split('  ')
-  const rows=list.map(file=>file.includes('.')?'-rw-r--r-- 1 student student 0 '+file:'drwxr-xr-x 2 student student 4096 '+file).join('\n')
+  const row=(item,links=2)=>{
+    const image=item.includes('.')&&item!=='.'&&item!=='..'
+    return (image?'-rw-r--r-- 1 student student 48213':'drwxr-xr-x '+links+' student student  4096')+' Dec 30 10:00 '+item
+  }
+  const rows=list.map(file=>row(file)).join('\n')
+  const dirs=name==='assets'?5:2
+  const total=name==='assets'?12:144
   const also=['ls '+extra,'ls -C '+name]
   const other={}
   for(const path of [name,extra]){
     other['ls -1 '+path]=list.join('\n')
     other['ls -a '+path]='.  ..  '+items
-    other['ls -l '+path]=rows
-    other['ls -al '+path]=other['ls -la '+path]='drwxr-xr-x 2 student student 4096 .\ndrwxr-xr-x 6 student student 4096 ..\n'+rows
+    other['ls -l '+path]='total '+total+'\n'+rows
+    other['ls -al '+path]=other['ls -la '+path]=['total '+(total+8),row('.',dirs),row('..',6),rows].join('\n')
   }
   // The backup predates the new fonts folder.
   const saved={images:'jacket.jpg  logo.png',styles:''}
@@ -27,6 +33,7 @@ function exercise(task,command,output,hint,more,success,options={}){
   return {task,command,output,hint,more,success,...options}
 }
 const archive='/var/backups/istore-backup-$(date +%F).tar.gz'
+const detailedArchive='-rw------- student/student 1524 2026-12-29 02:00 istore_db.sql\ndrwxr-xr-x student/student    0 2026-12-29 01:54 var/www/istore/\n-rw-r--r-- student/student  703 2026-12-29 01:54 var/www/istore/index.html'
 const homeList='drwxr-xr-x 4 d.ivanov d.ivanov 4096 .\ndrwxr-xr-x 3 root root 4096 ..\n-rw-r--r-- 1 d.ivanov d.ivanov 0 .env_vars\ndrwxr-xr-x 2 d.ivanov d.ivanov 4096 backups\ndrwxr-xr-x 4 d.ivanov d.ivanov 4096 projects'
 const coats='total 0\nlrwxrwxrwx 1 student student 18 Nov  2 10:15 coat.jpg -> ../winter/coat.jpg\nlrwxrwxrwx 1 student student 19 Oct 21 09:26 cover.jpg -> ../autumn/cover.jpg\n-rw-r--r-- 1 student student  0 Oct 19 17:05 photo1.jpg\n-rw-r--r-- 1 student student  0 Oct 19 17:05 photo2.png\n-rw-r--r-- 1 student student  0 Oct 19 17:05 photo3.gif'
 const numberedCoats=coats.split('\n').map((line,i)=>i?(531+i)+' '+line:line).join('\n')
@@ -161,7 +168,8 @@ export const changes={
       'dig @10.0.1.10 +short git.office.local A':'10.0.1.21',
       'dig @10.0.1.10 +short git.office.local':'10.0.1.21',
       'dig +short @10.0.1.10 git.office.local':'10.0.1.21',
-      'host git.office.local 10.0.1.10':'Using domain server:\nName: 10.0.1.10\nAddress: 10.0.1.10#53\nAliases:\n\ngit.office.local has address 10.0.1.21'}}),
+      ...Object.fromEntries(['host','host -t A','host -T -t A'].map(tool=>[tool+' git.office.local 10.0.1.10',
+        'Using domain server:\nName: 10.0.1.10\nAddress: 10.0.1.10#53\nAliases:\n\ngit.office.local has address 10.0.1.21']))}}),
   45:exercise(
     'Сервер перестал выходить в интернет. Покажи таблицу маршрутизации. Может, маршрут по умолчанию куда-то делся?',
     'ip route show','default via 10.10.10.1 dev eth0\n10.10.10.0/24 dev eth0 proto kernel scope link src 10.10.10.2',
@@ -212,7 +220,8 @@ export const changes={
     'Нужно прочитать список файлов архива .tar.gz. Извлекать их на диск не нужно.',
     'Вспомни tar. Нужны флаги списка, gzip и имени файла. Длинный путь уже готов.',
     'В списке есть и дамп базы, и файлы сайта. Архив остался на месте, распаковывать его не пришлось.',
-    {insert:archive,also:['tar -ztf ','tar tzf ','tar ztf ','tar -tf ','tar -tz -f ','tar --list --gzip --file '].map(flag=>flag+archive)}),
+    {insert:archive,also:['tar -ztf ','tar tzf ','tar ztf ','tar -tf ','tar -tz -f ','tar --list --gzip --file '].map(flag=>flag+archive),
+      other:Object.fromEntries(['-tvzf','-tzvf','-ztvf','-vtzf','tvzf','tzvf','-tvf'].map(flag=>['tar '+flag+' '+archive,detailedArchive]))}),
   47:exercise(
     'Халим предлагает посмотреть справку чужого скрипта. Пока мы не прочитали код, запускать его нельзя. Найди в ~/istore/server_monitor.sh строку со словом help. Ты в /home/student.',
     'grep help ~/istore/server_monitor.sh','    -h|--help) usage; exit 0 ;;',
@@ -224,7 +233,7 @@ export const changes={
   44:exercise(
     'Процесс с PID 2140 завершился. На сервере снимков всё ещё не хватает памяти. Покажи пять процессов, у которых самая большая доля оперативной памяти. Сравни первую строку с остальными.',
     'ps aux --sort=-%mem | head -n 6',
-    'USER  PID %CPU %MEM  VSZ   RSS TTY STAT START TIME COMMAND\nphoto 731 52.3 28.0  721300 573440 ? R  11:10 1:15 convert\nwww   602  1.1  6.0  223000 123000 ? S  10:14 0:18 php-fpm\nwww   605  0.6  4.5  196000  93000 ? S  10:14 0:12 php-fpm\nroot  167  0.1  1.2   85000  25000 ? Ss 10:09 0:01 journald\nwww   530  0.2  0.9   46000  18000 ? S  10:12 0:09 nginx',
+    'USER  PID %CPU %MEM  VSZ   RSS TTY STAT START TIME COMMAND\nphoto 731 51.3 28.0  721300 573440 ? R  11:43 1:15 convert\nwww   602  1.1  6.0  223000 123000 ? S  10:14 1:01 php-fpm\nwww   605  0.6  4.5  196000  93000 ? S  10:14 0:33 php-fpm\nroot  167  0.1  1.2   85000  25000 ? Ss 10:09 0:06 journald\nwww   530  0.2  0.9   46000  19000 ? S  10:12 0:12 nginx',
     'Отсортируй процессы по убыванию доли памяти. Потом возьми начало списка.',
     'Вспомни ps aux с --sort=-%mem. Передай вывод в head. Учти ещё одну строку для заголовка.',
     'Больше всех занимает convert, обработчик фотографий. В колонке %MEM у него 28 %. Видно пять процессов и строку заголовка.',
@@ -247,6 +256,7 @@ export const changes={
       'lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS':'NAME   SIZE TYPE FSTYPE MOUNTPOINTS\nvda     20G disk\n└─vda1  20G part ext4   /\nsdb     20G disk\n└─sdb1  20G part ext4   /var/log/nginx',
       'lsblk -o NAME,FSTYPE,UUID,MOUNTPOINTS':'NAME   FSTYPE UUID                                 MOUNTPOINTS\nvda\n└─vda1 ext4   6f97028a-20ab-455d-a6bf-6dc0251f711e /\nsdb\n└─sdb1 ext4   9c55c615-c022-4eff-a15b-34e0227c5743 /var/log/nginx',
       'df -h /var/log/nginx':mountedFiles+'\n'+logSpace,
+      'findmnt -no SOURCE /var/log/nginx':'/dev/sdb1','findmnt -n -o SOURCE /var/log/nginx':'/dev/sdb1',
       'findmnt /var/log/nginx':'TARGET         SOURCE    FSTYPE OPTIONS\n/var/log/nginx /dev/sdb1 ext4   rw,relatime',
       'lsblk -f /dev/sdb1':diskFields+'\n'+mountedLog,
       'findmnt -M /var/log/nginx':'TARGET         SOURCE    FSTYPE OPTIONS\n/var/log/nginx /dev/sdb1 ext4   rw,relatime',
@@ -276,7 +286,7 @@ tmpfs       990M     0  990M   0% /dev/shm
 /dev/sda4    40G  190M   38G   1% /var`,
     'Вспомни проверку свободного места. На этот раз нужны все смонтированные файловые системы.',
     'У df добавь флаг для удобного чтения размеров и не ограничивай вывод одной папкой.',
-    'У /var и /home свои разделы. По колонке Avail можно сверить, сколько места на каждом осталось.',
+    'У /var и /home свои разделы. Место на /home не прибавляется к доступному для сайта на /var.',
     {also:['df --human-readable'],other:Object.fromEntries(['-hT','-Th','-h -T','-T -h','--human-readable --print-type','--print-type --human-readable'].map(flags=>['df '+flags,`Filesystem Type  Size  Used Avail Use% Mounted on
 /dev/sda6  ext4   27G  1.4G   24G   6% /
 tmpfs      tmpfs 990M     0  990M   0% /dev/shm
@@ -285,26 +295,26 @@ tmpfs      tmpfs 990M     0  990M   0% /dev/shm
 /dev/sda3  ext4  9.8G   24K  9.3G   1% /home
 /dev/sda4  ext4   40G  190M   38G   1% /var`]))}),
   16:exercise(
-    'Обе виртуалки поднялись. Ты на app-server. Проверь, отвечает ли db-server по адресу 10.10.10.3. Отправь четыре пакета.',
-    'ping -c 4 10.10.10.3',
-    'PING 10.10.10.3 (10.10.10.3) 56(84) bytes of data.\n64 bytes from 10.10.10.3: icmp_seq=1 ttl=64 time=0.513 ms\n64 bytes from 10.10.10.3: icmp_seq=2 ttl=64 time=0.384 ms\n64 bytes from 10.10.10.3: icmp_seq=3 ttl=64 time=0.402 ms\n64 bytes from 10.10.10.3: icmp_seq=4 ttl=64 time=0.391 ms\n\n4 packets transmitted, 4 received, 0% packet loss',
-    'Нам нужны отклики от второй машины. Вспомни команду из сетевой диагностики.',
+    'С кассы kassa-02 проверь связь со складом stock-02. В заявке два адреса, 10.20.5.14 и 10.20.5.21. Определи адрес склада по предыдущему выводу и отправь ему четыре пакета.',
+    'ping -c 4 10.20.5.21',
+    'PING 10.20.5.21 (10.20.5.21) 56(84) bytes of data.\n64 bytes from 10.20.5.21: icmp_seq=1 ttl=64 time=0.513 ms\n64 bytes from 10.20.5.21: icmp_seq=2 ttl=64 time=0.384 ms\n64 bytes from 10.20.5.21: icmp_seq=3 ttl=64 time=0.402 ms\n64 bytes from 10.20.5.21: icmp_seq=4 ttl=64 time=0.391 ms\n\n4 packets transmitted, 4 received, 0% packet loss',
+    'Свой адрес ты уже знаешь. Для проверки склада выбери другой.',
     'У ping есть ключ -c для количества пакетов. За ним идут число и адрес.',
-    'Ушло четыре пакета, вернулись все четыре. Виртуалки видят друг друга.',
-    {insert:'10.10.10.3',also:['ping -c4 10.10.10.3','ping 10.10.10.3 -c 4','ping -4 -c 4 10.10.10.3','ping -4 -c4 10.10.10.3','ping -c4 -4 10.10.10.3','ping -c 4 -4 10.10.10.3']}),
+    'Ушло четыре пакета, вернулись все четыре. Склад отвечает кассе. Доступность приложения проверяют отдельно.',
+    {sample:'kassa-02 · ens19 · 10.20.5.14/24',also:['ping -c4 10.20.5.21','ping 10.20.5.21 -c 4','ping 10.20.5.21 -c4','ping -4 10.20.5.21 -c 4','ping -4 10.20.5.21 -c4','ping -4 -c 4 10.20.5.21','ping -4 -c4 10.20.5.21','ping -c4 -4 10.20.5.21','ping -c 4 -4 10.20.5.21']}),
   8:exercise(
-    'Кафе DAYMAYR ещё не дозвонилось на новый номер. Проверь состояние службы Asterisk.',
+    'После обновления на соседней точке молчат все телефоны. Проверь состояние службы Asterisk.',
     'sudo systemctl status asterisk','● asterisk.service - Asterisk PBX\n     Loaded: loaded (enabled)\n     Active: active (running)',
     'Мы уже проверяли службу Nginx. Здесь поменялось только имя службы.',
     'Вспомни systemctl и запрос статуса. Служба называется asterisk.',
-    'Служба работает. Значит, причину тишины придётся искать дальше.',
+    'Служба работает. Дальше проверь регистрацию телефонов, затем сделай пробный звонок.',
     {also:['systemctl status asterisk','systemctl status asterisk.service','sudo systemctl status asterisk.service','sudo systemctl status asterisk --no-pager','sudo systemctl status asterisk.service --no-pager','systemctl status asterisk --no-pager','systemctl status asterisk.service --no-pager',...['','sudo '].flatMap(prefix=>['asterisk','asterisk.service'].map(name=>prefix+'systemctl --no-pager status '+name))],other:{'sudo systemctl is-active asterisk':'active','sudo systemctl is-active asterisk.service':'active','systemctl is-active asterisk':'active','systemctl is-active asterisk.service':'active'}}),
   30:exercise(
     'У Амины в заявке указан mail.daymayr.test. Какой IP для него знает учебный DNS? Введи команду по памяти.',
     'nslookup mail.daymayr.test','Server: 192.0.2.53\nAddress: 192.0.2.53#53\n\nNon-authoritative answer:\nName: mail.daymayr.test\nAddress: 192.0.2.46',
     'Помнишь, как проверяли имя Git-сервера? Сейчас нужен такой же запрос.',
     'После nslookup укажи полное имя почтового сервера.',
-    'Нашли 192.0.2.46. Это адрес из симулятора. Для входа в почту открой Roundcube по ссылке в уроке.',
+    'Учебный DNS вернул 192.0.2.46. Ссылка на Roundcube в уроке нужна только после отдельной установки почтового стенда.',
     {insert:'mail.daymayr.test',other:{'dig +short mail.daymayr.test':'192.0.2.46','dig mail.daymayr.test +short':'192.0.2.46','host mail.daymayr.test':'mail.daymayr.test has address 192.0.2.46'}}),
   15:exercise(
     'Очередь пуста. Какой снимок ещё рано публиковать? У него после ERROR нет OK. Через grep выведи из /var/log/photostock.log строки с полным именем этого снимка.',
@@ -315,13 +325,13 @@ tmpfs      tmpfs 990M     0  990M   0% /dev/shm
     {insert:'/var/log/photostock.log',sample:'12:03 ERROR coat-08.jpg\n12:04 ERROR coat-09.jpg\n12:06 OK    coat-09.jpg\n12:07 OK    coat-10.jpg',
      also:['grep coat-08.jpg /var/log/photostock.log','grep --fixed-strings coat-08.jpg /var/log/photostock.log',"grep 'coat-08\\.jpg' /var/log/photostock.log","grep 'coat-08[.]jpg' /var/log/photostock.log"]}),
   49:exercise(
-    'Открой закладку Амины https://daymayr.test/index.php через curl. Доверь запросу учебный сертификат /etc/ssl/certs/daymayr.crt. До запроса на странице был 41 визит. Посмотри, что теперь показывает сама витрина.',
+    'До перезагрузки на витрине был 41 визит. Теперь закладка Амины даёт ответ ниже. Запроси адрес из Location через curl с учебным сертификатом /etc/ssl/certs/daymayr.crt. Что показывает витрина?',
     'curl -4sS --cacert /etc/ssl/certs/daymayr.crt https://daymayr.test/index.php',
     '<meta charset="UTF-8">\n<h1>DAYMAYR Boutique</h1>\n<h2>Осенняя коллекция</h2>\n<p>Всего визитов: 42</p>',
     'Код 301 показывает адрес перехода. Чтобы увидеть число визитов, запроси саму страницу по HTTPS. Проверка сертификата должна остаться включённой.',
     'Укажи после curl параметр --cacert и путь к публичному сертификату. Затем добавь адрес закладки целиком.',
     'На витрине название магазина и 42 визита. Сертификат проверен, страница показала ещё один визит. Чтобы отдельно проверить запись в базе, сравни это число с результатом SQL-запроса.',
-    {insert:'https://daymayr.test/index.php'})
+    {sample:'После загрузки final-01\nHTTP/1.1 301 Moved Permanently\nLocation: https://daymayr.test/index.php'})
 }
 
 // A small, closed grammar for the examples above. This never evaluates shell
@@ -345,6 +355,10 @@ export function practiceResponse(id,line,expected,output=''){
     const disk=command.match(/^(?:sudo )?lsblk (?:-f|--fs) \/dev\/vdb(1?)$/)
     if(disk)return output.split('\n').filter((s,i)=>i===0||s.includes('vdb'+disk[1])).join('\n').replace('└─vdb1',disk[1]?'vdb1  ':'└─vdb1')
     if(/^(?:sudo )?lsblk (?:-f|--fs)$/.test(command))return output
+    if(/^(?:sudo )?lsblk (?:-o |--output[ =])NAME,FSTYPE,UUID,MOUNTPOINTS?$/.test(command)){
+      const uuid=output.match(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/g)
+      return 'NAME   FSTYPE UUID                                 '+command.split(',').at(-1)+'\nvda\n└─vda1 ext4   '+uuid[0]+' /\nvdb\n└─vdb1 ext4   '+uuid[1]
+    }
     const columns=command.match(/^(?:sudo )?lsblk (?:-o |--output[ =])NAME,(?:(SIZE,TYPE,))?FSTYPE(,MOUNTPOINTS?)?( \/dev\/vdb)?$/)
     if(columns){
       const size=Boolean(columns[1]),mount=columns[2]?.slice(1)
@@ -368,6 +382,7 @@ export function practiceResponse(id,line,expected,output=''){
   if(id===7&&expected==='systemctl is-active smbd'&&/^(?:sudo )?systemctl (?:--no-pager )?status smbd(?:\.service)?(?: --no-pager)?$/.test(command))
     return '● smbd.service - Samba SMB Daemon\n     Active: active (running)'
   if(id===31&&expected==='umask'&&command==='umask -S')return 'u=rwx,g=rx,o=rx'
+  if(id===31&&expected==='umask'&&command==='umask -p')return 'umask 0022'
   const equivalents={
     29:['ls -l index.html','ls -l ./index.html','ls -ld index.html','ls -dl index.html','ls -ld ./index.html','ls -dl ./index.html','ls -la index.html','ls -al index.html','ls -la ./index.html','ls -al ./index.html'],
     7:['systemctl is-active smbd','systemctl is-active smbd.service','sudo systemctl is-active smbd','sudo systemctl is-active smbd.service'],
@@ -417,6 +432,10 @@ export function terminalReply(id,line,ex){
   if(id===28&&/^(?:groups|id(?: -(?:Gn|nG))?)(?: \w[\w.-]*)?$/.test(cmd)&&!cmd.endsWith(' intern'))
     return 'Проверь логин. Нужны группы стажёра intern, включая photos и sudo.'
   if(ex.command.includes('|')&&!cmd.includes('|')&&cmd.split(' ')[0]===ex.command.split(' ')[0])return 'Здесь можно связать две команды. Как передать вывод первой на вход второй?'
+  if(id===1011&&/^touch\s+(?:(?:\.|~|\/home\/d\.ivanov)\/)?env_vars$/.test(cmd))
+    return 'В начале имени нужна точка. Без неё получится другой файл, он будет виден в обычном списке.'
+  if(id===1035&&/^ln\s+(?:-s|--symbolic)\s+(?:\.\/)*winter\/coat\.jpg\s/.test(cmd))
+    return 'Ссылка лежит в images. С таким путём она ищет снимок в images/winter. Сначала поднимись на один уровень из images, затем укажи зимнюю папку.'
   if(id===1003){
     const inside=ex.command==='mkdir fonts'
     if(/^cd(?: |$)/.test(cmd))return inside?'Ты уже в assets. Чтобы вернуться в папку проекта, набери `cd ..`.':'Ты в папке проекта. Проверь путь к assets.'
@@ -433,7 +452,7 @@ export function terminalReply(id,line,ex){
   if(['whoami','id -un'].includes(cmd)&&[3,4,11,28,35].includes(lesson))
     return answer(lesson===11?'d.ivanov':'student','под каким логином ты работаешь')
   if(['hostname','uname -n'].includes(cmd)&&[3,4,11,16,28,35].includes(lesson))
-    return answer(lesson===16?'app-server':'daymayr','как называется сервер')
+    return answer(lesson===16?'kassa-02':'daymayr','как называется сервер')
   if(/[а-яё]/i.test(cmd.split(' ')[0]))return 'Терминал понимает только команды, обычные слова он не разберёт. Не помнишь команду — нажми «Подсказка».'
   const name=cmd.split(' ')[0]
   const known='adduser command dpkg-query gpasswd pgrep rndc apt apt-cache apt-get asterisk awk bash blkid cat cd chgrp chmod chown clear cp crontab curl cut date df diff dig dmesg dpkg du echo env export fdisk find findmnt free fsck fwconsole getent grep groupadd groups gunzip gzip head history host hostname hostnamectl htop id ip iptables journalctl kill last ldconfig ldd less ln lsblk ls lsof lvcreate lvextend lvs man mdadm mkdir mkfs more mount mv mysql nano netstat nft nginx nice nslookup passwd php ping ps pvcreate pvs pwd python3 renice rm rmdir route rsync scp sed service sort ss ssh stat su systemctl tail tar tee timedatectl top touch tree type ufw umask umount uname uniq unzip uptime useradd userdel usermod vgcreate vgs vi vim w wc wget whereis which who whoami xargs yum zip'.split(' ')
@@ -467,7 +486,11 @@ export function createChecker(exercises){
   function tokens(line,exercise){
     const text=line.trim()
     if(!text || /[\r\n\x00]/.test(text))return null
-    if(exercise.editor)return text.split(/\s+/)
+    if(exercise.editor){
+      const fields=text.split(/\s+/)
+      if(fields.length===2&&['Перенос','Письмо'].includes(exercise.editor))fields[1]=fields[1].toLowerCase()
+      return fields
+    }
     const args=[]
     let word='',quote='',started=false
     const end=()=>{
@@ -519,6 +542,19 @@ export function createChecker(exercises){
     // Only the file operand can lose its leading ./. Leave switches,
     // patterns and filenames printed by wc untouched.
     const verb=args[0]==='sudo'?1:0
+    if(exercise.command.startsWith('zabbix_get ')&&args[verb]==='zabbix_get'){
+      const options=new Map()
+      for(let i=verb+1;i<args.length;i++){
+        const flag=args[i].match(/^(-[skp])(.+)?$|^--(host|key|port)(?:=(.*))?$/)
+        if(!flag)return null
+        const name=flag[1]||{host:'-s',key:'-k',port:'-p'}[flag[3]]
+        const value=flag[2]??flag[4]??args[++i]
+        if(!value||options.has(name))return null
+        options.set(name,value)
+      }
+      if(options.has('-p')&&options.get('-p')!=='10050')return null
+      return ['zabbix_get','-s',options.get('-s'),'-k',options.get('-k')]
+    }
     if(exercise.command==='ps aux | grep image_processor.py'){
       if(args[0]==='pgrep'){
         const pattern=photoPattern(args.slice(-1))
@@ -547,6 +583,8 @@ export function createChecker(exercises){
       if(args[verb]==='findmnt'&&args[verb+1]==='--source')args[verb+1]='-S'
     }
     if(exercise.command.startsWith('sudo lvcreate ')&&args[0]==='sudo'&&args[1]==='lvcreate'){
+      const name=args.indexOf('-ndata')
+      if(name>=2)args.splice(name,1,'-n','data')
       // The reference exercise uses 20 GiB. Keep name, group and all other operands.
       for(let i=2;i<args.length;i++){
         if(['-L','--size'].includes(args[i-1])&&/^(20[gG]|20480[mM])$/.test(args[i]))args[i]='20G'
@@ -561,7 +599,16 @@ export function createChecker(exercises){
     if(exercise.command.startsWith('tar -tzf ')&&args[0]==='tar')
       args[args.length-1]=args.at(-1).replace('$(date +%Y-%m-%d)','$(date +%F)')
     if(['nslookup','host','dig'].includes(args[0]))for(const [i,arg] of args.entries())
-      if(/^(?:git\.office\.local|mail\.daymayr\.test)\.$/.test(arg))args[i]=arg.slice(0,-1)
+      if(/^(?:git\.office\.local|mail\.daymayr\.test)\.?$/i.test(arg))args[i]=arg.toLowerCase().replace(/\.$/,'')
+    if(args[0]==='dig'&&args.includes('git.office.local')){
+      if(args.includes('+tcp'))args.splice(args.indexOf('+tcp'),1)
+      if(args.includes('+short'))args.push(...args.splice(args.indexOf('+short'),1))
+    }
+    if(args[0]==='ping'&&['-c3','-c4'].includes(args[1]))args.splice(1,1,'-c',args[1].slice(2))
+    if(args[0]==='ping'&&args[1]==='-c'&&args[3]==='-4')args.splice(3,1)
+    if(exercise.command.startsWith('bash ~/backup.sh prices ')&&args[0]==='bash'){
+      for(let i=2;i<args.length;i++)args[i]=args[i].replace(/^(?:\.\/)+/,'').replace(/\/+$/,'')
+    }
     if(exercise.command.startsWith('smbclient ')&&args[0]==='smbclient'){
       // The walkthrough accepts the login both attached to -U and separated.
       if(args.length===5){
@@ -602,17 +649,21 @@ export function createChecker(exercises){
       return ['curl','--cacert',cert,...addresses]
     }
     if(exercise.command.startsWith('sudo ionice ')&&args[0]==='sudo'&&args[1]==='ionice'){
+      for(let j=2;j<args.length;j++)if(/^-[cnp]\d+$/.test(args[j]))args.splice(j,1,args[j].slice(0,2),args[j].slice(2))
       const i=args.findIndex(a=>/^--pid(?:=\d+)?$/.test(a))
       if(i>=2)args.splice(i,1,'-p',...args[i].split('=').slice(1))
     }
     if(exercise.command.startsWith('sudo mdadm ')&&args[0]==='sudo'&&args[1]==='mdadm')
       for(let i=2;i<args.length;i++){
+        if(/^-[ln]\d+$/.test(args[i]))args.splice(i,1,args[i].slice(0,2),args[i].slice(2))
         if(args[i]==='--level=raid1')args[i]='--level=1'
         if(args[i]==='raid1'&&['--level','-l'].includes(args[i-1]))args[i]='1'
       }
     if(exercise.command.startsWith('sudo e2fsck ')&&args[0]==='sudo'&&['e2fsck','fsck','fsck.ext4'].includes(args[1])){
       if(args[1]==='fsck'&&args[2]==='-t'&&args[3]==='ext4')args.splice(2,2)
-      if(/^-(?:[pa]|f[pa]|[pa]f|f -[pa]|[pa] -f)$/.test(args.slice(2,-1).join(' ')))
+      const flags=args.slice(2,-1)
+      if(flags.length===1&&/^-(?:[pa]|f[pa]|[pa]f)$/.test(flags[0])||
+        flags.length===2&&flags.includes('-f')&&flags.some(v=>/^-[pa]$/.test(v)))
         return ['sudo','e2fsck','-p',args.at(-1)]
     }
     if(exercise.command.startsWith('journalctl ')){
@@ -646,7 +697,9 @@ export function createChecker(exercises){
     // first would silently turn an ordinary name into a home directory.
     if(args.some(a=>/^(?:\.\/+)+~(?:\/|$)/.test(a)))return null
     // For mkdir a leading ./, a closing slash and -p lead to the same folder.
-    if(args[0]==='mkdir'&&args.length>1)return ['mkdir',...args.slice(1).filter(a=>a!=='-p'&&a!=='--parents').map(a=>a.replace(/^\/home\/student\//,'~/').replace(/^(?:\.\/+)+(?=[^-])/,'').replace(/(.)\/+$/,'$1'))]
+    const mkdir=args[0]==='mkdir'?0:exercise.inside&&args[0]==='cd'&&args[2]==='\x00and'&&args[3]==='mkdir'?3:-1
+    if(mkdir>=0&&args.length>mkdir+1)return [...args.slice(0,mkdir+1),...args.slice(mkdir+1).filter(a=>a!=='-p'&&a!=='--parents').map(a=>a.replace(/^\/home\/student\//,'~/').replace(/^(?:\.\/+)+(?=[^-])/,'').replace(/(.)\/+$/,'$1'))]
+    if(args[0]==='ln'&&['-s','--symbolic'].includes(args[1])&&args[2]==='./../winter/coat.jpg')args[2]=args[2].slice(2)
     if(exercise.command.includes('grep "')&&exercise.command.includes(' > ')){
       const i=args[0]==='sudo'?1:0
       if(args[i]==='grep'){
@@ -722,6 +775,16 @@ export function createChecker(exercises){
   }
   function retry(id,input,ex){
     const cmd=input.trim().replace(/^sudo\s+/,'')
+    if(ex.editor==='Перенос'){
+      if(/^\/(?:var|home|$)/.test(cmd))return 'Это точка подключения. Найди имя устройства в столбце Filesystem.'
+      if(/^(?:\/dev\/)?sda4\s+(?:да|yes)$/i.test(cmd))return 'По Avail места для снимков хватит. Сколько останется для журналов после переноса?'
+      return 'Сверь устройство в столбце Filesystem. После него через пробел напиши «да» или «нет» с учётом запаса под журналы.'
+    }
+    if(ex.editor==='Письмо'){
+      if(/\bSent\b|отправлен/i.test(cmd))return 'Копия в отправленных подтверждает отправку. Для проверки доставки найди письмо у адресата.'
+      if(/\binbox\b|входящие/i.test(cmd))return 'Сверь тему и ящик получателя. В списке две поставки с похожими номерами.'
+      return 'Найди письмо у получателя. Введи логин из первого столбца и папку из последнего через пробел.'
+    }
     if(ex.editor==='Маршрут АТС')return 'До открытия отдел выбрать нельзя. Сверь номер общего ящика в условии и напиши «почта» и номер через пробел.'
     if(ex.editor)return 'Это строка расписания. Начни с минут и часов, укажи три поля для дней и месяцев. В конце нужен полный путь к скрипту.'
     if(!cmd||/[\r\n]/.test(cmd))return terminalReply(id,input,ex)
@@ -750,6 +813,21 @@ export function createChecker(exercises){
     // Never recommend extra privileges for a different action or device.
     if(!ex.protectedLog&&ex.command.startsWith('sudo ')&&!/^sudo\s/.test(input.trim())&&solutions.get(id).has(key('sudo '+cmd,ex)))
       return 'На учебном сервере этой команде нужны права администратора. Начни с `sudo`.'
+    if(id===1008){
+      if(/^systemctl\b/.test(cmd))return 'Служба уже активна. Проверь, для каких номеров у АТС есть адрес вызова.'
+      if(cmd.includes('show endpoints'))return 'Это список профилей. Для вызова нужен ещё адрес зарегистрированного телефона.'
+      if(cmd.includes('show channels'))return 'Каналы покажут текущий разговор. Сейчас нужны зарегистрированные телефоны, даже если никто не звонит.'
+      if(/^asterisk\b/.test(cmd))return 'Передай запрос списка контактов одним аргументом в кавычках после -rx.'
+    }
+    if(id===1014){
+      if(/^ping\b/.test(cmd))return 'Сетевой ping не проверяет ответ агента Zabbix. Запроси ключ у самого агента.'
+      if(/^systemctl\b/.test(cmd))return 'Служба на db-02 уже активна. С monitor-01 проверь, отвечает ли агент на запрос.'
+      if(/^zabbix_get\b/.test(cmd)){
+        if(!cmd.includes(ex.insert))return 'Сверь адрес db-02. Нужен IP новой копии базы.'
+        if(!cmd.includes('agent.ping'))return 'Проверь ключ. Нужен отклик агента, независимо от состояния базы.'
+        return 'Укажи адрес и ключ по одному разу. Стандартный порт агента 10050 можно опустить.'
+      }
+    }
     if(ex.packages&&/exim4\s*[*?]/.test(cmd))return 'Маска может захватить и другие пакеты. По плану нужно удалить только три. Перечисли их имена через пробел без звёздочки.'
     if(ex.packages&&/(?:^|\s)exim4(?:$|\s)/.test(cmd))return 'Метапакет уже убран. Перечисли три оставшихся имени из задания без звёздочки и удали их вместе с настройками.'
     if(/['"]>['"]/.test(input)&&ex.command.includes(' > '))return 'В кавычках знак > станет обычным аргументом. Чтобы направить вывод в файл, оставь знак без кавычек.'
@@ -789,7 +867,7 @@ export function createChecker(exercises){
       if(!cmd.includes('--cacert'))return 'Сертификат стенда самоподписанный. Укажи, какому файлу доверяешь для этого запроса.'
       return 'Сверь путь к публичному сертификату и точный адрес закладки с /index.php. Сделай один запрос.'
     }
-    if(id===16&&cmd.startsWith('ping '))return 'Сверь адрес db-server и количество запросов. Ждём ровно четыре.'
+    if(id===16&&cmd.startsWith('ping '))return 'Проверь, что выбрал склад, а не адрес кассы. Ждём ровно четыре запроса.'
     if(id===21&&cmd.startsWith('tar '))return 'Сверь флаги списка и имя архива. Путь можно вставить целиком.'
     if(id===24&&cmd.startsWith('grep ')&&tokens(cmd,ex)?.some(arg=>arg.startsWith('" ')))return 'Закрывающая кавычка запроса на месте. Сверь оба кода и путь к журналу.'
     if(id===24&&cmd.startsWith('grep '))return 'Число 404 встречается и в имени coat-404.jpeg, и в размере ответа «200 404». Одних пробелов тут мало. Перед кодом есть ещё один ориентир — двойная кавычка в конце запроса.'

@@ -217,7 +217,17 @@ async function course(){
         }
       }else{
         const task=training.task(l,s)
-        const answer=task.answer==='*'?task.options[0][0]:task.answer
+        let answer=task.answer==='*'?(task.answers?.[0]??task.options[0][0]):task.answer
+        if(number===7&&s.step===0)answer=['8','3'][s.actions.length]
+        if(number===7&&s.step===1&&!s.actions.length){
+          assert.deepEqual(task.answers,['3','8'])
+          await keyboard(p.locator('.nx-board [data-move="1"]'))
+          const error=p.locator('.nx-board .nx-error')
+          await error.waitFor()
+          assert.match(await error.innerText(),/уже получена/)
+          assert.equal(await p.locator('.nx .sc-go').count(),0)
+          await wait()
+        }
         if(small&&step.final){
           const wrong={'1.0':'site','2.0':'dns','3.2':'10.0.0.2','7.1':'7237','8.2':'inside','9.3':'10.0.3.1',
             '11.2':'both','12.1':'0','13.4':'dns','14.3':'16','15.4':'ping'}[number+'.'+s.actions.length]

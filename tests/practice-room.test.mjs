@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {chapters,minutes,developer} from '../school/path.mjs'
 import {requireBudget} from '../lab/pilot/host-memory.mjs'
 import {serveDesk} from '../lab/pilot/desk/assets.mjs'
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
@@ -36,7 +37,18 @@ test('one main button at a time, and a finished training stays quiet',()=>{
   assert.match(ui,/quietly=success&&won===receipt\.time&&task\.kind==='train'/)
   assert.match(studio,/'Сделано, осталась проверка':'Сделано, к шагу '/)
   // The way back to an earlier lesson is never called a skip.
-  assert.match(studio,/number\(next\)<number\(id\)\?'К пропущенному уроку ':skip\?/)
+  const createPath=new Function(read('school/progress.js')+';return createLinuxPath')()
+  const createStudio=new Function('courseLab',studio+';return createStudio')({supports:()=>false})
+  const dev=developer.flatMap(g=>g.ids)
+  for(const [route,ids] of [['all',chapters.flatMap(g=>g.ids)],['dev',dev]]){
+    const history=ids.slice(1).map(id=>({id,time:id}))
+    const store={getItem:k=>k==='cyborg.linux.path.v1'?JSON.stringify({route,history}):null}
+    const path=createPath(chapters,minutes,store,{},[],minutes,dev)
+    const {Next}=createStudio({createElement:(_,props,text)=>[props.href,text]},path)
+    assert.deepEqual(Next({id:ids.at(-1),skip:true}),['#/lesson/'+ids[0],'К пропущенному уроку 1'])
+    history.length=0
+    assert.deepEqual(Next({id:ids[0],skip:true}),['#/lesson/'+ids[1],'Пропустить, к уроку 2'])
+  }
   assert.match(css,/\[data-done=true\] \.vm-brief>\.sp-practice\{display:none\}/)
   assert.ok(!/style=/.test(read('lab/pilot/desk/console.html')),'the frame forbids inline styles')
 })

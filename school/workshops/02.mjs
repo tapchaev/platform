@@ -97,6 +97,7 @@ export function chapter02(){
         if(/^pwd(?: -[LP])?$/.test(c))return {out:s.signed?stylist:site,proof:s.signed?'stylistHome':'pwd'}
         if(c==='whoami'||c==='id -un')return {out:s.signed?'stylist':'student',proof:'identity',more:s.signed?'Ты уже вошёл как stylist.':'Ты всё ещё student. Чтобы сменить пользователя, сначала открой сеанс stylist.'}
         if(s.signed){
+          if(c==='sudo -iu stylist'||c==='sudo -i -u stylist')return {error:'Ты уже вошёл под stylist. Подтверди это через `whoami`.'}
           const cmd=fileCommand(c,stylist)
           if(cmd==='touch .sample.png')return {patch:{draft:true},proof:'draft'}
           if(cmd==='touch sample.png')return {error:'Тренажёр оставил папку как была. Для скрытого черновика нужна точка перед именем.'}
@@ -113,7 +114,7 @@ export function chapter02(){
         if(c==='id stylist')return s.account?{out:'uid=1001(stylist) gid=1001(stylist) groups=1001(stylist)',proof:'exists'}:
           {out:'id: ‘stylist’: no such user',bad:true,proof:'absent',patch:{checked:true}}
         if(/^sudo useradd (?:-m(?: -s \/bin\/bash)?|-s \/bin\/bash -m) stylist$/.test(c))return !s.checked?{error:'Прежде чем создавать учётку, посмотри, занято ли имя.'}:s.account?
-          {error:'Такая учётка уже есть. Новая не нужна.'}:{patch:{account:true},proof:'created'}
+          {error:'Учётка уже есть. Проверь её через `id stylist`.'}:{patch:{account:true},proof:'created'}
         if(c==='sudo -iu stylist'||c==='sudo -i -u stylist')return s.account?
           {patch:{signed:true},proof:'login'}:{error:'Войти ещё некуда. Проверь, есть ли пользователь stylist.'}
         if(c.startsWith('useradd '))return {error:'Создать учётку на этом стенде может администратор. Для одного действия есть sudo.'}
@@ -143,7 +144,10 @@ export function chapter02(){
       if(cmd==='cat .env_vars')return {out:config,patch:{read:true},proof:'env'}
       if(cmd==='cat ~/.bash_history')return {out:log,proof:'history',patch:{history:true}}
       if(cmd==='cat .bash_history')return {out:'cat: .bash_history: No such file or directory',error:'Ты в папке сайта. Твоя история лежит дома. Вспомни знак `~`.'}
-      if(cmd==='cat images/cover.jpg'||cmd==='ls images/cover.jpg')return {out:cmd.startsWith('cat')?'cat: images/cover.jpg: No such file or directory':"ls: cannot access 'images/cover.jpg': No such file or directory",bad:true,proof:'images'}
+      if(/^(?:cat|ls(?: -(?:l|al|la))?) images\/cover\.jpg$/.test(cmd)){
+        const name=expand(c.split(' ').at(-1))
+        return {out:(cmd.startsWith('cat')?'cat: '+name:"ls: cannot access '"+name+"'")+': No such file or directory',bad:true,proof:'images'}
+      }
       if(cmd==='cp .env_vars ~/documents/env_vars.bak')return {patch:{copy:true},proof:'backup'}
       if(cmd==='cat ~/documents/env_vars.bak')return s.copy?{out:config,proof:'backupRead'}:{error:'В `documents` ещё нет копии. Проверь имя и порядок путей в `cp`.'}
       if(cmd==='touch ~/documents/.sample.png')return {patch:{private:true},proof:'sample'}
@@ -169,8 +173,8 @@ export function chapter02(){
       own('Новая задача дизайнера','В домашней папке `documents` нужен пустой файл `.sample.png` для пробы. Создай его так, чтобы обычный список его пропускал. Точка ничего не защищает от чтения.','touch ~/documents/.sample.png','Пустой файл создаёт `touch`. Сразу после последней черты пути нужна точка.',saw('sample')),
       own('Файл действительно есть','Покажи содержимое `documents` вместе со скрытыми именами. В списке должны быть и копия настроек, и файл дизайнера.','ls -a ~/documents','Добавь к просмотру списка ключ all, как делал в папке сайта.',(s,p)=>p==='verified'&&s.copy&&s.private),
       {...show('Отдельное место для стилиста','Стилисту нужен личный черновик, который не попадёт на витрину. Прежде чем заводить ему учётку на учебном сервере, проверь, нет ли уже пользователя `stylist`.','id stylist',[['id','показать сведения о пользователе'],['stylist','имя для входа']],saw('absent')),set:{staff:true}},
-      show('Дом для новой учётки','`no such user` значит «такого пользователя нет». Создай учётку стилиста с домашней папкой.','sudo useradd -m -s /bin/bash stylist',[['sudo useradd','администратор создаёт пользователя'],['-m','с домашней папкой'],['-s /bin/bash','при входе запустить Bash'],['stylist','логин']],saw('created')),
-      show('Войти как стилист','Пока в начале строки по-прежнему `student`. Открой сеанс стилиста. Посмотри, как изменится имя перед `@`.','sudo -iu stylist',[['sudo','здесь разрешён вход в учебную учётку'],['-i','начать сеанс с домашней папки'],['-u stylist','от имени стилиста']],(s,p)=>s.signed&&p==='login'),
+      show('Дом для новой учётки','`no such user` значит «такого пользователя нет». Создай учётку стилиста с домашней папкой.','sudo useradd -m -s /bin/bash stylist',[['sudo useradd','администратор создаёт пользователя'],['-m','с домашней папкой'],['-s /bin/bash','при входе запустить Bash'],['stylist','логин']],(s,p)=>s.account&&['created','exists'].includes(p)),
+      show('Войти как стилист','Пока в начале строки по-прежнему `student`. Открой сеанс стилиста. Посмотри, как изменится имя перед `@`.','sudo -iu stylist',[['sudo','здесь разрешён вход в учебную учётку'],['-i','начать сеанс с домашней папки'],['-u stylist','от имени стилиста']],(s,p)=>s.signed&&['login','identity'].includes(p)),
       goal('Что теперь значит волна','У каждого свой дом. Убедись, что `~` теперь указывает на папку стилиста. Покажи полный путь.','pwd','Вспомни три буквы из первого урока.',saw('stylistHome')),
       own('Личный черновик','Создай в этой папке свой пустой `.sample.png` для стилиста. Файл в `documents` у student оставь на месте.','touch .sample.png','Начальная точка входит в имя. Файл нужен здесь.',saw('draft')),
       own('Проверка из новой учётки','Убедись, что стилист может увидеть черновик в своей папке. Покажи список вместе со скрытыми именами.','ls -a','Вспомни ключ, с которым нашлись настройки магазина.',saw('shown'))
@@ -183,6 +187,9 @@ export function chapter02(){
   const originalMistake=x=>x.replace(/^(\.\/+)+/,'')===photo
   const configPath='demo/shoot.conf',other='demo/current.conf',copy='demo/spare.conf',data='LIGHT=day'
   const script='#!/bin/bash\ncat demo/preview.conf\n'
+  const tooSoon='Обложка уже открывается. Для опыта со сломанной ссылкой нажми «Вернуть шаг к началу».'
+  const changed='В ссылке другой путь. Чтобы увидеть исходную ошибку, нажми «Вернуть шаг к началу».'
+  const originalLink={linked:tooSoon,live:tooSoon,arrow:changed,broken:changed,removed:'Ссылка уже убрана. Чтобы изучить её до удаления, нажми «Вернуть шаг к началу».'}
   const links={
     prompt:sh,
     complete:['images/','images/cover.jpg','autumn/cover.jpg','../autumn/cover.jpg','demo/','demo/shoot.conf','demo/current.conf','demo/spare.conf','demo/preview.conf'],
@@ -214,8 +221,10 @@ export function chapter02(){
         const mode=c.match(/^chmod (?:u\+x|744|0744) (\S+)$/)
         if(mode&&operand(mode[1])==='demo/light.sh')return {patch:{exec:true},proof:'modeChanged'}
         if(c.startsWith('chmod '))return {error:'Дать запуск нужно только владельцу. В обозначениях прав это u, от user. Прочие права сохрани.'}
+        if(cmd==='readlink demo/view')return s.short?
+          {out:s.short,proof:'shortcut'}:{error:'В demo ещё нет имени view.'}
         if(ln?.path==='demo/view'){
-          if(s.short&&!ln.force)return {error:'На месте view уже есть ссылка. Для этой проверки достаточно одного имени.'}
+          if(s.short&&!ln.force)return {error:'Ссылка уже есть. Проверь её через `readlink demo/view`. Эта команда показывает путь внутри ссылки.'}
           if(resolve(ln.dest,site+'/demo')!==site+'/demo/light.sh')return {error:'Проверь, откуда читается путь. Ссылка сама находится в demo. Тренажёр оставил всё как было.'}
           return {patch:{short:ln.dest},proof:'shortcut'}
         }
@@ -229,13 +238,16 @@ export function chapter02(){
       if(ln){
         const {dest,force}=ln,path=ln.path==='images'?'images/'+dest.split('/').pop():ln.path
         if(path!==link&&path!=='demo/preview.conf')return null
-        if(!force&&(path===link?s.target:s.preview))return {out:"ln: failed to create symbolic link '"+path+"': File exists",error:'Такое имя уже занято. Убедись, что это ссылка. Убери только её и задай новый путь.'}
+        if(!force&&(path===link?s.target:s.preview))return {out:"ln: failed to create symbolic link '"+path+"': File exists",error:path!==link?
+          'Ссылка уже есть. Проверь её через `file demo/preview.conf`.':correct(s.target)?
+          'Обложка уже открывается. Команда `readlink images/cover.jpg` покажет путь внутри ссылки.':
+          'Такое имя уже занято. Убедись, что это ссылка. Убери только её и задай новый путь.'}
         if(path===link){
           const literalHome=/^(\.\/+)*~\//.test(dest)
           const inAutumn=resolve(dest,site+'/images')?.startsWith(site+'/autumn/')
           if(!inAutumn&&!originalMistake(dest)&&!literalHome)return {error:'Тренажёр оставил всё как было. Проверь имя оригинала и путь от папки images.'}
           const more=literalHome?'Тильда раскрывается только в начале пути без кавычек.':'Проверь имя снимка и путь от папки images.'
-          return {patch:{target:dest},proof:'link',more:correct(dest)?null:'Ссылка создана, но ведёт мимо снимка. '+more+' Убери нерабочую ссылку и попробуй снова.'}
+          return {patch:{target:dest},proof:correct(dest)?'linked':'link',more:correct(dest)?'Обложка уже открывается.':'Ссылка создана, но ведёт мимо снимка. '+more+' Убери нерабочую ссылку и попробуй снова.'}
         }
         if(!s.alias)return {error:'Сначала дай настройкам второе имя в demo.'}
         if(!s.restored)return {error:'В опыте с жёсткими ссылками сначала сравни номера и верни имя shoot.conf. Предпросмотр подключим после этого.'}
@@ -256,14 +268,15 @@ export function chapter02(){
         return {out:link+': '+(ok?'':'broken ')+'symbolic link to '+s.target,proof:ok?'live':'broken',bad:!ok}
       }
       if(cmd==='rm '+link||cmd==='unlink '+link){
-        if(!s.target)return {error:'Ссылки уже нет. Оригинал цел.'}
+        if(!s.target)return {error:'Ссылки уже нет. Проверь папку через `ls -l images`. Оригинал остался в autumn.'}
         return {patch:{target:''},proof:'removed'}
       }
       if(cmd==='ls autumn'||cmd==='ls autumn/cover.jpg')return {out:cmd==='ls autumn'?'cover.jpg':expand(c.slice(3)),proof:'original'}
       if(/^ln (?:demo\/(?:shoot|current)\.conf) (?:demo\/(?:shoot|current)\.conf)$/.test(cmd)){
         const [,from,to]=cmd.split(' '),source=from===configPath?s.original:s.alias,exists=to===configPath?s.original:s.alias
         if(!source)return {error:'Под первым именем файла нет. Сначала укажи сохранившееся имя, затем новое.'}
-        if(exists)return {error:'Второе имя уже занято. Проверь порядок аргументов.'}
+        if(exists)return {error:from===to?'Ты дважды указал одно имя. Для жёсткой ссылки нужно другое.':
+          'Оба имени уже есть. Введи `ls -li demo` и сравни номера в первой колонке. У одного файла они совпадут.'}
         return {patch:to===configPath?{original:true,restored:true}:{alias:true},proof:'hard'}
       }
       if(cmd==='cp '+configPath+' '+other||cmd==='cp '+other+' '+configPath)return {error:'Копия получила бы отдельный номер. Здесь нужны два имени одного файла, поэтому копирование в этом опыте пропускаем.'}
@@ -283,6 +296,7 @@ export function chapter02(){
         return {out:'total '+(rows.length+Number(!!s.program))*4+'\n'+listing.join('\n'),proof:'numbers'}
       }
       if(cmd==='rm '+configPath||cmd==='unlink '+configPath){
+        if(!s.original&&s.alias&&s.backup)return {error:'Имя shoot.conf уже убрано. Посмотри оставшиеся имена через `ls -li demo`.'}
         if(!s.original||!s.alias||!s.backup)return {error:'Остановимся. Перед опытом проверь, что у пробного файла есть второе имя и отдельная копия.'}
         return {patch:{original:false},proof:'removedName'}
       }
@@ -297,20 +311,26 @@ export function chapter02(){
       if(/^rm\b/.test(cmd))return {error:'Здесь можно убрать только учебную ссылку или пробное имя в demo. Оригинал снимка нужен фотографу.'}
     },
     steps:[
-      show('Покупатель ждёт обложку','Мы в `project_catalog`. Оригинал нужен фотографу в `autumn`. Попробуем дать странице короткий путь к нему. Повтори команду разработчика и посмотри на витрину.','ln -s autumn/cover.jpg images/cover.jpg',[['ln -s','символическая ссылка, внутри неё путь'],['autumn/cover.jpg','куда вести'],['images/cover.jpg','где создать ссылку']],(s,p)=>p==='link'&&originalMistake(s.target)),
-      goal('Что записано в ссылке','Витрина всё ещё пуста. Покажи подробный список папки `images`. После стрелки будет путь, который записан в ссылке.','ls -l images','Ключ `-l` покажет подробности. У ссылки первый знак строки — буква l.',saw('arrow')),
-      show('Есть ли там файл','Команда `ln` запишет даже путь в никуда. Узнай, на что указывает ссылка. В сообщении ищи слово `broken`, оно означает «сломана».','file images/cover.jpg',[['file','определить тип файла'],['images/cover.jpg','ссылка, которую проверяем']],saw('broken')),
-      show('Убери только ссылку','Путь читается от папки со ссылкой. Получилось `images/autumn/cover.jpg`. Убери ошибочную ссылку. Перед `rm` всегда сверяй имя, корзины здесь нет.','rm images/cover.jpg',[['rm','убрать указанное имя'],['images/cover.jpg','сама ссылка, без черты в конце']],saw('removed')),
-      goal('Оригинал остался','Покажи список в `autumn`. Снимок должен быть там.','ls autumn','Папку можно посмотреть, не заходя внутрь.',saw('original')),
-      goal('На уровень выше','Из `images` поднимись в пути на уровень выше, потом в `autumn`. Создай ссылку `images/cover.jpg` заново, чтобы покупатель увидел пиджак.','ln -s ../autumn/cover.jpg images/cover.jpg','Две точки ведут из `images` в каталог. Сначала путь к цели, потом имя ссылки.',(s,p)=>p==='link'&&correct(s.target)),
+      {...show('Покупатель ждёт обложку','Мы в `project_catalog`. Оригинал нужен фотографу в `autumn`. Попробуем дать странице короткий путь к нему. Повтори команду разработчика и посмотри на витрину.','ln -s autumn/cover.jpg images/cover.jpg',[['ln -s','символическая ссылка, внутри неё путь'],['autumn/cover.jpg','куда вести'],['images/cover.jpg','где создать ссылку']],(s,p)=>p==='link'&&originalMistake(s.target)),
+        feedback:{linked:tooSoon}},
+      {...goal('Что записано в ссылке','Витрина всё ещё пуста. Покажи подробный список папки `images`. После стрелки будет путь, который записан в ссылке.','ls -l images','Ключ `-l` покажет подробности. У ссылки первый знак строки — буква l.',(s,p)=>p==='arrow'&&originalMistake(s.target)),
+        feedback:originalLink},
+      {...show('Есть ли там файл','Команда `ln` запишет даже путь в никуда. Узнай, на что указывает ссылка. В сообщении ищи слово `broken`, оно означает «сломана».','file images/cover.jpg',[['file','определить тип файла'],['images/cover.jpg','ссылка, которую проверяем']],(s,p)=>p==='broken'&&originalMistake(s.target)),
+        feedback:originalLink},
+      show('Убери только ссылку','Путь читается от папки со ссылкой. Получилось `images/autumn/cover.jpg`. Убери ошибочную ссылку. Перед `rm` всегда сверяй имя, корзины здесь нет.','rm images/cover.jpg',[['rm','убрать указанное имя'],['images/cover.jpg','сама ссылка, без черты в конце']],(s,p)=>!s.target&&['removed','list'].includes(p)),
+      {...goal('Оригинал остался','Покажи список в `autumn`. Снимок должен быть там.','ls autumn','Папку можно посмотреть, не заходя внутрь.',saw('original')),
+        feedback:{linked:'Обложка открывается. Теперь проверь, сохранился ли оригинал в `autumn`.'}},
+      goal('На уровень выше','Из `images` поднимись в пути на уровень выше, потом в `autumn`. Создай ссылку `images/cover.jpg` заново, чтобы покупатель увидел пиджак.','ln -s ../autumn/cover.jpg images/cover.jpg','Две точки ведут из `images` в каталог. Сначала путь к цели, потом имя ссылки.',(s,p)=>['linked','arrow'].includes(p)&&correct(s.target)),
       own('Проверь ремонт','Сайт открыл снимок. Проверь тип `images/cover.jpg` отдельно. В выводе не должно остаться слова `broken`.','file images/cover.jpg','Это та же команда, которой нашли сломанную ссылку.',saw('live')),
-      show('Два имени одного файла','У фотографа есть пробный файл `demo/shoot.conf`. Дадим ему второе имя. Жёсткая ссылка указывает на тот же файл и работает в пределах одной файловой системы.','ln demo/shoot.conf demo/current.conf',[['ln без -s','дать файлу ещё одно имя'],['shoot.conf','существующее имя'],['current.conf','новое имя в demo']],saw('hard')),
+      show('Два имени одного файла','У фотографа есть пробный файл `demo/shoot.conf`. Дадим ему второе имя. Жёсткая ссылка указывает на тот же файл и работает в пределах одной файловой системы.','ln demo/shoot.conf demo/current.conf',[['ln без -s','дать файлу ещё одно имя'],['shoot.conf','существующее имя'],['current.conf','новое имя в demo']],(s,p)=>['hard','numbers'].includes(p)&&s.original&&s.alias),
       goal('Чем отличается копия','Сделай отдельную копию `demo/shoot.conf` под именем `demo/spare.conf`. Сравним номера трёх файлов.','cp demo/shoot.conf demo/spare.conf','Вспомни, как сохранял настройки до правки.',saw('backup')),
-      show('Сравни номера','В первой колонке будет inode, номер файла в этой файловой системе. У двух имён он одинаковый. Число после прав показывает, сколько имён ведут к файлу.','ls -li demo',[['-l','подробности, включая число имён'],['-i','показать номер inode'],['demo','только папка с пробными файлами']],(s,p)=>p==='numbers'&&s.original&&s.alias&&s.backup),
-      goal('Что переживёт удаление','Два имени с номером 318 указывают на одни данные. Убери только пробное имя `demo/shoot.conf`. Следи, что останется у `current.conf`.','rm demo/shoot.conf','Проверь путь перед `rm`. В папке demo нужна только запись shoot.conf.',saw('removedName')),
-      own('Убедись, что данные целы','Прочитай настройки через оставшееся имя с номером 318. Проверь, что сохранилось значение `LIGHT`.','cat demo/current.conf','Нужен исходный файл под вторым именем, копия получила другой номер.',(s,p)=>p==='readAlias'&&!s.original),
-      own('Восстанови имя','Программа фотографа ищет `demo/shoot.conf`. Верни это имя тем же данным, чтобы будущие изменения были видны через оба имени.','ln demo/current.conf demo/shoot.conf','У жёсткой ссылки нет ключа `-s`. Сначала сохранившееся имя, затем утраченное.',(s,p)=>p==='hard'&&s.original&&s.alias),
-      own('Для предпросмотра','Ещё одной программе нужен путь `demo/preview.conf`. Создай мягкую ссылку на соседний `current.conf`. Оба имени лежат в одной папке.','ln -s current.conf demo/preview.conf','Цель находится рядом со ссылкой. Внутри достаточно одного имени без папки.',saw('preview')),
+      {...show('Сравни номера','В первой колонке будет inode, номер файла в этой файловой системе. У двух имён он одинаковый. Число после прав показывает, сколько имён ведут к файлу.','ls -li demo',[['-l','подробности, включая число имён'],['-i','показать номер inode'],['demo','только папка с пробными файлами']],(s,p)=>p==='numbers'&&s.original&&s.alias&&s.backup),
+        feedback:{removedName:'Имя shoot.conf уже убрано. Для сравнения всех трёх номеров нажми «Вернуть шаг к началу».'}},
+      goal('Что переживёт удаление','Два имени с номером 318 указывают на одни данные. Убери только пробное имя `demo/shoot.conf`. Следи, что останется у `current.conf`.','rm demo/shoot.conf','Проверь путь перед `rm`. В папке demo нужна только запись shoot.conf.',(s,p)=>!s.original&&s.alias&&s.backup&&['removedName','numbers'].includes(p)),
+      {...own('Убедись, что данные целы','Прочитай настройки через оставшееся имя с номером 318. Проверь, что сохранилось значение `LIGHT`.','cat demo/current.conf','Нужен исходный файл под вторым именем, копия получила другой номер.',(s,p)=>p==='readAlias'&&!s.original),
+        feedback:{hard:'Имя уже восстановлено. Чтобы прочитать файл без shoot.conf, нажми «Вернуть шаг к началу».'}},
+      own('Восстанови имя','Программа фотографа ищет `demo/shoot.conf`. Верни это имя тем же данным, чтобы будущие изменения были видны через оба имени.','ln demo/current.conf demo/shoot.conf','У жёсткой ссылки нет ключа `-s`. Сначала сохранившееся имя, затем утраченное.',(s,p)=>['hard','numbers'].includes(p)&&s.original&&s.alias),
+      own('Для предпросмотра','Ещё одной программе нужен путь `demo/preview.conf`. Создай мягкую ссылку на соседний `current.conf`. Оба имени лежат в одной папке.','ln -s current.conf demo/preview.conf','Цель находится рядом со ссылкой. Внутри достаточно одного имени без папки.',(s,p)=>!!s.preview&&s.alias&&['preview','checked'].includes(p)),
       own('Проверка из программы','Открой настройки через `demo/preview.conf` или проверь тип ссылки. Заодно сверь, что пиджак на витрине остался.','cat demo/preview.conf','Открой файл через новое имя. Ожидается та же настройка света.',(s,p)=>p==='checked'&&s.original&&s.alias&&correct(s.target)),
       {...show('Что запустит фотограф','Текст скрипта виден в окне «Программа фотографа». Строка `#!/bin/bash` выбирает оболочку. Проверь синтаксис без запуска.','bash -n demo/light.sh',[['bash','оболочка, которая читает сценарий'],['-n','проверить синтаксис без выполнения'],['demo/light.sh','файл скрипта']],saw('syntax')),set:{program:true}},
       show('Разрешение на запуск','Синтаксис в порядке. Файл принадлежит нам, но запуск пока запрещён. Разреши его только владельцу. Права разберём в следующей главе.','chmod u+x demo/light.sh',[['chmod','изменить права файла'],['u','только владелец'],['+x','добавить право запуска']],saw('modeChanged')),
@@ -361,7 +381,9 @@ export function chapter02(){
         const rows=s.fresh?[site+'/autumn/cover.jpg',site+'/images/cover.jpg']:[site+'/images/cover.jpg']
         return {out:rows.join('\n'),proof:s.fresh?'new':'old',patch:{queried:true}}
       }
-      if(c==='sudo updatedb'&&s.small)return {error:'Сейчас сравниваем новый снимок с индексом до обработки. В этом опыте индекс оставим прежним.'}
+      if(c==='sudo updatedb'&&s.small)return {error:s.fresh?
+        'Сейчас сравниваем новый снимок с индексом до обработки. В этом опыте индекс оставим прежним.':
+        'Копия появилась раньше обновления индекса. В разделе «Не получается продолжить?» нажми «Восстановить по примеру».'}
       if(c==='sudo updatedb')return s.queried?{patch:{fresh:true},proof:'refresh'}:{error:'В этом опыте сначала посмотри, что помнит старый индекс. Пока оставим его как есть.'}
       if(c==='updatedb')return {error:'Общую базу имён здесь обновляет администратор. В этой учебной системе тебе разрешена команда через sudo.'}
       const photos=c.match(/^find (\.|~\/project_catalog|\/home\/student\/project_catalog)\/? (.*?)?(?: ?\| ?wc -l)?$/)
@@ -377,6 +399,7 @@ export function chapter02(){
       }
       const make=c.match(/^(?:make-cover|\/usr\/local\/bin\/make-cover) (\S+) (\S+)$/)
       if(make&&operand(make[1])===photo&&operand(make[2])==='images/cover_web.jpg'){
+        if(!s.fresh)return {error:'Сначала обнови индекс имён. Иначе в него попадёт новая копия и сравнить списки не получится. Тренажёр оставил файлы как были.'}
         return {patch:{small:true},out:'autumn/cover.jpg      5184x3456  18 MB\nimages/cover_web.jpg  1600x1067  412 KB',proof:'copy'}
       }
       const ln=symbolic(c)

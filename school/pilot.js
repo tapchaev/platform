@@ -56,22 +56,33 @@ function Pilot({id,done}){
     return action({url:'open',id,step:500+n,choices:choices.slice(0,Math.max(reached,previous))})
   }
   async function check(){
-    if(replay)return go('check')
+    // A previous pass might only cover the self-check. Upgrade it once
+    // the whole walkthrough is done, without altering a partial replay.
+    if(replay&&previous>=choices.length)return go('check')
     try{await save(count).unwrap();go('check')}
     catch{warn('Не удалось открыть самопроверку. Попробуй ещё раз.')}
   }
-  const saved=stage==='check'?playBook.read(id,lesson)?.n:null
-  const replayAll=stage==='finish'||(saved??bookmark)===count
+  function checked(){
+    // The final answer already counts. Reload must not ask for it again.
+    if(replay)try{sessionStorage.removeItem(key)}catch{}
+  }
+  const saved=stage!=='lesson'?playBook.read(id,lesson)?.n:null
+  const walked=previous>=choices.length
+  const replayAll=stage==='finish'?walked:(saved??bookmark)===count
   function back(){
     if(replayAll)playBook.save(id,null)
     // A detour to the explanation must not discard a passed first check.
     if(stage==='finish')recallFirst.reset(id)
-    go('lesson',replayAll||!!replay)
+    go('lesson',stage==='finish'||replayAll||!!replay)
   }
-  if(stage==='finish')return h(P.Fragment,null,h(studioUI.LessonHeader,{id}),h(strictUI.Finish,{id,repeated:again,again:back}))
+  if(stage==='finish'){
+    const againLabel=walked?'Пройти урок ещё раз':saved||bookmark?'Продолжить разбор':'Начать разбор'
+    return h(P.Fragment,null,h(studioUI.LessonHeader,{id}),h(strictUI.Finish,{id,repeated:again,again:back,againLabel}))
+  }
+  const repeating=replay&&walked
   return h(P.Fragment,null,
-    stage==='check'?h(WorkCheck,{id,title,field,back,replay:replayAll,finish:xp=>{repeated(xp===0);go('finish')}}):
-      h(PlayLesson,{id,title,field,bookmark:replay?0:bookmark,save:replay?()=>{}:save,finish:check,skip:id>4||pilotReady(id)?()=>go('check'):null}),
+    stage==='check'?h(WorkCheck,{id,title,field,back,checked,replay:replayAll,finish:xp=>{repeated(xp===0);go('finish')}}):
+      h(PlayLesson,{id,title,field,bookmark:repeating?0:bookmark,save:repeating?()=>{}:save,finish:check,skip:id>4||pilotReady(id)?()=>go('check'):null}),
     error&&h('p',{role:'alert'},error),
     h(WorkNotes,{id,field}))
 }

@@ -574,6 +574,24 @@ test('33 · cron.d и запуск через bash выполняют услов
  assert.equal(cron('# */5 * * * * /usr/local/bin/server_check.sh'),false)
 })
 
+test('6 · резервная копия независима от обоих имён исходного файла',t=>{
+ const {cwd,put,probe}=sandbox(t,6)
+ const cfg=join(cwd,'data.conf'),bak=cfg+'.bak'
+ put('data.conf','backup_dir=/var/backups\nretention_days=7\n')
+ linkSync(cfg,cfg+'.backup')
+ const check=()=>probe('',s=>s.replace('/srv/data','"$HOME"').replaceAll('/usr/local/bin/backup_script','stub'))
+ assert.deepEqual(check(),['data','hard'])
+ for(const link of [linkSync,symlinkSync]){
+   link(cfg,bak)
+   assert.deepEqual(check(),['data','hard'])
+   rmSync(bak)
+ }
+ put('data.conf.bak','retention_days=3')
+ assert.deepEqual(check(),['data','hard'])
+ copyFileSync(cfg,bak)
+ assert.deepEqual(check(),['data','hard','copy'])
+})
+
 test('7 · числа в отчёте сверяются с сервером, а не придумываются',t=>{
  const {put,probe}=sandbox(t,7)
  const report=(c,l)=>put('checklist.txt','Шаг 1: ping\nШаг 2: nginx\nШаг 3: найдено '+c+' файлов .conf\nШаг 4: за 3 дня найдено '+l+' файлов в /var/log\n')
@@ -582,6 +600,20 @@ test('7 · числа в отчёте сверяются с сервером, а
  report(370,22);assert.deepEqual(check().filter(k=>['index','logs'].includes(k)),['index','logs'])
  report(1,0);assert.deepEqual(check().filter(k=>['index','logs'].includes(k)),[])
  report('много','пара');assert.deepEqual(check().filter(k=>['index','logs'].includes(k)),[])
+})
+
+test('7 · срок поиска не заменяет счётчик, путь проверяется целиком',t=>{
+ const {put,probe}=sandbox(t,7)
+ const check=(l,actual,path='/etc/nginx')=>{
+   put('checklist.txt','Шаг 1: ping найден по пути: /usr/bin/ping-extra\nШаг 2: файлы nginx находятся в: '+path+'\nШаг 3: найдено 400 файлов .conf\nШаг 4: найдено '+l+' файлов в /var/log, изменённых за 3 дня\n')
+   return probe(`asroot(){ case "$1" in locate) seq 400;; find) if ((${actual})); then seq ${actual}; fi;; *) "$@";; esac; }
+     pkg(){ return 0; }; command(){ echo /usr/bin/ping; }; whereis(){ echo 'nginx: /etc/nginx /usr/sbin/nginx'; }`,
+   s=>s.replaceAll('/home/testuser/checklist.txt','checklist.txt'))
+ }
+ for(const l of ['...',0,'-10','10x','1000000000000000000010'])assert.deepEqual(check(l,10,'/etc/nginx-dummy'),['index'],String(l))
+ for(const n of [0,1,3,10])assert.deepEqual(check(n,n),['nginx','index','logs'],String(n))
+ assert.deepEqual(check('010',10,'nginx: /usr/sbin/nginx /etc/nginx'),['nginx','index','logs'])
+ assert.deepEqual(check('...',0,'/etc/nginx/fake'),['index'])
 })
 
 test('9 · блокировка нужна настоящая: был пароль, он закрыт, срок учётки вышел',t=>{

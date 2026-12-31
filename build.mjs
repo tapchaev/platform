@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {ascentBundle} from './school/ascent/build.mjs'
 import {workshops} from './school/workshops/index.mjs'
 import {courseTitles} from './school/lesson-titles.mjs'
+import {lessonGoals} from './school/trail/lesson-goals.mjs'
 import {chapters,minutes,developer} from './school/path.mjs'
 import {buildWeb} from './school/web-build.mjs'
 import {installer} from './lab/installer.mjs'
@@ -200,7 +201,7 @@ const netUI=createNetUI(P,{lessons:netLessons,labStart,labStop,shopSetup,shopRoa
 const appUI=createNetUI(P,{lessons:appLessons,place:id=>appLessons.findIndex(l=>l.id===id)+1},{run,begin,advance,seat,explain:explainer(appWords),layers},createNetBook(appLessons,siteStore,'cyborg.linux.app.v1'),
   {key:'app',section:'net',root:'#/app',list:'#/dev',name:'Я пишу код',machine:'linux-01',top:'Твоё приложение работает само',beyond:['#/lesson/49','Дальше: сайт по HTTPS'],List:()=>p.jsx(AppGone,{})})
 function AppGone(){P.useEffect(()=>{location.replace('#/dev')},[]);return null}
-const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark,developer,freeTasks:tasks})})
+const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark,developer,freeTasks:tasks,lessonGoals})})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)
 const playLessons=${JSON.stringify(playLessons).replaceAll('<','\\u003c')}

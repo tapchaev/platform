@@ -173,7 +173,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     if(!Number.isInteger(total)||total<=0)return 0
     for(const source of ['earned','last']){
       const r=read('cyborg.linux.vbox.'+source+'.v1.'+id)
-      const earlier=(id===21&&total===6&&r.total===5)||(id===49&&total===10&&r.total===9)
+      const earlier=(id===21&&total===6&&r.total===5)||(id===35&&total===5&&r.total===4)||(id===49&&total===10&&r.total===9)
       if(r.example===false&&(r.total===total||earlier)&&r.passed===r.total&&(r.failed===undefined||Array.isArray(r.failed)&&!r.failed.length)&&
          validTime(r.time))return r.time
     }
@@ -231,6 +231,16 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function nextId(){
     return nextFrom(completedLessons(),profile?progress:read(key))
   }
+  // До загрузки курса на главной ещё нет appUI. Читаем те же отметки
+  // трёх уроков, сохраняя числовые ID и зачёты Linux отдельно.
+  function appAfter(id){
+    if(!onRoute()||id!==undefined&&!dev.includes(id))return
+    const linux=completedLessons()
+    if(!dev.every(id=>linux.has(id)))return
+    const {done,steps}=read('cyborg.linux.app.v1')
+    const app=[1,2,3].find(i=>!Number.isFinite(done?.[i])||done[i]<=0)
+    if(app)return {app,href:'#/app/'+app,begun:Number.isInteger(steps?.[app])&&steps[app]>0,continue:true,finished:linux.size===order.length}
+  }
   // One rule for every «Дальше» button: the next lesson that is not finished yet.
   function after(id){
     const done=completedLessons(),rest=i=>i!==id&&!done.has(i)
@@ -248,6 +258,8 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     persist()
   }
   function start(){
+    const app=appAfter()
+    if(app)return app
     if(profile){
       const id=nextId()
       return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,profile),continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
@@ -271,6 +283,6 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,setPlace,setRoute,mine,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,appAfter,setPlace,setRoute,mine,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }

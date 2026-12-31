@@ -1,6 +1,16 @@
 // The course shell: one trail, four sections, one main action per screen.
 // It uses the same route IDs, receipts and study schedule as the course.
-function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,developer,freeTasks}){
+function chapterOutcome(c,number,freedom){
+  const missing=c.ids.filter(id=>!walkthroughDone(id))
+  if(!missing.length)return freedom[c.id-1]
+  const checked=c.ids.every(id=>Wn.history?.some(h=>h.id===id))?
+    (c.ids.length===1?'Самопроверка сдана.':'Самопроверки главы сданы.'):
+    (c.ids.length===1?'Урок зачтён.':'Уроки главы зачтены.')
+  const next=missing.length===1?'Разбор урока '+number(missing[0])+' можно пройти отдельно.':
+    'Остались разборы уроков '+missing.map(number).join(', ')+'.'
+  return checked+' '+next
+}
+function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,developer,freeTasks,lessonGoals}){
   const h=React.createElement,{chapters,order,number,pad,format,chapterOf}=path
   const div=(className,...children)=>h('div',{className},...children)
   const a=(href,className,...children)=>h('a',{href,className},...children)
@@ -22,9 +32,10 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   const title=(id,fallback)=>courseTitles[id]||fallback
   const plural=(n,one,few,many)=>({one,few})[new Intl.PluralRules('ru').select(n)]||many
   const scene=id=>'var(--ridge-'+(id===1?'trailhead':id===2?'bridge':'chapter-'+id)+')'
-  const catalog=createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer,freeTasks})
+  const outcome=c=>chapterOutcome(c,number,freedom)
+  const catalog=createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,freeTasks})
   const {Cabinet,Row}=createCabinet(React,path,topicMap,{plural,Thought,freeTasks})
-  const Finish=createFinish(React,path,{plural,scene,freedom,thoughts,title})
+  const Finish=createFinish(React,path,{plural,scene,outcome,thoughts,title})
   // Networks are the second course. The name form and the interview practice belong to the cabinet.
   const parent={register:'profile',review:'profile',net:'courses'}
 
@@ -56,7 +67,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       return ()=>size.disconnect()
     },[])
     const {name}=viewSettings.values()
-    const here=parent[section]||section,count=path.mine().text
+    const here=parent[section]||section,count='Linux · '+path.mine().text
     const state=accountUI.use(false),inside=['in','late'].includes(state.now)
     const links=(mobile)=>sections.map(([id,href,text,glyph])=>h('a',{key:id,href,'aria-current':here===id?'page':undefined},
       mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text)))
@@ -107,12 +118,13 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   }
   // The painting of the passed place and one thought about the craft.
   function Thought({c,gain}){
+    if(!c.ids.every(walkthroughDone))return gain?h('p',{className:'tr-gain'},outcome(c)):null
     const [name,words]=thoughts[c.id-1]
     return h('section',{className:'tr-thought',style:{'--scene':scene(c.id)},'aria-label':'Мысль на привале'},
       div('',h('small',null,'Глава «'+c.title+'» позади'),h('h2',null,name),h('p',null,words),
-        gain&&h('p',{className:'tr-gain'},freedom[c.id-1])))
+        gain&&h('p',{className:'tr-gain'},outcome(c))))
   }
-  const goal=id=>id===1?'Узнаешь, что это за сервер, под каким именем тебя пустили и в какой ты папке.':id===2?'Подготовишь место для фотографий новой коллекции.':id===3?'Соберёшь витрину в тренажёре и подготовишь склад на своём сервере с Linux.':courseLab.goal(id)
+  const goal=id=>lessonGoals[id]
   function Home({lessons,c,heroId,choices,done,n,extra}){
     const id=heroId,started=!extra&&lessonStarted(id,choices)
     const aim=extra?extra.note:goal(id)
@@ -130,13 +142,13 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
           n===0&&!extra&&!started&&!dev&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень'),
           n===0&&!extra&&started&&id!==1&&!dev&&a('#/lesson/1','tr-quiet tr-level','Начать с самого начала, с урока 1')),
         h(LabNews),
-        h(Stops,{lessons:dev?near(id):lessons,c,heroId:id,done,extra}),
-        !dev&&h(Freed,{c,done}),
+        extra?.app?h(appUI.Rows):h(Stops,{lessons:dev?near(id):lessons,c,heroId:id,done,extra}),
+        !dev&&!extra?.app&&h(Freed,{c,done}),
         !extra&&!dev&&h('section',{className:'tr-why'},h('i',{className:'co-cover','aria-hidden':true}),
           div('',h('p',null,'Глава «'+c.title+'». Амина просит:'),h('q',null,c.request),
             left>0&&h('p',null,'Ответишь ей через '+left+' '+plural(left,'урок','урока','уроков')+'.'),
             n>0&&viewSettings.needsName()&&a('#/register?next=%2F','tr-quiet','Подскажи, как к тебе обращаться'))),
-        !dev&&h(FreeModule,{done}),
+        !dev&&!extra?.app&&h(FreeModule,{done}),
         h('section',{className:'tr-more'},
           a('#/net','',h('b',null,'Второй курс: сети руками'),h('span',null,netUI.total+' уроков с нуля. Видишь, как летят пакеты, собираешь сеть и чинишь её.')),
           a('#linux-lab','',h('b',null,'Заявки Амины'),h('span',null,'Шесть сбоев магазина. Причину находишь и чинишь прямо в браузере.')),

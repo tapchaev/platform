@@ -39,6 +39,7 @@ function PlayCommand({children,input}){
   return input?h('label',{className:'sc-cmd',htmlFor:input},code):h('p',{className:'sc-cmd'},code)
 }
 function playExamples(step){
+  if(step.oneAtATime)return [step.cmd.split(' && ')[0]]
   const joint=!step.form&&step.cmd.includes(' && ')&&(step.text.includes('&&')||step.parts?.some(([op])=>op.includes('&&')))
   return joint?[step.cmd]:step.cmd.split(step.form?'|':' && ')
 }
@@ -51,18 +52,33 @@ function PlayExample({step,input}){
         parts&&h('dl',{className:'sc-parts'},parts.map(([what,why])=>h('div',{key:what},h('dt',null,h('code',null,what)),h('dd',null,why)))))
 }
 // One roll of text, as in a real terminal: the line to type in comes right after the last answer.
-function PlayTerminal({id,field,prompt,editor,log,error,bad=true,busy,run,complete,onEdit}){
+function PlayTerminal({id,field,prompt,editor,log,error,bad=true,busy,run,complete,onEdit,answering=false}){
+  const [empty,markEmpty]=P.useState(false)
   const h=P.createElement,out=P.useRef(null),own=P.useRef(null),input=field||own,back=P.useRef(0),draft=P.useRef(''),[names,list]=P.useState([])
   P.useLayoutEffect(()=>{
     const box=out.current
     box.scrollTop=box.scrollHeight
     const reply=box.querySelector('.sc-line:last-child pre')
-    if(!reply||error||names.length||id!=='sc-in')return
+    if(!reply||error||empty||names.length||id!=='sc-in')return
     // Keep headers of long tables readable. The prompt stays within reach
     // while the learner scrolls through the rest of the response.
     const hidden=box.getBoundingClientRect().top-reply.getBoundingClientRect().top
     if(hidden>0)box.scrollTop-=hidden+8
-  },[log,error,prompt,names])
+  },[log,error,empty,prompt,names])
+  // A new line of feedback can push the focused prompt below a small screen.
+  // Move only by that overflow, after the guide has finished its own layout.
+  P.useLayoutEffect(()=>{
+    if(!error&&!empty)return
+    const frame=requestAnimationFrame(()=>{
+      const el=input.current
+      if(!el||document.activeElement!==el)return
+      const view=window.visualViewport
+      const bottom=view?view.offsetTop+view.height:innerHeight
+      const overflow=el.getBoundingClientRect().bottom+12-bottom
+      if(overflow>0)window.scrollBy({top:overflow,behavior:'instant'})
+    })
+    return ()=>cancelAnimationFrame(frame)
+  },[log,error,empty])
   P.useLayoutEffect(()=>{if(matchMedia('(hover:hover)').matches)input.current?.focus({preventScroll:true})},[busy])
   const wrap=id==='sc-in'||id==='sc-check'
   function fit(){
@@ -79,9 +95,11 @@ function PlayTerminal({id,field,prompt,editor,log,error,bad=true,busy,run,comple
     window.addEventListener('resize',fit)
     return ()=>window.removeEventListener('resize',fit)
   },[busy,wrap,prompt])
+  const editors={'Маршрут АТС':'введи назначение звонка','Перенос':'раздел и решение','Письмо':'ящик и папка'}
   const typed=log.filter(l=>l.cmd&&(editor?l.at===editor+' › ':!l.ask))
   const key=e=>{
     if(e.nativeEvent?.isComposing)return
+    if(empty&&['ArrowUp','ArrowDown','Tab'].includes(e.key))markEmpty(false)
     if((e.key==='PageUp'||e.key==='PageDown')&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
       const box=out.current,was=box.scrollTop
       // Page through output without losing the command being typed. A long
@@ -118,10 +136,20 @@ function PlayTerminal({id,field,prompt,editor,log,error,bad=true,busy,run,comple
     h('div',{role:'log','aria-label':'Терминал'},
       log.map((l,i)=>h('div',{key:i,className:'sc-line'},h('span',{className:'sc-ps'},l.at+(l.ask?'':l.at==='$'?' ':'$ ')),h('b',null,l.cmd),l.out&&h('pre',{'data-bad':!!l.bad},l.out)))),
     names.length>0&&h('pre',null,names.join('  ')),
-    h('p',{role:'status','data-bad':bad},error&&BE(error)),
-    !busy&&h('form',{onSubmit:e=>{e.preventDefault();back.current=0;list([]);const raw=input.current.value;input.current.value='';fit();run(raw)}},
+    h('p',{role:'status','data-bad':!empty&&bad},empty?
+      'Строка пустая. Введи '+(editor?'значение':'команду')+' и нажми Enter.':error&&BE(error)),
+    !busy&&h('form',{onInput:()=>{if(empty)markEmpty(false)},onSubmit:e=>{
+      e.preventDefault()
+      back.current=0;list([])
+      const raw=input.current.value
+      input.current.value='';fit()
+      // An empty response to an interactive prompt still belongs to that prompt.
+      if(!answering&&id!=='fl-in'&&!raw.trim())return markEmpty(true)
+      markEmpty(false)
+      run(raw)
+    }},
       h('label',{htmlFor:id},editor?editor+' ›':/[$?#] ?$/.test(prompt)?prompt:prompt+'$'),
-      h(wrap?'textarea':'input',{id,rows:wrap?1:undefined,ref:input,placeholder:log.length?'':editor==='Маршрут АТС'?'введи назначение звонка':editor?'введи строку расписания':'набери команду и нажми Enter',maxLength:1024,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,enterKeyHint:'go','aria-description':'Нажми Enter, чтобы отправить строку.','aria-label':editor==='Маршрут АТС'?editor:editor?'Строка '+editor:'Команда Linux',onKeyDown:key,onInput:()=>{fit();if(names.length)list([]);onEdit?.()}}),
+      h(wrap?'textarea':'input',{id,rows:wrap?1:undefined,ref:input,placeholder:log.length?'':editors[editor]||(editor?'введи строку расписания':'Команда + Enter'),maxLength:1024,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,enterKeyHint:'go','aria-description':'Нажми Enter, чтобы отправить строку.','aria-label':editors[editor]?editor:editor?'Строка '+editor:'Команда Linux',onKeyDown:key,onInput:()=>{fit();if(names.length)list([]);onEdit?.()}}),
       // Screen readers and voice control can submit without synthesizing Enter.
       h('button',{type:'submit',className:'ed-sr',tabIndex:-1},'Отправить строку')))
 }
@@ -186,6 +214,7 @@ function PlayShop({page,files,n}){
     note:lost?'Размеры пропали':missing?'Не хватает файлов: '+missing:'Всё на месте',ok:!missing&&!lost,bad:lost},
     h('div',{ref:shop,className:'sc-shop','data-plain':live.style===false},
       live.style===false&&gap('style'),
+      live.icon===false&&gap('icon'),
       h('div',{className:'sc-logo'},live.logo?'DAYMAYR':gap('logo')),
       picture('banner','Фото: осенняя витрина'),picture('jacket','Фото: куртка'),
       'button' in at&&h('strong',null,'Осенняя распродажа',live.off&&h('em',null,'−20%')),
@@ -198,6 +227,7 @@ function PlayShop({page,files,n}){
 }
 // Unfinished work is kept as it is: the folders, the last lines and the way back to the start of the step.
 const playBook={key:'cyborg.linux.play.v3',
+  snapshot(id){return JSON.stringify(this.record(id)??null)},
   record(id){
     // Separate keys keep one tab from overwriting a different lesson. Only a
     // missing key can fall back to the old shelf. A saved null means reset.
@@ -218,11 +248,18 @@ const playBook={key:'cyborg.linux.play.v3',
       if(x?.model===2)for(const state of [x.state,x.start]){
         if((id===22||id===46)&&state?.entry===false)state.entry=''
         if(id===35&&state?.preview===false)state.preview=''
-        const listed=lesson.steps[x.n]?.listed
+        if(id===43&&state?.files&&!state.files['shared/cover.jpg'])state.files['shared/cover.jpg']=lesson.start.files['shared/cover.jpg']
+        // An older bookmark may predate a new diagnostic condition, or be at
+        // the former end of a lesson, before entering its new final task.
+        if(id===40&&!Object.hasOwn(state,'beforeDiagnosis'))
+          state.beforeDiagnosis=x.n<lesson.steps.findIndex(t=>t.set?.beforeDiagnosis===false)
+        const step=lesson.steps[x.n]
+        if(step?.resumeKey&&!Object.hasOwn(state,step.resumeKey))Object.assign(state,step.set)
+        const listed=step?.listed
         if(listed&&!Array.isArray(state.unlisted))state.unlisted=listed
       }
       const valid=state=>lesson.run?Object.keys(lesson.start).every(k=>Object.hasOwn(state,k)&&(lesson.start[k]===null||typeof state[k]===typeof lesson.start[k]&&Array.isArray(lesson.start[k])===Array.isArray(state[k]))):
-        state.files['/home/student']===null&&state.files[state.cwd]===null
+        state.files['/home/student']===null&&(state.cwd==='/'||state.cwd==='/home'||state.files[state.cwd]===null)
       return x&&x.model===2&&Number.isInteger(x.n)&&x.n>=0&&x.n<=lesson.steps.length&&valid(x.state)&&valid(x.start)&&
         Array.isArray(x.log)&&x.log.every(l=>typeof l?.cmd==='string'&&typeof l.at==='string'&&(!l.out||typeof l.out==='string'))?x:null
     }catch{return null}
@@ -269,7 +306,7 @@ function playFileHint(step,{cwd,files,unlisted},{cwd:base,files:before},asked){
   const price=step.cmd==='mv price prices/price.txt'
   if(cwd!==base&&!price){
     const folder=base.replace(/^\/home\/student/,'~')
-    return {...step,cmd:'cd '+folder,text:'Сначала вернись в `'+folder+'`. Затем продолжим этот шаг.',
+    return {...step,cmd:'cd '+folder,text:step.text+' Пути в задании указаны от `'+folder+'`. Можешь вернуться туда или указать путь из текущей папки.',
       hint:'Начни путь от домашней папки `~`.',parts:[['cd','перейти в папку'],[folder,'откуда продолжить шаг']]}
   }
   if(step.backup){
@@ -315,18 +352,21 @@ function playFileHint(step,{cwd,files,unlisted},{cwd:base,files:before},asked){
 }
 function PlayLesson({id,title,finish,bookmark,save,skip,field}){
   const h=P.createElement,lesson=playLessons[id]||workshopLessons[id],work=!!lesson.run,count=lesson.steps.length
+  const savedAtOpen=P.useRef(null)
   function restore(){
+    savedAtOpen.current=playBook.snapshot(id)
     const saved=playBook.read(id,lesson)
     if(saved&&saved.n>=bookmark)return saved
     const n=Math.min(count,bookmark),state=work?workState(lesson,n):playState(lesson,n)
     return {n,state,start:state,log:[]}
   }
   const [now,put]=P.useState(restore),{n,state,start,log}=now,step=lesson.steps[n],over=n===count
-  const [old,was]=P.useState(state),[told,tell]=P.useState({}),[face,look]=P.useState(['wait','']),[hint,help]=P.useState(0),[asked,ask]=P.useState(()=>{
-    if(work||typeof now.pending!=='string'||now.pending.length>1024)return null
-    const question=playShell(state,now.pending)
+  function pending(block){
+    if(work||typeof block.pending!=='string'||block.pending.length>1024)return null
+    const question=playShell(block.state,block.pending)
     return question?.ask?question:null
-  }),misses=P.useRef(0)
+  }
+  const [old,was]=P.useState(state),[told,tell]=P.useState({}),[face,look]=P.useState(['wait','']),[hint,help]=P.useState(0),[asked,ask]=P.useState(()=>pending(now)),misses=P.useRef(0)
   const next=P.useRef(null)
   const at=cwd=>'student@daymayr:'+cwd.replace('/home/student','~')
   const prompt=work?(typeof lesson.prompt==='function'?lesson.prompt(state):lesson.prompt||'student@daymayr:~'):at(state.cwd)
@@ -334,11 +374,26 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
   P.useEffect(()=>{if(over)next.current?.focus({preventScroll:true})},[over])
   // After two failures the hint opens by itself, after four so does the command.
   const slip=()=>{misses.current++;if(step.help!=='show'&&misses.current>1)help(x=>Math.max(x,misses.current>3?2:1))}
-  const keep=x=>{put(x);playBook.save(id,x);if(x.n>n)save(x.n)}
+  // A higher step number alone misses partial work in another tab. Never
+  // apply stale input to a different directory or to an unexpected prompt.
+  function changedElsewhere(){
+    if(savedAtOpen.current===playBook.snapshot(id))return false
+    const saved=restore()
+    put(saved);was(saved.state);ask(pending(saved));help(0);misses.current=0
+    tell({text:'В другой вкладке изменился урок. Открыли сохранённый шаг. Последний ввод не применён. Сверь задание и продолжай.'})
+    return true
+  }
+  function keep(x){
+    put(x)
+    playBook.save(id,x)
+    savedAtOpen.current=playBook.snapshot(id)
+    if(x.n>n)save(x.n)
+  }
   function advance(state,lines,to=n+1){
     keep({n:to,state,start:state,log:lines});tell({});help(0);misses.current=0;look(['ok','да'])
   }
   function run(raw){
+    if(changedElsewhere())return
     let line=raw.trim(),entry={at:prompt,cmd:line},res
     if(work){
       if(!step.form&&!line)return
@@ -354,6 +409,11 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
         return advance(workEnter(lesson,to,result.state),lines,to)
       }
       keep({...now,state:result.state,log:lines})
+      // Showing one command is not a request for the answer to the next task.
+      if(!step.form&&step.example&&step.example(state)?.cmd!==step.example(result.state)?.cmd){
+        help(0)
+        misses.current=0
+      }
       // Reading a status or a file is useful progress, even if it is
       // not the final answer. Only real failures open a hint automatically.
       if(result.bad||step.form)slip()
@@ -361,9 +421,18 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
       tell({bad:result.bad,text:result.advice})
       return result.field||''
     }
+    if(/[\r\n]/.test(line)){
+      look(['miss','по одной'])
+      return tell({bad:true,text:asked?'Введи только ответ на вопрос: `y` или `n`.':'Вводи по одной команде. Нажми Enter после каждой. Ничего не изменилось.'})
+    }
     if(asked){
-      const yes=/^y/i.test(line)
-      entry={at:asked.ask,cmd:line,ask:true};res={out:'',ok:true,state:yes?asked.yes:state,declined:yes?null:asked.copy};ask(null)
+      // An unrecognised reply leaves the file alone. Only an explicit refusal earns credit.
+      const yes=/^y/i.test(line),no=/^n(?:o)?$/i.test(line)
+      entry={at:asked.ask,cmd:line,ask:true};res={out:'',ok:true,state:yes?asked.yes:asked.state,declined:no?asked.copy:null};ask(null)
+      if(step.decline&&!yes&&!no){
+        keep({...now,state:res.state,pending:undefined,log:log.concat(entry).slice(-30)})
+        return tell({text:'Файл не заменён. Пока `cp` ждёт разрешения, любая строка считается ответом. Повтори команду и ответь `n`.'})
+      }
     }else{
       if(line==='clear'){tell({});return keep({...now,log:[]})}
       if(!line)return keep({...now,log:log.concat(entry).slice(-30)})
@@ -375,15 +444,28 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
         return tell({bad:!known,text:ru?'Похоже, включена русская раскладка. Команды пишут латиницей.':known?'Это тренажёр: здесь есть только твоя домашняя папка и команды из урока. Ничего не изменилось. На настоящем сервере ответ был бы другим.':'Такой команды нет. Проверь буквы.'})
       }
     }
-    if(res.ask){tell({});ask(res);return keep({...now,pending:line,log:log.concat(entry).slice(-30)})}
+    if(res.ask){
+      // Earlier commands have already run. A reload must only reconstruct
+      // the last question, never repeat a mkdir or change directory twice.
+      tell({});ask(res)
+      return keep({...now,state:res.state,pending:line.split(/\s*&&\s*/).at(-1),
+        log:log.concat(res.out?{...entry,out:res.out}:entry).slice(-30)})
+    }
     const lines=log.concat({...entry,out:res.out,bad:!res.ok}).slice(-30),missing=playMissing(step,res.state,res.out,res.seen,res.declined),advice=playAdvice(step,state,line,res)
     was(state)
-    if(!missing&&(res.ok||res.changed))return advance(playEnter(res.state,lesson.steps[n+1]),lines)
+    // A failed extra operand does not undo the directories ls actually showed.
+    if(!missing&&(res.ok||res.changed||step.listed)){
+      advance(playEnter(res.state,lesson.steps[n+1]),lines)
+      if(!res.ok)tell({text:step.listed
+        ?'Все три папки просмотрены. Шаг зачтён. В выводе выше есть и ошибка — проверь, к чему она относится.'
+        :advice||'Шаг зачтён. Часть команды сработала. Выше видно, что не получилось.'})
+      return
+    }
     keep({...now,state:res.state,pending:undefined,log:lines})
     if(advice)slip()
     if(!res.ok){if(!advice)slip();look(['miss','отказ']);return tell({bad:true,text:advice||playWhy.find(([re])=>re.test(res.out))?.[1]||'Сервер отказал. Прочитай, на что он жалуется.'})}
     if(step.read&&advice)return tell({text:advice})
-    if(step.read&&res.ok&&line.startsWith('ls'))return tell({text:step.more})
+    if(step.read&&res.ok&&line.startsWith('ls'))return tell({text:missing})
     // Looking around needs no comment. A change that is not enough gets one.
     tell(res.state!==state&&JSON.stringify(res.state)!==JSON.stringify(state)||asked?{text:advice||missing,bad:!!advice}:{})
   }
@@ -392,41 +474,56 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
   const snapshot=P.useMemo(()=>work?workState(lesson,n):playState(lesson,n),[lesson,n])
   const changed=JSON.stringify(state)!==JSON.stringify(start),different=JSON.stringify(start)!==JSON.stringify(snapshot)
   function reset(example=false){
+    if(changedElsewhere())return
     const clean=example?snapshot:start
     was(state);ask(null);tell({text:example?'Вернули учебный пример к этому шагу.':'Вернулись к началу шага. Твои предыдущие решения сохранены.'})
     keep({n,state:clean,start:clean,log:example?[]:log})
     field.current?.form?.reset()
     field.current?.focus({preventScroll:true})
   }
+  function insert(text){
+    const target=field.current
+    if(!target||target.value.length+text.length-(target.selectionEnd-target.selectionStart)>target.maxLength)return
+    target.setRangeText(text,target.selectionStart,target.selectionEnd,'end')
+    target.focus()
+    target.dispatchEvent(new Event('input',{bubbles:true}))
+  }
   const repair=playRescue(step,state),damagedStart=repair&&!!playRescue(step,start)
   const confirmed=repair&&log.at(-1)?.ask&&/^y/i.test(log.at(-1).cmd)
   const notice=confirmed?'Ответ y разрешил перезапись. Файл заменён.':repair===told.text?'':told.text
-  const shown=step&&(step.help==='show'||hint>1)
-  const example=!work&&step?playFileHint(step,state,snapshot,asked):step
+  const choosing=asked&&!step.decline
+  const shown=step&&!choosing&&(step.help==='show'||hint>1)
+  const example=work&&(step?.example||shown&&(different||changed))?workExample(lesson,n,state):
+    !work&&step?playFileHint(step,state,snapshot,asked):step
   const link=(text,onClick)=>h('button',{type:'button',className:'sc-hint',onClick},text)
-  const first=shown&&!step.form&&playExamples(example)[0]
+  const first=shown&&!step.form&&!example.recovery&&playExamples(example)[0]
   const repeat=first&&log.filter(l=>l.cmd&&!l.ask).slice(-2).some(l=>l.cmd===first)
   return h(PlayScreen,{id,title,step:n,count,hint,name:over?lesson.end[0]:step.name,mood:face[0],word:face[1],
     past:lesson.steps.slice(0,n).map(s=>[s.name+'.',s.text+' `'+s.cmd.replaceAll(s.form?'|':' && ','`, потом `')+'`']),
     view:work?h(WorkPanels,{lesson,state,old}):h('div',{className:'sc-pair'},h(PlayWindow,{place:'Файлы в тренажёре'},h(PlayFolders,{files:state.files,old:old.files,cwd:state.cwd})),h(PlayShop,{page:lesson.page,files:state.files,n})),
-    terminal:step?.form?h(WorkForm,{key:n,step,run,field,state,error:told.text,log}):h(PlayTerminal,{id:'sc-in',field,prompt:asked?asked.ask:prompt,log,error:notice,bad:!!told.bad,busy:over,run,complete:asked?null:line=>work?workComplete(lesson,line):playComplete(state,line)})},
+    terminal:step?.form?h(WorkForm,{key:n,step,run,field,state,error:told.text,log}):h(PlayTerminal,{id:'sc-in',field,prompt:asked?asked.ask:prompt,answering:!!asked,log,error:notice,bad:!!told.bad,busy:over,run,complete:asked?null:line=>work?workComplete(lesson,line):playComplete(state,line)})},
     over?h(P.Fragment,null,h('p',null,BE(lesson.end[1])),h('button',{type:'button',className:'sc-go',ref:next,onClick:finish},'К самопроверке')):
     repair?h(P.Fragment,null,h('p',{role:'status'},BE(repair)),
-      damagedStart&&h('p',null,'Вернём пример с целой копией. Предыдущие шаги останутся пройденными, история команд этого урока очистится.'),
+      damagedStart&&h('p',null,'Вернём данные из примера. Предыдущие шаги останутся пройденными, история команд этого урока очистится.'),
       link(damagedStart?'Восстановить по примеру':'Вернуть шаг к началу',()=>reset(damagedStart))):
       h(P.Fragment,null,h('p',null,BE(viewSettings.address(example.text))),
         !work&&playLost(lesson.page,state.files,n)&&h('p',{className:'sc-outcome'},h('s',null,lesson.page.sizes[1]),' пропали'),
-        step.help==='alone'&&!hint&&h('p',{className:'sc-alone'},'Попробуй самостоятельно.'),
-        hint>0&&h('p',{className:'sc-alone'},BE(example.hint)),
-        shown&&h(PlayExample,{step:example,input:'sc-in'}),
+        choosing&&h('p',{className:'sc-alone',role:'status'},BE('Команда ждёт ответа. `y` заменит файл, `n` оставит прежний. Введи одну букву.')),
+        !choosing&&step.help==='alone'&&!hint&&h('p',{className:'sc-alone'},'Попробуй самостоятельно.'),
+        !choosing&&hint>0&&!example.recovery&&h('p',{className:'sc-alone'},BE(example.hint)),
+        shown&&(example.recovery?h('p',{className:'sc-alone',role:'status'},BE('Состояние уже изменилось. '+example.recovery)):
+          h(PlayExample,{step:example,input:'sc-in'})),
+        shown&&!example.recovery&&step.insertions&&h('div',{className:'sc-insert',role:'group','aria-label':'Вставить в строку команды'},
+          h('p',null,'Вставить на место курсора'),
+          step.insertions.map(([label,text])=>h('button',{key:label,type:'button',className:'sc-hint','aria-label':'Вставить '+label.toLowerCase(),title:text,onClick:()=>insert(text)},label))),
         id===3&&n===0&&h('p',{className:'sc-alone sc-later'},courseLab.canInstall?
           'Сейчас всё в браузере. После самопроверки будет отдельное задание в программе DAYMAYR Lab. Она поможет установить VirtualBox и запустит учебный сервер с Linux.':
           'Сейчас всё в браузере. После самопроверки задание в программе DAYMAYR Lab можно отложить. На подходящем компьютере Lab запустит через VirtualBox учебный сервер с Linux.'),
         id===3&&example.cmd==='cp ~/notes.txt docs/project_brief.txt'&&shown&&h('p',{className:'sc-alone'},'Одна команда. Нажми Enter только в конце, даже если путь перенёсся на новую строку.'),
         repeat&&h('p',{className:'sc-alone'},'Эта команда уже была. Стрелка ↑ возвращает прошлые команды. Сверь строку перед Enter.'),
-        h('div',{className:'sc-links'},!shown&&link(hint?(step.form?'Показать пример':'Показать команду'):'Подсказка',()=>{help(hint+1);field.current?.focus({preventScroll:true})}),
+        h('div',{className:'sc-links'},!choosing&&!shown&&link(hint?(step.form?'Показать пример':'Показать команду'):'Подсказка',()=>{help(hint+1);field.current?.focus({preventScroll:true})}),
           (asked||changed||step.form&&told.bad)&&link('Вернуть шаг к началу',()=>reset()),
-          different&&(told.text||hint>0)&&h('details',{className:'sc-rescue'},h('summary',null,'Не получается продолжить?'),
+          different&&(told.text||hint>0||example.recovery)&&h('details',{className:'sc-rescue',open:!!example.recovery&&!changed||undefined},h('summary',null,'Не получается продолжить?'),
             h('p',null,'Можно вернуться к этому шагу с данными из примера. Твои значения и история терминала в этом уроке заменятся. Пройденные шаги сохранятся.'),
             link('Восстановить по примеру',()=>reset(true)))),
         skip&&h('button',{className:'sc-skip',type:'button',onClick:skip},'Сразу к самопроверке')))

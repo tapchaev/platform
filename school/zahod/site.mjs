@@ -41,7 +41,7 @@ export function siteTask(saved){
   }
   function run(line){
     if(!s.step){
-      if(line.length>28)return miss('Название длиннее 28 знаков. Сократи его и нажми Enter.')
+      if([...line].length>28)return miss('Название длиннее 28 знаков. Сократи его и нажми Enter.')
       s.name=line.replace(/\s+/g,' ');s.step++
       return ok('','Афиша готова на учебном сервере. Сайт ещё не отвечает.')
     }
@@ -49,14 +49,17 @@ export function siteTask(saved){
     if(x==='pwd')return ok(webroot)
     if(x==='whoami')return ok(/^sudo\s+/.test(line)?'root':'you')
     if(x==='hostname')return ok('server')
-    if(/^ls(?: -[al1]+)?(?: \.| \/var\/www\/html\/?)?$/.test(x)){
+    if(/^ls(?: -[al1]+)?(?: \.\/?| \/var\/www\/html\/?)?$/.test(x)){
       if(s.step===1)s.step++
-      return ok('index.html')
+      return ok('index.html',x.includes(' -')?'Тренажёр показывает только имя файла.':'')
     }
     if(/^cat (?:\.\/|\/var\/www\/html\/)?index\.html$/.test(x)){
       if(s.step===2)s.step++
-      else if(s.step===5&&s.live&&s.intact){s.step++;s.live=false}
-      return ok(source(),s.step===6?'Спустя час · Nginx остановлен на время обслуживания.':'')
+      else if(s.step===5&&s.live&&s.intact){
+        s.step++;s.live=false
+        return ok(source(),'Спустя час · Nginx остановлен на время обслуживания.')
+      }
+      return ok(source())
     }
     if(x==='systemctl status nginx'||x==='systemctl status nginx.service')return ok('nginx.service\n  Active: '+(s.live?'active (running)':'inactive (dead)'))
     const control=x.match(/^systemctl (start|restart|stop) nginx(?:\.service)?$/)
@@ -77,15 +80,17 @@ export function siteTask(saved){
     if(/^echo\b/.test(echo)){
       if(!s.live||s.step<4)return miss('Сначала верни сайт на экран.')
       if(!s.intact)return miss('Сначала восстанови заголовок из копии.')
-      const m=echo.match(/^echo\s+(?:'([^']*)'|"([^"$`\\]*)"|([\p{L}\d_][\p{L}\p{M}\d_.,:!%+ \t-]*))\s*(>>?)\s*(?:\.\/|\/var\/www\/html\/)?index\.html$/u)
+      const m=echo.match(/^echo(?:\s+(?:'([^']*)'|"([^"$`\\]*)"|([\p{L}\d_][\p{L}\p{M}\d_.,:!%+ \t-]*)))?\s*(>>?)\s*(?:\.\/|\/var\/www\/html\/)?index\.html$/u)
       if(!m)return miss('Возьми всю фразу или абзац в одинарные кавычки. Стрелки и имя файла index.html оставь снаружи.')
-      const raw=m[1]??m[2]??m[3].trim().replace(/\s+/g,' '),text=raw.match(/^<p>([^<>]*)<\/p>$/)?.[1]??raw
-      if(!text.trim()||text.length>60)return miss('Введи от 1 до 60 знаков между метками абзаца.')
+      const value=m[1]??m[2]??(m[3]||'').trim().replace(/\s+/g,' ')
+      const option=/^-[neE]+$/.test(value),raw=option?'':value,text=raw.match(/^<p>([^<>]*)<\/p>$/)?.[1]??raw
       if(/[<>&]/.test(text))return miss('Здесь поддерживается простой текст или один абзац <p>…</p>. Другие метки и сущности пока пропусти.')
       if(m[4]==='>'){
         s.intact=false;s.text=text;s.raw=raw;s.step=4
-        return miss('Файл перезаписан. На странице осталась только новая строка.')
+        return miss('Файл перезаписан. '+(text.trim()?'На странице осталась только новая строка.':'Теперь страница пуста.'))
       }
+      if(option)return miss('Даже в кавычках echo воспринимает это как ключ. Чтобы вывести такой текст, помести его внутрь <p>…</p>.')
+      if(!text.trim()||[...text].length>60)return miss('Введи от 1 до 60 знаков между метками абзаца.')
       if(s.step===5)return miss('Строка уже записана. Проверь файл, не добавляя дубль.')
       if(s.step!==4)return miss('Сейчас требуется вернуть сайт на связь.')
       const candidate={n:s.name,l:[original,text]}

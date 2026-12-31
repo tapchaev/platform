@@ -13,12 +13,13 @@ function createInterview(React,{rich,mix},{topicOf,lesson,lessonName}){
   // What went well and what to repeat, by topic. One question never proves the whole topic.
   function Summary({deck,given}){
     const missed=deck.filter((card,i)=>given[i]!==card.options[0])
+    const repeat=[...new Map(missed.map(card=>[card.lesson,card])).values()]
     const names=[...new Set(deck.map(card=>topicOf(card.lesson)))],bad=new Set(missed.map(card=>topicOf(card.lesson)))
     const good=names.filter(t=>!bad.has(t))
     return div('iv-sum',
       good.length>0&&div('',h('h3',{'data-is':'yes'},'Получилось'),h('p',null,good.map(t=>t.name).join(', '))),
       bad.size>0&&div('',h('h3',{'data-is':'no'},'Подтянуть'),h('ul',null,...names.filter(t=>bad.has(t)).map(t=>h('li',{key:t.id},t.name,
-        ...[...new Set(missed.map(card=>card.lesson))].filter(id=>topicOf(id)===t).map(id=>h('a',{key:id,href:lesson(id)},lessonName(id))))))))
+        ...repeat.filter(card=>topicOf(card.lesson)===t).map(card=>h('a',{key:card.lesson,href:lesson(card)},lessonName(card))))))))
   }
   return function Interview({deck,intro,save,onStep,more}){
     const [options]=React.useState(()=>deck.map(card=>mix(card.options)))
@@ -43,7 +44,7 @@ function createInterview(React,{rich,mix},{topicOf,lesson,lessonName}){
     const end=()=>h(React.Fragment,null,
       h('h2',{ref:heading,tabIndex:-1},right<deck.length?'Верно '+right+' из '+deck.length:deck.length>1?'Все ответы верные':'Теперь верно'),
       h(Summary,{deck,given}),
-      div('iv-act',h('a',{className:'tr-go',href:'#/profile'},'Вернуться в Кабинет'),more(deck)))
+      div('iv-act',h('a',{className:'tr-go',href:'#/profile'},'Вернуться в «Мой прогресс»'),more(deck)))
     // A held Enter answers once, it must not press the option that has just appeared.
     return h('div',{className:'iv-sheet',role:'log','data-question':deck[last]?.id,onKeyDown:e=>{if(e.repeat&&e.key==='Enter')e.preventDefault()}},
       h(Aslan,null,h('p',null,intro),ask(0)),

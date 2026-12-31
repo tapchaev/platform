@@ -140,6 +140,7 @@ test('самопроверка № 6 сохраняет фактическую �
 
 test('47 первых и 47 итоговых заданий · все эталоны и пять ошибочных вариантов в каждом',()=>{
   const gate=stage(),second=createChecker(changes)
+  const wrongValue={'Маршрут АТС':'почта 202','Перенос':'/dev/sda4 да','Письмо':'sales Отправленные'}
   let count=0
   for(const [role,bank] of [['С1',first],['С2',graded]])for(const [key,t] of Object.entries(bank)){
     const id=Number(key),grade=line=>{
@@ -150,7 +151,7 @@ test('47 первых и 47 итоговых заданий · все этало
     assert.equal(grade(t.command),true,label+t.command)
     for(const line of [...t.also||[],...Object.keys(t.other||{})])assert.equal(grade(line),true,label+line)
     for(const line of [t.command+'x',t.command+' && pwd',t.command.replace(/\w(?=\W*$)/,'_'),
-      t.command+' | cat',t.editor==='Маршрут АТС'?'почта 202':t.editor?t.command.replace('0 2','2 0'):t.command.replace(/^\S+/,s=>s.toUpperCase())])
+      t.command+' | cat',t.editor?wrongValue[t.editor]||t.command.replace('0 2','2 0'):t.command.replace(/^\S+/,s=>s.toUpperCase())])
       assert.equal(grade(line),false,label+line)
     count++
   }
@@ -168,7 +169,7 @@ test('доступ, роли, фильтры, приоритеты, обслуж
     [21,'tar -czf /tmp/site.tar.gz -C /var/www istore'],[13,'journalctl -b | grep -i Failed'],
     [38,'sudo systemctl --now disable lighttpd'],[22,'sudo mdadm -C /dev/md0 -l1 -n2 /dev/vdc1 /dev/vdb1'],
     [33,'sudo lsblk -f'],[25,'sudo lvcreate --name=data --size=20G vg0'],
-    [46,'sudo mount -t ext4 /dev/vg_storage/lv_data /mnt/lvm_data'],[14,'sudo systemctl --now enable zabbix-agent']])
+    [46,'sudo mount -t ext4 /dev/vg_storage/lv_data /mnt/lvm_data'],[14,'sudo zabbix_get --host 192.168.56.41 --key agent.ping']])
     assert.ok(stage().run(id,line).ok,line)
   for(const [id,line] of [[23,'dig @10.0.1.10 git.office.local A +short'],[45,'ip -4 r'],
     [24,"awk '$9 == 403 || $9 == 404' ~/project/access.log"],[24,"grep '\" 40[34] ' ~/project/access.log"],
@@ -191,7 +192,7 @@ test('вывод соответствует выбранной команде, �
   assert.match(out(21,'tar -czvf /tmp/site.tar.gz /var/www/istore'),/prices.txt/)
   assert.equal(out(21,'tar -czf /tmp/site.tar.gz -C /var/www istore'),'')
   assert.equal(out(15,'pgrep -f image_processor.py'),'812')
-  assert.equal(out(16,'hostname -I'),'10.10.10.2')
+  assert.equal(out(16,'hostname -I'),'10.20.5.14')
   assert.match(out(16,'ip -br addr'),/^ens19 +UP/)
   assert.equal(out(37,'sudo useradd -m dev_user'),'')
   assert.match(out(37,'sudo adduser dev_user'),/Adding user/)
@@ -445,13 +446,13 @@ test('Проверки 8–19 и 36–38 согласованы со спосо�
 
 test('Одинаковые действия в разборе и самопроверке получают одинаковый результат',()=>{
   const second=createChecker(changes)
-  for(const [id,line] of [[16,'ip -4 address'],[14,'sudo systemctl enable zabbix-agent.service --now'],
+  for(const [id,line] of [[16,'ip -4 address'],[14,'zabbix_get -k agent.ping -s 192.168.56.41'],
     [15,'pgrep -fa image_processor.py'],[49,'sudo nginx -t -c /etc/nginx/nginx.conf && sudo systemctl reload nginx']])
     assert.ok(stage().run(id,line).ok,line)
-  for(const [id,line] of [[11,'ls -al ~/'],[23,'dig @10.0.1.10 git.office.local A +tcp +short'],[16,'ping -4 -c4 10.10.10.3'],[8,'sudo systemctl status asterisk.service --no-pager'],
+  for(const [id,line] of [[11,'ls -al ~/'],[23,'dig @10.0.1.10 git.office.local A +tcp +short'],[16,'ping -4 -c4 10.20.5.21'],[8,'sudo systemctl status asterisk.service --no-pager'],
     [15,'grep --fixed-strings coat-08.jpg /var/log/photostock.log']])
     assert.ok(second(id,line).ok,line)
-  for(const [id,line] of [[16,'ping -4 -c3 10.10.10.3'],[8,'sudo systemctl status ssh.service --no-pager'],[15,'ls -1 /var/photostock/queue/ | wc --bytes']])
+  for(const [id,line] of [[16,'ping -4 -c3 10.20.5.21'],[8,'sudo systemctl status ssh.service --no-pager'],[15,'ls -1 /var/photostock/queue/ | wc --bytes']])
     assert.ok(!second(id,line).ok,line)
   assert.ok(!stage().run(49,'sudo nginx -t -c /etc/nginx/demo.conf && sudo systemctl reload nginx').ok)
   const directory=second(35,'ls -li images').output.split('\n').slice(1)
@@ -487,7 +488,7 @@ test('варианты из разбора проходят и в самопро
     assert.equal(s.run(id,wrong).ok,false,wrong)
     const good=s.run(id,line)
     assert.ok(good.ok,line)
-    if(id===16)assert.match(good.output,/^ens19\s+UP\s+10\.10\.10\.2\/24/)
+    if(id===16)assert.match(good.output,/^ens19\s+UP\s+10\.20\.5\.14\/24/)
   }
   const check=createChecker(changes)
   for(const [id,line,wrong,pattern] of [

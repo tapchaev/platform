@@ -1,10 +1,10 @@
 /* The incident screens follow the theme of the course. Terminals, maps and photos stay dark. */
-:host{--mint:var(--trail);--line:var(--rule-2);--muted:var(--soft);--amber:var(--wait);--panel:var(--snow);color:var(--ink);background:var(--fog);font-family:ObargAscent,"Helvetica Neue",Arial,sans-serif}
+:host{--mint:var(--trail);--line:var(--rule-2);--muted:var(--soft);--amber:var(--wait);--panel:var(--snow);color:var(--ink);background:var(--fog);font-family:ObargAscent,"Helvetica Neue",Arial,sans-serif;overflow-anchor:none}
 .console,.board,.preview,#content pre{--mint:#86ecc4;--line:#2c464e;--muted:#a9bfc4;--amber:#f0b37c;color:#e8f3f3;background:#071216}
 :is(h1,h2,h3){font-family:var(--sign);letter-spacing:-.012em;font-weight:750}
 h1{font-weight:800;font-size:clamp(28px,4vw,56px);line-height:1.08}
 .wrap{width:calc(100% - 2*var(--edge));max-width:none}
-/* The common menu stands above. Here only the way back is left. */
+/* Below the course menu, offer the way back and a shortcut to the active task. */
 header{background:none!important;border:0!important;min-height:0}.bar{height:52px!important;min-height:0}
 .back{font-size:16px;color:var(--soft)!important}.back:hover{color:var(--ink)!important}
 .kicker i{color:var(--muted)}
@@ -34,4 +34,45 @@ dialog>.row{background:var(--snow)}
 main[data-untouched] :is(.console,#inspect,#signal,#hint,#restart){display:none}
 main[data-untouched] .device{pointer-events:none}
 @media(max-width:900px){main[data-untouched] .workspace{grid-template-areas:'task' 'map' 'term'}main[data-untouched] #task{order:1}main[data-untouched] .preview{order:2}}
-@media(max-width:560px){#tour{display:none}}
+/* Keep keyboard focus clear of the course header and the phone tabs. */
+:is(header,main) :is(a,button,input,[tabindex]){scroll-margin-block:80px calc(76px + env(safe-area-inset-bottom))}
+.back,#tour,#tickets,#intro,#resume,#help,#hint,#restart,#inspect button,.tools button,.case-links button,.console form button,#shell,dialog #close{min-height:44px}
+#restart,form button,dialog #close{min-width:44px}
+#intro,#resume{color:var(--mint);font-size:14px}
+.console .row{flex-wrap:wrap}
+.console h2{margin-right:auto}
+.case-links #concept{margin-top:0}
+#intro{padding-inline:7px;border:1px solid var(--line);border-radius:12px}
+.first-case form #shell:focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:4px}
+@media(min-width:901px){#resume{display:none}}
+@media(max-width:760px){main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}}
+@media(max-width:640px){
+  .bar{height:auto!important;min-height:56px;flex-wrap:wrap}
+  main{padding-top:2px}
+  .row.heading{gap:4px 6px}
+  .heading .kicker{min-width:0}
+  .heading .kicker b{font-size:14px}
+  #tickets{padding-inline:6px;gap:4px}
+  #tour{margin-left:0}
+  .heading:has(#tour) .kicker{flex-basis:100%}
+  .workspace{margin-top:12px}
+  .cap{padding:5px 8px 5px 12px}
+  .console:has(#intro:not([hidden])) #output{height:auto;min-height:0}
+  .first-case[data-stage=start] #case-guide{display:flex;flex-direction:column;gap:0;padding:12px}
+  #case-guide #begin{order:-1;margin:0 0 22px}
+  .first-case[data-stage=start] #case-guide ol{order:1;margin:14px 0 0}
+  #case-guide ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #case-guide li{flex-direction:column;align-items:center;text-align:center;gap:4px}
+  main[data-untouched] aside{padding:14px;gap:12px}
+  main[data-untouched] #summary{display:contents}
+  main[data-untouched] .steps{margin:0}
+  main[data-untouched] #summary p{order:2;margin:10px 0}
+  main[data-untouched] .preview{order:3}
+}
+@media(max-width:480px){
+  .console .row{gap:6px}
+  .console form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .console form label{grid-column:1/-1}
+  #shell{width:100%;padding-inline:4px}
+}
+@media(max-width:370px){.console .row h2 .ico{display:none}}

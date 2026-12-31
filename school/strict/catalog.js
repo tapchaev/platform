@@ -9,7 +9,7 @@ function lessonCall(id,choices){
 function pendingWorkLabel(id){
   return {train:'Тренировка ещё не пройдена',exam:'Зачёт ещё не сдан',project:'Этап проекта ещё не сдан'}[courseLab.kind(id)]
 }
-function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer,freeTasks}){
+function createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,freeTasks}){
   const h=React.createElement,{chapters,order,talk,format,pad,number,talkTime:time}=path
   const div=(className,...children)=>h('div',{className},...children)
   const normalize=s=>s.trim().toLowerCase().replaceAll('ё','е').replace(/\s+/g,' ')
@@ -28,7 +28,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer,f
       h('a',{className:'tr-quiet co-talk',href:lesson(id),'aria-label':'Разбор урока '+number(id)},'Разбор'))
     const begun=!passed&&lessonStarted(id,choices)
     return h('div',{className:'co-line','data-current':current,'data-done':passed,'data-id':id},
-      h('a',{className:hit?'sp-hit':'sp-row',href:lesson(id),'aria-current':current?'step':undefined},
+      h('a',{className:hit?'sp-hit':'sp-row',href:lesson(id),onClick:step?()=>path.setRoute('dev'):undefined,'aria-current':current?'step':undefined},
         h('span',{className:'co-number'},passed?'✓':step||number(id)),
         div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),(current||begun||step)&&h('small',null,[current?'Ты здесь':begun?'Начат':'',step?'В полном курсе урок '+number(id):''].filter(Boolean).join('. ')))),
       pending?h('a',{className:'tr-quiet co-pending',href:courseLab.href(id),'data-pass':false,
@@ -63,7 +63,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer,f
       const next=chapters[c.id],full=c.ids.every(done)
       return div('co-chapter',
         h('a',{href:courseNavigation.program(),className:'co-back'},'← Весь курс'),
-        div('tr-chapter',h('i',{style:{backgroundImage:scene(c.id)},'aria-hidden':true}),div('',h('p',null,'Глава ',c.id),h('h1',null,c.title),h('p',null,full?freedom[c.id-1]:c.request))),
+        div('tr-chapter',h('i',{style:{backgroundImage:scene(c.id)},'aria-hidden':true}),div('',h('p',null,'Глава ',c.id),h('h1',null,c.title),h('p',null,full?outcome(c):c.request))),
         div('sp-list',...courses[c.id-1].lessons.map(item=>row(item))),
         c.ticket&&h('a',{href:'#linux-lab/'+c.ticket,className:'sp-case'},icon('folder'),div('co-topic',
           h('strong',null,'Заявка Амины. ',tasks[c.ticket-1]),h('small',null,path.solved(c.ticket)?'Решена':'Сбой чинишь прямо в браузере')),icon('right')),
@@ -133,9 +133,9 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer,f
         href:!all?lesson(here):own?'#/app/'+own:'#/courses',onClick:()=>path.setRoute(all&&!own?'all':'dev'),go:!all?(lessonStarted(here,choices)?'Продолжить урок ':'Начать урок ')+(path.dev.indexOf(here)+1):own?'Запустить своё приложение':'Открыть полный курс',
         note:n?'Пройдено '+n+' из '+path.dev.length:path.dev.length+' уроков, '+format(time(path.dev))+' в браузере'}),
         h('ul',{className:'dv-facts'},
-          h('li',null,h('b',null,'Нужны только '),h('code',null,'cd'),', ',h('code',null,'ls'),', ',h('code',null,'mkdir'),'. Не знаешь их? ',h('a',{href:lesson(3)},'Они в уроке 3')),
-          h('li',null,h('b',null,'В конце '),'сайт отвечает по HTTPS и поднимается после перезагрузки. Сайт здесь на PHP.'),
-          h('li',null,h('b',null,'После них '),'три урока о том, как запустить на сервере собственное приложение.')),
+          h('li',null,h('b',null,'Для начала нужны '),h('code',null,'cd'),', ',h('code',null,'ls'),', ',h('code',null,'mkdir'),'. ',h('a',{href:lesson(2)},'Урок 2 курса «С нуля»')),
+          h('li',null,h('b',null,'В полном разборе '),'проверишь, что сайт на PHP отвечает по HTTPS и продолжает работать после учебной перезагрузки сервера.'),
+          h('li',null,h('b',null,'После '+path.dev.length+' уроков '),'перейдёшь к запуску своего приложения на сервере. На это отведено ещё три занятия.')),
       h('ol',{className:'dv-parts'},...developer.map(part=>h('li',{key:part.title},h('h2',null,part.title),
         div('tr-inside',...part.ids.map(id=>h(Row,{key:id,step:path.dev.indexOf(id)+1,item:items.get(id),choices,done:x=>done.has(x),current:!all&&id===here})))))),
       h('section',{className:'dv-own'},h('h2',null,'Своё приложение на сервере'),
@@ -158,7 +158,7 @@ function createCatalog(React,path,icon,{plural,scene,freedom,Thought,developer,f
   function Free(){
     const n=[1,2,3].filter(netUI.passed).length
     return h('ol',{className:'ch-list'},
-      h('li',{className:'ch-row'},h('a',{href:'#/net'},h('span',{className:'ch-n'}),h('span',{className:'ch-name'},h('strong',null,'Как письмо доходит до сайта'),h('small',null,'Сети, уроки 1–3')),h('span',{className:'ch-t'},n?n+' из 3':'3 урока'))),
+      h('li',{className:'ch-row'},h('a',{href:'#/net'},h('span',{className:'ch-n'}),h('span',{className:'ch-name'},h('strong',null,'Как заказ доходит от кассы до сервера'),h('small',null,'Сети, уроки 1–3')),h('span',{className:'ch-t'},n?n+' из 3':'3 урока'))),
       h('li',{className:'ch-row ch-four'},h('span',{className:'ch-n'}),h('div',null,h('strong',null,'Четыре задания на пять минут'),h('p',null,...freeTasks.map(([id,name])=>h('a',{key:id,href:'#'+id},name))))))
   }
   function Chapter({x,here,done,choices,heroId,tasks,lessons,force}){

@@ -8,15 +8,35 @@ function createInvestigationLab(host,linux=false) {
   const word=linux?{one:'Заявка',many:'Заявки',of:'заявки',all:'Все заявки',next:'Следующая заявка →',other:'К другим заявкам',look:'Посмотреть заявки'}:
     {one:'Поломка',many:'Поломки',of:'поломки',all:'Все поломки',next:'Следующая поломка →',other:'К другим поломкам',look:'Посмотреть поломки'}
   const names=stand.names||{client:'Посетитель',dns:'DNS-сервер',old:'Старый сервер',new:'Новый сервер'}
+  // Describe the reported symptom, never the hidden cause of a mixed ticket.
+  const goals=linux?{
+    name:'Покупатель должен видеть обложку коллекции вместо ошибки HTTP 404.',
+    access:'Покупатель должен видеть фото рубашки без ошибки HTTP 403.',
+    service:'После обновления цен каталог должен снова открываться у покупателей.',
+    space:'Загрузка должна завершиться. На витрине должна появиться осенняя коллекция v2.',
+    root:'По ссылке из письма должна открываться осенняя коллекция v2.',
+    mixed:'К началу продаж сайт должен открываться и показывать осеннюю коллекцию v2.'
+  }:{
+    dns:'По старой ссылке должна открываться осенняя коллекция v2.',
+    port:'Браузер должен подключиться к витрине и показать каталог v2.',
+    hosts:'На ноутбуке Лейлы должна открываться та же коллекция v2, что и у коллег.',
+    proxy:'Покупатель должен увидеть каталог v2 без ошибки 502.',
+    cert:'Коллекция v2 должна открываться без предупреждений о безопасности соединения.',
+    mixed:'К началу распродажи ссылка из рассылки должна вести на коллекцию v2.'
+  }
   const devicesOf=id=>Object.keys(devices).find(k=>devices[k].includes(id))
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
   const num=i=>String(i+1).padStart(2,'0')
   let index=0, cases=tickets.map((_,i)=>fresh(i)), medals=tickets.map(()=>false)
+  const savedCases=cases.map(c=>JSON.stringify(c))
   let selected='client', ready=false, path='',tag='',error='',draft={},extra,storageWarning=false
   function readSaved(){
+    let raw
+    try{raw=localStorage.getItem(key)}
+    catch{storageWarning=true;return false}
     try{
       // Preserve progress and evidence from the original training site.
-      const data=JSON.parse(localStorage.getItem(key),(_,value)=>typeof value==='string'
+      const data=JSON.parse(raw,(_,value)=>typeof value==='string'
         ?value.replaceAll('/sites/portfolio','/sites/catalog').replaceAll('studio.test','daymayr.test')
           .replaceAll('ПОРТФОЛИО / V','DAYMAYR / V')
           .replaceAll('studio.conf','daymayr.conf').replaceAll('studio.crt','daymayr.crt').replaceAll('Ривьера в цвете','Осенняя коллекция')
@@ -37,21 +57,41 @@ function createInvestigationLab(host,linux=false) {
   }
   function merge(except){
     const data=readSaved()
+    if(data===false)return 'unavailable'
     if(!data)return
+    let conflict=false
     if(except===undefined&&Number.isInteger(data.index)&&tickets[data.index])index=data.index
     data.cases.forEach((s,i)=>{
-      if(i!==except&&valid(s))cases[i]=s
+      if(valid(s)){
+        const snapshot=JSON.stringify(s)
+        if(snapshot!==savedCases[i]){
+          if(i===except)conflict=true
+          cases[i]=s
+          savedCases[i]=snapshot
+        }
+      }
       medals[i]=medals[i]||s?.done===true||data.medals?.[i]===true
     })
+    if(conflict)return 'conflict'
   }
   merge()
   const firstCase=()=>linux&&index===0
   const active=()=>cases[index]
   function save(){
-    merge(index)
+    const state=merge(index)
+    if(state==='conflict'){
+      error='В другой вкладке изменилось это расследование. Открыли сохранённый результат. Проверь журнал перед следующим действием.'
+      draft={}
+      return false
+    }
     if(active().done)medals[index]=true
     if(linux)window.linuxPath.updateMedals(medals)
-    try{localStorage.setItem(key,JSON.stringify({index,cases,medals}));storageWarning=false}catch{storageWarning=true}
+    if(state!=='unavailable')try{
+      localStorage.setItem(key,JSON.stringify({index,cases,medals}))
+      cases.forEach((c,i)=>{savedCases[i]=JSON.stringify(c)})
+      storageWarning=false
+    }catch{storageWarning=true}
+    return true
   }
   function trace() {
     if(linux)return
@@ -139,8 +179,29 @@ function createInvestigationLab(host,linux=false) {
     $('#collection').textContent=title
     $('#version').textContent=label
   }
+  // Keep the result with its controls, including when a touch browser moves focus
+  // without scrolling or the course tabs cover the bottom of the viewport.
+  function focusWork(target){
+    if(!target)return
+    target.focus({preventScroll:true})
+    if(matchMedia('(max-width:900px)').matches){
+      const panel=$(target.id==='shell'?'.console':'#signal')
+      requestAnimationFrame(()=>{
+        if(doc.activeElement!==target)return
+        // The standalone file has document scroll padding. A direct visit on
+        // the web loads the course stylesheet later. Use the actual tab bar.
+        const bottom=host.getRootNode().querySelector('.tr-tabs')?.getBoundingClientRect().top||innerHeight
+        const gap=target.id==='shell'?32:84
+        window.scrollBy({top:panel.getBoundingClientRect().bottom+gap-bottom,behavior:'instant'})
+      })
+    }else target.scrollIntoView({block:'nearest'})
+  }
   function render(){
     const s=active(), [title,quote,author]=tickets[index]
+    // On touch WebKit the tapped button may never receive keyboard focus.
+    const opening=!linux&&$('main').dataset.untouched!==undefined&&s.tests===1
+    const focusedTest=opening?'client':doc.activeElement?.dataset.test
+    const starting=firstCase()&&s.started&&$('main').dataset.stage==='start'
     if(linux){
       $('.back').href='#/project'
       $('.back').lastChild.textContent='Магазин'
@@ -153,23 +214,24 @@ function createInvestigationLab(host,linux=false) {
     $('#restart').style.marginLeft=s.done?'auto':''
     const n=Object.keys(s.observed).length
     const last=s.history.at(-1)
+    if(linux)$('#intro').hidden=s.done||!!last?.id
     path=last?.path||''
     tag=last?.tag||''
     const changed=s.fixes.length>0
     const verify=changed&&!s.observed.client&&!s.done
     const status=s.done?'Решена':verify?'Проверка':n>=2?'Есть наблюдения':s.tests?'Диагностика':'Новая'
     const step=s.done?'Витрина восстановлена':verify?'Проверь сайт':n>=2?'Сверь наблюдения':'Найди причину'
+    const expected=goals[tickets[index][3]]
     const goal=s.done?'Проверено с устройства посетителя. Сайт вернул HTTP 200 и осеннюю коллекцию v2.':
-      verify?'Правка применена. Открой <b>daymayr.test</b> от лица посетителя. Проверь, появилась ли осенняя коллекция v2.':
-      (changed?'Посетитель ещё не видит витрину v2. После правки нужны свежие проверки. ':
-      'Верни новую коллекцию v2 на <b>daymayr.test</b>. ')+
+      verify?'Правка применена. Открой <b>daymayr.test</b>'+(linux?'':' по HTTPS')+' от лица посетителя. '+expected:
+      expected+' '+(changed?'После правки нужны свежие проверки. ':'')+
       (n>=2?'Выбери причину и две проверки в её поддержку. Можешь продолжить поиск.':
        n?'Есть одно наблюдение. Для решения понадобится ещё одна проверка.':
        'Собери два наблюдения. После правки проверь сайт глазами посетителя.')
     $('#summary').innerHTML='<div class="row steps"><span>'+word.one+' № '+num(index)+'</span><small>'+status+'</small></div>'+
       '<h3>'+step+'</h3><p>'+goal+'</p>'
     $('#task').innerHTML='<div class="row tools"><button id="journal">Журнал <b>'+s.tests+'</b></button>'+
-      (s.done?'<span>Правок · '+s.fixes.length+'</span>':linux?(last?.id?'<button id="interpret">Разобрать вывод</button>':'<button id="intro">Как начать?</button>'):'<button id="time" title="Перевести часы стенда">+60 с <span>↻</span></button>')+'</div>'+
+      (s.done?'<span>Правок · '+s.fixes.length+'</span>':linux?(last?.id?'<button id="interpret">Разобрать вывод</button>':''):'<button id="time" title="Перевести часы стенда">+60 с <span>↻</span></button>')+'</div>'+
       (s.done?'<button id="report" class="primary">Разбор решения</button><button id="next" class="tip">'+(medals.every(Boolean)?word.all:word.next)+'</button>':
       (verify?'<button class="primary" id="visit" data-test="client">Проверить у посетителя →</button>':'')+
       '<button class="'+(verify?'tip':'primary')+'" id="diagnose">Предложить решение</button>'+
@@ -177,9 +239,10 @@ function createInvestigationLab(host,linux=false) {
     // A fault starts with one look through the visitor's eyes. The tools appear after it.
     const untouched=!linux&&!s.done&&!s.tests&&!changed
     $('main').toggleAttribute('data-untouched',untouched)
+    for(const device of doc.querySelectorAll('.device'))device.disabled=untouched
     if(untouched){
       $('#summary').innerHTML='<div class="row steps"><span>'+word.one+' № '+num(index)+'</span><small>'+status+'</small></div>'+
-        '<h3>Посмотри, что видит посетитель</h3><p>Открой сайт его глазами. После этого появятся проверки на схеме, терминал и журнал.</p>'
+        '<h3>Что видит посетитель?</h3><p>Тренажёр покажет проверки на схеме, терминал и журнал.</p>'
       $('#task').innerHTML='<button class="primary" id="visit" data-test="client">Открыть сайт</button>'
     }
     if(linux)$('#summary').insertAdjacentHTML('beforeend','<button id="concept" aria-haspopup="dialog">Пример по теме →</button>')
@@ -191,6 +254,21 @@ function createInvestigationLab(host,linux=false) {
     showLog()
     if(linux)extra.firstCase(error)
     if(storageWarning&&firstCase())$('#task').insertAdjacentHTML('beforeend','<div class="note">Прогресс сохранится только до перезагрузки.</div>')
+    const resume=$('#resume')
+    resume.hidden=s.done||untouched||(firstCase()&&!s.started&&!s.history.length)
+    if(!resume.hidden&&!resume.textContent&&host.isConnected&&document.readyState!=='complete'){
+      // On a direct web reload the browser can restore its old scroll after
+      // the route opens. Start at the task and its shortcut, like a file reload.
+      window.addEventListener('pageshow',()=>requestAnimationFrame(()=>{
+        if(!host.hidden&&!doc.activeElement)window.scrollTo({top:0,behavior:'instant'})
+      }),{once:true})
+    }
+    const toShell=linux&&(firstCase()||!!last)
+    resume.textContent=toShell?'К терминалу ↓':'К проверкам ↓'
+    resume.onclick=()=>focusWork($(toShell?'#shell':'#inspect button'))
+    if(starting)focusWork($('#shell'))
+    // Both the first visit and subsequent observations replace the focused button.
+    if(focusedTest&&!s.done&&!firstCase())focusWork($('#inspect [data-test="'+focusedTest+'"]'))
   }
   function open(title,html,mode){
     $('#dialogtitle').textContent=title
@@ -231,7 +309,9 @@ function createInvestigationLab(host,linux=false) {
     return linux&&k==='manifest'?'Какой файл ищет сайт':linux&&k==='images'?'Файлы в images':tools[k][0]
   }
   function evidence(e){
-    return '<span class="fact"><strong>'+esc(e.id?names[devicesOf(e.id)]+' · '+toolTitle(e.id):e.cmd)+'</strong><code>'+esc(e.text)+'</code></span>'
+    const alias=!linux&&e.id&&e.cmd!==tools[e.id][1]
+    return '<span class="fact"><strong>'+esc(e.id?names[devicesOf(e.id)]+' · '+toolTitle(e.id):e.cmd)+'</strong>'+
+      (alias?'<code>'+esc(e.cmd)+'</code>':'')+'<code>'+esc(e.text)+'</code></span>'
   }
   function journal(){
     const s=active()
@@ -287,13 +367,19 @@ function createInvestigationLab(host,linux=false) {
     error=''
     selected=devicesOf(id)
     check(active(),id,typed)
-    save();render()
+    const accepted=save()
+    render()
+    if(!accepted)return
     if(active().done&&!firstCase())report()
     if(firstCase()&&active().done)$('main').scrollIntoView({block:'start'})
   }
   function submit(){
     const warning=repair(active(),draft.reason,draft.setting,draft.picks)
-    save()
+    if(!save()){
+      $('dialog').close()
+      render()
+      return
+    }
     if(warning){
       $('#warning').textContent=warning
       $('#warning').scrollIntoView({block:'nearest'})
@@ -307,11 +393,10 @@ function createInvestigationLab(host,linux=false) {
   function terminal(e){
     e.preventDefault()
     const field=$('#shell')
-    const cmd=field.value.trim().replace(/\s+/g,' ')
+    const typed=field.value
+    const cmd=typed.trim().replace(/\s+/g,' ')
     if(!cmd)return
     field.value=''
-    const norm=s=>s.replace(/\/$/,'')
-    const id=Object.keys(tools).find(k=>norm(tools[k][1])===norm(cmd))
     if(linux&&!['help','clear'].includes(cmd)){
       if(active().done)return report()
       if(firstCase()&&/^mv(?: |$)/.test(cmd)){
@@ -326,12 +411,16 @@ function createInvestigationLab(host,linux=false) {
       if(result.id)execute(result.id,cmd)
       else {error=result.error||'';save();render()}
     }
-    else if(id)execute(id)
-    else if(['dig daymayr.test','dig +short daymayr.test','dig daymayr.test +short','dig daymayr.test A','nslookup daymayr.test'].includes(cmd))execute('dns')
-    else if(['curl daymayr.test','curl -I https://daymayr.test'].includes(norm(cmd)))execute('client')
     else if(cmd==='help')manual()
     else if(cmd==='clear'){$('#output').replaceChildren();error=''}
-    else{error='Команда недоступна на стенде. Список команд — help.';render()}
+    else{
+      const id=Object.keys(tools).find(k=>tools[k][3].has(cmd))
+      if(id)execute(id,typed)
+      else{
+        error='Команда «'+typed+'» недоступна на стенде. '+(cmd.endsWith('/')?'Проверь слеш в конце строки. ':'')+'Список команд — help.'
+        render()
+      }
+    }
     if(!$('dialog').open)field.focus({preventScroll:true})
   }
   function init(){
@@ -353,7 +442,7 @@ function createInvestigationLab(host,linux=false) {
         tick(active())
         draft.picks=draft.picks?.filter(id=>id!=='cache')
         error=''
-        render();save()
+        save();render()
       }
     }
     doc.addEventListener('change',e=>{

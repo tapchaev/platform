@@ -35,8 +35,9 @@ export function chapter07(){
       return {patch:{ports:s.ports.filter(p=>p!==22)},out:'Rule deleted'}
     }
     if(op.startsWith('allow ')){
+      if(/^(?:allow )(?:in )?(['"]).*\s.*\1$/.test(op))return fail('Кавычки объединили всё правило в один аргумент. Убери их вокруг нескольких слов. Отдельное имя профиля или номер с протоколом можно оставить в кавычках.')
       const spec=op.slice(6).replace(/^in /,'').replace(/^(['"])(.+)\1$/,'$2')
-      const byService={OpenSSH:22,ssh:22,http:80,https:443}
+      const byService={OpenSSH:22,ssh:22,'ssh/tcp':22,http:80,https:443}
       const tcp=/^(?:(\d+)\/tcp|proto tcp to any port (\d+)|to any port (\d+) proto tcp)$/.exec(spec)
       const port=tcp?Number(tcp[1]||tcp[2]||tcp[3]):Object.hasOwn(byService,spec)?byService[spec]:0
       if(![22,80,443].includes(port)&&!(port===2222&&s.running))
@@ -56,6 +57,7 @@ export function chapter07(){
     if(form)return null
     if(c.includes('|'))return noPipe(c)
     if(s.machine==='client-01'&&!c.startsWith('ssh '))return fail('На client-01 проверяй новое подключение. Правила UFW меняются на access-01.')
+    c=c.replace(/^(sudo )?\/usr\/sbin\/ufw /,'$1ufw ')
     const command=c.replace(/^sudo /,'')
     if(/^(ufw |systemctl is-enabled ufw)/.test(command))return firewall(s,c)
     if(/^ssh (?:-p 22 )?student@192\.168\.56\.23(?: whoami)?$/.test(command)){
@@ -83,12 +85,12 @@ export function chapter07(){
     const user=/^(adduser|useradd -m(?: -s \/bin\/bash)?|useradd -s \/bin\/bash -m) (test_admin|test_dev)$/.exec(command)
     if(user){
       const name=user[2],field=name==='test_admin'?'adminUser':'dev'
-      if(s[field])return {out:'adduser: The user \u0060'+name+"' already exists.",proof:'exists',bad:true}
-      return {patch:{[field]:true},out:user[1]==='adduser'?"Adding user '"+name+"' ...\nCreating home directory '/home/"+name+"' ...":''}
+      if(s[field])return fail('Учётка уже есть. Проверь её через id '+name+'.',user[1].split(' ')[0]+": The user '"+name+"' already exists.")
+      return {patch:{[field]:true},proof:name,out:user[1]==='adduser'?"Adding user '"+name+"' ...\nCreating home directory '/home/"+name+"' ...":''}
     }
     if(/^useradd /.test(command))return fail('Проверь логин и создай домашнюю папку. Для useradd нужен ключ -m, у adduser это поведение по умолчанию.')
     if(/^(?:groupadd|addgroup) test_webapp$/.test(command))return s.group?
-      {out:"groupadd: group 'test_webapp' already exists",bad:true,more:'Группа уже есть. Выполни только добавление test_dev в неё.'}:{patch:{group:true}}
+      fail(s.member?'Разработчик уже в группе. Проверь членство через groups test_dev.':'Группа уже есть. Выполни только добавление test_dev в неё.',"groupadd: group 'test_webapp' already exists"):{patch:{group:true}}
     if(/^usermod -G /.test(command))return fail('Без добавления через -a можно заменить все дополнительные группы. Сохрани прежние членства.')
     const add=/^usermod (?:-aG|-a -G|--append --groups) (\S+) (\S+)$/.exec(command)
     const pair=/^(?:adduser|gpasswd -a) (\S+) (\S+)$/.exec(command)
@@ -99,7 +101,7 @@ export function chapter07(){
       if(who==='test_dev'&&group==='test_webapp'){
         if(!s.dev)return fail('Сначала заведи разработчика.')
         if(!s.group)return fail('Группа проекта ещё не создана.',"usermod: group 'test_webapp' does not exist")
-        return {patch:{member:true}}
+        return {patch:{member:true},proof:'joined'}
       }
       return fail('Сверь роли. Администратор управляет системой, разработчик работает только с файлами проекта.')
     }
@@ -141,22 +143,24 @@ export function chapter07(){
     run:roles,
     steps:[
       show('С чего начинаем','Амина просит открыть портал DAYMAYR и дать разработчику обновлять прайс. На учебном access-01 есть UFW, сетевой фильтр. Проверь его состояние. Сеанс student по SSH оставь открытым.',
-        'sudo ufw status',[['sudo','Разрешает читать системные правила'],['ufw','Управляет фильтрацией соединений'],['status','Показывает действующие правила']],seen('inactive')),
+        'sudo ufw status',[['sudo','Разрешает читать системные правила'],['ufw','Управляет фильтрацией соединений'],['status','Показывает действующие правила']],(s,p)=>s.active?['status','verbose'].includes(p):p==='inactive'),
       show('Администратор','Заведи test_admin с домашним каталогом. В обычном терминале adduser задаст вопросы о пароле и профиле. Здесь диалог пропущен, вводить секреты не нужно.',
-        'sudo adduser test_admin',[['adduser','Создаёт учётную запись и домашний каталог'],['test_admin','Логин для управления системой']],s=>s.adminUser),
+        'sudo adduser test_admin',[['adduser','Создаёт учётную запись и домашний каталог'],['test_admin','Логин для управления системой']],(s,p)=>s.adminUser&&p==='test_admin'),
       goal('Дай право на sudo','Добавь администратора в группу sudo, сохранив прежние группы. В новом сеансе он сможет выполнять административные задачи.',
         'sudo usermod -aG sudo test_admin','В usermod ключ -a добавляет, -G задаёт дополнительные группы. Последним укажи логин.',s=>s.admin),
       alone('Другая роль','Создай для разработчика test_dev отдельную учётку с домашней папкой. Административные права ему не выдавай.',
-        'sudo adduser test_dev','Повтори создание пользователя с новым логином.',s=>s.dev),
-      show('Пока только личная группа','Проверь, в каких группах состоит test_dev до выдачи доступа к проекту. Если опустить логин, увидишь свои группы.',
-        'groups test_dev',[['groups','Выводит имена групп пользователя'],['test_dev','Чью учётную запись проверяем']],seen('test_dev')),
+        'sudo adduser test_dev','Повтори создание пользователя с новым логином.',(s,p)=>s.dev&&p==='test_dev'),
+      show('Группы разработчика','Проверь, в каких группах состоит test_dev. Сразу после создания у него только личная группа. Если пропустить логин, увидишь свои группы.',
+        'groups test_dev',[['groups','Выводит имена групп пользователя'],['test_dev','Чью учётную запись проверяем']],seen('test_dev'),
+        {next:(s,n)=>s.member?n+3:undefined}),
       goal('Команда проекта','Создай группу test_webapp и добавь в неё test_dev. Участникам будет нужна запись в общую папку. Сохрани их прежние группы.',
-        'sudo groupadd test_webapp && sudo usermod -aG test_webapp test_dev','Создай группу через groupadd. Затем добавь пользователя так же, как администратора, с другим именем группы.',s=>s.member,{more:'Группа и членство — разные вещи. Убедись, что разработчик добавлен.'}),
+        'sudo groupadd test_webapp && sudo usermod -aG test_webapp test_dev','Если группы ещё нет, создай её через groupadd. Затем добавь разработчика в test_webapp, сохранив прежние группы.',(s,p)=>s.member&&['joined','test_dev'].includes(p),
+        {checkNext:true,more:'Группа и членство — разные вещи. Убедись, что разработчик добавлен.'}),
       goal('Сверь назначения','Повтори проверку групп разработчика. В списке должна появиться группа проекта. Убедись, что ему не досталась sudo.',
         'groups test_dev','Передай команде проверки групп логин test_dev.',(s,p)=>s.member&&p==='test_dev'),
       goal('Папка портала','Создай каталог /var/www/test_daymayr от имени администратора. В этой системе с обычной маской 022 у нового каталога будут права 755.',
         'sudo mkdir -p '+root,'Используй mkdir. Ключ -p создаст недостающие родительские папки.',s=>s.dir),
-      show('Повтори отказ','Попробуй создать в каталоге пустой price.txt именно от лица разработчика. Если увидишь Permission denied, проверь владельца. Административная запись скрыла бы проблему.',
+      show('Проверка от лица разработчика','Создай пустой price.txt от имени разработчика. Пока каталог принадлежит root и имеет права 755, ожидаем Permission denied. Если уже сменил владельца, проверь, появился ли файл.',
         'sudo -u test_dev touch '+testFile,[['sudo -u test_dev','Администратор выполняет одну команду от имени разработчика'],['touch','Создаёт пустой файл, если его ещё нет']],(s,p)=>p==='denied'||p==='created'),
       goal('Дай доступ команде','Назначь папку test_dev и группе test_webapp. Владелец сможет создавать файлы уже при 755. Разреши запись и другим участникам группы. Остальным оставь только чтение и вход.',
         'sudo chown test_dev:test_webapp '+root+' && sudo chmod 775 '+root,'Сначала chown с парой через двоеточие, затем chmod. Для каталога rwx даёт 7, r-x даёт 5.',directory,{more:'Проверь и пару владельца с группой, и права на каталог.'}),
@@ -185,6 +189,7 @@ export function chapter07(){
   const sshFields=edit('Port · номера через пробел','PermitRootLogin · вход root','MaxAuthTries · попытки за сеанс','PasswordAuthentication · пароль','KbdInteractiveAuthentication · опрос')
   const portList=mode=>mode==='old'?[22]:mode==='dual'?[22,2222]:[2222]
   const sshValues=mode=>[portList(mode).join(' '),mode==='old'?'without-password':'no',mode==='old'?'6':'3',mode==='key'?'no':'yes','no']
+  const sshForm={form:sshFields,values:s=>sshValues(s.draft),groups:[[0,'Порты и ограничения входа'],[3,'Пароль и опрос с клавиатуры']]}
   const sshCommand='ssh -o BatchMode=yes -i ~/.ssh/daymayr_lab -p 2222 secadmin@192.168.56.24'
   const validate='sudo sshd -t && sudo sshd -T'
   const apply='sudo systemctl daemon-reload && sudo systemctl restart ssh.socket ssh.service'
@@ -225,11 +230,13 @@ export function chapter07(){
   }
   function login(s,c){
     const args=c.slice(4).split(' ')
-    let port='22',identity='',batch=false,who=false
+    let port,identity='',batch=false,who=false
     while(args[0]?.startsWith('-')){
       const arg=args.shift()
-      if(arg==='-p')port=args.shift()
-      else if(/^-p\d+$/.test(arg))port=arg.slice(2)
+      if(arg==='-p'||/^-p\d+$/.test(arg)){
+        if(port!==undefined)return fail('Укажи один порт. С двумя параметрами -p нельзя подтвердить, куда ты подключился.')
+        port=arg==='-p'?args.shift():arg.slice(2)
+      }
       else if(arg==='-i')identity=args.shift()
       else if(arg.startsWith('-o')){
         const option=(arg.slice(2)||args.shift()||'').replace(/^(['"])(.+)\1$/,'$2')
@@ -238,6 +245,7 @@ export function chapter07(){
       }
       else return null
     }
+    port??='22'
     const target=args.shift()
     if(args.length===1&&args[0]==='whoami')who=true
     else if(args.length)return null
@@ -276,6 +284,7 @@ export function chapter07(){
     if(c.includes('|'))return noPipe(c)
     if(c.startsWith('ssh '))return s.machine==='client-01'?login(s,c):fail('Ключ находится на client-01. Используй второй терминал для подключения.')
     if(s.machine==='client-01')return fail('С клиента проверь вход по SSH. Серверный сеанс остаётся открытым на guard-01.')
+    c=c.replace(/^(sudo )?\/usr\/sbin\/ufw /,'$1ufw ')
     const cmd=c.replace(/^sudo /,'')
     if(/^(ufw |systemctl is-enabled ufw)/.test(cmd))return firewall(s,c)
     if(cmd==='whoami'){
@@ -313,7 +322,7 @@ export function chapter07(){
       return {patch:{running:s.draft,generator:false}}
     }
     if(/^systemctl (restart|reload) ssh/.test(cmd))return fail('Здесь включена активация через сокет. После daemon-reload нужны и ssh.socket, и ssh.service.')
-    if(/^ss -(?=[tlnp]*t)(?=[tlnp]*l)(?=[tlnp]*n)[tlnp]+$/.test(cmd)){
+    if(/^ss(?: -[tlnp]+)+$/.test(cmd)&&['t','l','n'].every(flag=>cmd.includes(flag))){
       const users=c.startsWith('sudo ')&&cmd.includes('p')
       return {proof:'listeners',out:portList(s.running).map((port,i)=>'LISTEN 0 4096 0.0.0.0:'+port+' 0.0.0.0:*'+(users?' users:(("sshd",pid=2391,fd='+(3+i)+'),("systemd",pid=1,fd='+(61+i)+'))':'')).join('\n')}
     }
@@ -371,7 +380,7 @@ export function chapter07(){
       goal('Сначала доступ','На guard-01 уже работает UFW. До смены порта разреши новый SSH на 2222 только по TCP. Порт 22 оставь. Смена номера сама по себе не защищает учётку.',
         'sudo ufw allow 2222/tcp','Вспомни правило для HTTP. Замени номер, сохрани протокол.',s=>has(s,2222)),
       show('Переходный режим','В редакторе sshd_config.d сохрани оба порта, запрети прямой вход root и дай три попытки на соединение. Пока оставь пароль, интерактивный вход через клавиатуру отключи.',
-        '22 2222|no|3|yes|no',[['Port','По строке на порт в 01-daymayr-ports.conf'],['yes / no','Разрешить или запретить в 00-daymayr.conf'],['Опрос','Другой способ запросить пароль через клавиатуру']],s=>s.draft==='dual',{form:sshFields}),
+        '22 2222|no|3|yes|no',[['Port','По строке на порт в 01-daymayr-ports.conf'],['without-password','Запрещает root вход по паролю, но оставляет вход по ключу. Для полного запрета нужно no'],['yes / no','Разрешить или запретить в 00-daymayr.conf'],['Опрос','Другой способ запросить пароль через клавиатуру']],s=>s.draft==='dual',sshForm),
       show('Прочти итоговые параметры','Проверь синтаксис и итоговые параметры. В сокращённом выводе нужны оба port, запрет root и три попытки. При расхождении оставь службу как есть.',
         validate,[['sshd -t','Проверяет конфиг и ключи сервера. При успехе молчит'],['&&','Второй запрос выполнится после успеха первого'],['sshd -T','Выводит эффективные настройки с учётом подключённых файлов']],checked,{checkNext:true,more:'Нужны обе проверки. Регистр букв t и T важен.'}),
       show('Примени оба порта','На этой Ubuntu 24.04 сокет открывает systemd. Перечитай настройки менеджера и перезапусти сокет со службой. Не закрывай сеанс student. На других системах порядок может отличаться.',
@@ -383,7 +392,7 @@ export function chapter07(){
       goal('Проверь полномочия','В новом сеансе проверь, от чьего имени выполняется команда через sudo. Нужен root. Локальный пароль secadmin для sudo в тренажёре не вводится.',
         'sudo whoami','Выполни whoami с повышенными правами именно из сеанса secadmin.',seen('elevated'),{set:admin}),
       alone('Только ключ','Права sudo подтверждены. В первом сеансе оставь только новый порт и запрети пароль по SSH. Сохрани запреты входа root и опроса через клавиатуру, а также лимит попыток.',
-        '2222|no|3|no|no','Нужен один Port. В трёх параметрах способов входа требуется запрет. Лимит относится к одному соединению.',s=>s.draft==='key',{form:sshFields,values:s=>sshValues(s.draft),set:guard}),
+        '2222|no|3|no|no','Нужен один Port. В трёх параметрах способов входа требуется запрет. Лимит относится к одному соединению.',s=>s.draft==='key',{...sshForm,set:guard}),
       alone('Проверь новую версию','До применения снова проверь синтаксис и эффективный конфиг SSH. Убедись, что порт один и оба способа запроса пароля выключены.',
         validate,'Повтори две проверки sshd с разным регистром флага.',checked,{checkNext:true}),
       alone('Обнови сокет','Примени проверенные настройки тем же способом, что при включении двух портов. Не закрывай уже открытые сеансы.',
@@ -396,8 +405,10 @@ export function chapter07(){
         'sudo ufw status verbose','К обычной проверке статуса добавь параметр подробного вывода.',(s,p)=>guarded(s)&&p==='verbose'),
       goal('Защита от повторных ошибок','Установи fail2ban из подготовленного репозитория стенда. Служба читает события входа и временно блокирует адрес источника через файрвол.',
         'sudo apt install fail2ban','Список пакетов уже обновлён. Используй apt с действием install.',s=>s.package),
-      show('Правило для SSH','В редакторе jail.local настрой секцию sshd для нового порта. Три ошибки с одного адреса за 10 минут должны включать блокировку через UFW на час. Чтение журнала systemd уже включено.',
-        'sshd|2222|3|600|3600|ufw',[['jail','Правила службы. Секция включена'],['Время','В секундах, m — минуты, h — часы']],s=>s.jail,{form:edit('Секция · фильтр службы','port · порт SSH','maxretry · число ошибок','findtime · за какое время','bantime · срок блокировки','banaction · чем блокировать')}),
+      show('Правило для SSH','В jail.local уже указаны sshd, новый порт и UFW. Задай порог в три ошибки с одного адреса за 10 минут. Блокировка должна длиться час. Журнал systemd уже подключён.',
+        'sshd|2222|3|600|3600|ufw',[['jail','Правила службы. Секция включена'],['findtime','За какой период считать ошибки'],['bantime','Сколько длится блокировка. Без суффикса время в секундах, m — минуты, h — часы']],s=>s.jail,
+        {form:edit('Секция · фильтр службы','port · порт SSH','maxretry · число ошибок','findtime · период подсчёта','bantime · срок блокировки','banaction · чем блокировать'),
+          groups:[[0,'Служба и лимит ошибок'],[3,'Время · секунды, m или h'],[5,'Блокировка']],values:['sshd','2222','','','','ufw']}),
       show('Проверка Fail2ban','Проверь конфигурацию Fail2ban до перезапуска. Успешная проверка не меняет действующие правила.',
         'sudo fail2ban-client -t',[['fail2ban-client','Утилита управления Fail2ban'],['-t','Проверяет файлы настроек']],s=>s.jail&&s.jailTest,{checkNext:true}),
       goal('Подключи правило','Новые параметры пока только на диске. Перезапусти службу fail2ban, чтобы она прочитала локальную секцию.',
@@ -444,7 +455,7 @@ export function chapter07(){
       if(a!=='@designers')return fieldError(1,'В valid users добавь @ перед именем группы designers.')
       if(b!=='designers')return fieldError(2,'В force group укажи имя группы designers без знака @.')
       if(!/^0?660$/.test(d))return fieldError(3,'В create mask оставь чтение и запись владельцу и группе без исполнения. Закрой доступ остальным.')
-      if(e!=='2770')return fieldError(4,'В directory mask добавь вход в папки и наследование группы через SGID. Остальным доступ закрой.')
+      if(e!=='2770')return fieldError(4,'В directory mask разреши владельцу и группе все права, включая вход в папки. Сохрани бит SGID, остальным доступ закрой.')
     }
     if(share==='contracts'){
       if(a!=='accountant')return fieldError(1,'Скрытие из списка не ограничивает вход по прямому пути. Укажи только бухгалтера в valid users.')
@@ -521,7 +532,8 @@ export function chapter07(){
       if(target!==file||source!==file&&!(share==='design'&&source==='update.txt'))return fail('Оставь тестовые данные в отведённом им ресурсе. Сверь локальное имя и имя копии на сервере.')
       if(share==='public'&&who!=='manager'||share==='design'&&!s.teamMode)
         return {bad:true,proof:'readonly-'+share+'-'+who,out:'NT_STATUS_ACCESS_DENIED opening remote file \\'+target}
-      if(share==='design'&&source==='update.txt'&&!stored)return fail('Сначала положи исходный plan.txt. Обновлять пока нечего.')
+      if(share==='design'&&!stored&&(source!=='plan.txt'||who!=='designer1'))
+        return fail('Тренажёр оставил папку пустой. Для проверки прав группы исходный plan.txt должен создать designer1. Затем designer2 сможет изменить чужой файл.')
       const next={author:stored?.author||who,by:who,source,original:!!stored?.original||who==='designer1'&&source==='plan.txt'}
       return {out:'putting file '+src+' as \\'+target+' (20.0 kb/s) (average 20.0 kb/s)',patch:{files:{...s.files,[share]:next}},proof:'put-'+who+'-'+share}
     }
@@ -611,8 +623,10 @@ export function chapter07(){
         'sudo cp '+smbConfig+' '+smbConfig+'.bak','После sudo cp укажи исходный путь и полный путь копии.',s=>s.copy),
       show('Прайс для всех','В секции [public] укажи путь на сервере. Гости читают прайс без входа, обновляет его только manager. Он уже состоит в системной группе users.',
         '/srv/samba/public|yes|yes|manager',[['path','Папка на диске net-01'],['read only','По умолчанию только чтение'],['guest ok','Разрешает гостевое подключение'],['write list','Исключение для записи. Права Linux тоже должны её позволять']],s=>s.sections.includes('public'),{form:edit('[public] · path','read only','guest ok','write list')}),
-      show('Редактирование эскизов','В [design] разреши работу группе designers. Запись включена. Маска ограничивает разрешённые биты, а подготовленный force create mode = 0660 добавляет чтение и запись владельцу и группе.',
-        '/srv/samba/design|@designers|designers|0660|2770',[['valid users','Допущенные учётки, @ обозначает группу'],['force group','Группа для работы с ресурсом'],['create mask','Маска новых файлов, без исполнения'],['directory mask','Маска каталогов с входом и SGID']],s=>s.sections.includes('design'),{form:edit('[design] · path','valid users','force group','create mask','directory mask')}),
+      show('Редактирование эскизов','В [design] укажи группу designers и маски для общих файлов и папок. Путь задан, запись включена. Маска ограничивает права, а force create mode = 0660 добавляет чтение и запись владельцу и группе.',
+        '/srv/samba/design|@designers|designers|0660|2770',[['valid users','Допущенные учётки, @ обозначает группу'],['force group','Группа для работы с ресурсом'],['create mask','Маска новых файлов, без исполнения'],['directory mask','Разрешает биты каталогов. Наследование группы даёт SGID родительской папки']],s=>s.sections.includes('design'),
+        {form:edit('[design] · path','valid users','force group','create mask','directory mask'),
+          groups:[[0,'Кто работает с эскизами'],[3,'Права новых файлов и папок']],values:[smbRoot+'design','','','','']}),
       goal('Отдельный ресурс договоров','В [contracts] разреши доступ только accountant. Скрой ресурс из общего списка параметром browseable. Бухгалтеру нужна и запись. Одно скрытие не запрещает вход по известному пути.',
         '/srv/samba/contracts|accountant|no|no','Для отдельного логина знак @ не нужен. Выключи показ в списке и режим только для чтения.',s=>s.sections.includes('contracts'),{form:edit('[contracts] · path','valid users','browseable','read only'),parts:[['browseable','Управляет видимостью ресурса в списке, не проверяет права']]}),
       show('Проверка smb.conf','Проверь, как Samba прочитала конфигурацию. Найди Loaded services file OK и три секции. Эта проверка ещё не доказывает доступ конкретного пользователя.',

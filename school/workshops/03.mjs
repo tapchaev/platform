@@ -71,11 +71,11 @@ export function chapter03(){
         if(!on)return {out:'root',proof:'admin',more:'Сейчас это права student. Для сравнения войди под photoadmin и повтори проверку.'}
         return done('approved','root',{ok:true})
       }
-      if(c==='exit'||c==='logout')return on?done('back','logout',{login:'student',active:student}):deny('Это основной сеанс student. Оставь его открытым.')
+      if(c==='exit'||c==='logout')return on?{...done('back','logout',{login:'student',active:student}),halt:true,more:'Сеанс сменился. Введи следующую команду отдельно.'}:deny('Это основной сеанс student. Оставь его открытым. Проверь имя через `whoami`.')
       if(c==='sudo -iu photoadmin'||c==='sudo -i -u photoadmin'){
         if(on)return deny('Ты уже под photoadmin. Для входа заново сначала вернись к student.')
         if(!s.users.photoadmin)return deny('Учётной записи photoadmin пока нет.')
-        return done('login','',{login:'photoadmin',active:s.users.photoadmin})
+        return {...done('login','',{login:'photoadmin',active:s.users.photoadmin}),halt:true,more:'Сеанс сменился. Введи следующую команду отдельно.'}
       }
       if(on&&c.startsWith('sudo ')&&!s.active.includes('sudo'))return deny('Сейчас у photoadmin нет административных прав. Вернись к student через exit.')
       if(/^sudo useradd (?:-m -s \/bin\/bash|-s \/bin\/bash -m) photoadmin$/.test(c)){
@@ -109,7 +109,7 @@ export function chapter03(){
       afterTrial(show('Настрой вход','Задай пароль на учебной машине. На сервере его вводят дважды, символы не видны. Здесь это сделает тренажёр. Свой пароль нигде не пиши.','sudo passwd photoadmin',[['passwd','задать пароль'],['photoadmin','для кого']],saw('password'))),
       show('Новый сеанс','Зайди под дежурным из сеанса student. В приглашении сменится имя. Пароль root нам для этого не нужен.','sudo -iu photoadmin',[['-i','открыть оболочку как при входе'],['-u photoadmin','под этим пользователем']],(s,p)=>p==='login'&&s.password),
       trial('sudo',goal('Доступ до изменения','Узнай, от чьего имени дежурный может выполнить `whoami` через `sudo`. Если получишь отказ, сохрани его для сравнения.','sudo whoami','Вспомни, как запустить команду от root. Учебный пароль уже введён.',saw('refused'))),
-      afterTrial(show('Вернись к student','`not in the sudoers file` означает, что правило sudo не разрешает доступ. Дежурный не может выдать его себе сам. Закрой вложенный сеанс.','exit',[['exit','закончить текущую оболочку и вернуться к предыдущей']],saw('back'))),
+      afterTrial(show('Вернись к student','`not in the sudoers file` означает, что правило sudo не разрешает доступ. Дежурный не может выдать его себе сам. Закрой вложенный сеанс.','exit',[['exit','закончить текущую оболочку и вернуться к предыдущей']],(s,p)=>s.login==='student'&&s.refused&&['back','me'].includes(p))),
       show('Добавь группу','На этом сервере правило sudo разрешает группе `sudo` выполнять команды от root. На другой машине правила могут отличаться. Добавь дежурного, сохранив прежние группы.','sudo usermod -aG sudo photoadmin',[['usermod','изменить пользователя'],['-a','добавить к прежнему списку'],['-G','список дополнительных групп, без -a заменит старый'],['sudo','имя группы из местного правила'],['photoadmin','кому выдаём доступ']],saw('add:photoadmin')),
       {...show('Сверь запись','Сверь запись дежурного в базе. Слева от двоеточия логин, справа здесь сначала основная группа `photoadmin`, затем дополнительная `sudo`. В открытом сеансе список мог остаться прежним.','groups photoadmin',[['groups','показать группы, без логина — свои в этом сеансе'],['photoadmin','проверить запись дежурного в базе']],(s,p)=>p==='groups:photoadmin'&&s.users.photoadmin.includes('sudo')),
         feedback:{session:'Это группы текущего сеанса. Для проверки записи в базе добавь логин `photoadmin`.'}},
@@ -117,7 +117,7 @@ export function chapter03(){
       own('Сравни с отказом','Повтори от имени дежурного ту же проверку через sudo. В ответе должен появиться `root`.','sudo whoami','Проверь, от чьего имени выполняется одна команда. В приглашении останется photoadmin.',(s,p)=>p==='approved'&&s.refused),
       {...own('Кто остался в оболочке','Право действовало на одну команду. Покажи группы самого сеанса без указания пользователя.','groups','Убери имя после команды просмотра групп.',(s,p)=>p==='session'&&s.login==='photoadmin'),
         feedback:{session:'Сейчас ты под student. Для проверки групп дежурного снова войди под photoadmin.'}},
-      own('Проверь второе условие','Вернись к student. Для сдачи дежурства нужно отдельно проверить пароль root.','exit','Закрой вложенную оболочку. Смотри на логин слева от @.',saw('back')),
+      own('Проверь второе условие','Вернись к student. Для сдачи дежурства нужно отдельно проверить пароль root.','exit','Закрой вложенную оболочку. Смотри на логин слева от @.',(s,p)=>s.login==='student'&&s.ok&&['back','me'].includes(p)),
       own('Не открывай вход root','Посмотри статус пароля root с ключом `-S` у знакомой команды паролей. Буква L означает блокировку пароля. Другие способы входа проверяют отдельно.','sudo passwd -S root','Нужны полномочия администратора. Укажи только статус и имя root.',(s,p)=>p==='root'&&s.login==='student'&&s.password&&s.ok),
       own('Доступ к каталогу','Редактор `editor` уже работает в группе `photos`. Амина поручила ему и каталог. Добавь группу `catalog`, сохранив доступ к фото.','sudo usermod -aG catalog editor','С `-aG` достаточно указать новую группу и логин. Основную группу и прежние дополнительные перечислять не нужно.',saw('add:editor')),
       {...own('Проверь редактора','Покажи группы редактора. В выводе groups слева от двоеточия `editor` — логин, справа `editor` — основная группа. Проверь дополнительные группы `photos` и `catalog`. Группы `sudo` быть не должно.','groups editor','Запроси группы по логину редактора, иначе увидишь свои.',(s,p)=>p==='groups:editor'&&s.users.editor.includes('photos')&&s.users.editor.includes('catalog')&&!s.users.editor.includes('sudo')),
@@ -142,7 +142,7 @@ export function chapter03(){
     'Группы троих сотрудников сохранены. Добавь статус пароля Руслана и срок действия его учётки.',
     'Статус пароля записан. Осталось дописать срок учётки Руслана.',
     'Все пять записей на месте. В конце поясни отделу кадров, что пароль Руслана заблокирован.',
-    'В отчёте пять записей и пояснение для отдела кадров.'
+    'В отчёте пять записей и пояснение для отдела кадров. Прочитай файл и сверь все строки.'
   ]
   const reportAdvice=s=>reportIssue(s)||reportNext[s.report.length]
   const completeReport=(s,count)=>s.report.length===count&&!reportIssue(s)&&s.locked&&s.expired&&
@@ -215,7 +215,8 @@ export function chapter03(){
       own('Начни отчёт','Амина ждёт отчёт. Запиши вывод команды групп Аслана в новый файл `~/hr_report.txt`.','groups aslan.a > ~/hr_report.txt','После команды просмотра групп поставь `>` и путь к файлу.',(s,p)=>p==='write'&&completeReport(s,1)),
       own('Не затри первую строку','В тот же файл допиши группы Лейлы, затем группы Саида. Сохрани запись об Аслане.','groups leila.m >> ~/hr_report.txt && groups said.i >> ~/hr_report.txt','Знак `>>` сохраняет предыдущие строки. Можно перечислить логины через пробел или дописать их группы по очереди.',(s,p)=>p==='write'&&completeReport(s,3)),
       own('Оба подтверждения','В конец отчёта добавь статус пароля Руслана, следом сведения о сроке его учётки.','sudo passwd -S ruslan.a >> ~/hr_report.txt && sudo chage -l ruslan.a >> ~/hr_report.txt','Повтори обе проверки Руслана, каждый раз дописывая вывод в тот же файл через `>>`.',(s,p)=>p==='write'&&completeReport(s,5)),
-      own('Прочитай отчёт','Проверь файл перед передачей смене. Ищи обе группы у Лейлы, стажёра в `interns` и дату окончания доступа Руслана.','cat ~/hr_report.txt','Распечатай весь файл командой чтения текста.',(s,p)=>p==='read'&&completeReport(s,5)),
+      {...own('Прочитай отчёт','Проверь файл перед передачей смене. Ищи обе группы у Лейлы, стажёра в `interns` и дату окончания доступа Руслана.','cat ~/hr_report.txt','Распечатай весь файл командой чтения текста.',(s,p)=>p==='read'&&(completeReport(s,5)||completeReport(s,6))),
+        next:(s,n)=>n+(completeReport(s,6)?2:1)},
       own('Итог для отдела кадров','Буква L понятна не всем. В конец того же файла допиши отдельной строкой «Пароль Руслана заблокирован» без кавычек.','echo "'+summary+'" >> ~/hr_report.txt','Передай фразу в кавычках команде `echo`. Сохрани все пять записей.',(s,p)=>p==='write'&&completeReport(s,6))
     ],
     end:['Смена готова','У каждого своя роль. Отчёт повторяет фактические группы и обе проверки Руслана. Для полного отзыва доступа ещё проверяют ключи, внешние сервисы и уже открытые сеансы.']
@@ -364,13 +365,13 @@ export function chapter03(){
     },
     steps:[
       show('Фото не загружаются','Лена не может загрузить фото на витрину DAYMAYR. Посмотри, кто владеет файлами проекта. Три тройки после первого знака — права владельца, группы и остальных.','ls -l',[['-l','права и имена владельцев'],['r · w · x','чтение, запись, выполнение'],['d в начале','папка, для входа в неё нужен x']],saw('list')),
-      show('Верни страницу Лене','У страницы сейчас владелец root. Назначь Лену и группу редакторов. Владелец и права меняются разными командами.','sudo chown lena:web-team index.html',[['chown','сменить владельца или группу'],['lena:web-team','владелец и группа'],['index.html','только эта страница']],s=>['600','644'].some(m=>matches(s,'index.html','lena','web-team',m))),
+      show('Верни страницу Лене','У страницы сейчас владелец root. Назначь Лену и группу редакторов. Владелец и права меняются разными командами.','sudo chown lena:web-team index.html',[['sudo','выполнить эту команду с правами администратора'],['chown','сменить владельца или группу'],['lena:web-team','владелец и группа'],['index.html','только эта страница']],s=>['600','644'].some(m=>matches(s,'index.html','lena','web-team',m))),
       show('Пусть читают все','На тестовой странице пока нет текста. Пусть её сможет менять только Лена, а читать — любой пользователь. Каждая цифра складывается из чтения 4, записи 2 и запуска 1.','sudo chmod 644 index.html',[['chmod','изменить права'],['6','4 + 2, владелец читает и пишет'],['4 и 4','группа и остальные только читают']],s=>matches(s,'index.html','lena','web-team','644')),
       show('Посмотри глазами гостя','Проверим чтение от имени постороннего пользователя nobody. Утилита test молчит. В тренажёре рядом покажем код выхода. Ноль означает «да».','sudo -u nobody test -r index.html',[['sudo -u nobody','запустить от имени гостя'],['test -r','разрешено ли читать файл']],saw('nobody:index.html:test -r:true')),
       goal('Воспроизведи сбой','Сайт работает под `www-data`. Попробуй создать от его имени пустой `gallery/photo.jpg`. Ищи отказ в записи. После каждой пробы тренажёр убирает тестовый снимок.','sudo -u www-data touch gallery/photo.jpg','После имени службы запусти команду создания пустого файла.',saw('noUpload:www-data')),
       goal('Раздели роли','Верхняя папка принадлежит root, служба менять её не может. Отдай только папку `gallery` Лене и отдельной группе `uploads`. Редактирование кода сайту не нужно.','sudo chown lena:uploads gallery','Вместе с именем владельца через двоеточие укажи группу загрузок.',s=>['755','775'].some(m=>matches(s,'gallery','lena','uploads',m))),
       goal('Разреши добавлять фото','На папке нужны чтение, запись и вход для Лены и группы. Остальные могут видеть список и входить, без записи. Подбери три цифры.','sudo chmod 775 gallery','Все три действия дают 4 + 2 + 1. Чтение и вход дают 4 + 1.',s=>matches(s,'gallery','lena','uploads','775')),
-      own('Добавь службу','Дай `www-data` членство только в новой группе загрузок. Сохрани прежние группы. Уже запущенной службе потребуется перезапуск, наша проверка запустит новый процесс.','sudo usermod -aG uploads www-data','Используй добавление к списку, которое применял для Лейлы.',saw('add:www-data')),
+      own('Добавь службу','Добавь пользователя службы `www-data` в группу загрузок. Сохрани прежние группы. Уже запущенной службе потребуется перезапуск, наша проверка запустит новый процесс.','sudo usermod -aG uploads www-data','У `usermod` ключ `-a` добавляет к прежнему списку. После `-G` укажи группу, затем пользователя. Без `-a` прежние дополнительные группы пропадут.',saw('add:www-data')),
       own('Повтори загрузку','Проверь ещё раз создание `gallery/photo.jpg` от имени службы. Теперь ожидаем успех.','sudo -u www-data touch gallery/photo.jpg','Повтори действие, на котором получил Permission denied.',(s,p)=>p==='upload:www-data'&&canUpload(s)),
       own('Личные настройки','`settings.php` по ошибке доступен всем. Оставь только Лене чтение и запись, остальным закрой даже чтение.','sudo chmod 600 settings.php','По одной цифре для Лены, группы и остальных. Ноль снимает все три права.',s=>matches(s,'settings.php','lena','web-team','600')),
       own('Проверь запрет','От лица `www-data` проверь возможность читать `settings.php`, не печатая содержимое. Здесь правильный результат — отказ.','sudo -u www-data test -r settings.php','Используй ту же проверку чтения, что у гостя, теперь с именем службы.',saw('www-data:settings.php:test -r:false')),
@@ -478,7 +479,7 @@ export function chapter03(){
         if(!allowed(s.files[name],'said',crew.said,2))return {bad:true,proof:'refused:'+name,out,more:'Нет записи в сам файл. Проверь w у группы.'}
         const file=[...s.files[name].slice(0,3),false,(s.files[name][4]||0)+3]
         return {proof:'edit:'+name,patch:{files:{...s.files,[name]:file},edited:s.edited||name===cart},
-          more:'Строка добавлена. Если нужен исходный отказ, сначала убери у группы право записи в файл.'}
+          more:'При этих правах Саид может дописать строку. Для исходной пробы сначала убери у группы право записи в файл.'}
       }
       if(/^sudo -u said echo .*>>/.test(c))return deny('Знак >> обработает твоя оболочка. Чтобы запись шла от имени Саида, передай всю строку в кавычках через `sh -c`.')
       if(c==='sudo -u said rm /srv/builds/demo.zip'){
@@ -517,6 +518,7 @@ export function chapter03(){
   const teamReady=s=>Object.entries(assignment).every(([d,[g,m]])=>matches(s,d,'root',g,m))
   const authors={'code/app.py':'dev_boris','code/main.py':'dev_anna','design/review.txt':'dev_anna','design/mockup.psd':'design_vera','design/draft.txt':'intern_max'}
   const draft='design/draft.txt'
+  const cover='shared/cover.jpg'
   // В старой закладке нет отметки о пробе. Только шаг создания требует новый файл.
   const draftTrial=step=>{
     const retry=retryCreation(draft,false)
@@ -532,15 +534,20 @@ export function chapter03(){
   }
   function authorIssue(s){
     for(const [name,user] of Object.entries(authors)){
-      if(s.files[name]&&s.files[name][0]!==user)
+      if(!s.files[name])return 'Сначала верни файл `'+name+'` от имени `'+user+'`.'
+      if(s.files[name][0]!==user)
         return 'У `'+name+'` сменился владелец. Верни файл автору через `sudo chown '+user+' '+name+'` и повтори сверку.'
+      if(!allowed(s.files[name],user,s.users[user],6))
+        return 'У владельца `'+name+'` нет чтения или записи. Верни оба права через `sudo chmod u+rw '+name+'`, затем повтори проверку.'
     }
   }
+  const ready=s=>s.denied&&teamReady(s)&&s.mask==='0027'&&!draftIssue(s)&&!authorIssue(s)&&!s.files['code/test.txt']
+  const visitorReads=(s,name)=>allowed(s.files[name.split('/')[0]],'nobody',[],1)&&allowed(s.files[name],'nobody',[],4)
   const annaResult=s=>['code/main.py','design/review.txt'].map(f=>f.split('/')[0]+(s.files[f]?.[0]==='dev_anna'?' ✓':' —'))
   const project={
     prompt:'student@daymayr:/srv/daymayr',complete:['code/','design/','shared/','docs/',...Object.keys(users),'developers','designers'],
     start:{groups:['developers','designers'],owners:['root'],users,
-      files:Object.fromEntries(Object.keys(assignment).map(d=>[d,['root','root','755',true]])),mask:'0022',denied:false},
+      files:{...Object.fromEntries(Object.keys(assignment).map(d=>[d,['root','root','755',true]])),[cover]:['root','developers','644',false,52418]},mask:'0022',denied:false},
     panels:s=>[
       ['DAYMAYR · группы и права',Object.keys(assignment).map(d=>[d,s.files[d][1]+' '+s.files[d][2],!matches(s,d,'root',...assignment[d])])],
       ['Проверка ролей',[
@@ -548,7 +555,7 @@ export function chapter03(){
         ['Пробы Анны',annaResult(s).join(' · ')],
         ['Вера в code',s.denied?'Получила отказ':s.exposed?'Удалось записать файл':'Нужно проверить',!!s.exposed],
         ['Маска Максима',s.mask],
-        ['Созданные файлы',Object.keys(s.files).filter(f=>!s.files[f][3]).map(f=>f+' · '+s.files[f][0]+' '+s.files[f][2]).join('\n')||'Пока нет']]]],
+        ['Файлы проекта',Object.keys(s.files).filter(f=>!s.files[f][3]).map(f=>f+' · '+s.files[f][0]+' '+s.files[f][2]).join('\n')]]]],
     run(s,c,form){
       if(form){
         if(!s.editingMask)return
@@ -579,6 +586,18 @@ export function chapter03(){
       }
       if(/^sudo -(?:iu|i -u) intern_max umask$/.test(c))return done('mask',s.mask)
       if(c.startsWith('umask '))return deny('Так изменится маска только в твоей оболочке. Максиму нужна настройка профиля.')
+      const reader=c.match(/^sudo -u (nobody|intern_max) test -r (\S+)$/)
+      if(reader){
+        const [,who,input]=reader,name=fileName(input,base)
+        if(input.endsWith('/'))return deny('Убери слеш после имени файла. Со слешем получится запрос к папке.')
+        if(![draft,cover].includes(name))return deny('В этой пробе можно сравнить два файла, `shared/cover.jpg` и `design/draft.txt`.')
+        if(!s.files[name])return deny('Файла пока нет. Отсутствие файла не доказывает, что его защищают права.')
+        const can=who==='nobody'?visitorReads(s,name):allowed(s.files[name.split('/')[0]],who,s.users[who],1)&&allowed(s.files[name],who,s.users[who],4)
+        const more=who!=='nobody'?'Нужна проверка пользователя вне команды. Максим сам владеет черновиком.':
+          draftIssue(s)||authorIssue(s)||(!ready(s)?'Права проекта изменились. Сверь назначения папок и пробы сотрудников.':
+          !visitorReads(s,cover)?'Проверь вход в shared и чтение shared/cover.jpg для остальных.':visitorReads(s,draft)?'У посторонних есть доступ к черновику. Сверь его режим.':undefined)
+        return {out:'[тренажёр · код выхода '+(can?'0, чтение разрешено':'1, чтение запрещено')+']',bad:!can,more,proof:who+':'+name}
+      }
       const check=c.match(/^sudo -u (dev_boris|dev_anna|design_vera|intern_max) test -w (\S+)$/)
       if(check){
         const [,user,input]=check,dir=fileName(input,base)
@@ -649,9 +668,13 @@ export function chapter03(){
       {...own('Профиль стажёра','Анна создала оба файла. Подбери маску Максима. Владельцу оставь все запрошенные права. Группе нужны чтение файлов, просмотр папок и вход в них. Остальным закрой всё.','027','Файл запрашивает 666, папка 777. У группы убери запись, сохрани чтение и вход. В профиле действует последняя строка с umask.',saw('profile')),set:{editingMask:true},form:[['mask','umask в /home/intern_max/.profile','Три цифры']]},
       draftTrial(own('Испытай новый профиль','Пусть `intern_max` при новом входе создаст `/srv/daymayr/design/draft.txt` с правами 640. Вход меняет текущую папку на домашнюю. Без setgid файл получит основную группу Максима.','sudo -iu intern_max touch '+base+'design/draft.txt','Для чтения профиля нужен вход с `-iu`. Укажи путь от корня.',(s,p)=>p==='created:design/draft.txt'&&matches(s,'design/draft.txt','intern_max','intern_max','640'))),
       afterTrial(own('Сверь результат','Покажи права и владельца черновика. Владелец и группа должны быть `intern_max`. Для посторонних должны стоять три дефиса, у группы только чтение.','ls -l design/draft.txt','Проверь конкретный файл в design, как проверял скрипт запуска.',(s,p)=>p==='list:'+draft&&!draftIssue(s))),
-      own('Сдача папок','Напоследок покажи права всех папок в `/srv/daymayr`, включая скрытые имена. Сверь назначения с панелью «DAYMAYR · группы и права».','ls -la /srv/daymayr/','Объедини подробный список и показ всех имён.',(s,p)=>p==='all'&&s.denied&&teamReady(s)&&s.mask==='0027'&&Object.entries(authors).every(([name,user])=>s.files[name]?.[0]===user)&&!draftIssue(s)&&!s.files['code/test.txt'])
+      own('Сдача папок','Покажи права всех папок в `/srv/daymayr`, включая скрытые имена. Сверь назначения с панелью «DAYMAYR · группы и права».','ls -la /srv/daymayr/','Объедини подробный список и показ всех имён.',(s,p)=>p==='all'&&ready(s)),
+      goal('Снимок опубликован','Обложка лежит в `shared/cover.jpg`. Проверь чтение от имени `nobody`. Он вне команды, как посетитель витрины. Команда `test -r` молчит. В тренажёре рядом виден её код выхода. Ноль значит, что читать можно.',
+        'sudo -u nobody test -r shared/cover.jpg','Выполни `test -r` от имени посетителя через `sudo -u`.',(s,p)=>p==='nobody:'+cover&&ready(s)&&visitorReads(s,cover)),
+      own('Увидит ли он черновик?','Тем же пользователем проверь чтение черновика Максима `design/draft.txt`. Файл существует. Если доступ закрыт, ожидай код 1.',
+        'sudo -u nobody test -r design/draft.txt','Оставь роль посетителя и подставь путь к черновику.',(s,p)=>p==='nobody:'+draft&&ready(s)&&visitorReads(s,cover)&&!visitorReads(s,draft))
     ],
-    end:['Права подтверждены действиями','Борис работает с кодом. Вера сохраняет макет и получает отказ в папке кода. У Анны работают обе роли. Права нового черновика подтвердили, что профиль Максима применился.']
+    end:['Права подтверждены действиями','Борис работает с кодом. Вера сохраняет макет и получает отказ в папке кода. У Анны работают обе роли. Пользователь вне команды читает обложку, а черновик Максима ему закрыт.']
   }
   return {28:access,41:staff,29:roleFiles,31:inheritance,43:project}
 }

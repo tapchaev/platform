@@ -142,12 +142,34 @@ async function shortLessons(p,url){
   await send('ps aux')
   await done(/после загрузки/)
   assert.ok((await finish.innerText()).includes('Main PID: '+pid))
+  await checkDeveloperRoute(p,url)
   await press(finish.locator('a[href="#/dev"]'))
   await p.locator('#root .dv-own h2').waitFor()
   await frames(p)
   const heading=await p.locator('#root .dv-own h2').boundingBox()
   assert.ok(heading.y>=50&&heading.y+heading.height<740,JSON.stringify(heading))
   assert.equal(await p.locator('#root .dv-own a[href^="#/app/"]').count(),3)
+}
+
+async function checkDeveloperRoute(p,url){
+  await press(p.locator('#zahod .fin a[href="#/dev?from=sluzhba"]'))
+  const top=p.locator('#root .tr-dev .tr-top')
+  await top.locator('h1').waitFor()
+  await frames(p)
+  assert.match(await top.innerText(),/Linux для разработчика/)
+  const title=await top.locator('h1').boundingBox()
+  const header=await p.locator('#root .tr-head').boundingBox()
+  assert.ok(title.y>=(header?.height||0)-1&&title.y+title.height<p.viewportSize().height,JSON.stringify({title,header}))
+  const route=await p.locator('.dv-parts a.sp-row').evaluateAll(rows=>rows.map(a=>a.hash))
+  assert.equal(new Set(route).size,18)
+  assert.equal(await top.locator('.tr-go').getAttribute('href'),route[0])
+  await fit(p)
+  await press(p.locator('.dv-parts a.sp-row').first())
+  await p.locator('.sc[data-lesson="29"]').waitFor()
+  assert.equal((await stored(p,'path.v1')).route,'dev')
+  assert.match(await p.locator('.sc-nav').innerText(),/1 из 18/)
+  await p.goto(url+'#sluzhba')
+  await p.locator('#zahod .fin').waitFor()
 }
 
 // Проверяем именно видимую часть многострочного ответа, включая переносы.
@@ -215,6 +237,15 @@ async function application(p,url,lesson){
         assert.equal(goal,plain(beat.goal),which)
         if(which==='1.11')assert.doesNotMatch(goal,/sed|daemon-reload|restart|curl/)
         let line=beat.cmd
+        if(which==='1.6'&&i===3)await send('curl localhost:8000/pay')
+        if(which==='1.7'&&i===0){
+          for(const again of [false,true]){
+            if(again)await p.reload()
+            await send('journalctl -u orders -n1')
+            assert.match(await output(),/GET \/pay HTTP\/1\.1/)
+            await state(false)
+          }
+        }
         if(which==='1.6'&&i===1){
           await send('systemctl enable orders');await state(false)
           assert.equal(await sample.innerText(),'systemctl start orders')
@@ -252,6 +283,16 @@ async function application(p,url,lesson){
             assert.match(await output(),/Заказы принимаем/)
             await state(false)
           }
+        }
+        if(which==='3.6'&&i===0){
+          await send('curl localhost:8000/pay')
+          await send(line)
+          assert.match(await output(),/GET \/pay HTTP\/1\.1/)
+          await state(false)
+          await p.reload()
+          await field.waitFor()
+          await state(false)
+          await send('curl http://shop.lab')
         }
         if(which==='3.12'&&i===0)line="sed -i 's/PORT=8001/PORT=8000/' /etc/orders.env"
         if(which==='3.12'&&i===1){
@@ -298,6 +339,13 @@ async function application(p,url,lesson){
     }
     await state(true)
     assert.equal(await screen.locator('.sc-go').evaluate(b=>b===document.activeElement),true,which)
+    if(!t.do){
+      await p.reload()
+      await screen.waitFor()
+      await state(true)
+      assert.equal(await screen.getAttribute('data-step'),String(index),which)
+      await fit(p)
+    }
     await press(screen.locator('.sc-go'))
   }
   await p.locator('.nx-end').waitFor()
@@ -316,6 +364,7 @@ await preview(async({open,url})=>{
     assert.deepEqual(progress.steps,{})
     await p.setViewportSize({width:1366,height:768})
     await p.goto(url+'#sluzhba')
+    await checkDeveloperRoute(p,url)
     await press(p.locator('#zahod .fin a[href="#/dev"]'))
     await p.locator('#root .dv-own h2').waitFor()
     await frames(p)

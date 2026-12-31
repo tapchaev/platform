@@ -38,5 +38,8 @@ for(let i=1;i<=repeat;i++){
   write('QA-03 · '+i+'/'+repeat)
   for(const task of ['experience','recall','second-audit','homework-hints','chat','local-memory'])browser(task)
 }
-for(const task of ['web','chat-steps','profile-route','course-tree','course-navigation','practice-plan','strict','student-name','carry','accessibility','recovery','review','tickets','first-practice','lab-preview'])browser(task)
+for(const task of ['web','chat-steps','profile-route','course-tree','course-navigation','practice-plan','strict','student-name','carry','accessibility','recovery','review','tickets','first-practice','lab-preview',
+  'mvp-layout','mvp-recovery','mvp-work','mvp-lesson-load','mvp-business','mvp-tabs','mvp-tickets-entry','mvp-network-layout','mvp-practice-entry','mvp-blank','mvp-feedback','app-zahod'])browser(task)
+env.NET_PREVIEW_HTML=join(cwd,'index.html')
+browser('net')
 write('OK · '+new Date().toISOString())

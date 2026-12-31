@@ -16,7 +16,7 @@ export function headerMarkup(total,accounts=false){
     '<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">'+brandMark+'</svg><span>CyberObarg</span></a>'+
     '<nav class="tr-nav" aria-label="Разделы курса">'+links(false)+'</nav>'+
     (accounts?'<a class="tr-in" href="#/account">Войти</a>':'')+
-    '<a class="tr-me" href="#/profile" aria-label="Мой прогресс, 0 из '+total+' уроков"><span class="tr-ava" aria-hidden="true" data-initial="Я"></span>'+
-    '<span class="tr-who"><b>Мой прогресс</b> <small>0 из '+total+'</small></span></a></header>'+
+    '<a class="tr-me" href="#/profile" aria-label="Мой прогресс, Linux · 0 из '+total+' уроков"><span class="tr-ava" aria-hidden="true" data-initial="Я"></span>'+
+    '<span class="tr-who"><b>Мой прогресс</b> <small>Linux · 0 из '+total+'</small></span></a></header>'+
     '<nav class="tr-tabs" aria-label="Разделы">'+links(true)+'</nav>'
 }

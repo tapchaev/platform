@@ -1,10 +1,13 @@
 // A deliberately small IPv4 model. Nothing here opens a socket or starts a process.
 // State is flat, except for tables that are replaced on every write.
 const source='10.0.1.1', server='10.0.2.1', cashier='10.0.0.1'
+export const shopResolver='10.0.1.53'
 const branches=['kassa','sklad','office']
-const ipAt=(m,at)=>at==='kassa'?m.kassaIP:at==='site'?server:m.skladIP
+const ipAt=(m,at)=>at==='site'?server:m[at+'IP']
+const cableOn=m=>m.pair&&['kassa','sklad'].every(k=>m[k+'Attached']&&m[k+'Up'])
+const cashGateway=m=>m.kassaIP.replace(/\d+$/,'254')
 // The shop models a default, the cash desk's /24, or the cash desk alone.
-export const withRoute=m=>m.forward&&m.viaKassa&&m.viaSite===(m.siteGateway||'10.0.2.254')&&
+export const withRoute=m=>m.forward&&m.viaKassa===cashGateway(m)&&m.viaSite===(m.siteGateway||'10.0.2.254')&&
   ['default',m.kassaIP,m.kassaIP.replace(/\d+$/,'0/24')].includes(m.siteRoute)
 const showRules=m=>['-P INPUT ACCEPT',...m.rules.map(([port,target])=>'-A INPUT -p tcp -m tcp --dport '+port+' -j '+target+(target==='REJECT'?' --reject-with tcp-reset':''))].join('\n')
 const listener=(port,pid)=>'LISTEN 0  128  0.0.0.0:'+port+'  0.0.0.0:*  users:(("orders",pid='+pid+',fd=3))'
@@ -16,9 +19,9 @@ export function freshNetwork(id){
   const m={kassaIP:source,viaKassa:'10.0.1.254',viaSite:'10.0.2.254',siteRoute:'default',forward:true,
     rules:[],listeners:[],hosts:{},probes:{},nodes:[],members:[],learned:[],files:{}}
   switch(id){
-    case 3:return {...m,kassaIP:cashier,skladIP:'10.0.0.2',silent:'10.0.0.9'}
+    case 3:return {...m,kassaIP:cashier,skladIP:'10.0.0.2',officeIP:'10.0.0.3',silent:'10.0.0.9'}
     case 4:return {...m,kassaIP:'',skladIP:'',neighbors:{}}
-    case 5:return {...m,kassaIP:'192.168.50.1',skladIP:'192.168.50.2'}
+    case 5:return {...m,kassaIP:'192.168.50.1',skladIP:'192.168.50.2',officeIP:'192.168.50.3'}
     case 6:return {...m,viaKassa:'',viaSite:'',siteRoute:'',forward:false}
     case 7:return {...m,files:{'before.pcap':recordedSyn(source)}}
     case 8:return {...m,listeners:[7777,8080]}
@@ -34,26 +37,32 @@ export function freshNetwork(id){
 function probe(id,m,at,ip,count){
   const from=ipAt(m,at)
   let trip,ok=true,ttl=64,patch={}
-  const noRoute=()=>({out:'ping: connect: Network is unreachable',bad:true,trip:at+' !',note:'Нет маршрута. Запрос не вышел из узла.'})
+  const noRoute=()=>({out:'ping: connect: Network is unreachable',bad:true,failure:'route',trip:at+' !',note:'Нет маршрута. Запрос не вышел из узла.'})
   if(id===3){
-    ok=ip!==m.silent&&[m.skladIP,'10.0.0.3'].includes(ip)
+    ok=ip!==m.silent&&[m.skladIP,m.officeIP].includes(ip)
     trip=ok?'kassa '+(ip===m.skladIP?'sklad':'office')+' kassa':'kassa !'
   }else if(id===4){
-    if(!from||!m[at+'Up'])return noRoute()
+    if(!from||!m[at+'Up']||!m[at+'Attached'])return noRoute()
     const peer=at==='kassa'?'sklad':'kassa'
-    ok=m[peer+'Up']&&ip===ipAt(m,peer)
+    ok=cableOn(m)&&ip===ipAt(m,peer)
     trip=ok?at+' '+peer+' '+at:at+' !'
     // Both ends learn the other address during ARP on this pair of interfaces.
     if(ok)patch.neighbors={...m.neighbors,[at]:{['veth-'+at]:ip},[peer]:{['veth-'+peer]:from}}
   }else if(id===5){
-    const peer=ip===m.skladIP?'sklad':'office'
-    ok=m.bridgeUp&&[at,peer].every(n=>m.members.includes(n)&&m[n+'Up'])
+    const peer=branches.find(n=>ipAt(m,n)===ip&&n!==at)
+    const active=n=>m.members.includes(n)&&m[n+'Up']
+    const arrived=m.bridge&&m.bridgeUp&&active(at)
+    ok=arrived&&active(peer)
     trip=ok?at+' br0 '+peer+' br0 '+at:at+' br0 !'
-    if(ok)patch.learned=[...new Set([...m.learned,at,peer])]
+    // A frame teaches the bridge its source even if the destination is silent.
+    if(arrived)patch.learned=[...new Set([...m.learned,at,...ok?[peer]:[]])]
   }else{
     if(!(at==='site'?m.viaSite:m.viaKassa))return noRoute()
-    ok=!!withRoute(m)
-    trip=ok?'kassa router site router kassa':id===11?undefined:m.forward?'kassa router site !':'kassa router !'
+    const destination=at==='site'?m.kassaIP:server
+    ok=ip===destination&&!!withRoute(m)
+    const path=at==='site'?'site router kassa':'kassa router site'
+    trip=ok?path+' router '+at:id===11?undefined:!m.forward?at+' router !':
+      ip===destination&&m.viaKassa===cashGateway(m)?path+' !':at+' !'
     ttl=63
   }
   const lines=['PING '+ip+' ('+ip+') 56(84) bytes of data.']
@@ -64,17 +73,20 @@ function probe(id,m,at,ip,count){
   const got=ok?count:0
   lines.push('','--- '+ip+' ping statistics ---',count+' packets transmitted, '+got+' received, '+(!ok&&id===3?'+'+count+' errors, ':'')+(ok?0:100)+'% packet loss, time '+(count-1)*1001+'ms')
   patch.probes={...m.probes,[ip]:{count,got}}
-  return {patch,trip,bad:!ok,out:lines.join('\n'),note:ip+' · ответов '+got+' из '+count+(ok?' · TTL '+ttl:id===11?' · место потери неизвестно':' · потери 100%')}
+  const observation=id===6&&trip==='kassa router !'?' · на схеме запрос остановился у роутера':
+    id===6&&trip==='kassa router site !'?' · на схеме запрос дошёл до сервера':
+    id===11?' · место потери неизвестно':' · потери 100%'
+  return {patch,trip,bad:!ok,failure:ok?undefined:'loss',out:lines.join('\n'),note:ip+' · ответов '+got+' из '+count+(ok?' · TTL '+ttl:observation)}
 }
 
 function connect(m,host,port,http=false){
   const ip=m.hosts[host]||host,rule=m.rules.find(([p])=>p===port)?.[1]
   const error='nc: connect to '+ip+' port '+port+' (tcp) '
-  const fail=(out,note,trip)=>({out:http?'curl: (7) Failed to connect to '+ip+' port '+port:out,bad:true,note,trip,patch:{connected:0,http:0}})
+  const fail=(out,note,trip,failure)=>({out:http?'curl: (7) Failed to connect to '+ip+' port '+port:out,bad:true,note,trip,failure,patch:{connected:0,http:0}})
   if(ip!==server)return fail('nc: getaddrinfo for host "'+host+'": Name or service not known','Адрес для имени не найден.','kassa !')
   if(!m.viaKassa)return fail(error+'failed: Network is unreachable','Нет маршрута.','kassa !')
-  if(!withRoute(m)||rule==='DROP')return fail(error+'timed out: Operation in progress','TCP '+port+' · время ожидания вышло',m.forward?'kassa router site !':'kassa router !')
-  if(rule==='REJECT'||!m.listeners.includes(port))return fail(error+'failed: Connection refused','TCP '+port+' · получен отказ','kassa router site router kassa')
+  if(!withRoute(m)||rule==='DROP')return fail(error+'timed out: Operation in progress','TCP '+port+' · время ожидания вышло',m.forward?'kassa router site !':'kassa router !','timeout')
+  if(rule==='REJECT'||!m.listeners.includes(port))return fail(error+'failed: Connection refused','TCP '+port+' · получен отказ','kassa router site router kassa','refused')
   return {out:http?'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nDAYMAYR · Заказы: '+m.orders:'Connection to '+ip+' '+port+' port [tcp/*] succeeded!',
     patch:{connected:port,http:http?200:0},note:http?'HTTP 200 · проверь тело ответа':'TCP '+port+' · соединение установлено',trip:'kassa router site router kassa'}
 }
@@ -133,8 +145,8 @@ export function simulate(id,m,at,cmd){
   if(cmd.startsWith('ping '))return probe(id,m,at,tail,Number(parts[2]))
   if(cmd.startsWith('ip -br addr')){
     const name='veth-'+at,ip=ipAt(m,at)
-    const status=id===3||m[at+'Up']?'UP':'DOWN'
-    const line=name+'@if11   '+status+'   '+(ip?ip+'/24':'')
+    const status=id===3||cableOn(m)?'UP':'DOWN'
+    const line=name+'@if'+(at==='sklad'?11:12)+'   '+status+'   '+(ip?ip+'/24':'')
     return read((cmd==='ip -br addr'?'lo              UNKNOWN   127.0.0.1/8\n':'')+line,name+' · '+status+' · '+(ip||'без адреса'))
   }
   if(cmd.startsWith('ip netns add '))return change({nodes:m.nodes.concat(tail)},'Создан узел '+tail)
@@ -146,7 +158,8 @@ export function simulate(id,m,at,cmd){
     const node=dev.split('-')[1]
     if(parts[4]==='master')return change({members:m.members.concat(node)},dev+' подключён к br0')
     const up=tail==='up'
-    return change({[node+'Up']:up,...(!up&&m.learned.includes(node)?{learned:m.learned.filter(n=>n!==node)}:{})},dev+' · '+tail.toUpperCase())
+    const update={[node+'Up']:up,...(!up&&m.learned.includes(node)?{learned:m.learned.filter(n=>n!==node)}:{})}
+    return change(update,dev+' · '+(id===4&&up&&!cableOn({...m,...update})?'включён, нет связи со вторым концом':tail.toUpperCase()))
   }
   if(cmd.startsWith('ip addr add '))return change({[at+'IP']:dev.split('/')[0]},tail+' · '+dev)
   if(cmd==='ip neigh'){
@@ -203,19 +216,19 @@ export function simulate(id,m,at,cmd){
     const present=parts[2]==='vr-kassa'||m.forward
     const count=present?2:0
     return change({samples:{...m.samples,[parts[2]]:count}},parts[2]+' · запросов '+count,
-      'tcpdump: listening on '+parts[2]+', link-type EN10MB (Ethernet)\n'+(present?[1,2].map(n=>'IP '+source+' > '+server+': ICMP echo request, id 321, seq '+n+', length 64').join('\n')+'\n':'')+'^C\n'+count+' packets captured')
+      'tcpdump: listening on '+parts[2]+', link-type EN10MB (Ethernet)\n'+(present?[1,2].map(n=>'10:00:0'+n+'.000000 IP '+source+' > '+server+': ICMP echo request, id 321, seq '+n+', length 64').join('\n')+'\n':'')+'^C\n'+count+' packets captured')
   }
   if(cmd.startsWith('tcpdump '))return capture(m,cmd)
   if(cmd==='ss -lnpt')return read('State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n'+m.listeners.map((p,i)=>listener(p,i+195)).join('\n'),'Слушают TCP · '+m.listeners.join(', '))
   if(cmd==='cat /etc/nsswitch.conf')return read('hosts: files dns','Порядок · файл → DNS')
-  if(cmd==='cat /etc/resolv.conf')return read('nameserver 10.0.1.53','DNS магазина · 10.0.1.53')
+  if(cmd==='cat /etc/resolv.conf')return read('nameserver '+shopResolver,'DNS магазина · '+shopResolver)
   if(cmd.startsWith('echo ')){
     const [,ip,name]=parts
     return change({hosts:{...m.hosts,[name]:ip}},name+' → '+ip+' · только на кассе')
   }
   if(cmd.startsWith('getent ')){
     const ip=m.hosts[tail]
-    return {patch:{resolved:ip?tail:null},out:ip?ip+'   '+tail:'',note:ip?tail+' → '+ip:'Локальный поиск не дал адреса',bad:!ip}
+    return {patch:{resolved:ip?tail:null},out:ip?ip+'   '+tail:'',note:ip?tail+' → '+ip:'Системный поиск не дал адреса',bad:!ip,failure:ip?undefined:'absent'}
   }
   if(cmd.startsWith('dig '))return change({dnsStatus:'NXDOMAIN'},'DNS · NXDOMAIN',';; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 413\n;; flags: qr rd ra; QUERY: 1, ANSWER: 0\n;; QUESTION SECTION:\n;'+tail+'.    IN    A')
   return null

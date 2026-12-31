@@ -134,7 +134,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       ...company.map(({id,role,services})=>h('div',{key:id,className:'lp-server'},
         h('i',{'aria-hidden':true}),
         h('strong',null,role),h('code',null,id),h('small',null,services.join(' · ')))),
-      h('p',null,'В уроке 46 почта работает на mail-01. В итоговой сети почта, DNS и Samba находятся на одном сервере net-01.'),
+      h('p',null,'В уроке 46 переписку моделирует тренажёр mail-lab. На mail-01 проверишь имя сервера, часовой пояс и аудит. В итоговой сети почта, DNS и Samba работают на net-01.'),
       h('a',{href:'#/lab?project=daymayr',className:'lp-link'},'Открыть серверы магазина'))
   }
   // Everything a curious student may ask about the machine. Closed until asked.
@@ -214,11 +214,11 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     const early=!project&&!wanted&&[1,2].includes(next)
     const onward=next&&h('a',{className:'tr-go',href:'#/lesson/'+next},lessonCall(next,Ea(e0).choices))
     const head=box('co-heading srv-head',h('h1',null,project?'Серверы магазина':'Мой сервер'),
-      h('p',null,project?'Четыре машины, на которых в конце курса работает весь магазин Амины.':'У учебного сервера свой диск с Linux. Для работы VirtualBox использует память, место на диске и процессор твоего компьютера.'))
+      !early&&h('p',null,project?'Четыре машины, на которых в конце курса работает весь магазин Амины.':'У учебного сервера свой диск с Linux. Для работы VirtualBox использует память, место на диске и процессор твоего компьютера.'))
     if(early)return h(Fragment,null,head,h('section',{className:'srv-card'},
-      h('h2',null,'Сейчас сервер не нужен'),
-      h('p',null,'Первые два урока целиком идут в браузере. С третьего урока после разбора ждёт работа на настоящем сервере.'),
-      box('srv-act',onward,h('a',{className:'tr-quiet',href:'#/lab?lesson='+work[0].id},'Подготовить сервер заранее'))),h(More,{ids:work[0].ids,no:work[0].no}))
+      h('h2',null,'Без установки'),
+      h('p',null,'Уроки 1 и 2 — в браузере. После самопроверки в уроке 3 можно перейти в Lab или остаться здесь.'),
+      box('srv-act',onward,h('a',{className:'tr-quiet',href:'#/lab?lesson='+work[0].id},'Подготовить сервер'))),h(More,{ids:work[0].ids,no:work[0].no}))
     const lesson=!project&&h('p',{className:'srv-for'},'Для урока '+task.no+'. ',h('a',{href:href(task)},task.title))
     if(local)return h(Fragment,null,head,lesson,
       h(DeskFrame,{key:task.n+(project?'-project':''),taskNumber:task.n,machine:project?'daymayr':null,onAction:navigate}),h(More,{ids,no:task.no,receipt:project?null:last(task.id)}))

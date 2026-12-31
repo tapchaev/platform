@@ -9,6 +9,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
   const hours=Math.round(lessons.reduce((sum,l)=>sum+l.minutes,0)/60)
   const who=(lesson,at)=>lesson.scheme?.nodes.find(n=>n.ns===at)?.name||(at?{kassa:'Касса',site:'Сервер сайта'}[at]||at:course.machine)
   const roomy=()=>matchMedia('(hover:hover) and (min-width:761px)').matches
+  const nextLesson=course.key==='app'?(b=book.read())=>lessons.find(l=>!b.done[l.id])?.id||0:book.next
 
   function Layers({ids}){
     return h('div',{className:'nt-layers',role:'img','aria-label':'Слои OSI в этом уроке: '+ids.map(n=>n+', '+layers[n-1][0].toLowerCase()).join('; ')},
@@ -22,7 +23,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     const box=n=>{
       const here=done>=(n.at||0),ip=n.ip&&done>=n.ip[0]
       return h('div',{key:n.id,'data-node':n.id,className:'nt-node'+(n.kind?' '+n.kind:''),'data-here':here},
-        h('b',null,here?n.name:'…'),here&&h('small',null,n.ns),
+        h('b',null,here?n.name:'Узел скрыт'),here&&h('small',null,n.ns),
         ip&&here&&h('code',null,n.ip[1]),
         note&&note[1]===n.id&&done>=note[0]&&h('em',null,note[2]))
     }
@@ -30,7 +31,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
       const bad=l.bad?.some((from,i)=>i%2===0&&done>=from&&done<l.bad[i+1])
       return h('i',{key:'w'+i,className:'nt-wire','data-state':done<l.at?'none':bad?'bad':done>=l.ok?'ok':'dry'})
     }
-    const name=n=>n.name+(done>=(n.at||0)?' '+n.ns:' ещё не создан')
+    const name=n=>done>=(n.at||0)?n.name+' '+n.ns:'Узел скрыт'
     return h('div',{ref:box0,className:'nt-scheme'+(hub?' star':''),'data-empty':!nodes.some(n=>done>=(n.at||0)),role:'img','aria-label':'Схема: '+nodes.map(name).join(', ')},
       hub?h(React.Fragment,null,box(hub),div('nt-row',...links.map(wire)),div('nt-row',...nodes.filter(n=>n!==hub).map(box))):
         nodes.flatMap((n,i)=>i?[wire(links[i-1],i),box(n)]:[box(n)]))
@@ -62,7 +63,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
       h('p',null,h('b',null,'Дальше. '),rich(mine)),sample&&h(Code,null,sample))
   }
   function Finish({lesson,again}){
-    const last=lesson===lessons.at(-1),count=book.count(),next=book.next()
+    const last=lesson===lessons.at(-1),count=book.count(),next=nextLesson()
     const title=React.useRef(null)
     const [main,other,tip]=finishLinks(lesson,next)
     const onward=h('a',{className:'tr-go',href:main[0]},main[1])
@@ -92,13 +93,11 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     parts[Symbol.toPrimitive]=()=>line
     return parts
   }
-  function NetGuide({lesson,s,step,beat,task,go,forward,change,reset,refocus,last}){
-    const show=!!beat&&(!step.recall&&!step.typo||s.hint===2)
+  function NetGuide({lesson,s,step,phase,beat,task,go,forward,show,links,last}){
     const choice=beat&&step.anyOrder?.includes(step.do.indexOf(beat))&&step.anyOrder.every(i=>!s.done.includes(i))
     const hint=beat?beat.hint||'Сверь имя узла и порядок аргументов.':task?.hint
-    const reveal=task&&(task.input?task.answer:task.options.find(([k])=>k===task.answer)?.[1]||task.options[0]?.[1])
-    const parts=show&&explain(beat.cmd)
-    const helper=(label,fn)=>h('button',{className:'sc-hint',type:'button',onClick:()=>{fn();refocus()}},label)
+    const reveal=task&&(task.input?task.answer:task.options.find(([k])=>k===(task.answers?.[0]??task.answer))?.[1]||task.options[0]?.[1])
+    const parts=show&&(beat.parts||explain(beat.cmd))
     const mood=s.error?'miss':s.won||s.actions.length?'ok':'wait'
     return h('div',{className:'sc-guide'},
       div('nx-title',
@@ -113,17 +112,15 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
         s.won?h(React.Fragment,null,h('p',null,rich(step.after)),
           h('button',{type:'button',className:'sc-go',ref:go,onClick:forward},step.final?'Завершить урок':'Дальше')):
         h(React.Fragment,null,
-          step.final&&h('p',{className:'sc-alone'},'Самостоятельная проверка'),
-          h('p',null,rich(step.say)),
-          beat&&s.note&&!s.error&&h('div',{className:'nx-note','data-bad':!!s.log.at(-1)?.bad},s.note),
+          step.final&&h('p',{className:'sc-alone'},phase?.label||'Самостоятельная проверка'),
+          h('p',null,rich(phase?.say||step.say)),
+          beat&&s.note&&!s.error&&(!phase?.at||s.log.at(-1)?.at===phase.at)&&h('div',{className:'nx-note','data-bad':!!s.log.at(-1)?.bad},s.note),
           !choice&&beat?.task&&h('p',{className:'nx-task'},rich(beat.task)),
           s.hint>0&&hint&&hint!==s.error&&h('p',{className:'sc-alone'},rich(hint)),
           show&&h(PlayCommand,{input:'net-command'},commandText(beat.cmd)),
           parts&&h('dl',{className:'sc-parts'},parts.map(([word,why],i)=>h('div',{key:i},h('dt',null,h('code',null,word)),h('dd',null,rich(why))))),
           s.hint===2&&reveal&&h('p',{className:'sc-cmd'},h('code',null,reveal)),
-          div('sc-links',
-            !show&&s.hint<2&&helper(!s.hint?'Подсказка':beat?'Показать команду':'Показать действие',()=>change(netTraining.help(s))),
-            !!(s.actions.length||s.error)&&helper('Вернуть шаг к началу',reset)))),
+          links)),
       lesson.ports&&h('details',{className:'sc-past'},h('summary',null,'Справочник портов'),h(Book,{rows:lesson.ports})),
       s.step>0&&h('details',{className:'sc-past',key:s.step},h('summary',null,'Прошлые шаги'),
         h('ol',null,lesson.steps.slice(0,s.step).map((t,i)=>h('li',{key:i},h('b',null,t.title+'. '),rich(t.after))))))
@@ -194,7 +191,19 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
         reveal(prompt,status||(desk.current.contains(current)?current:next))
       }
     },[s.step,s.actions.length,s.won,s.misses,s.log,over])
-    const change=next=>{set(next);save(book.keep(lesson,next))}
+    function change(next,complete=false){
+      const outcome=book.commit(lesson,next,complete)
+      if(outcome.conflict){
+        result(null)
+        restart(n=>n+1)
+        set(book.restore(lesson))
+        save('conflict')
+        return
+      }
+      save(outcome.saved)
+      if(complete)end(true)
+      else set(next)
+    }
     function reset(){
       // Only a deliberate restart replaces the numeric field and the terminal
       // with its own history cursor and draft. A typo stays available on ↑.
@@ -204,11 +213,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     }
     function forward(){
       if(!s.won||step.final&&!step.check(s.net))return
-      if(step.final){
-        save(book.finish(lesson.id))
-        end(true)
-        return
-      }
+      if(step.final)return change(s,true)
       result(null)
       change(netTraining.next(lesson,s))
     }
@@ -234,21 +239,34 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     }
     const nav=h('nav',{className:'sc-nav','aria-label':'Навигация урока'},
       h('a',{href:course.list},'← '+course.name),h('span',null,title),h('span',{className:'nx-mode'},'Тренажёр · без запуска на сервере'))
-    const warning=!saved&&h('p',{className:'nx-error',role:'alert'},'Шаг не удалось сохранить. После перезагрузки проверь прогресс.')
+    const warning=saved!==true&&h('p',{className:'nx-error',role:'alert'},saved==='conflict'?
+      'В другой вкладке уже есть изменения. Открыли сохранённый шаг. Повтори последнее действие, если оно ещё нужно.':
+      'Шаг не удалось сохранить. После перезагрузки проверь прогресс.')
     if(over)return h('section',{className:'sc nx nx-end'},nav,warning,h(Finish,{lesson,again:()=>{
-      result(null);change(netTraining.start(lesson));end(false)
+      result(null);set(saved?book.restore(lesson):netTraining.start(lesson));end(false)
     }}))
     const prompt=at=>'student@'+(at||'main')+':~'
-    const notes=s.log.map(entry=>({...entry,at:prompt(entry.at),cmd:commandText(entry.cmd)}))
+    // Narrow the transcript to the node under review without removing any
+    // measurements from the saved attempt or changing the old step number.
+    const phase=!s.won&&step.phases?.[s.actions.length]
+    const transcript=task&&phase?.at?s.log.filter(entry=>entry.at===phase.at):s.log
+    const notes=transcript.map(entry=>({...entry,at:prompt(entry.at),cmd:commandText(entry.cmd)}))
     if(step.typo&&!s.done.length&&!s.log.some(l=>l.cmd===step.typo))notes.splice(notes.length-s.log.filter(l=>l.slip).length,0,{at:'Аслан · '+prompt(at),cmd:commandText(step.typo),out:'bash: pong: command not found',bad:true})
     const state=last?{...s,trip:last.trip}:s
     const label=beat?who(lesson,at):step.final?'Самопроверка':lesson.id===2?'Уровни OSI':lesson.title
+    const show=!!beat&&(!step.recall&&!step.typo||s.hint===2)
+    const helper=(label,fn)=>h('button',{className:'sc-hint',type:'button',onClick:()=>{fn();refocus()}},label)
+    const links=!s.won&&div('sc-links',
+      !show&&s.hint<2&&helper(!s.hint?'Подсказка':beat?'Показать команду':'Показать действие',()=>change(netTraining.help(s))),
+      !!(s.actions.length||s.error)&&helper('Вернуть шаг к началу',reset))
+    // On the first question let Tab reach an answer before the optional hint.
+    const firstChoice=!s.step&&task&&!step.do
     return h('section',{className:'sc nx','data-lesson':lesson.id,'data-step':s.step,'data-won':s.won,'data-actions':s.actions.length},nav,
       h('div',{className:'sc-play'},
-        h(NetGuide,{lesson,s,step,beat,task,go,forward,change,reset,refocus,last}),
+        h(NetGuide,{lesson,s,step,phase,beat,task,go,forward,show,links:!firstChoice&&links,last}),
         h('div',{className:'sc-desk',key:attempt,ref:desk,'data-term':!!step.do},
-          h(PlayWindow,{place:'DAYMAYR · '+label,note:'Шаг '+(s.step+1)+' из '+lesson.steps.length,ok:s.won,bad:!!s.error},
-            h(scenes.Board,{lesson,s:state,task,step,beat,at,move,layers})),
+          h(PlayWindow,{place:label===lesson.title?'DAYMAYR':'DAYMAYR · '+label,note:'Шаг '+(s.step+1)+' из '+lesson.steps.length,ok:s.won,bad:!!s.error},
+            h(scenes.Board,{lesson,s:state,task,step,beat,at,move,layers,links:firstChoice&&links})),
           step.do&&h(PlayTerminal,{key:s.step,id:'net-command',field,prompt:prompt(at),log:notes,error:beat?s.error:'',busy:!beat,run:submit}),
           warning)))
   }
@@ -261,26 +279,61 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     try{draft=JSON.parse(localStorage.getItem(appKey(id)))}catch{}
     if(!draft||draft.completed!==completed||!Number.isInteger(draft.step)||!lesson.steps[draft.step]||
       (!completed&&draft.step!==step))return begin(step)
-    const s=lesson.replay(begin(draft.step),draft.moves,run)
+    const s=lesson.replay(begin(draft.step),draft.moves,run,draft.priorVisit)
     // Восстанавливаем результаты, не приписывая ученику написание команды из образца.
     return {...s,log:s.log.filter(row=>row.out).map(row=>({cmd:'',out:row.out}))}
   }
   function Lesson({lesson}){
     const id=lesson.id,key=appKey(id)
-    const [s,set]=React.useState(()=>openApp(lesson,book.read()))
-    const entry=React.useRef(s),completed=React.useRef(book.read().done?.[id]||0)
+    const opened=React.useRef(null),readable=React.useRef(false)
+    function current(){
+      const b=book.read()
+      let raw
+      try{raw=localStorage.getItem(key)??null}catch{}
+      return {b,raw,completed:b.done?.[id]||0,step:b.steps[id]||0}
+    }
+    function restore(snapshot){
+      opened.current=snapshot
+      return openApp(lesson,snapshot.b)
+    }
+    const [s,set]=React.useState(()=>restore(current()))
+    const entry=React.useRef(s)
     const resumed=entry.current===s&&!!(s.step||s.moves?.length)
-    function save(next){
+    // У двух вкладок бывают разные команды при том же числе действий.
+    // Сверяем и старые закладки, в которых ещё не было номера версии.
+    function changed(){
+      const a=opened.current,b=current()
+      // Если чтение запрещено, разрешаем локальную работу без перезаписи.
+      readable.current=b.raw!==undefined
+      if(!readable.current||a.completed===b.completed&&a.step===b.step&&(a.raw??null)===b.raw)return false
+      clear()
+      entry.current=restore(b)
+      set(entry.current)
+      keep('conflict')
+      return true
+    }
+    function save(next,leavingStep=false){
+      if(!readable.current)return false
       try{
-        const b=book.read()
-        if((b.done?.[id]||0)!==completed.current||next.moves?.length>64||
-          (!completed.current&&(b.steps[id]||0)!==next.step))return false
-        if(!next.moves?.length&&!completed.current)localStorage.removeItem(key)
-        else localStorage.setItem(key,JSON.stringify({completed:completed.current,step:next.step,moves:next.moves||[]}))
+        const {completed,raw}=opened.current,b=book.read()
+        if((b.done?.[id]||0)!==completed||next.moves?.length>64||
+          (!completed&&(b.steps[id]||0)!==next.step))return false
+        let saved=null
+        if(leavingStep&&!completed&&!next.priorVisit)localStorage.removeItem(key)
+        else{
+          // После явного сброса оставляем новую версию с пустой историей.
+          let previous
+          try{previous=JSON.parse(raw)?.version}catch{}
+          const version=Number.isSafeInteger(previous)&&previous>0&&previous<Number.MAX_SAFE_INTEGER?previous+1:1
+          saved=JSON.stringify({completed,version,step:next.step,moves:next.moves||[],priorVisit:next.priorVisit})
+          localStorage.setItem(key,saved)
+        }
+        opened.current={completed,step:b.steps[id]||0,raw:saved}
         return true
       }catch{return false}
     }
-    const [hint,show]=React.useState(0),[wrong,miss]=React.useState(null),[over,end]=React.useState(false),[kept,keep]=React.useState(true)
+    const [hint,show]=React.useState(0),[over,end]=React.useState(false),[kept,keep]=React.useState(true)
+    const wrong=s.wrong??null
     const field=React.useRef(null),go=React.useRef(null),head=React.useRef(null),mistakes=React.useRef(0),desk=React.useRef(null)
     const history=React.useRef({back:0})
     const step=lesson.steps[s.step],total=lesson.steps.length
@@ -291,8 +344,8 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     const Play=step.play&&scenes.plays[step.play]
     const nav=h('nav',{className:'sc-nav','aria-label':'Навигация урока'},
       h('a',{href:course.list},'← '+course.name),
-      h('span',null,'Своё приложение · Урок '+place(lesson.id)+' из '+lessons.length+' · '+lesson.minutes+' мин'),
-      h('span',{className:'nx-mode'},'Тренажёр в браузере'))
+      h('span',null,'Своё приложение · Урок '+place(lesson.id)+' из '+lessons.length),
+      h('span',{className:'nx-mode'},'Тренажёр в браузере · '+lesson.minutes+' мин'))
     React.useLayoutEffect(()=>{
       if(over)return
       const node=s.won?go.current:field.current||head.current
@@ -336,16 +389,24 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
       input.value=h.back?typed.at(-h.back).cmd:h.draft
       input.setSelectionRange(input.value.length,input.value.length)
     }
-    const clear=()=>{show(0);miss(null);mistakes.current=0;history.current.back=0}
+    const clear=()=>{show(0);mistakes.current=0;history.current.back=0}
+    function choose(index){
+      if(changed())return
+      const next=lesson.choose(s,index)
+      if(next===s)return
+      keep(save(next))
+      set(next)
+    }
     const reset=()=>{
+      if(changed())return
       clear()
-      const next=begin(s.step)
+      const next=lesson.replay(begin(s.step),[],run,s.priorVisit)
       keep(save(next));set(next)
       if(field.current){field.current.value='';field.current.focus({preventScroll:true})}
     }
     function submit(line){
       history.current.back=0
-      if(!line.trim())return
+      if(!line.trim()||changed())return
       const next=lesson.run(s,line,run)
       if(next.done.length!==s.done.length||lesson.action(next)?.cmd!==beat?.cmd)clear()
       else if(!step.independent&&next.log.at(-1)?.slip){
@@ -356,31 +417,38 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
       set(next)
     }
     function forward(){
-      if(!s.won)return
+      if(!s.won||changed())return
       clear()
       if(s.step+1===total){
-        const ok=book.finish(id)
+        const ok=readable.current&&book.finish(id)
         if(ok){
-          completed.current=book.read().done?.[id]||0
           try{localStorage.removeItem(key)}catch{}
+          opened.current=current()
         }
         keep(ok);end(true);return
       }
-      const next={...advance(s),log:lesson.steps[s.step+1].recall?[]:s.log}
-      keep(book.save(id,next.step)&&save(next))
+      const next={...lesson.advance(s,advance(s)),log:lesson.steps[s.step+1].recall?[]:s.log}
+      keep(readable.current&&book.save(id,next.step)&&save(next,true))
       set(next)
     }
-    const warn=!kept&&h('p',{className:'nx-error',role:'alert'},'Шаг не сохранился. После перезагрузки проверь прогресс.')
+    const warn=kept!==true&&h('p',{className:'nx-error',role:'alert'},kept==='conflict'?
+      'В другой вкладке уже есть изменения. Открыли сохранённый шаг. Повтори последнее действие, если оно ещё нужно.':
+      'Шаг не сохранился. После перезагрузки проверь прогресс.')
     if(over)return h('section',{className:'sc nx nx-end'},nav,warn,h(Finish,{lesson,again:()=>{clear();set(begin());end(false)}}))
     const label=at=>at?at+' · root@linux-01:~# ':'root@linux-01:~# '
     const log=step.excerpt?[{cmd:'',at:'orders.conf',out:step.excerpt,ask:true}]:
       s.log.map(l=>({...l,at:l.cmd?label(l.at):'Из сохранённого шага',ask:true,bad:!!l.slip}))
     const control=(name,action)=>h('button',{type:'button',className:'sc-hint',onClick:action},name)
-    const view=Play?h('div',{className:'ns-stage',key:s.step,onClick:step.play==='order'?keepChoice:undefined},h(Play,{data:step.with,won:s.won,win:()=>set({...s,won:true})})):
+    const view=Play?h('div',{className:'ns-stage',key:s.step,onClick:step.play==='order'?keepChoice:undefined},h(Play,{data:step.with,s,choose})):
       h(PlayWindow,{place:'DAYMAYR · заказы',note:step.do?'Выполнено '+s.done.length+' из '+step.do.length:'Проверка',ok:s.won},
         lesson.scheme&&h(Scheme,{scheme:lesson.schemeAt(s),done:s.step+Number(s.won),trip}))
+    const links=beat&&div('sc-links',
+      !sample&&control(hint?'Показать команду':'Подсказка',()=>{show(hint+1);field.current?.focus({preventScroll:true})}),
+      !!s.moves?.length&&control('Вернуть шаг к началу',reset))
+    const details=(step.terms||step.do)&&h('details',{key:s.step,className:'sc-past'},h('summary',null,'Подробнее'),
+      step.do&&text('sc-caption',step.say),step.terms?.map(([term,means])=>h('p',{key:term},h('b',null,term+' '),rich(means))))
     return h('section',{className:'sc nx nx-app','data-step':s.step,'data-won':s.won},nav,
-      h('div',{className:'sc-play'},
+      h('div',{className:'sc-play','data-input':!!beat},
         h('div',{className:'sc-guide'},
           h(PlayFace,{mood:s.won?'ok':wrong!==null||s.log.at(-1)?.slip?'miss':'wait',word:s.won?'да':''}),
           h('h1',null,lesson.title),
@@ -397,20 +465,23 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
               h('p',null,rich(beat.goal)),
               facts&&!hint&&h('p',{className:'sc-alone'},facts),
               !sample&&hint===1&&h('p',{className:'sc-alone'},rich(beat.hint||(parts.length===1?'Вспомни действие. '+parts[0][1]:'Начни с `'+parts[0][0]+'`. '+parts[0][1]))),
+              sample&&beat.cmd.length>25&&h('span',{className:'nx-one-line'},'Набери команду одной строкой'),
               sample&&h(PlayCommand,{input:'app-command'},beat.cmd),
-              sample&&h('dl',{className:'sc-parts'},parts.map(([word,meaning],i)=>h('div',{key:i},h('dt',null,h('code',null,word)),h('dd',null,rich(meaning))))),
-              div('sc-links',!sample&&control(hint?'Показать команду':'Подсказка',()=>{show(hint+1);field.current?.focus({preventScroll:true})}),
-                !!s.moves?.length&&control('Вернуть шаг к началу',reset))):
+              !sample&&links):
             h(React.Fragment,null,text('sc-caption',step.say),step.ask&&h('p',null,rich(step.ask)),
               step.pick&&h('div',{className:'sc-links',role:'group','aria-label':'Варианты ответа'},step.pick.map((label,i)=>
-                h('button',{key:i,type:'button',className:'sc-hint','data-wrong':wrong===i,onClick:()=>{if(i===step.right){clear();set({...s,won:true})}else miss(i)}},label))),
+                h('button',{key:i,type:'button',className:'sc-hint','data-wrong':wrong===i,onClick:()=>choose(i)},label))),
               wrong!==null&&h('p',{role:'status'},rich(step.no)))),
-          (step.terms||step.do)&&h('details',{key:s.step,className:'sc-past'},h('summary',null,'Подробнее'),
-            step.do&&text('sc-caption',step.say),step.terms?.map(([term,means])=>h('p',{key:term},h('b',null,term+' '),rich(means))))),
-        h('div',{className:'sc-desk',ref:desk,'data-term':!!step.do,onKeyDownCapture:recall},view,
-          !Play&&h(PlayTerminal,{key:s.step,id:'app-command',field,prompt:label(seat(lesson,s)),log,busy:!beat,run:submit}),warn)))
+          !beat&&details),
+        h('div',{className:'sc-desk',ref:desk,'data-term':!!step.do,onKeyDownCapture:recall},
+          !Play&&h(PlayTerminal,{key:s.step,id:'app-command',field,prompt:label(seat(lesson,s)),log,busy:!beat,run:submit}),
+          warn,view),
+        beat&&div('nx-reference',
+          sample&&links,
+          sample&&h('dl',{className:'sc-parts'},parts.map(([word,meaning],i)=>h('div',{key:i},h('dt',null,h('code',null,word)),h('dd',null,rich(meaning))))),
+          details)))
   }
-  function Rows({b=book.read(),next=book.next(b)}){
+  function Rows({b=book.read(),next=nextLesson(b)}){
     return h('ol',{className:'nt-list'},lessons.map(l=>{
       const done=!!b.done[l.id],here=l.id===next
       const app=course.key==='app'&&openApp(l,b)
@@ -447,7 +518,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     15:{title:'Финальный проект',ids:[14],why:'Перед запуском сайта по HTTPS можно потренироваться проверять сертификат.'}
   }
   const shortLink=(chapter,id)=>course.root+'/'+id+'?linux='+chapter
-  const back=chapter=>['#/courses/'+chapter,'Вернуться к Linux · '+before[chapter].title]
+  const linuxLink=(chapter,fromLinux)=>['#/courses/'+chapter,(fromLinux?'Вернуться к Linux':'По теме в Linux')+' · '+before[chapter].title]
   const allNet=[course.list,'Весь курс «Сети руками»']
   function tipFor(id,passed){
     if(id===13&&!passed[12])return 'TCP сам повторяет передачу при потере данных. В UDP это решает программа.'
@@ -456,6 +527,12 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
   function finishLinks(lesson,next){
     const full=next?[course.root+'/'+next,titled(next)]:course.beyond
     const list=[course.list,'Все уроки']
+    if(course.key==='app'&&!next&&typeof schoolPath!=='undefined'&&schoolPath.completedLessons().has(49)){
+      const done=schoolPath.completedLessons()
+      const onward=done.size===schoolPath.order.length?['#/project','К магазину Амины']:
+        schoolPath.dev.every(id=>done.has(id))?['#/courses','Полный курс Linux']:['#/dev','К маршруту разработчика']
+      return [onward,[course.beyond[0],'Повторить запуск сайта по HTTPS']]
+    }
     if(course.key!=='net')return [full,list]
     // Only a link from Linux changes the main action. Progress stays with book.next().
     const query=typeof location==='undefined'?'':location.hash.split('?')[1]
@@ -465,12 +542,12 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     if(at>=0){
       const {done}=book.read()
       const id=route.ids.slice(at+1).find(id=>!done[id])
-      if(id)return [[shortLink(chapter,id),titled(id)],back(chapter),tipFor(id,done)]
-      return [back(chapter),chapter===4&&place(next)>3?[full[0],'Сети по порядку · урок '+place(next)]:allNet]
+      if(id)return [[shortLink(chapter,id),titled(id)],linuxLink(chapter,true),tipFor(id,done)]
+      return [linuxLink(chapter,true),chapter===4&&place(next)>3?[full[0],'Сети по порядку · урок '+place(next)]:allNet]
     }
-    if(lesson.id===3)return [full,back(4)]
+    if(lesson.id===3)return [full,linuxLink(4,false)]
     if(lesson.id===6)return [full,['#/lesson/45','Диагностика сети в Linux']]
-    if(lesson.id===10)return [full,back(6)]
+    if(lesson.id===10)return [full,linuxLink(6,false)]
     return [full,list]
   }
   function Before({chapter}){
@@ -485,7 +562,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
       h('p',null,h('b',null,partial?'Сети · осталось ':'Сети · ',minutes,' мин. '),why,tip&&rich(' '+tip)),
       div('nt-choices',h('a',{href:shortLink(chapter,left[0])},titled(left[0])),h('a',{href:allNet[0]},allNet[1])))
   }
-  return {Page,Before,learned:()=>Object.keys(book.read().done).map(id=>({id:course.key+'-'+id})),count:book.count,passed:id=>!!book.read().done[id],total:book.total,key:book.key,Rows,next:book.next,minutes:lessons.reduce((sum,l)=>sum+l.minutes,0)}
+  return {Page,Before,learned:()=>Object.keys(book.read().done).map(id=>({id:course.key+'-'+id})),count:book.count,passed:id=>!!book.read().done[id],total:book.total,key:book.key,Rows,next:nextLesson,minutes:lessons.reduce((sum,l)=>sum+l.minutes,0)}
 }
 
 // The fault simulator rebuilds #inspect on every observation. A composed

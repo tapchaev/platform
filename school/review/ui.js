@@ -6,9 +6,9 @@ function createReviewUI(React,path,history,topicMap,book,lpic,firstExamLesson){
   const LpicSession=createLpicUI(React,path,quiz,lpic,firstExamLesson)
   // Networking questions name their lesson 'net-3', application ones 'app-3', Linux ones use a numeric ID.
   const lesson=({lesson:id})=>typeof id==='string'?'#/'+id.replace('-','/'):'#/lesson/'+id
-  const lessonName=id=>typeof id==='string'?'Урок '+id.split('-')[1]+(id.startsWith('net')?' о сетях':' о своём приложении'):'Урок '+path.number(id)+'. '+courseTitles[id]
-  const Interview=createInterview(React,quiz,{topicOf:topicMap.of,lesson:id=>lesson({lesson:id}),lessonName})
-  const place=card=>card.net?'урока '+card.net+' о сетях':card.app?'урока '+card.app+' о своём приложении':'урока '+path.number(card.lesson)
+  const number=card=>card.net?card.net+' о сетях':card.app?card.app+' о своём приложении':path.number(card.lesson)
+  const lessonName=card=>'Урок '+number(card)+(typeof card.lesson==='number'?'. '+courseTitles[card.lesson]:'')
+  const Interview=createInterview(React,quiz,{topicOf:topicMap.of,lesson,lessonName})
   const learned=()=>history().concat(netUI.learned(),appUI.learned())
   const amount=n=>n+' '+strictUI.plural(n,'вопрос','вопроса','вопросов')
   function save(card,ok){
@@ -31,7 +31,7 @@ function createReviewUI(React,path,history,topicMap,book,lpic,firstExamLesson){
     const [deck]=React.useState(()=>book.after(id,learned()))
     if(!deck.length)return null
     return h('section',{className:'qz','aria-label':'Вопросы с собеседования'},
-      h(Round,{deck,save,calm:true,label:card=>card.lesson===id?'Спросят на собеседовании':'Повторим из '+place(card),
+      h(Round,{deck,save,calm:true,label:card=>card.lesson===id?'Спросят на собеседовании':'Повторим из урока '+number(card),
         end:({missed,again})=>h(React.Fragment,null,
           h('p',null,!missed.length?'На собеседовании ответишь так же.':next?(missed.length>1?'Вопросы с ошибкой вернутся':'Вопрос с ошибкой вернётся')+' в конце следующих уроков.':'Вопросы с ошибкой ждут в Кабинете.'),
           div('qz-act',next||h('a',{className:'tr-go',href:'#/review'},'Ещё вопросы'),h(Again,{missed,again})))}))
@@ -68,10 +68,10 @@ function createReviewUI(React,path,history,topicMap,book,lpic,firstExamLesson){
       const available=deal(topic,[])
       if(available.length)open({run,deck:available})
     })
-    const back=h('a',{className:'iv-back',href:'#/profile'},'← Кабинет')
+    const back=h('a',{className:'iv-back',href:'#/profile'},'← Мой прогресс')
     if(!deck.length)return h(React.Fragment,null,back,div('co-heading',h('h1',null,'Собеседование с Асланом')),
       div('qz-end',h('h2',null,'Вопросы появятся после урока 1'),
-        h('p',null,'Каждый пройденный урок добавляет свои. Аслан спросит о том, что ты уже знаешь.'),
+        h('p',null,'Аслан спросит о командах из пройденных уроков.'),
         div('qz-act',h('a',{className:'tr-go',href:path.start().href},path.start().continue?'Продолжить курс':'К первому уроку'))))
     const repeat=!run&&topic&&deck.every(c=>c.record?.stage===0)
     return h('div',{className:'iv',style:{'--scene':strictUI.scene(path.chapterOf(path.nextId()||path.order.at(-1)).id)}},
@@ -88,7 +88,7 @@ function createReviewUI(React,path,history,topicMap,book,lpic,firstExamLesson){
     const params=new URLSearchParams(yn().search),exam=lpic.available(history(),path.order)
     const full=params.get('mode')==='lpic1',graduate=exam.some(q=>q.graduateOnly),topic=topicMap.find(params.get('topic'))
     return h('section',{className:'qz-page'},
-      full?h(React.Fragment,null,h('a',{className:'co-back',href:'#/profile'},'← Кабинет'),div('co-heading',h('h1',null,'Вопросы LPIC-1')),
+      full?h(React.Fragment,null,h('a',{className:'co-back',href:'#/profile'},'← Мой прогресс'),div('co-heading',h('h1',null,'Вопросы LPIC-1')),
         h(LpicSession,{items:exam,refresh,graduate,exam:params.get('exam'),retryOnly:params.get('retry')==='1'})):
         h(Talk,{key:topic?.id||'all',topic,exam:exam.length}),
       !full&&!book.saved()&&h('p',{role:'alert'},'Браузер не даёт сохранять ответы. Они проживут до перезагрузки страницы.'))

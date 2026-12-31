@@ -1,12 +1,17 @@
-import {play,ok,miss,unknown,esc,frame,deadPage,ownProcesses} from './tools.mjs'
+import {play,ok,miss,unknown,esc,frame,deadPage,ownProcesses,connectionFailure} from './tools.mjs'
 
 const LOG='/var/log/shop/debug.log',CONF='/srv/shop/config.env',HOME='/home/you'
 const mysqlError='02:31:07 [ERROR] InnoDB: Write to ./shop/orders.ibd failed\n02:31:07 [ERROR] OS error 28: No space left on device\n02:31:08 [Note] mysqld: Shutdown complete'
+const incident={mysql:mysqlError,shop:'02:31:09 shop[731]: ERROR нет связи с mysql на 127.0.0.1:3306',nginx:'nginx.service: Started'}
+const initialPids={nginx:612,shop:731,mysql:2210}
 const debugLine='02:47:11 DEBUG cart: пересчёт корзины, дамп памяти 4096 байт…'
 const units=['mysql','shop','nginx']
-const absolute=(dir,p)=>{
-  const path=[]
-  for(const name of (p.startsWith('/')?p:dir+'/'+p).split('/')){
+const absolute=(dir,p,dirs)=>{
+  const path=[],full=p.startsWith('/')?p:dir+'/'+p
+  for(const name of full.split('/')){
+    // В пути missing/../file сначала нужно пройти через каталог missing.
+    // Конечная косая черта тоже требует, чтобы предыдущая часть была каталогом.
+    if(!Object.hasOwn(dirs,'/'+path.join('/')))return full
     if(name==='..')path.pop()
     else if(name&&name!=='.')path.push(name)
   }
@@ -21,12 +26,22 @@ export function shopTask(saved,replay=false){
   const seen=s.seen,free=()=>31-s.log-s.held
   const active=u=>u==='mysql'?s.db:s[u]
   const healthy=()=>s.nginx&&s.shop&&s.db
+  const pid=u=>s.pids?.[u]??initialPids[u]
+  // Фрагмент аварии остаётся доступен, сколько бы раз ни менялось состояние служб.
+  const journal=u=>[incident[u],...s.journals?.[u]||[]].join('\n')
+  function record(u,line){
+    s.journals??={}
+    s.journals[u]=[...s.journals[u]||[],'02:47 '+line].slice(-10)
+  }
+  // Случайный ремонт не заменяет диагностику. После очистки размер уже
+  // изменился, поэтому пропущенные наблюдения восстанавливаем по снимку аварии.
+  const deleted=()=>s.replay||seen.held
+  const diagnosed=()=>seen.diagnosis||(deleted()?seen.open:seen.reason&&seen.file)
   // df и пробный заказ можно проверить в любом порядке, пока службы не менялись.
   function checkResult(){
-    s.done=!!(seen.space&&seen.order&&healthy()&&free()&&s.level==='info'&&s.running==='info')
+    s.done=!!(diagnosed()&&seen.space&&seen.order&&healthy()&&free()&&s.level==='info'&&s.running==='info')
   }
   const status=()=>!s.nginx?'Нет соединения':!s.shop?'502 Bad Gateway':!s.db?'500 Internal Server Error':'200 OK'
-  const path=p=>absolute(s.dir,p?.replace(/^~(?=\/|$)/,HOME)||HOME)
   function task(){
     if(s.done)return null
     const t=(key,step,title,text,hint,cmd)=>({key,step,title,text,hint,cmd})
@@ -39,13 +54,13 @@ export function shopTask(saved,replay=false){
     if(!s.shop)return t('shop',8,'Вместо заказа — 502','Nginx работает, а приложение остановлено. Верни процесс магазина.',
       'Служба магазина называется `shop`.','sudo systemctl start shop')
     if(!free()){
-      if(s.held&&(seen.deleted||seen.dir||seen.open)){
-        if(!seen.open)return t('held',5,'Файла нет. Почему диск полон?','`du` ищет файлы по именам. После удаления имени `df` всё ещё считает место занятым, пока файл открыт. Найди процесс через `lsof`, список открытых файлов.',
+      if(s.held&&(seen.deleted||seen.dir||seen.logs||seen.open)){
+        if(!seen.open)return t('held',5,'Файла нет. Почему диск полон?','Папка `/var/log/shop` пуста. `du` ищет файлы по именам, а `df` учитывает место и после удаления имени, пока файл открыт. Найди процесс через `lsof`, список открытых файлов.',
           'Параметр `+L1` отбирает файлы без имён в каталогах. Для просмотра чужих процессов нужен `sudo`.','sudo lsof +L1')
         return t('release',6,'Освободи удалённый журнал','У файла с пометкой `(deleted)` больше нет имени. Когда последний процесс закроет его, освободится 31 ГБ. Действие `restart` перезапускает службу. Выбери ту, что держит файл.',
           'В столбце COMMAND виден node, это процесс службы `shop`. При перезапуске он закроет старый файл.','sudo systemctl restart shop')
       }
-      if(seen.file)return t('clear',6,'Верни место базе','Журнал занимает 31 ГБ. Здесь его записи можно потерять. `truncate` меняет размер файла, `sudo` даёт права администратора. Обнули только журнал магазина.',
+      if(seen.file)return t('clear',6,'Верни место базе','Журнал занимает 31 ГБ. Обнули только этот учебный журнал. Записи пропадут. `truncate` меняет размер файла, `sudo` даёт права администратора.',
         'У `truncate` параметр `-s 0` задаёт нулевой размер. После него укажи путь к журналу.','sudo truncate -s 0 '+LOG)
       if(seen.readLog)return t('measure',5,'Сколько места занимает журнал?','Ты видел записи, но пока не знаешь размер файла. Измерь объём `debug.log` с помощью `du`.',
         'Ключи `-sh` покажут итог в удобных единицах. Укажи полный путь к журналу.','du -sh '+LOG)
@@ -59,7 +74,7 @@ export function shopTask(saved,replay=false){
         'Ключ `-h` покажет объём в удобных единицах.','df -h')
       if(seen.db||!s.failed&&!s.db)return t('reason',1,'Почему остановилась база?','Команда `journalctl` читает журнал служб. Найди последнее сообщение об ошибке MySQL.',
         'После `-u` укажи имя службы `mysql`.','journalctl -u mysql')
-      return t('first',0,'02:47. Заказы не проходят',(s.replay?'Амина снова видит 500. Удаление большого файла не помогло. ':'Амина видит ошибку 500 при заказе. Я Аслан, дежурю с тобой. ')+'Команда `systemctl` показывает состояние служб. Найди сбой.',
+      return t('first',0,'Заказы не проходят',(s.replay?'Амина снова видит 500. Удаление большого файла не помогло. ':'Амина видит ошибку 500 при заказе. Я Аслан. Найдём причину в тренажёре. ')+'Команда `systemctl` показывает состояние служб. Найди сбой.',
         'Ключ `--failed` оставит в списке службы, завершившиеся с ошибкой.','systemctl --failed')
     }
     if(!seen.space)return t('space',7,'Место действительно вернулось?','Проверь колонку Avail ещё раз. Базе нужен свободный диск.',
@@ -74,6 +89,18 @@ export function shopTask(saved,replay=false){
     }
     if(s.running!=='info')return t('reload',11,'Примени настройку','В файле уже `info`, а запущенное приложение помнит `debug`. Оно читает настройки при старте.',
       'Перезапусти приложение магазина, сохрани работу базы.','sudo systemctl restart shop')
+    if(seen.order&&!diagnosed()){
+      const evidence='Пробный заказ принят. В момент сбоя MySQL сообщил `No space left on device`. '
+      return {...t('diagnose',12,'Почему заказы не проходили?',evidence+(deleted()?
+        'На снимке диск заполнен, папка пуста. В списке открытых файлов есть `node  shop  31G  debug.log (deleted)`. Что мешало базе?':
+        'На снимке диск заполнен. Файл `/var/log/shop/debug.log` занимал 31 ГБ из 40. Почему MySQL не смог записать заказ?'),
+        deleted()?'Имя удалили. Вспомни, когда освобождается место открытого файла.':'Сравни размер подробного журнала со свободным местом на диске.',
+        deleted()?'3':'2'),prompt:'Номер ответа',options:[
+          ['1','1. Nginx перестал принимать соединения'],
+          ['2',deleted()?'2. MySQL занял место временными файлами':'2. Подробный журнал занял свободное место'],
+          ['3',deleted()?'3. Процесс shop держал удалённый журнал открытым':'3. Приложение обращалось к другому порту базы']
+        ]}
+    }
     return {...t('test',12,'Проверь заказ целиком','Через `curl` отправь запрос на `http://localhost/order`. По умолчанию GET читает страницу. Здесь POST создаёт пробный заказ. Ответ `201 Created` подтвердит, что заказ принят.',
       'Ключ `-i` показывает заголовки со статусом. После `-X` укажи метод `POST`, затем адрес.','curl -i -X POST http://localhost/order'),fresh:true}
   }
@@ -81,9 +108,9 @@ export function shopTask(saved,replay=false){
   function files(){
     return {'/srv/shop/app.js':'// DAYMAYR — оформление заказа',
       [CONF]:'PORT=3000\nDB_HOST=127.0.0.1\nLOG_LEVEL='+s.level,
-      '/var/log/mysql/error.log':mysqlError,
-      '/var/log/nginx/access.log':'"POST /order HTTP/1.1" 500\n"POST /order HTTP/1.1" 500',
-      '/var/log/nginx/error.log':s.shop?'':'connect() failed (111: Connection refused) while connecting to upstream',
+      '/var/log/mysql/error.log':journal('mysql'),
+      '/var/log/nginx/access.log':['"POST /order HTTP/1.1" 500','"POST /order HTTP/1.1" 500',...s.access||[]].join('\n'),
+      '/var/log/nginx/error.log':s.upstreamError||'',
       '/var/log/syslog':'02:31:07 server systemd[1]: mysql.service: Failed with result exit-code.',
       ...s.gone?{}:{[LOG]:s.log?Array(3).fill(debugLine).join('\n')+'\n…':''}
     }
@@ -122,19 +149,29 @@ export function shopTask(saved,replay=false){
     if(action==='start'&&active(u))return ok('','Служба уже запущена. Повторный start не перечитывает настройки.')
     seen.order=false
     const on=action!=='stop'
+    if(on&&(u!=='mysql'||free())){
+      s.pids??={}
+      s.pids[u]=Math.max(...units.map(pid))+1
+    }
     if(u==='mysql'){
       if(on&&!free()){
         s.db=false;s.failed=true;seen.db=true
         return miss('Загляни в журнал MySQL.','Job for mysql.service failed.')
       }
       s.db=on;s.failed=false
+      record(u,'mysqld: '+(on?'ready for connections':'Shutdown complete'))
+      if(s.shop)record('shop','shop['+pid('shop')+']: '+(on?'MySQL connected':'ERROR нет связи с mysql'))
     }
-    if(u==='nginx')s.nginx=on
+    if(u==='nginx'){
+      s.nginx=on
+      record(u,'nginx.service: '+(on?'Started':'Stopped'))
+    }
     if(u==='shop'){
       s.shop=on
       const closed=s.held
       s.held=0
       if(on){s.running=s.level;s.gone=false}
+      record(u,'shop['+pid('shop')+']: '+(on?'Started LOG_LEVEL='+s.running:'Stopped'))
       if(closed)return ok('','Процесс закрыл удалённый журнал. Проверь свободное место.')
     }
     return ok('',u+'.service · '+(on?'active':'inactive'))
@@ -147,10 +184,16 @@ export function shopTask(saved,replay=false){
   function readMysql(out){
     if(!out)return ok('','Выборка пуста. Запроси больше строк журнала.')
     if(out.includes('Shutdown complete'))seen.db=true
-    if(out.includes('No space left on device'))seen.reason=true
+    if(out.includes('No space left on device')){seen.reason=true;checkResult()}
     return ok(out,seen.db&&!seen.reason?'Видна остановка MySQL. Посмотри предыдущие записи, чтобы найти причину.':'')
   }
   function run(line){
+    if(seen.order&&/^\d+$/.test(line)&&task()?.key==='diagnose'){
+      if(line!==task().cmd)return miss(deleted()?'Сверь имя процесса рядом с (deleted).':'Проверь, что помешало MySQL записать данные на диск.')
+      seen.diagnosis=true
+      checkResult()
+      return ok('','Причина установлена. Пробный заказ уже принят.')
+    }
     if(s.editing){
       if(line==='Отмена'){s.editing=false;return ok('','Настройки остались без изменений.')}
       if(s.level==='info'&&line!=='LOG_LEVEL=info')return miss('Уровень info уже сохранён. Выйди клавишей Esc.')
@@ -167,8 +210,8 @@ export function shopTask(saved,replay=false){
     if(cmd==='uptime')return ok('02:47  up 214 days,  load average: 0.31, 0.28, 0.30')
     if(cmd==='free')return ok('          total   used   free\nMem:       3.8G   1.4G   1.9G')
     if(x==='ps')return ownProcesses()
-    if(['ps','top','htop'].includes(cmd))return ok(['  PID USER   COMMAND',s.nginx&&'  612 root   nginx: master process',
-      s.shop&&'  731 shop   node /srv/shop/app.js',s.db&&' 2210 mysql  /usr/sbin/mysqld'].filter(Boolean).join('\n'))
+    if(['ps','top','htop'].includes(cmd))return ok(['  PID USER   COMMAND',s.nginx&&String(pid('nginx')).padStart(5)+' root   nginx: master process',
+      s.shop&&String(pid('shop')).padStart(5)+' shop   node /srv/shop/app.js',s.db&&String(pid('mysql')).padStart(5)+' mysql  /usr/sbin/mysqld'].filter(Boolean).join('\n'))
     if(cmd==='systemctl'){
       if(args.some(a=>a.startsWith('-')&&!['--failed','--no-pager'].includes(a)))return miss('Проверь ключи systemctl. Службы не изменились.')
       if(plain.length>2)return miss('Разбираем по одной службе за раз.')
@@ -190,12 +233,12 @@ export function shopTask(saved,replay=false){
         else if(/^\d+$/.test(value))n=Number(value)
         else return miss('После -n укажи число строк журнала.')
       }
-      if(['mysql','mysqld','mariadb'].includes(u))return readMysql(excerpt(mysqlError,n))
-      if(u==='shop')return ok(excerpt('02:31:09 shop[731]: ERROR нет связи с mysql на 127.0.0.1:3306',n))
-      if(u==='nginx')return ok(excerpt('nginx.service: '+(s.nginx?'Started':'Stopped'),n))
+      if(['mysql','mysqld','mariadb'].includes(u))return readMysql(excerpt(journal('mysql'),n))
+      if(u==='shop'||u==='nginx')return ok(excerpt(journal(u),n))
       return ok('-- No entries --')
     }
     const dirs=tree()
+    const path=p=>absolute(s.dir,p?.replace(/^~(?=\/|$)/,HOME)||HOME,dirs)
     const exists=p=>p in dirs||(dirs[p.slice(0,p.lastIndexOf('/'))||'/']||[]).includes(p.split('/').at(-1))
     const missing=p=>{
       if(s.gone&&p===LOG)seen.deleted=true
@@ -209,8 +252,13 @@ export function shopTask(saved,replay=false){
       if(plain.length&&!exists(path(plain[0])))return missing(path(plain[0]))
       seen.disk=true;seen.space=free()>0
       checkResult()
-      return ok(`Filesystem  Size  Used  Avail  Use%  Mounted on\n/dev/sda1    40G  ${gb(40-free()).padStart(3)}  ${gb(free()).padStart(5)}  ${Math.round(100*(40-free())/40)}%  /`,
-        'Avail — свободно, Used — занято, Size — всего.')
+      const human=args.some(a=>a==='--human-readable'||/^-[hPT]*h/.test(a))
+      const type=args.some(a=>/^-[hPT]*T/.test(a))
+      const size=human?'Size':args.some(a=>/^-[hPT]*P/.test(a))?'1024-blocks':'1K-blocks'
+      const amount=n=>human?gb(n):String(n*1024**2)
+      const used=40-free()
+      return ok(`Filesystem  ${type?'Type  ':''}${size}  Used  Avail  Use%  Mounted on\n/dev/sda1   ${type?'ext4  ':''}${amount(40)}  ${amount(used)}  ${amount(free())}  ${Math.ceil(100*used/40)}%  /`,
+        'Avail — свободно, Used — занято, '+size+' — всего.')
     }
     if(cmd==='lsof'){
       if(args.some(a=>a.startsWith('-i')))return miss('Ключ -i отбирает сетевые соединения. Здесь нужно найти файлы без имён в папках.')
@@ -218,11 +266,13 @@ export function shopTask(saved,replay=false){
         return miss('В тренажёре у lsof доступен поиск открытых файлов с числом имён меньше одного. Проверь фильтр.')
       if(!sudo)return miss('Журнал держит другой пользователь. Для проверки всех процессов понадобятся права администратора.')
       if(s.held)seen.open=true
-      return ok(s.held?'COMMAND PID  USER  SIZE  NAME\nnode    731  shop  '+gb(s.held)+'   '+LOG+' (deleted)':'',
+      return ok(s.held?'COMMAND PID  USER  SIZE  NAME\nnode    '+pid('shop')+'  shop  '+gb(s.held)+'   '+LOG+' (deleted)':'',
         s.held?'Фрагмент вывода. Имя удалено, но процесс ещё держит файл открытым.':'Удерживаемых удалённых файлов нет.')
     }
     const contents=files()
     if(cmd==='cd'){
+      if(sudo)return miss('cd меняет папку текущей оболочки. Здесь набери cd без sudo.')
+      if(args.length>1||args.length!==plain.length)return miss('После cd укажи один путь. Без пути команда вернёт тебя домой.')
       const d=path(plain[0])
       if(!(d in dirs))return miss('Такой папки нет. Посмотри имена через ls.')
       s.dir=d;return ok()
@@ -257,7 +307,7 @@ export function shopTask(saved,replay=false){
         if(names.includes('/var/log'))seen.dir=true
         if(names.includes('/var/log/shop')||p==='/var/log/shop')seen.logs=true
       }
-      if(sizes&&names.includes(LOG))seen.file=true
+      if(sizes&&names.includes(LOG)&&s.log>0)seen.file=true
       if(p==='/var/log/shop'&&s.gone)seen.deleted=true
       const human=args.some(a=>/^-\w*h/.test(a)||a==='--human-readable')
       const amount=n=>{
@@ -279,7 +329,10 @@ export function shopTask(saved,replay=false){
       const out=read[1]?excerpt(contents[p],Number(read[1]),cmd==='head'):contents[p]
       if(p==='/var/log/mysql/error.log')return readMysql(out)
       if(p===CONF&&out.includes('LOG_LEVEL='))seen.config=true
-      if(p===LOG&&out)seen.readLog=true
+      if(p===LOG&&out){
+        seen.readLog=true
+        if(cmd==='cat')return ok(out,'Это фрагмент. У большого журнала лучше смотреть последние строки через tail.')
+      }
       if(p==='/var/log/syslog'&&out)seen.db=true
       return ok(out)
     }
@@ -290,14 +343,19 @@ export function shopTask(saved,replay=false){
     }
     if(cmd==='curl'){
       let route,post=false,head=false,include=false
-      for(let i=0;i<args.length;i++){
-        const a=args[i]
+      const parts=args.flatMap(a=>{
+        const group=/^-([siISv]+)X(POST)?$/.exec(a)
+        return group?['-'+group[1],'-X'+(group[2]||'')]:[a]
+      })
+      for(let i=0;i<parts.length;i++){
+        const a=parts[i]
+        if(a==='--silent'||a==='--show-error')continue
         if(/^-[siISv]+$/.test(a)||a==='--head'||a==='--include'){
           head||=a.includes('I')||a==='--head'
           include||=a.includes('i')
           continue
         }
-        if(!post&&(a==='-XPOST'||a==='--request=POST'||(a==='-X'||a==='--request')&&args[i+1]==='POST')){
+        if(!post&&(a==='-XPOST'||a==='--request=POST'||(a==='-X'||a==='--request')&&parts[i+1]==='POST')){
           if(a==='-X'||a==='--request')i++
           post=true;continue
         }
@@ -307,11 +365,18 @@ export function shopTask(saved,replay=false){
       }
       if(!route)return miss('Нет адреса магазина. Запрос не отправлен.')
       const order=route==='/order'
-      const response=code=>(include||head?'HTTP/1.1 ':'')+code
+      // Свободный ввод в снимок не попадает, только учебные пути и коды.
+      function response(code){
+        const method=post?'POST':head?'HEAD':'GET',path=order||route==='/'?route:'/…'
+        s.access=[...s.access||[],'"'+method+' '+path+' HTTP/1.1" '+code.slice(0,3)].slice(-16)
+        if(code.startsWith('502'))s.upstreamError='connect() failed (111: Connection refused) while connecting to upstream'
+        return (include||head?'HTTP/1.1 ':'')+code
+      }
       if(head&&post)return miss('Проверку заголовков и отправку заказа здесь выполняют отдельно. Убери -I или --head.')
       if(!healthy()){
         if(order&&post)s.failedOrders++
-        return miss('Заказ пока недоступен.',s.nginx?response(status()):'curl: (7) Connection refused')
+        if(!s.nginx)return connectionFailure(parts,'Заказ пока недоступен.')
+        return miss('Заказ пока недоступен.',response(status()))
       }
       if(!order){
         if(route==='/'&&!post)return ok(response('200 OK'),'Витрина доступна. Приём заказов проверяется отдельно.')
@@ -322,6 +387,7 @@ export function shopTask(saved,replay=false){
       seen.order=s.level==='info'&&s.running==='info'
       checkResult()
       return ok(response('201 Created')+'\nDAYMAYR · тестовый заказ №'+s.orders,s.done?'Заказ принят.':
+        seen.order&&seen.space?'Заказ принят. Осталось установить причину сбоя.':
         seen.order?'Заказ принят. Осталось проверить свободное место.':'Заказ принят. Осталось проверить, что авария не повторится.')
     }
     if(cmd==='rm'){
@@ -343,7 +409,7 @@ export function shopTask(saved,replay=false){
     return unknown(x,['df','du','systemctl','journalctl','lsof','truncate','curl','nano','rm'])
   }
   function paint(el){
-    const statusText=healthy()&&s.done?'201 Created':status()
+    const statusText=healthy()&&(s.done||seen.order)?'201 Created':status()
     const body=!healthy()?deadPage(!s.nginx?'Нет соединения':s.shop?'Ошибка 500':'Ошибка 502','Покупатель не может оформить заказ.'):
       `<div class="store"><strong>DAYMAYR</strong><p>${s.orders?'Принято пробных заказов — '+s.orders:'Витрина открылась'}</p></div>`
     el.innerHTML=frame('daymayr.test',statusText,body,!healthy())+
@@ -351,8 +417,9 @@ export function shopTask(saved,replay=false){
         seen.config?'В файле '+s.level+' · В процессе '+(s.shop?s.running:'остановлен'):''].filter(Boolean).join(' · '))}</p>`
   }
   function finish(){
-    return `<div><h2>Пробный заказ принят</h2><p>Подробный журнал занял 31 ГБ. База не смогла записать заказ. ${seen.held||s.replay?'Имя файла исчезло, но место вернулось лишь после закрытия файла процессом.':'Ты освободил место и вернул базу в работу.'}</p></div>
-      <div><h3>После аварии</h3><p>Приложение читает уровень info. За размером журналов по-прежнему нужно следить. В курсе разберём их ротацию.</p><p class="acts"><a class="go" href="#/courses/5">К главе о журналах</a><button type="button" class="quiet" data-retry>${s.replay?'Повторить аварию':'Другой случай · файла уже нет'}</button></p></div>`
+    return `<div><h2>Пробный заказ принят</h2><p><code>201 Created</code> · заказ №${s.orders} · ${free()} ГБ свободно</p>
+      <p>Подробный журнал занял 31 ГБ. База не смогла записать заказ. ${seen.held||s.replay?'Имя файла исчезло, но место вернулось лишь после закрытия файла процессом.':'Ты освободил место и вернул базу в работу.'}</p></div>
+      <div><h3>После аварии</h3><p>Приложение читает уровень info. За размером журналов по-прежнему нужно следить. Дальше найдёшь неудачные запросы покупателей в журнале Nginx.</p><p class="acts"><a class="go" href="#/courses/5">К главе о журналах</a><button type="button" class="quiet" data-retry>${s.replay?'Повторить аварию':'Другой случай · файла уже нет'}</button></p></div>`
   }
   return {state:s,title:'02:47, магазин лежит',done:'Заказы снова проходят',count:13,task,run,paint,finish,persistRows:false,
     prompt:()=>'you@shop:'+(s.dir===HOME?'~':s.dir)}

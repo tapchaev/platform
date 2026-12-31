@@ -40,6 +40,11 @@ function WorkForm({step,field,run,state,error,log}){
     const target=inputs.find(el=>el.name===key)||inputs.find(el=>!el.value.trim())||last.current||inputs[0]
     target.focus({preventScroll:true})
   }
+  const examples=step.cmd.split('|')
+  // Skip prefilled service fields. An incorrect initial setting is itself a task.
+  const first=step.groups&&values?Math.max(0,examples.findIndex((v,i)=>v!==values[i])):0
+  const fields=step.form.map(([key,label,placeholder],i)=>h('label',{key,'data-long':examples[i].length>23},label,
+    h('input',{name:key,defaultValue:values?.[i]??'',ref:i===first?field:null,placeholder:placeholder||'',maxLength:200,autoCapitalize:'off',spellCheck:false})))
   return h('form',{className:'sc-config',onSubmit:submit,onInput:e=>last.current=e.target,
     onFocus:e=>{if(e.target.tagName==='INPUT')field.current=e.target},autoComplete:'off'},
     previous?.out&&h('details',{className:'sc-previous',open:true},
@@ -47,8 +52,8 @@ function WorkForm({step,field,run,state,error,log}){
     log.length>1&&h('details',{className:'sc-previous'},
       h('summary',null,'История терминала'),
       h('pre',{tabIndex:0},log.map(l=>[l.at+(l.ask?'':'$ ')+l.cmd,l.out].filter(Boolean).join('\n')).join('\n'))),
-    step.form.map(([key,label,placeholder],i)=>h('label',{key,'data-long':step.cmd.split('|')[i].length>23},label,
-      h('input',{name:key,defaultValue:values?.[i]||'',ref:i===0?field:null,placeholder:placeholder||'',maxLength:200,autoCapitalize:'off',spellCheck:false}))),
+    step.groups?step.groups.map(([start,name],i)=>h('fieldset',{key:start},
+      h('legend',null,name),fields.slice(start,step.groups[i+1]?.[0]))):fields,
     h('p',{role:'status'},(invalid||error)&&BE(invalid||error)),
     h('button',{type:'submit',className:'sc-go'},'Применить'))
 }
@@ -83,7 +88,7 @@ function WorkNotes({id,field}){
 
 // The first answer survives a reload in this tab. The last one earns credit via
 // the same checker as before. Opening help never changes progress.
-function WorkCheck({id,title,back,replay,finish,field}){
+function WorkCheck({id,title,back,replay,finish,field,checked}){
   const h=P.createElement,[action]=ri(),next=P.useRef(null),misses=P.useRef(0)
   const [lines,write]=P.useState([]),[error,tell]=P.useState(''),[hint,help]=P.useState(0),[answer,pass]=P.useState(''),[busy,wait]=P.useState(false)
   const first=recallFirst.open(id),tasks=[recallFirst.current(id),recallTasks[id]].filter(Boolean)
@@ -102,7 +107,7 @@ function WorkCheck({id,title,back,replay,finish,field}){
       append(data.first?data.output:recallFirst.output(id,data.output))
       tell('');misses.current=0
       if(!data.first||!recallFirst.open(id))help(0)
-      if(!data.first)pass(command)
+      if(!data.first){pass(command);checked?.()}
     }catch(e){
       const msg=e.data?.error||'Не удалось проверить. Попробуй ещё раз.'
       const [out,note]=msg.includes('Аслан · ')?msg.split(/\n?Аслан · /):['',msg]

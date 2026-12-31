@@ -93,8 +93,8 @@ test('урок, начатый заново, не возвращается к с
 const last=id=>'cyborg.linux.vbox.last.v1.'+id,earned=id=>'cyborg.linux.vbox.earned.v1.'+id
 const receipt=(total,time,extra)=>({total,passed:total,time,example:false,...extra})
 test('зачёт только в last переживает более свежий пример или неудачу с любой стороны',()=>{
-  for(const [id,total] of [[3,6],[4,5],[21,6],[49,10]]){
-    const pass=receipt(id===21||id===49?total-1:total,10)
+  for(const [id,total] of [[3,6],[4,5],[21,6],[35,5],[49,10]]){
+    const pass=receipt(id===21||id===35||id===49?total-1:total,10)
     for(const newer of [receipt(total,20,{example:true}),receipt(total,20,{passed:id===49?8:total-1})]){
       for(const [mine,theirs] of [[pass,newer],[newer,pass]]){
         const store=memory({[last(id)]:mine}),backup=createBackup(store,order)
@@ -118,7 +118,7 @@ test('если для зачёта не хватило места, единст�
   assert.deepEqual(store.read(last(49)),pass)
 })
 test('текущие условия важнее прежних, а прежние не заменяют текущие',()=>{
-  for(const [id,total] of [[21,6],[49,10]]){
+  for(const [id,total] of [[21,6],[35,5],[49,10]]){
     const old=receipt(total-1,9),current=receipt(total,12,{failed:[]})
     for(const [mine,theirs] of [[old,current],[current,old]]){
       const store=memory({[earned(id)]:mine}),backup=createBackup(store,order)

@@ -80,6 +80,8 @@ test('авария — засчитываются только увиденны�
 test('авария — проверка диска после заказа не требует дубля, смена процесса отменяет замер',()=>{
   for(const restart of [false,true]){
     const m=shopTask(),send=until(m,'first'),order='curl -X POST http://localhost/order'
+    assert.match(send('du -sh /var/log/shop/debug.log').out,/31G/)
+    assert.match(send('journalctl -u mysql').out,/No space left/)
     for(const cmd of ['sudo truncate -s 0 /var/log/shop/debug.log','sudo systemctl start mysql',
       'sudo nano /srv/shop/config.env','LOG_LEVEL=info','sudo systemctl restart shop',order])assert.ok(!send(cmd).bad)
     assert.equal(m.task().key,'space')

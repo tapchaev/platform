@@ -161,9 +161,17 @@ await preview(async({open,url})=>{
     await guidance('cat /etc/bind/zones/db.game.test')
     await form(await begin(21,17),0,'wrong.local')
     await form(await begin(36,13),0,'UUID=1234')
-    for(const [n,i,expected] of [[24,12,['22 2222','no','3','yes','no']],[27,11,['0 3 * * *','/home/student/backup.sh']],[28,6,['--no-data','','']]]){
+    // At 28.6 the path and the mask were already verified. Only the dump
+    // option is still wrong. Reopening must preserve that exact starting point.
+    for(const [n,i,expected] of [[24,12,['22 2222','no','3','yes','no']],[27,11,['0 3 * * *','/home/student/backup.sh']],[28,6,['--no-data','/var/www/saad_store','saad_store-backup-*.tar.gz']]]){
       const step=await begin(n,i)
       assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(el=>el.value)),expected)
+      if(n===28){
+        assert.notEqual(expected[0],step.cmd.split('|')[0])
+        await p.reload()
+        await title(p,step.name)
+        assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(el=>el.value)),expected)
+      }
       await fit(p)
       await act(p,step)
     }

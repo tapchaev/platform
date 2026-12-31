@@ -159,7 +159,20 @@ test('7–8 · ACK как число и вывод по двум внешним 
 test('7–8 · возвращаются именно потерянные части, проверка извне обязательна',()=>{
   const a=exercise(7,1),lost=a.choose(a.s,'3','8')
   const b=train.next(a.l,lost)
-  assert.deepEqual(train.task(a.l,b).options.map(([id])=>id),['3','8'])
+  const ids=train.task(a.l,b).options.map(([id])=>id)
+  assert.deepEqual(ids,['1','2','3','4','5','6','7','8'])
+  for(const id of ids){
+    const r=a.choose(b,id)
+    if(['3','8'].includes(id)){
+      assert.deepEqual(r.moves,[id])
+      assert.equal(r.net.received.length,7)
+      assert(!r.error&&!r.won)
+    }else{
+      assert.match(r.error,/уже получена/)
+      assert.deepEqual(r.net,b.net)
+      assert.deepEqual(r.actions,[])
+    }
+  }
   const fixed=a.choose(resume(a.l,b),'8','3')
   assert(fixed.won&&new Set(fixed.net.received).size===8)
   const ack=exercise(7),first=ack.choose(ack.s,'7201')

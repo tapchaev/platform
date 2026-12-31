@@ -35,8 +35,7 @@ const cases=[
 [23,['sudo adduser dev-user','sudo addgroup dev_user','sudo useradd -M dev_user'],['sudo ufw enable','sudo ufw allow 22/udp','sudo ufw deny 22/tcp']],
 [24,['sudo ufw allow 22/tcp','sudo ufw allow 2222/udp','sudo ufw allow 2222'],['ufw status verbose','sudo ufw status','sudo ufw status numbered']],
 [25,['sudo systemctl start smbd','sudo systemctl restart ssh','sudo systemctl stop smbd'],["smbclient //192.168.56.53/design -U designer2 -c 'put update.txt coat.txt'","smbclient //192.168.56.53/design -U designer1 -c 'put update.txt scarf.txt'","smbclient //192.168.56.53/design -U designer2 -c 'get update.txt scarf.txt'"]],
-
-[26,['date +%Y','date +%D','date +%d-%m-%Y'],['chmod -x ~/backup.sh','chmod g+x ~/backup.sh','chmod +x ~/backups.sh']],
+[26,['bash ~/backup.sh prices copies','bash ~/backup.sh copies prices photos','bash ~/backup.sh prices prices copies'],['chmod -x ~/backup.sh','chmod g+x ~/backup.sh','chmod +x ~/backups.sh']],
 [27,['0 3 * * * /home/student/backup.sh','2 0 * * * /home/student/backup.sh','0 2 * * 1 /home/student/backup.sh'],['sudo crontab -l','crontab -e','sudo crontab -u root -l']],
 [28,['tar -czf /tmp/site.tar.gz /var/www/blog','tar -czf /tmp/blog.tar.gz /var/www/istore','tar -tf /tmp/site.tar.gz'],['tar -xzf /var/backups/istore-backup-$(date +%F).tar.gz','tar -tzf /var/backups/istore-backup-$(date +%D).tar.gz','tar -tzf /tmp/site.tar.gz']],
 [29,['bash ~/istore/server_monitor.sh','bash -n ~/server_monitor.sh','sh ~/istore/server_monitor.sh'],['~/istore/server_monitor.sh --help','grep help ~/server_monitor.sh','grep -c help ~/istore/server_monitor.sh']],
@@ -52,12 +51,12 @@ const cases=[
 [39,['sudo mdadm --create /dev/md0 --level=0 --raid-devices=2 /dev/vdb1 /dev/vdc1','sudo mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/vdb1 /dev/vdb1','sudo mdadm --create /dev/md1 --level=1 --raid-devices=2 /dev/vdb1 /dev/vdc1'],['cat /proc/stat','sudo mdadm --detail /dev/md1','cat /proc/mdstat1']],
 [40,['sudo lvcreate -n data -L 20M vg0','sudo lvcreate -n data -L 20G vg1','sudo lvcreate -n dev -L 20G vg0'],['pvs','vgs','lvcreate']],
 [41,['sudo mount /dev/vg_storage/lv_data /mnt','sudo mount /dev/vg_storage/lv_cache /mnt/lvm_data','sudo mount /dev/vg_storage /mnt/lvm_data'],['df -h /mnt','df -h /mnt/lvm_data2','du -h /mnt/lvm_data']],
-[42,['sudo apt upgrade','sudo apt install','apt update'],['df -h /','du -h','df -i']],
-[43,['ip route','ip link','ip -6 addr'],['ping -c 4 10.10.10.2','ping -c 3 10.10.10.3','ping 10.10.10.3']],
-[44,['sudo systemctl start asterisk','sudo systemctl restart nginx','sudo systemctl reload asterisk'],['systemctl status nginx','systemctl is-enabled asterisk','systemctl status asteriks']],
+[42,['/dev/sda4 да','/dev/sda6 нет','нет'],['df -h /','du -h','df -i']],
+[43,['ip route','ip link','ip -6 addr'],['ping -c 4 10.20.5.14','ping -c 3 10.20.5.21','ping 10.20.5.21']],
+[44,['sudo asterisk -rx "pjsip show endpoints"','sudo asterisk -rx "core show channels"','sudo asterisk -rx pjsip show contacts'],['systemctl status nginx','systemctl is-enabled asterisk','systemctl status asteriks']],
 [45,['почта 202','меню','203'],['fwconsole reload','fwconsole','fwconsole -v']],
-[46,['systemctl is-enabled stalwart','systemctl is-active postfix','systemctl start stalwart'],['nslookup daymayr.test','nslookup mail.daymayr.local','nslookup mail.test']],
-[47,['sudo systemctl enable zabbix-agent','sudo systemctl start zabbix-agent','sudo systemctl enable --now zabbix-server'],['systemctl is-enabled zabbix-agent','systemctl is-active zabbix-server','systemctl is-active agent']],
+[46,['sales Отправленные','manager Входящие','director Sent'],['nslookup daymayr.test','nslookup mail.daymayr.local','nslookup mail.test']],
+[47,['ping -c 4 192.168.56.41','zabbix_get -s 192.168.56.40 -k agent.ping','zabbix_get -s 192.168.56.41 -k agent.version'],['systemctl is-enabled zabbix-agent','systemctl is-active zabbix-server','systemctl is-active agent']],
 [48,['pgrep -f video_converter.py','ps aux | grep image_process.py','ps aux | grep video_converter.py'],['grep -F coat-09.jpg /var/log/photostock.log','grep ERROR /var/log/photostock.log','ls /var/photostock/queue | wc -l']],
 [49,['sudo nginx -t','sudo nginx -t ; sudo systemctl reload nginx','sudo nginx -t && sudo systemctl reload apache2'],['curl -I http://daymayr.test','curl -k https://daymayr.test/index.php','curl --cacert /etc/ssl/certs/daymayr.crt https://daymayr.test/']]
 ]
@@ -89,4 +88,36 @@ test('для всех 94 проверок есть эталон, другой в
     }
   }
   assert.deepEqual(failures,[])
+})
+
+test('№20 · варианты DNS из разбора работают и в новой задаче',()=>{
+  for(const line of ['dig @10.0.1.10 git.office.local +tcp','dig @10.0.1.10 GIT.office.local. A','dig @10.0.1.10 git.office.local A +tcp']){
+    const result=end(23,line)
+    assert.ok(result.ok,line)
+    assert.match(result.output,/10\.0\.1\.21/)
+  }
+  for(const bad of ['dig @10.0.1.20 git.office.local A','dig @10.0.1.10 git.office.local AAAA'])assert.ok(!end(23,bad).ok)
+})
+
+test('№20–21 · флаги запроса могут идти до адреса сервера или после',()=>{
+  assert.ok(end(23,'dig +tcp @10.0.1.10 git.office.local A').ok)
+  assert.ok(begin(1045,'ping -c 3 -4 10.10.10.1').ok)
+  assert.ok(!begin(1045,'ping -c -4 3 10.10.10.1').ok)
+})
+
+test('№26 · в самостоятельной задаче два новых источника и отдельное место назначения',()=>{
+  assert.ok(begin(1005,'bash ~/backup.sh prices photos copies').ok)
+  for(const args of ['prices photos copies/','./prices ./photos ./copies','photos/ prices/ copies/'])
+    assert.ok(begin(1005,'bash ~/backup.sh '+args).ok)
+  for(const cmd of ['bash ~/backup.sh prices photos','bash ~/backup.sh prices photos photos','bash ~/backup.sh prices prices copies','date +%F'])
+    assert.equal(begin(1005,cmd).ok,false,cmd)
+})
+
+test('№28 · есть объяснение -C и расширенный список с датой',()=>{
+  assert.match(first[21].success,/-C/)
+  const list=end(21,'tar -tvzf /var/backups/istore-backup-$(date +%Y-%m-%d).tar.gz')
+  assert.ok(list.ok)
+  assert.match(list.output,/-rw-.*istore_db.sql/)
+  assert.match(list.output,/var\/www\/istore\/index.html/)
+  assert.equal(end(21,'tar -xvzf /var/backups/istore-backup-$(date +%F).tar.gz').ok,false)
 })

@@ -225,12 +225,12 @@ export function chapter04(){
     run(s,line){
       const root=line.startsWith('sudo '), c=line.replace(/^sudo /,'')
       if(s.monitor){
-        if(/^(?:q|F10)$/.test(line))return {patch:{monitor:false},proof:'quit'}
+        if(/^(?:q|F10)$/.test(line))return {patch:{monitor:false},proof:'quit',halt:true}
         return {error:'Сейчас открыт htop. Выйди клавишей q или F10, затем вводи команды.'}
       }
       if(c==='htop'){
         if(!installed(s,'htop'))return {out:'htop: command not found',error:'Сначала установи утилиту htop.'}
-        return {out:'CPU [||          3.2%]   Mem [||||    412M/1.9G]\n  PID USER       CPU% MEM% Command\n    1 root        0.0  0.6 /sbin/init'+(s.live?'\n  741 www-data    0.2  0.3 nginx: worker process':'')+'\n  802 '+(root?'root   ':'student')+'     0.7  0.2 htop\nF1 Help   F10 Quit',patch:{monitor:true}}
+        return {out:'CPU [||          3.2%]   Mem [||||    412M/1.9G]\n  PID USER       CPU% MEM% Command\n    1 root        0.0  0.6 /sbin/init'+(s.live?'\n  741 www-data    0.2  0.3 nginx: worker process':'')+'\n  802 '+(root?'root   ':'student')+'     0.7  0.2 htop\nF1 Help   F10 Quit',patch:{monitor:true},halt:true}
       }
       if(syntax.test(c)){
         if(!installed(s,'nginx'))return {out:'nginx: command not found',error:'Проверь, установлен ли пакет nginx.'}
@@ -283,7 +283,7 @@ export function chapter04(){
         'sudo apt purge exim4','Укажи apt одно точное имя без звёздочки. Удаление настроек уже встречалось на Debian.',s=>s.mailSeen&&componentsOnly(s)),
       goal('Кто остался','Повтори поиск по всем записям dpkg с `exim4`. Сравни имена. За работу почты отвечает пакет с daemon в имени.',
         'dpkg -l | grep exim4','Нужен список пакетов с фильтром по части имени, а не запрос одного точного имени.',(s,p)=>p==='dpkg:mail'&&s.compared&&componentsOnly(s)),
-      show('Заверши перенос почты','Удали три оставшихся компонента с настройками. Для заявки с точным перечнем укажи имена отдельно. Маска может захватить лишние пакеты, даже если взять её в кавычки.',
+      show('Заверши перенос почты','Удали все три оставшихся компонента с настройками. Здесь мы сверили все совпадения. Надёжнее перечислить имена отдельно. Маска может захватить лишние пакеты, даже если взять её в кавычки.',
         'sudo apt purge exim4-base exim4-config exim4-daemon-light',[['sudo apt purge','убрать перечисленные пакеты и их конфиги'],['exim4-base exim4-config','общие файлы и настройки'],['exim4-daemon-light','пакет с почтовой службой'],["'exim4*'",'в этом разборе мы сверили все совпадения. Кавычки защищают от подстановки имён файлов, но не ограничивают выбор пакетов']],s=>s.compared&&clearMail(s)),
       alone('Проверь всю группу','Убедись по базе dpkg, что по `exim4` не осталось ни ii, ни rc. При поиске через grep отсутствие строк здесь ожидаемо.',
         'dpkg -l | grep exim4','Сравни ту же выборку до удаления и после него.',(s,p)=>clearMail(s)&&p==='dpkg:mail','Список apt с установленными пакетами скрывает rc. Проверь именно базу dpkg.'),
@@ -477,7 +477,7 @@ export function chapter04(){
       const [,flag,from,to,...extra]=c.split(' ')
       if(flag!=='-s'||![fitting,'../sites-available/fitting.conf'].includes(from)||![enabledDir,enabledDir.slice(0,-1),enabledDir+'fitting.conf'].includes(to)||extra.length)
         return {error:'Оригинал остаётся в sites-available. В sites-enabled нужна символическая ссылка на него.'}
-      if(linked)return {error:'Ссылка уже есть. Проверь конфигурацию перед применением.'}
+      if(linked)return {error:'Ссылка уже есть. Проверь её цель через `ls -l /etc/nginx/sites-enabled/`.'}
       if(!s.html)return {error:'Сначала подготовь страницу примерочной.'}
       return {proof:'linked',patch:{fitting:'linked',fittingTarget:from,tested:false}}
     }
@@ -579,7 +579,7 @@ export function chapter04(){
         'UTF-8|Примерочная открыта','В начале страницы укажи UTF-8. В h1 впиши фразу без кавычек.',saw('html')),
         set:{fitting:'draft',edit:''},form:[['charset','<meta charset="…">'],['heading','<h1>…</h1>']]},
       goal('Подключи примерочную','Настройки готовы в `/etc/nginx/sites-available/fitting.conf`. Создай на этот файл символическую ссылку в `/etc/nginx/sites-enabled/`. Оставь витрину на порту 80.',
-        'sudo ln -s '+fitting+' '+enabledDir,'С правами администратора передай ln ключ -s, путь к оригиналу и затем папку для ссылки.',saw('linked')),
+        'sudo ln -s '+fitting+' '+enabledDir,'С правами администратора передай ln ключ -s, путь к оригиналу и затем папку для ссылки.',(s,p)=>['linked','live'].includes(s.fitting)&&['linked','link'].includes(p)),
       alone('Открой примерочную','После подключения нового файла прошлый тест устарел. Проверь, можно ли применить настройки. Если всё верно, обнови работающую службу без перерыва в обслуживании.',
         apply,'Свяжи новый тест и перечитывание конфигурации через `&&`.',(s,p)=>p==='reload'&&s.fitting==='live'),
       alone('Проверка примерочной','Запроси по HTTP страницу с нового порта 8081 на 127.0.0.1. Найди объявление кодировки и русский заголовок в самом ответе.',

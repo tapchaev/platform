@@ -176,7 +176,7 @@ await preview(async({open})=>{
    assert.equal(new URL(page.url()).hash,'#/lesson/'+next,'переход после '+no)
    console.log(no,n,'проверок',total,'· ID',id,'→',next,'· повторный вход, зачёт и новая ошибка')
  }
- assert.equal(count,249)
+ assert.equal(count,250)
  const field=page.locator('#sc-in')
  await page.goto(course+'/#/lesson/3')
  const notify=async()=>{
@@ -199,5 +199,5 @@ await preview(async({open})=>{
    assert.equal(loads,old+1)
  }
  assert.deepEqual(leaks,[])
- console.log('47 работ, 249 подсказок · сводка, пустой ответ, переходы, повторная попытка, старый зачёт, обновление с черновиком')
+ console.log('47 работ, 250 подсказок · сводка, пустой ответ, переходы, повторная попытка, старый зачёт, обновление с черновиком')
 })

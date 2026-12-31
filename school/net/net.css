@@ -219,6 +219,8 @@
 #root .nx .sc-desk[data-term=true] .sc-page{min-height:clamp(210px,calc(100vh - 500px),370px)}
 #root .nx .sc-term{height:clamp(236px,31vh,340px)}
 #root .nx .sc-term:focus-within{border-color:#bdbdbd}
+#root .nx .sc-term:has(input:focus-visible){outline:2px solid #fff;outline-offset:-2px}
+#root main.wrap .nx :is(h2,#net-prompt):focus-visible{outline:2px solid var(--trail);outline-offset:3px}
 #root .nx :is(a,button,summary,input,pre):focus-visible:not(.sc-term input){outline:3px solid #fff!important;outline-offset:3px}
 #root .nx-board{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:var(--net-gap);color:var(--white)}
 #root main.wrap .nx-board p,#root main.wrap .nx-previous{margin:0;font:500 18px/1.45 var(--ed-font);color:var(--white)}
@@ -228,6 +230,9 @@
 #root .nx-board button:hover{border-color:#fff;background:#222}
 #root .nx-board [data-show=true]{background:#fff;color:#000}
 #root .nx-board [data-wrong=true]{border-color:var(--bad);border-style:dashed}
+#root main.wrap .nx-board .sc-hint{margin-top:0;font:600 16px/1.4 var(--ed-font);min-height:44px}
+#root .nx-board .sc-links{row-gap:8px}
+#root .nx-board .sc-links:empty{display:none}
 #root main.wrap .nx .nx-error,#root .nx-board [data-bad=true],#root .nx-board [data-bad=true] :is(strong,small){color:var(--bad)}
 #root .nx-choices{display:flex;flex-wrap:wrap;gap:12px}
 #root .nx-choices button{flex:1 1 152px;min-height:56px}
@@ -364,7 +369,8 @@
   #root .nx .sc-road{margin-bottom:12px}
 }
 @media(max-width:600px){
-  #root .nx .sc-nav{gap:4px 12px}
+  #root .nx .sc-nav{gap:4px 12px;padding:4px 0}
+  #root .nx .sc-play{padding-top:8px}
   #root .nx .nx-mode{width:100%}
   #root .nx .sc-bar{padding:6px 12px;gap:6px;font-size:14px}
   #root .nx .sc-bar b{flex:none}
@@ -402,9 +408,35 @@
   #root .nx .nx-facts{gap:8px}
   #root .nx .nx-facts strong{font-size:16px}
   #root .nx .nx-choices button{padding:8px}
+  #root .nx[data-lesson="1"][data-step="0"] .nx-facts{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}
+  #root .nx[data-lesson="1"][data-step="0"] .nx-facts>div{padding-inline:8px 0}
+  #root .nx[data-lesson="1"][data-step="0"] .nx-choices{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+  #root .nx[data-lesson="1"][data-step="0"] .nx-choices button{text-wrap:balance}
+  #root .nx[data-lesson="14"][data-step="0"] .nx-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #root .nx[data-lesson="13"][data-step="0"] .nx-facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #root .nx[data-lesson="13"][data-step="0"] .nx-facts>div{padding-inline:6px 0}
+  #root .nx[data-lesson="13"][data-step="0"] .nx-choices button{min-height:52px}
+  #root .nx .nx-trace .nx-facts{grid-template-columns:minmax(0,1fr)}
+  #root .nx .nx-trace .nx-facts>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;align-items:baseline}
+  #root .nx .nx-trace .nx-facts strong{margin-top:0}
+  #root .nx .nx-trace small{margin-top:12px}
   #root .nx[data-lesson] .nx-board:has(>.nx-watch) .nx-choices button{flex-basis:auto}
   #root .nx .ns-sides b{font-size:16px;padding:6px}
   #root .nx .ns-sides{gap:6px}
+  /* Keep the step number in a footer below the first set of answers. */
+  #root .nx[data-lesson][data-step="0"] .sc-desk[data-term=false] .sc-win{display:flex;flex-direction:column}
+  #root .nx[data-lesson][data-step="0"] .sc-desk[data-term=false] .sc-bar{order:1;border:0;border-top:1px solid var(--line)}
+}
+@media(max-width:360px){
+  #root .nx[data-lesson] .sc-nav{gap:0 10px}
+  #root main.wrap .nx[data-lesson] .sc-nav>a:first-child{padding-right:0}
+  #root .nx[data-lesson] .sc-play{padding-top:4px}
+  #root main.wrap .nx[data-lesson][data-step="0"][data-actions="0"] .sc-term{min-height:80px}
+  #root .nx[data-lesson][data-step="0"] .nx-title{margin-bottom:8px}
+  #root .nx[data-lesson][data-step="0"] .sc-road{margin-bottom:6px}
+  #root main.wrap .nx[data-lesson][data-step="0"] .sc-guide p{line-height:1.375;margin-top:8px}
+  #root .nx[data-lesson][data-step="0"] .sc-desk[data-term=false]{--net-gap:8px}
+  #root .nx[data-lesson][data-step="0"] .nx-cells{margin-top:4px}
 }
 
 #root .nx-course{max-width:760px;margin-bottom:32px}
@@ -413,13 +445,32 @@
 #root .nx-course>div{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap}
 #root .nx-course>div span{color:var(--soft)}
 
-/* Своё приложение. В узком окне оставляем место для ввода под разбором команды. */
+/* The terminal precedes the optional material in the reading and Tab order.
+   The desktop reference stays in the guide column under the example. */
+#root .nx-app .nt-node[data-here=false] b{color:#bbb;font:500 16px/1.35 var(--ed-font)}
+#root .nx-app .nx-one-line{display:block;color:#ccc;margin-top:12px;font:500 16px/1.4 var(--ed-font)}
+#root main.wrap .nx-app .sc-guide .nx-one-line+.sc-cmd{margin-top:4px}
+#root .nx-app .nx-reference{min-width:0;overflow-wrap:anywhere}
+#root main.wrap .nx-app .nx-reference p{margin:12px 0 0;color:var(--white);font:500 16px/1.45 var(--ed-font)}
+#root main.wrap .nx-app .nx-reference code{padding:0;border:0;background:none;color:#fff;font:700 .94em var(--code)}
+#root .nx-app .sc-guide .sc-links:empty,#root .nx-app .nx-reference .sc-links:empty{display:none}
+@media(min-width:901px){
+  #root .nx-app .sc-play[data-input=true]{grid-template-rows:max-content 1fr}
+  #root .nx-app .sc-play[data-input=true] .sc-desk{grid-column:2;grid-row:1/3}
+  #root .nx-app .sc-desk>.sc-win{grid-row:1}
+  #root .nx[data-lesson="1"][data-step="0"] .nx-graph{order:-1}
+}
 @media(max-width:900px){
+  #root .nx-app .sc-play[data-input=true]{row-gap:0}
+  #root .nx-app .sc-play[data-input=true] .sc-desk{display:contents}
+  #root .nx-app .sc-play[data-input=true] .sc-desk>*{min-width:0;grid-row:auto;margin-top:12px}
+  #root .nx-app .sc-play[data-input=true] .sc-desk>.sc-win{order:1}
   #root .nx-app .sc-face{width:48px}
   #root main.wrap .nx-app .sc-guide h2{font-size:21px}
   #root main.wrap .nx-app .sc-guide p{font-size:16px;line-height:1.45;margin-top:10px}
   #root main.wrap .nx-app .sc-guide .sc-cmd{padding:9px 12px}
   #root main.wrap .nx-app .sc-guide .sc-cmd code{font-size:16px;line-height:1.4}
+  #root main.wrap .nx-app .sc-guide .sc-cmd{margin-top:12px}
   #root .nx-app .sc-past{margin-top:8px}
   #root .nx-app .sc-parts div{display:block}
   #root .nx-app .sc-parts :is(dt,dd){display:inline}

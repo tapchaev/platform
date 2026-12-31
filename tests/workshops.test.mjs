@@ -328,3 +328,17 @@ test('консоль перед редактором не применяет н�
   assert.ok(tries>100)
   assert.deepEqual(changed,[])
 })
+
+test('вставка строк не превращается в одну правильную команду и не меняет окружение',()=>{
+  const lesson=models[11],i=lesson.steps.findIndex(s=>s.cmd==='touch .sample.png')
+  assert.ok(i>=0)
+  const before=workState(lesson,i)
+  for(const cmd of ['touch\n.sample.png','touch\r\n.sample.png','pwd\nls','pwd &&\nls']){
+    const result=workRun(lesson,i,before,cmd)
+    assert.equal(result.passed,false)
+    assert.equal(result.bad,true)
+    assert.match(result.advice,/по одной команде/)
+    assert.deepEqual(result.state,before)
+  }
+  assert.equal(workRun(lesson,i,before,'touch .sample.png').passed,true)
+})

@@ -34,9 +34,9 @@ export const playLessons={
         hint:'Снова `mkdir`, а вместо имён два пути.',want:['images','styles'].map(d=>[project+'/assets/'+d,null])},
       {name:'Файл для разработчика',help:'show',text:'Разработчику нужен `main.js` в `src`. Команда `touch` создаёт пустой файл. Если он уже есть, текст сохранится. Набери `touch sr` и нажми Tab. Терминал допишет `src/`. Имя файла набери сам.',cmd:'touch src/main.js',parts:[['touch','создать файл'],['src/main.js','где и с каким именем']],want:[[project+'/src/main.js','','Для кода нужна пустая заготовка. Верни шаг к началу и создай её через `touch`.']]},
       {name:'Логотип',help:'show',text:'Он лежит дома, а страница ждёт его в `assets/images`. Команда `mv` переносит файл: сначала что, потом куда. Волна `~` значит «дом».',cmd:'mv ~/logo.png assets/images/',parts:[['mv','перенести'],['~/logo.png','что'],['assets/images/','куда']],
-        want:[[project+'/assets/images/logo.png',logo],[home+'/logo.png',false,'Логотип теперь в двух местах, а нужен в одном. Верни шаг к началу и возьми `mv`.']]},
+        want:[[project+'/assets/images/logo.png',logo],[home+'/logo.png',false,'Логотип теперь в двух местах. Перенеси домашний файл в `assets/images/` через `mv`. Он заменит свою копию.']]},
       {name:'Текст страницы',help:'show',text:'Логотип на месте. Заметки Амины нужны и странице, и ей самой, поэтому берём `cp`: она делает копию. Страница ждёт файл с именем `project_brief.txt`.',cmd:'cp ~/notes.txt docs/project_brief.txt',parts:[['cp','скопировать'],['~/notes.txt','что'],['docs/project_brief.txt','куда и под каким именем']],
-        want:[[brief,notes],[home+'/notes.txt',notes,'Текст на странице, но у Амины заметок больше нет. Верни шаг к началу и возьми `cp`.']]},
+        want:[[brief,notes],[home+'/notes.txt',notes,'Текст на странице. Верни Амине копию заметок под именем `~/notes.txt`.']]},
       {name:'Запас',help:'goal',text:'Менеджер дописал на страницу размеры. Больше их нет нигде. Сделай запас: скопируй всю папку `docs` в `backups`.',cmd:'cp -r docs backups/',set:{[brief]:sizes},backup:[project+'/docs',project+'/backups/docs'],
         hint:'Порядок прежний: `cp`, что, куда. Для папки нужен ещё флаг `-r`, «со всем содержимым».',want:[[brief,sizes,'Копия должна быть и в проекте, и в запасе. Верни шаг к началу.'],[project+'/backups/docs/project_brief.txt',sizes,'В `backups` должна лежать вся папка `docs`, вместе с файлом.']]},
       {name:'Проверь запас',reserve:keepBoth,help:'goal',text:'Флаг `-r` у `cp` копирует папку со всем содержимым, включая вложенные папки. Проверь именно копию. Имена покажет `ls backups/docs`. Набери `cat` и путь к копии. Найди размеры от 46 до 56.',cmd:'cat backups/docs/project_brief.txt',
@@ -52,7 +52,7 @@ export const playLessons={
       {name:'Снимок куртки',reserve:keepBoth,help:'alone',text:'Дизайнер прислал `jacket.jpg`, он лежит дома. Поставь снимок на страницу. Дома он тоже должен остаться.',cmd:'cp ~/jacket.jpg assets/images/',set:{[home+'/jacket.jpg']:jacket},
         hint:'Нужна копия. Место на странице подписано: `assets/images`.',want:[[project+'/assets/images/jacket.jpg',jacket],[home+'/jacket.jpg',jacket,'Снимок на странице, но дома его больше нет. Нужны оба.']]},
       {name:'Не та папка',reserve:keepBoth,help:'alone',text:'Менеджер положил цены, файл `price.txt`, в папку `src`. А страница ищет их в `docs`. Перенеси файл, в `src` он не нужен.',cmd:'mv src/price.txt docs/',set:{[project+'/src/price.txt']:jacketPrice},
-        hint:'Нужен перенос, а не копия. Сначала что, потом куда, как с логотипом.',want:[[project+'/docs/price.txt',jacketPrice],[project+'/src/price.txt',false,'Цены на странице, но в `src` остался лишний файл. Нужен был перенос: верни шаг к началу.']]},
+        hint:'Нужен перенос, а не копия. Сначала что, потом куда, как с логотипом.',want:[[project+'/docs/price.txt',jacketPrice],[project+'/src/price.txt',false,'В `src` остался файл с ценой. Нужен перенос. Команда `mv` заменит копию в `docs` исходным файлом.']]},
       {name:'Перед показом',reserve:keepBoth,help:'alone',text:'Страница готова. Сохрани в `backups` всю папку `assets` с картинками, стилями и вложенными папками. На витрине всё должно остаться как было.',cmd:'cp -r assets backups/',backup:[project+'/assets',project+'/backups/assets'],
         hint:'Для текстов ты уже делал запас. Теперь то же самое с папкой `assets`.',want:['/assets','/backups/assets'].flatMap(dir=>[['/images/logo.png',logo],['/images/jacket.jpg',jacket],['/styles',null]].map(([f,data])=>[project+dir+f,data,dir==='/assets'?'Исходники пропали с витрины. Верни шаг к началу и сделай копию.':'В `backups` нужна копия всей папки `assets`, включая картинки и стили.'])).concat([[brief,sizes],[project+'/backups/docs/project_brief.txt',sizes],[project+'/docs/price.txt',jacketPrice]])}
     ]},
@@ -63,24 +63,24 @@ export const playLessons={
     steps:[
       {name:'Страница развалилась',help:'goal',text:'Амина пишет: «Распродажа через час, а страница сломалась!» Сайт ищет файлы в новых папках, а их ещё не разложили. Зайди в `project_alpha` и посмотри, что там.',cmd:'cd project_alpha && ls',
         hint:'Сначала `cd` с именем папки, потом команда, которая показывает файлы.',at:sale,look:[sale],see:['main.css','logo.svg'],more:'Ты внутри. Теперь посмотри, что здесь лежит.'},
-      {name:'Ошибка разработчика',help:'show',text:'`.css` — это стили, внешний вид страницы. Она ждёт их в папке `css`. Разработчик набрал эту команду, и файл исчез. Повтори за ним, выясним куда.',cmd:'mv main.css css',
+      {name:'Ошибка разработчика',help:'show',text:'`.css` — это стили, внешний вид страницы. Она ждёт их в папке `css`. Разработчик набрал эту команду, и файл исчез. Повтори за ним, выясним куда.',cmd:'mv main.css css',renameTo:sale+'/css',
         parts:[['mv','переместить или переименовать'],['main.css','файл со стилями'],['css','имя, которое дали файлу']],want:[[sale+'/main.css',false],[sale+'/css',css,'Здесь нужна именно эта ошибка. Верни шаг к началу и повтори команду точно.']]},
       {name:'Куда делся файл',help:'goal',text:'`main.css` пропал, зато появился `css`. Папка или файл? Команда `cat` выводит текст файла. Загляни внутрь. Если это стили, увидим правило для кнопки `.buy`.',cmd:'cat css',
         hint:'Текст файла печатает `cat`. Дай ей новое имя файла.',see:[css],read:sale+'/css',more:'Прочитай сам файл `css`. Если он переехал, верни шаг к началу.'},
       {name:'Верни имя',help:'goal',text:'Видишь `.buy`? Это и есть наши стили. Папки не было, поэтому файл получил имя `css`. Верни ему прежнее имя `main.css`.',cmd:'mv css main.css',
         hint:'Папки `css` не было, и `mv` дала файлу такое имя. Значит, ею же можно вернуть старое.',want:[[sale+'/main.css',css],[sale+'/css',false]]},
-      {name:'Сначала папки',help:'goal',text:'Теперь ясно: если папки нет, `mv` просто переименует файл. Странице нужны папки `css`, `js` и `images`. Заведи все три.',cmd:'mkdir css js images',
+      {name:'Сначала папки',help:'goal',text:'Если имя свободно, `mv` переименует файл. Если это имя другого файла, `mv` может его заменить. Странице нужны папки `css`, `js` и `images`. Заведи все три.',cmd:'mkdir css js images',
         hint:'Одна команда и три имени через пробел.',want:['css','js','images'].map(d=>[sale+'/'+d,null])},
       {name:'Стили',help:'show',text:'Перенеси стили ещё раз, но с чертой в конце. Она говорит серверу: «это папка». Если такой папки нет, `mv` откажется, и файл не потеряется.',cmd:'mv main.css css/',parts:[['mv','перенести'],['main.css','что'],['css/','в какую папку']],want:[[sale+'/css/main.css',css],[sale+'/main.css',false]]},
-      {name:'Кнопка не нажимается',help:'goal',text:'Вид вернулся, а кнопка мёртвая. За неё отвечают скрипты, файлы `.js`. Их два, и место им в папке `js`. Перенеси оба: `mv` берёт несколько файлов, папка идёт последней.',cmd:'mv script.js analytics.js js/',
+      {name:'Кнопка не нажимается',help:'goal',text:'Скрипт `script.js` оживит кнопку, а `analytics.js` учтёт визит. Перенеси оба в `js`. После `mv` укажи имена файлов, затем папку.',cmd:'mv script.js analytics.js js/',
         hint:'После `mv` два имени через пробел, в конце папка с чертой.',want:['script.js','analytics.js'].flatMap(f=>[[sale+'/js/'+f,f==='script.js'?buy:visit],[sale+'/'+f,false]])},
       {name:'Картинки',help:'goal',text:'Кнопка ожила. На странице ещё два пустых места, и оба подписаны. Перенеси логотип и фон в `images`, чтобы в корне проекта их не осталось.',cmd:'mv logo.svg background.jpg images/',
         hint:'Так же, как скрипты: два файла и папка `images/`.',want:['logo.svg','background.jpg'].flatMap(f=>[[sale+'/images/'+f,f==='logo.svg'?vector:banner],[sale+'/'+f,false]])},
       {name:'Проверь дерево папок',help:'show',text:'Страница цела. Загляни в `css`, `js` и `images` по очереди или сразу. `ls` с большой `-R` показывает содержимое всех вложенных папок. Строка с двоеточием — имя папки, под ней её файлы.',cmd:'ls -R',parts:[['ls','показать'],['-R','и всё, что внутри папок']],listed:['css','images','js'].map(d=>sale+'/'+d),more:'Посмотри содержимое папок `css`, `images` и `js`. Сообщение об ошибке не показывает файлы.'},
       {name:'Значок на вкладке',help:'goal',text:'Амина просит значок магазина на вкладке браузера. Это копия логотипа с именем `favicon.svg`, прямо в `project_alpha`. Сам логотип остаётся в `images`.',cmd:'cp images/logo.svg favicon.svg',
         hint:'`cp`, путь к логотипу, новое имя. Папку перед новым именем писать не нужно.',want:[[sale+'/images/background.jpg',banner,'Исходный фон изменился. Верни шаг к началу, а значок положи рядом с папкой `images`.'],[sale+'/favicon.svg',vector],[sale+'/images/logo.svg',vector,'Значок на месте. Верни логотип на страницу. Скопируй `favicon.svg` в `images` под именем `logo.svg`.']]},
-      {name:'Цена пропала',help:'alone',text:'Менеджер пишет: «Набрал `mv price.txt price`, и цена исчезла со страницы». А папка называется `prices`. Верни цену на место.',cmd:'mv price prices/price.txt',set:{[sale+'/prices']:null,[sale+'/price']:coatPrice},
-        hint:'Папки `price` нет, поэтому файл просто сменил имя. Верни его в `prices` под именем `price.txt`.',want:[[sale+'/price',false],[sale+'/prices/price.txt',coatPrice,'Странице нужен файл `prices/price.txt` с исходной ценой. Пустой файл не подойдёт.']]},
+      {name:'Цена пропала',help:'alone',text:'Менеджер хотел выложить новую цену. Он набрал `mv price.txt price`, но цена на странице так и не появилась. Папка для цен называется `prices`. Найди файл и положи его на место.',cmd:'mv price prices/price.txt',set:{[sale+'/prices']:null,[sale+'/price']:coatPrice},
+        hint:'Папки `price` нет, поэтому файл просто сменил имя. Перенеси его в `prices` под именем `price.txt`.',want:[[sale+'/price',false],[sale+'/prices/price.txt',coatPrice,'Страница ждёт файл `price.txt` с исходной ценой в папке `prices`. Если имя уже верное, осталось перенести файл туда.']]},
       {name:'Последняя просьба',help:'alone',text:'Дизайнер оставил дома снимок `coat.jpg` и скрипт скидки `sale.js`. Поставь оба на страницу. Снимок нужен ему и дома, а скрипт нет.',cmd:'cp ~/coat.jpg images/ && mv ~/sale.js js/',set:{[home+'/coat.jpg']:coat,[home+'/sale.js']:discount},
         hint:'Одному файлу нужна копия, другому переезд. Картинки лежат в `images`, скрипты в `js`.',want:[[sale+'/css/main.css',css],[sale+'/js/script.js',buy],[sale+'/js/analytics.js',visit],[sale+'/images/background.jpg',banner],[sale+'/images/logo.svg',vector],[sale+'/favicon.svg',vector],[sale+'/prices/price.txt',coatPrice],[sale+'/images/coat.jpg',coat],[home+'/coat.jpg',coat,'Снимок на странице, но дома его больше нет. Нужны оба.'],[sale+'/js/sale.js',discount],[home+'/sale.js',false,'Скрипт на месте, но дома лежит лишний. Нужен был переезд.']]}
     ]}
@@ -251,7 +251,19 @@ export function playShell(state,line){
 // Steps 10 and 11 deliberately change the page. Every later task still
 // depends on both files, even when the learner is busy copying pictures.
 export function playRescue(step,state){
-  if(!step?.reserve)return ''
+  if(step?.renameTo&&state.files[step.renameTo]===null)return 'Папка `css` уже есть. В этом случае `mv` переносит файл внутрь. Чтобы повторить ошибку разработчика, вернись к примеру без этой папки.'
+  if(!step?.want||!state.files)return ''
+  // A move may have overwritten another required file. A renamed copy is
+  // enough to repair it by hand, but a missing payload cannot be recreated.
+  const remaining=Object.values(state.files)
+  const lost=step.want.find(([,value])=>typeof value==='string'&&value&&!remaining.includes(value))
+  const missingFile=()=>{
+    if(!lost)return ''
+    const name=lost[0].split('/').pop()
+    const reason=step.cmd.startsWith('mv ')?' Если после двух имён не указать папку, второе имя может оказаться именем файла для замены.':''
+    return 'Исходное содержимое `'+name+'` пропало.'+reason+' Копии не осталось. Восстанови данные этого шага.'
+  }
+  if(!step.reserve)return missingFile()
   const {original,backup,expected,both}=step.reserve
   const files=state.files,pageOK=files[original]===expected,copyOK=files[backup]===expected
   const source=copyOK?backup:original,target=copyOK?original:backup
@@ -262,11 +274,13 @@ export function playRescue(step,state){
   if(copyOK&&(!both||pageOK)){
     // Either copy can overwrite the notes while both size lists stay intact.
     const note=step.want?.find(([path])=>path===step.reserve.notes)
-    if(!note||files[note[0]]===note[1])return ''
+    if(!note||files[note[0]]===note[1])return missingFile()
     if(!step.decline&&files[note[0]]===expected)return 'Порядок перепутан. В `~/notes.txt` теперь текст с размерами вместо заметок Амины. Верни шаг к началу. Сначала укажи, что копировать, потом куда.'
     return note[2]
   }
   if(!copyOK&&!pageOK)return 'Размеры пропали из обеих версий. Копировать между ними уже бесполезно. Восстанови учебные данные этого шага.'
+  if(files[target]&&remaining.indexOf(files[target])===remaining.lastIndexOf(files[target]))
+    return 'В `'+relative(target)+'` теперь единственный экземпляр другого файла. Если вернуть размеры поверх него, этот файл пропадёт. Сначала перенеси его на своё место или восстанови этот шаг.'
   const why=copyOK?'На странице нет размеров. Они остались в запасе.':'В копии нет размеров. Пока оригинал цел, верни их в запас.'
   return why+' Выполни `cp '+relative(source)+' '+relative(folder)+'/`.'
 }
@@ -275,6 +289,11 @@ export function playMissing(step,state,out='',seen=[],declined){
   const look=p=>'`'+p.replace(/^\/home\/student/,'~')+'`'
   const repair=playRescue(step,state)
   if(repair)return repair
+  if(step.backup){
+    const [source,copy]=step.backup
+    if(!Object.hasOwn(state.files,source)&&state.files[copy]===null)
+      return 'Папка переехала в запас. Скопируй её обратно в проект, сохрани обе копии.'
+  }
   for(const [path,value,say] of step.want||[]){
     const has=Object.hasOwn(state.files,path),now=state.files[path]
     const right=value===false?!has:value===true?typeof now==='string':has&&now===value
@@ -294,11 +313,19 @@ export function playMissing(step,state,out='',seen=[],declined){
   }
   if(step.decline&&!step.decline.every((name,i)=>name===declined?.[i]))return step.more
   if(step.at&&state.cwd!==step.at)return 'Осталось зайти в '+look(step.at)+'.'
-  if(step.read&&!seen.includes(step.read))return step.original&&seen.includes(step.original)?
-    'Ты прочитал оригинал в `docs`. Теперь проверь копию в `'+(state.cwd===step.original.slice(0,step.original.lastIndexOf('/'))?'../backups/docs':step.read.slice(0,step.read.lastIndexOf('/')))+'`.':step.more
+  if(step.read&&!seen.includes(step.read)){
+    if(!step.original)return step.more
+    const here=state.cwd.split('/').filter(Boolean),folder=step.read.split('/').filter(Boolean).slice(0,-1)
+    while(here.length&&here[0]===folder[0]){here.shift();folder.shift()}
+    const path=[...here.map(()=>'..'),...folder].join('/')
+    const prefix=seen.includes(step.original)?'Ты прочитал оригинал. ':''
+    return prefix+(path?step.more.replace('backups/docs',path):'Ты в папке с копией. После `cat` напиши имя файла из списка.')
+  }
   if(step.listed){
     const left=state.unlisted??step.listed.filter(p=>!seen.includes(p))
     if(left.length)return left.length===step.listed.length?step.more:'Осталось посмотреть содержимое '+left.map(look).join(', ')+'.'
+    // A previous version could save all three visits without advancing.
+    if(!step.listed.some(path=>seen.includes(path)))return step.more
   }
   if(step.look&&!step.look.some(p=>seen.includes(p)))return step.more
   if(!(step.see||[]).every(word=>out.includes(word)))return step.more||'Осталось проверить командой.'
@@ -329,6 +356,9 @@ export function playAdvice(step,state,line,res){
     const turned=playShell(state,[cmd,...words.slice(1).filter(w=>w[0]==='-'),args[1],args[0]].join(' '))
     if(turned?.ok&&!playMissing(step,turned.state))return playRescue(step,res.state)||'Похоже, перепутан порядок. Сначала пишут, что взять, потом куда положить.'
   }
+  // A tree can contain several correctly named files at the wrong depth.
+  // Let playMissing describe the missing folder instead of guessing a rename.
+  if(step.backup)return ''
   const split=p=>[p.slice(0,p.lastIndexOf('/')),p.slice(p.lastIndexOf('/')+1)],files=res.state.files
   for(const made of Object.keys(files).filter(p=>!Object.hasOwn(state.files,p)&&files[p]!==null))for(const [path,value] of step.want||[]){
     if(value===false||value===null||typeof files[path]==='string'&&(value===true||files[path]===value))continue
@@ -336,7 +366,7 @@ export function playAdvice(step,state,line,res){
     // A requested filename is not a mistaken directory. Let the step explain what is missing.
     if(step.want.some(w=>w[0]===made))continue
     if(dir===needDir&&name!==need)return 'Папка верная, но файл лёг под именем `'+name+'`, а нужен `'+need+'`. Новое имя пишут в конце пути.'
-    if(dir===split(needDir)[0]&&!args.some(a=>split('/'+a)[1]===name&&a!==args.at(-1)))return 'Папки `'+name+'` нет, поэтому файл просто получил такое имя.'+back
+    if(name!==need&&dir===split(needDir)[0]&&!args.some(a=>split('/'+a)[1]===name&&a!==args.at(-1)))return 'Папки `'+name+'` нет, поэтому файл просто получил такое имя.'+back
   }
   return ''
 }

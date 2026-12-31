@@ -115,9 +115,14 @@ function createChapter(React,useAction,profile){
       if(here===undefined||here==='/'||here==='/home')return outside()
       if(!dirs.includes(here))return fail('Такой папки в тренажёре нет. Сверь путь с деревом папок.',
         "ls: cannot access '"+args[0]+"': No such file or directory")
-      const names=dirs.filter(d=>d.slice(0,d.lastIndexOf('/'))===here).map(d=>d.split('/').pop()).sort()
+      const children=dir=>dirs.filter(d=>d.slice(0,d.lastIndexOf('/'))===dir)
+      const names=children(here).map(d=>d.split('/').pop()).sort()
       if(flags.includes('a')) names.unshift('.','..')
-      out=flags.includes('l')?['total '+4*names.length,...names.map(n=>'drwxrwxr-x 2 student student 4096 Oct 19 17:05 '+n)].join('\n'):names.join(flags==='-1'?'\n':'  ')
+      out=flags.includes('l')?['total '+4*names.length,...names.map(name=>{
+        const dir=resolvePath(here,name,dirs),links=2+children(dir).length
+        const admin=dir==='/home'
+        return (admin?'drwxr-xr-x ':'drwxrwxr-x ')+links+(admin?' root root ':' student student ')+'4096 Oct 19 17:05 '+name
+      })].join('\n'):names.join(flags==='-1'?'\n':'  ')
       // Checking the result is useful even between mkdir, cd and pwd.
       if(step>0)return observe(out)
       result=here===home?'homeList':'list'

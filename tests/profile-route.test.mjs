@@ -53,7 +53,7 @@ function model(history=[],receipts=[],route='all',workHref=href){
     accountUI:{},viewSettings:{values:()=>({})}
   }
   const {createCatalog,createCabinet}=Function(...Object.keys(env),ui+'\nreturn {createCatalog,createCabinet}')(...Object.values(env))
-  const options={scene:()=>'',plural:(_,one)=>one,freeTasks:[],freedom:[],developer}
+  const options={scene:()=>'',plural:(_,one)=>one,freeTasks:[],outcome:c=>c.result,developer}
   const {Catalog}=createCatalog({...React,useLayoutEffect:f=>effects.push(f)},path,()=>null,options)
   const topics={read:()=>[{id:1,x:1,y:1,is:'here',ids:[],cards:[],missed:[]}]}
   const {Cabinet}=createCabinet(React,path,topics,options)

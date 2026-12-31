@@ -1,5 +1,5 @@
 import {sceneTask,sceneTurn} from './practice.mjs'
-import {freshNetwork,simulate} from './model.mjs'
+import {freshNetwork,shopResolver,simulate} from './model.mjs'
 // The course terminal. It knows the commands of the lesson, accepts their usual
 // spellings and says which word to check. It is not a shell and says so.
 const objects={a:'addr',address:'addr',l:'link',r:'route',ro:'route',n:'neigh',neighbour:'neigh',neighbor:'neigh'}
@@ -31,7 +31,7 @@ function tidyIp(t){
     if(rest.length===1||rest.length===2&&['ls','show'].includes(rest[1]))rest=['netns','list']
   }
   if(['s','sh','list','ls'].includes(rest[1])&&rest[0]!=='netns')rest[1]='show'
-  if(rest[1]==='show'&&rest[2]==='dev'&&rest[3])rest.splice(2,1)
+  if(rest[0]!=='neigh'&&rest[1]==='show'&&rest[2]==='dev'&&rest[3])rest.splice(2,1)
   if(rest[1]==='show'&&rest.length===2)rest.pop()
   if(rest[0]==='link'&&rest[1]==='set'&&rest[2]==='dev')rest.splice(2,1)
   if(rest[0]==='link'&&rest[1]==='add'&&rest[2]==='name')rest.splice(2,1)
@@ -209,8 +209,15 @@ function advice(beats,line,raw){
   if(missing||!word)return 'Начало верное, но команда не закончена.'
   return 'Начало верное. Проверь место, где стоит «'+word+'».'
 }
+// A draft version belongs to a particular open attempt, not to the network
+// being simulated. Keep it out of saved actions and lesson state comparisons.
+const openedDraft=new WeakMap()
+function fromAttempt(state,next){
+  if(openedDraft.has(state))openedDraft.set(next,openedDraft.get(state))
+  return next
+}
 export function run(lesson,state,raw){
-  if(lesson.network)return networkRun(lesson,state,raw)
+  if(lesson.network)return fromAttempt(state,networkRun(lesson,state,raw))
   let next=state
   for(const part of split(raw)){
     const after=one(lesson,next,part)
@@ -251,9 +258,12 @@ function one(lesson,state,raw){
 export function createNetBook(lessons,store,key='cyborg.linux.net.v1'){
   const ids=lessons.map(l=>l.id)
   const previousLengths={12:9,13:7,14:8,15:11}
-  function read(){
-    let b
-    try{b=JSON.parse(store.getItem(key))}catch{}
+  // An unreadable store may hold valid progress. Never overwrite it with
+  // defaults. Malformed JSON, on the other hand, can be safely repaired.
+  function load(){
+    let b,raw
+    try{raw=store.getItem(key)}catch{return null}
+    try{b=JSON.parse(raw)}catch{}
     if(!b||typeof b!=='object'||Array.isArray(b))b={}
     const steps={},done={}
     for(const l of lessons){
@@ -263,21 +273,32 @@ export function createNetBook(lessons,store,key='cyborg.linux.net.v1'){
     }
     return {steps,done,last:ids.includes(b.last)?b.last:0}
   }
+  const read=()=>load()||{steps:{},done:{},last:0}
   function write(b){try{store.setItem(key,JSON.stringify(b));return true}catch{return false}}
   // Another tab may be further ahead. Never move a saved step back.
   function save(id,step){
-    const b=read()
+    const b=load()
+    if(!b)return false
     if(!b.done[id])b.steps[id]=Math.max(b.steps[id]||0,step)
     b.last=id
     return write(b)
   }
   function finish(id,time=Date.now()){
-    const b=read()
-    if(lessons.find(l=>l.id===id)?.network)try{store.setItem(draft(id),'null')}catch{}
+    const b=load()
+    if(!b)return false
+    const lesson=lessons.find(l=>l.id===id&&l.network)
+    const prior=lesson&&current(lesson,b)
+    if(lesson&&!prior)return false
     b.done[id]??=time
     delete b.steps[id]
     b.last=id
-    return write(b)
+    if(!write(b))return false
+    // Completing a repeat preserves the first credit date, but starts a new
+    // attempt. An older tab must not be able to revive the previous attempt.
+    if(prior)try{
+      store.setItem(draft(id),JSON.stringify({completed:b.done[id],version:prior.stamp.version+1,step:0,actions:[]}))
+    }catch{return false}
+    return true
   }
   function next(b=read()){
     const from=b.last?ids.slice(ids.indexOf(b.last)):ids
@@ -288,23 +309,55 @@ export function createNetBook(lessons,store,key='cyborg.linux.net.v1'){
   // Only lesson-local choices and accepted commands are replayed. The existing
   // progress key stays compatible with backups and the application course.
   const draft=id=>key+'.practice.2.'+id
+  function current(lesson,b=load()){
+    if(!b)return null
+    const id=lesson.id,completed=b.done[id]||0,step=b.steps[id]||0
+    let record,raw
+    try{raw=store.getItem(draft(id))}catch{return null}
+    try{record=JSON.parse(raw)}catch{}
+    if(record?.completed!==completed||!Number.isInteger(record.step)||!lesson.steps[record.step]||
+      !completed&&record.step!==step)record=null
+    const version=Number.isSafeInteger(record?.version)&&record.version>0?record.version:0
+    return {record,stamp:{store,key:draft(id),completed,step:record?.step??step,version}}
+  }
   function restore(lesson){
-    const b=read(),id=lesson.id,step=b.steps[id]||0
-    let record
-    try{record=JSON.parse(store.getItem(draft(id)))}catch{}
-    if(!record||record.completed!==(b.done[id]||0)||(!b.done[id]&&record.step!==step))return networkStart(lesson,step)
-    return restorePractice(lesson,record)
+    const latest=current(lesson)
+    if(!latest)return networkStart(lesson,read().steps[lesson.id]||0)
+    const {record,stamp}=latest
+    const s=record?restorePractice(lesson,record):networkStart(lesson,stamp.step)
+    openedDraft.set(s,stamp)
+    return s
   }
-  function keep(lesson,s){
-    const id=lesson.id,b=read()
-    if(!b.done[id]&&b.steps[id]>s.step)return false
-    const saved=save(id,s.step)
+  // Hints and failed tries do not move the learner. A changed answer, reset
+  // or transition does, even when two branches have the same number of moves.
+  const position=s=>JSON.stringify([s.step,s.actions,s.previous,s.trail,s.cleared])
+  function commit(lesson,s,complete=false){
+    const latest=current(lesson)
+    if(!latest)return {saved:false}
+    const {record,stamp}=latest,start=openedDraft.get(s)
+    const known=start?.store===store&&start.key===stamp.key
+    const stale=known?
+      start.completed!==stamp.completed||start.step!==stamp.step||start.version!==stamp.version:
+      stamp.step>s.step||stamp.step===s.step&&Array.isArray(record?.actions)&&!record.actions.every((a,i)=>s.actions[i]===a)
+    if(stale)return {saved:false,conflict:true}
+    if(complete)return {saved:finish(lesson.id)}
+    if(!save(lesson.id,s.step))return {saved:false}
+    const saved=record??{step:stamp.step,actions:[]}
+    const version=stamp.version+Number(position(saved)!==position(s))
     try{
-      store.setItem(draft(id),JSON.stringify({completed:b.done[id]||0,step:s.step,actions:s.actions,misses:s.misses,hint:s.hint,previous:s.previous}))
-      return saved
-    }catch{return false}
+      store.setItem(stamp.key,JSON.stringify({completed:stamp.completed,version,step:s.step,actions:s.actions,misses:s.misses,hint:s.hint,
+        previous:s.previous,trail:s.trail,cleared:s.cleared}))
+      openedDraft.set(s,{...stamp,step:s.step,version})
+      return {saved:true}
+    }catch{
+      // The short progress entry may have advanced even though the larger
+      // draft exceeded the quota. Allow the same open page to retry.
+      if(!stamp.completed&&stamp.step!==s.step)openedDraft.set(s,{...stamp,step:s.step,version:0})
+      return {saved:false}
+    }
   }
-  return {key,read,save,finish,next,restore,keep,count:()=>Object.keys(read().done).length,total:ids.length}
+  const keep=(lesson,s)=>commit(lesson,s).saved
+  return {key,read,save,finish,next,restore,keep,commit,count:()=>Object.keys(read().done).length,total:ids.length}
 }
 
 // The application course above keeps its original shell and progress format.
@@ -336,6 +389,7 @@ function networkNext(lesson,s){
   if(!s.won||!lesson.steps[s.step+1])return s
   const next=enterNetwork(lesson,s.step+1,s.net,s.log)
   if(lesson.steps[s.step+1].carry)next.previous=s.actions
+  if(next.log.length)next.trail=[...s.trail||[],{actions:s.actions,cleared:s.cleared}]
   return next
 }
 function slip(s,reason){
@@ -345,15 +399,55 @@ function slip(s,reason){
 function accepted(s,action){
   return {...s,actions:s.actions.concat(action),misses:0,hint:0,error:''}
 }
-function activeBeat(step,s){return step.do?.find((_,i)=>!s.done.includes(i))}
+function activeBeat(step,s){
+  const beat=step.do?.find((_,i)=>!s.done.includes(i))
+  if(!step.final||beat?.cmd!=='iptables -D INPUT 2')return beat
+  // The number is a position in the inspected chain, not a port identifier.
+  const pos=s.net.rules.findIndex(([p,target])=>p===8080&&target==='DROP')+1
+  return pos&&pos!==2?{...beat,cmd:'iptables -D INPUT '+pos}:beat
+}
 // These spellings are equivalent only for the network simulator. In particular
 // the shop distinguishes /orders and /orders/, and nc -n precludes name lookup.
-function networkLine(raw){
+function networkLine(raw,at){
   const words=raw.trim().split(/\s+/)
   let first=words[0]==='sudo'?1:0
   if(words[first]==='ip'&&words[first+1]==='netns'&&words[first+2]==='exec')first+=4
   const tool=words[first],args=words.slice(first+1)
-  if(tool==='nc'){
+  // Validate the timeout before interpreting a following key as an option.
+  if(tool==='nc'&&args.some((word,i)=>/^-[nvz]*w$/.test(word)&&!/^[1-9]\d*$/.test(args[i+1]||'')))
+    return {error:'Сразу после `-w` укажи число секунд ожидания. Другие ключи поставь до этой пары или после неё.'}
+  const ipv6=tool==='ss'?args.some(k=>/^-[a-z4]*6[a-z46]*$/.test(k)):args.includes('-6')
+  if(['ping','nc','ss','ip'].includes(tool)&&ipv6)
+    return {error:'Узлы этого тренажёра используют IPv4. Ключ `-6` выбирает IPv6.'}
+  if(['ping','nc'].includes(tool)&&args[0]==='-4'){
+    args.shift()
+    raw=words.slice(0,first+1).concat(args).join(' ')
+  }
+  if(tool==='ip'){
+    const object=args.findIndex(w=>!w.startsWith('-')),family=args.indexOf('-4')
+    if(family>=0&&family<object&&['addr','address','a','neigh','n','route','r'].includes(args[object]))args.splice(family,1)
+    if(args[0]==='-brief')args[0]='-br'
+    raw=words.slice(0,first+1).concat(args).join(' ')
+  }else if(tool==='ss'){
+    const flags={'--tcp':'-t','--listening':'-l','--numeric':'-n','--processes':'-p'}
+    const short=args.filter(k=>k!=='-4').map(k=>Object.hasOwn(flags,k)?flags[k]:/^-[lntp4]+$/.test(k)?k.replaceAll('4',''):k)
+    raw=words.slice(0,first+1).concat(short).join(' ')
+  }else if(tool==='dig'){
+    if(args.includes('+short'))return {error:'Краткий ответ скрывает статус. Убери `+short`, чтобы отличить отсутствие имени от отсутствия записи A.'}
+    const server=args.findIndex(w=>w.startsWith('@'))
+    if(server!==-1){
+      if(args[server]!=='@'+shopResolver)return {error:'В этом упражнении доступен только DNS-сервер кассы. Сверь адрес со строкой nameserver.'}
+      if(args[server-1]==='-t')return {error:'Сразу после `-t` укажи тип записи DNS.'}
+      args.splice(server,1)
+    }
+    // The test resolver has no search suffix. Only this exercise's name and
+    // explicit IPv4 type may be normalized. Extra words must survive grading.
+    const type=args.indexOf('-t')
+    if(type!==-1&&args.length===3&&/^a$/i.test(args[type+1]))args.splice(type,1)
+    const name=args.find(w=>/^shop\.lab\.?$/i.test(w))
+    if(name&&(args.length===1||args.length===2&&args.some(w=>/^a$/i.test(w))))
+      raw=words.slice(0,first+1).concat('shop.lab').join(' ')
+  }else if(tool==='nc'){
     const flags=[]
     for(const word of args){
       const option=/^-([nvz]+)(w\d*)?$/.exec(word)
@@ -380,12 +474,26 @@ function networkLine(raw){
   }else if(tool==='echo'&&/(?:^|[^>])>\s*\/etc\/hosts$/.test(raw)){
     return {error:'Одна стрелка `>` перезапишет весь файл имён. Две стрелки `>>` дописывают строку в конец.'}
   }
-  if(/["']/.test(raw)&&tool!=='echo'&&!(tool==='tcpdump'&&/^[^"']+\s(["'])tcp port \d+\1$/.test(raw)))
+  // Only a whole supported argument can be quoted. The pipe remains an operator.
+  if(['bridge','conntrack','tcpdump'].includes(tool))
+    raw=raw.replace(/(\|\s*grep\s+(?:-[iv]\s+)?)(["'])([a-zA-Z0-9]+)\2$/,'$1$3')
+  if(tool==='tcpdump')raw=raw.replace(/\s(["'])((?:tcp|udp)\s+(?:and\s+)?port\s+\d+)\1$/,' $2')
+  if(/["']/.test(raw)&&tool!=='echo')
     return {error:'Проверь кавычки. Здесь достаточно простых слов и пробелов.'}
   if(tool==='echo'&&/["']/.test(raw)&&!/^\s*(["'])[\d.]+\s+[\w.-]+\1\s*>>\s*\/etc\/hosts$/.test(args.join(' ')))
     return {error:'Стрелки внутри кавычек станут обычным текстом. Закрой кавычки после имени.'}
-  const line=normalize(raw).replace(/(iptables -t nat -A POSTROUTING )(-o \S+) (-s \S+) /,'$1$3 $2 ')
+  let line=normalize(raw).replace(/(iptables -t nat -A POSTROUTING )(-o \S+) (-s \S+) /,'$1$3 $2 ')
     .replace(/ \| grep -i ([a-zA-Z]+)$/,(_,word)=>' | grep -i '+word.toUpperCase())
+  // Use one name for the hosts entry and its lookups. Keep flags and paths
+  // case-sensitive and retain the learner's spelling in the transcript.
+  if(tool==='echo'&&line.endsWith(' >> /etc/hosts'))line=line.replace(/ shop\.lab(?= >> )/i,' shop.lab')
+  if(tool==='getent'||tool==='nc')line=line.replace(/ shop\.lab(?= \d+$|$)/i,' shop.lab')
+  if(tool==='tcpdump')line=line.replace(/ (tcp|udp) and port (\d+)$/,' $1 port $2')
+  const near=/(?:^| )ip neigh (?:show )?dev (\S+)$/.exec(line)
+  if(near){
+    if(near[1]!=='veth-'+at)return {error:'Сверь интерфейс после `dev` с именем на этом узле.'}
+    line=line.replace(/ (?:show )?dev \S+$/,'')
+  }
   return {line}
 }
 function networkRun(lesson,state,raw){
@@ -407,13 +515,14 @@ function networkRun(lesson,state,raw){
   }
   return s
 }
+const clearLog=s=>({...s,log:[],error:'',trail:undefined,cleared:s.actions.length})
 function networkOne(lesson,s,raw){
-  if(raw==='clear')return {...s,log:[],error:''}
+  if(raw==='clear')return clearLog(s)
   const step=lesson.steps[s.step],beat=activeBeat(step,s),at=seat(lesson,s)
   if(!beat)return slip(s,'Выбери действие на схеме.')
   const record=entry=>s.log.concat({cmd:raw,at,...entry}).slice(-24)
   const reject=(why,out='')=>slip({...s,log:record({out,slip:true,bad:true})},why)
-  const {line,error}=networkLine(raw)
+  const {line,error}=networkLine(raw,at)
   if(error)return reject(error)
   const full=/^ip netns exec (\S+) (.+)$/.exec(line)
   if(full&&full[1]!==at)return reject('Сейчас нужен узел `'+(at||'main')+'`. Сверь имя перед строкой ввода.')
@@ -431,9 +540,9 @@ function networkOne(lesson,s,raw){
   const left=step.do.map((_,i)=>i).filter(i=>!s.done.includes(i))
   const fits=b=>same(b,matchLine)||cmd.startsWith('ping ')&&!b.cmd.includes(' -W ')&&same(b,line.replace(/ -W [1-9]\d* /,' '))
   const matches=b=>(b.at||'')===at&&fits(b)
-  const hit=left.find(i=>matches(step.do[i]))
+  const hit=left.find(i=>matches(i===left[0]?beat:step.do[i]))
   if(hit===undefined){
-    const later=left.map(i=>step.do[i]).find(fits)
+    const later=left.map(i=>step.do[i]).find(b=>(b.at||'')!==at&&fits(b))
     if(later)return reject('Эта команда понадобится на узле `'+(later.at||'main')+'`. Сейчас ты на `'+(at||'main')+'`. '+(beat.task||step.say))
   }
   // Only the listed observations or preparations are independent. In
@@ -475,8 +584,8 @@ function networkOne(lesson,s,raw){
       if(!words.includes('-v'))return reject('Ожидание указано верно. Добавь `-v`, чтобы увидеть результат подключения.')
     }
     if(words[0]==='ss'&&wanted==='ss -lnpt'){
-      const flags=raw.split(/\s+/).filter(w=>/^-[a-z]+$/.test(w)).join(' ')
-      const missing=[['l','слушающие сокеты'],['t','сокеты TCP'],['n','адреса и порты числами'],['p','имена процессов']].find(([key])=>!flags.includes(key))
+      const flags=raw.split(/\s+/).filter(w=>/^-[a-z4]+$/.test(w)).join(' ')
+      const missing=[['l','слушающие сокеты'],['t','сокеты TCP'],['n','адреса и порты числами'],['p','имена процессов']].find(([key])=>!words[1]?.includes(key))
       if(missing)return reject((flags?'Введено `'+flags+'`. ':'')+'Добавь `-'+missing[0]+'`, чтобы увидеть '+missing[1]+'.')
       return reject('Для этой проверки нужны только слушатели TCP, числовые адреса и процессы. Проверь лишние параметры.')
     }
@@ -502,8 +611,16 @@ function networkOne(lesson,s,raw){
       return reject('Состояние изменилось. Эта команда изменит его снова. '+(beat.task||step.say))
     }
     if(cmd.startsWith('tcpdump ')&&wanted.startsWith('tcpdump ')){
+      if(/ -[tn]*r /.test(wanted)&&cmd.includes(' -w '))return reject('Ключ `-w` предназначен для записи и может перезаписать файл. Для чтения укажи `-r`.')
+      if(wanted.includes(' -i ')&&/ -i (\S+)/.exec(cmd)?.[1]!==/ -i (\S+)/.exec(wanted)[1])
+        return reject('Сверь интерфейс после `-i`. На стороне кассы это `vr-kassa`, на стороне сервера — `vr-site`.')
       if(wanted.includes(' tcp port ')&&cmd.includes(' udp port '))return reject('Выбран только UDP. Для этой записи нужен TCP на том же порту.')
-      if(wanted.includes(' tcp port ')&&!cmd.includes(' tcp port '))return reject('Фильтр только по порту пропустит и UDP. Здесь нужны пакеты TCP.')
+      if(wanted.includes(' tcp port ')&&!cmd.includes(' tcp port ')){
+        if(!cmd.includes(' tcp ')&&cmd.includes(' port '))return reject('Фильтр только по порту пропустит и UDP. Здесь нужны пакеты TCP.')
+        return reject('Для этой записи тренажёр понимает фильтр `tcp port` или `tcp and port` с номером порта.')
+      }
+      if(wanted.includes(' tcp port ')&&cmd.split(' tcp port ')[1]!==wanted.split(' tcp port ')[1])
+        return reject('Проверь порт в конце фильтра. У старого обмена и новой пробы разные номера.')
       const count=line=>/ -c (\S+)/.exec(line)?.[1]
       const variants=[wanted,...beat.alt||[]]
       if(!variants.some(v=>count(v)===count(cmd)))return reject('`-c` ограничивает число пакетов в выборке. Проверь число.')
@@ -512,6 +629,13 @@ function networkOne(lesson,s,raw){
       if(/ -t?r /.test(cmd)&&variants.every(v=>/ -t?nr /.test(v)))return reject('Добавь `-n`, чтобы увидеть IP-адреса числами.')
       if(wanted.includes(' -A')&&!cmd.includes(' -A'))return reject('Для просмотра печатных символов добавь ключ `-A`.')
     }
+    if(words[0]==='ping'&&wanted.startsWith('ping '))return reject('Проверь адрес после числа запросов. Найди нужный узел на схеме или в условии.')
+    if(cmd.startsWith('ip addr add ')&&wanted.startsWith('ip addr add ')&&!words[3].includes('/'))
+      return reject('После IPv4-адреса добавь длину префикса. В этой подсети она равна `/24`.')
+    if(/^ip route (?:add|replace) 10\.0\.1\.1\/24 /.test(cmd))
+      return reject('У подсети /24 последняя часть адреса равна нулю. Для маршрута к одной кассе укажи её IP без маски или с `/32`.')
+    if(cmd.startsWith('iptables -t nat -A ')&&wanted.startsWith('iptables -t nat -A ')&&!cmd.includes(' -o vr-site '))
+      return reject('После `-o` нужен выход к серверу. Интерфейс со стороны кассы принимает входящие пакеты.')
     const why=/[а-яё]/i.test(words[0])?'Проверь раскладку. Команды набирают латиницей.':
       cmd.startsWith('iptables -D INPUT')?'Сверь порт и позицию правила. Строка политики `-P` в нумерацию не входит.':
       advice(left.map(i=>step.do[i]),line,raw)
@@ -522,6 +646,17 @@ function networkOne(lesson,s,raw){
   const net={...s.net,...res.patch},done=s.done.concat(hit),last=done.length===step.do.length
   const issue=last&&step.beforeReport?.(net)
   if(issue)return reject(issue+' Верни шаг к началу и повтори проверку.',res.out)
+  // A command may deliberately discover an outage. Accept the measured
+  // symptom only in the exercise that asks for it, never as a successful fix.
+  const expected=typeof step.expect==='function'?step.expect(net,hit):step.expect?.[hit]
+  if(expected?res.failure!==expected:res.bad){
+    const what=cmd.startsWith('tcpdump ')?'Проверь файл и записанные пакеты.':
+      cmd.startsWith('curl ')?'Нет подтверждения HTTP 200.':
+      cmd.startsWith('nc ')?'Результат подключения отличается от условий опыта.':
+      cmd.startsWith('getent ')?'Поиск имени не подтвердил ожидаемый адрес.':
+      'Результат проверки отличается от условий опыта.'
+    return reject(what+' Верни шаг к началу и повтори проверку.',res.out)
+  }
   if(last&&!step.play&&step.check&&!step.check(net))return reject('Проверка не подтвердила нужный результат. Верни шаг к началу и проверь состояние узлов.',res.out)
   return accepted({...s,done,net,log:record({out:res.out,bad:res.bad}),note:res.note,trip:res.trip,
     won:last&&!step.play},raw)
@@ -540,13 +675,27 @@ function restorePractice(lesson,record){
   if(lesson.steps[s.step].carry&&Array.isArray(record.previous)){
     const prior=restorePractice(lesson,{step:s.step-1,actions:record.previous})
     if(prior.won)s=networkNext(lesson,prior)
+  }else if(Array.isArray(record.trail)&&record.trail.length&&record.trail.length<=s.step){
+    // Recreate earlier observations from completed steps. Never trust a saved
+    // answer or stdout, and let networkNext clear the log at recall boundaries.
+    let prior=networkStart(lesson,s.step-record.trail.length)
+    for(const entry of record.trail){
+      prior=replayActions(lesson,prior,entry)
+      if(!prior.won)break
+      prior=networkNext(lesson,prior)
+    }
+    if(prior.step===s.step)s=prior
   }
-  if(!Array.isArray(record.actions)||record.actions.length>64)return s
+  return replayActions(lesson,s,record)
+}
+function replayActions(lesson,s,record){
+  if(!Array.isArray(record?.actions)||record.actions.length>64)return s
+  if(record.cleared===0)s=clearLog(s)
   for(const action of record.actions){
     if(typeof action!=='string'||action.length>240||s.won)break
     const next=activeBeat(lesson.steps[s.step],s)?networkRun(lesson,s,action):moveNetwork(lesson,s,action)
-    if(next.actions.length!==s.actions.length+1)break
-    s=next
+    if(next.error||next.actions.length!==s.actions.length+1)break
+    s=record.cleared===next.actions.length?clearLog(next):next
   }
   if(!s.won){
     s.misses=Number.isSafeInteger(record.misses)&&record.misses>=0?record.misses:0
@@ -554,5 +703,8 @@ function restorePractice(lesson,record){
   }
   return s
 }
-export const netTraining={start:networkStart,next:networkNext,move:moveNetwork,beat:activeBeat,task:sceneTask,
-  help:s=>({...s,hint:Math.min(2,s.hint+1)}),reset:(lesson,s)=>restorePractice(lesson,{step:s.step,previous:s.previous,actions:[]})}
+export const netTraining={start:networkStart,beat:activeBeat,task:sceneTask,
+  next:(lesson,s)=>fromAttempt(s,networkNext(lesson,s)),
+  move:(lesson,s,id)=>fromAttempt(s,moveNetwork(lesson,s,id)),
+  help:s=>fromAttempt(s,{...s,hint:Math.min(2,s.hint+1)}),
+  reset:(lesson,s)=>fromAttempt(s,restorePractice(lesson,{step:s.step,previous:s.previous,actions:[]}))}

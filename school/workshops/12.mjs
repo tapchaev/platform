@@ -10,7 +10,7 @@ export function chapter12(){
   const yes=v=>/^(да|yes|y|вкл|on|включено)$/i.test(v)
   const no=v=>/^(нет|no|n|выкл|off|отключено)$/i.test(v)
   const capacity=(input,mib,defaultUnit='гиб')=>{
-    const part=input.toLowerCase().replace(',','.').replace(/\s/g,'').match(/^(\d+(?:\.\d+)?)([a-zа-я]*)$/)
+    const part=input.toLowerCase().replace(',','.').match(/^(\d+(?:\.\d+)?)\s*([a-zа-я]*)$/)
     if(!part)return false
     const n=Number(part[1]),unit=part[2]||defaultUnit
     const mb=Math.round(mib*1048576/1000000)
@@ -33,7 +33,7 @@ export function chapter12(){
     const indices=columns.map(k=>keys.indexOf(k==='MOUNTPOINT'?'MOUNTPOINTS':k))
     if(indices.includes(-1))return stop('Проверь имена столбцов. В этой модели есть '+keys.join(', ')+'.')
     const rows=disks.map((row,i)=>[...row,'8:'+i,'0','0'])
-    if(!args[2]&&s.mounted&&!s.stock)rows.push(['sr1','1M','rom','iso9660','/mnt','11:1','1','1'])
+    if(!args[2]&&s.media&&!s.stock)rows.push(['sr1','1M','rom','iso9660',s.mounted?'/mnt':'','11:1','1','1'])
     const widths=indices.map(i=>[7,5,5,8,11,7,2,2][i])
     const out=[columns,...rows.map(row=>indices.map(i=>row[i]))].map(row=>row.map((v,i)=>v.padEnd(widths[i])).join(' ').trimEnd()).join('\n')
     const missing=[0,1,3,4].filter(i=>!indices.includes(i)).map(i=>keys[i])
@@ -179,8 +179,8 @@ export function chapter12(){
       if(cmd==='systemctl is-active ssh'||cmd==='systemctl is-active ssh.service')return {proof:'daemon',out:'active'}
       if(/^mount (?:-o ro )?\/dev\/sr1 \/mnt\/?$/.test(cmd)){
         if(!s.media||s.stock)return stop('Вставь учебный диск с ключом в консоли install-01.')
-        if(s.mounted)return stop('Уже подключено. Проверь содержимое setup.sh.')
-        return {patch:{mounted:true},out:cmd.includes('-o ro')?'':'mount: /mnt: WARNING: source write-protected, mounted read-only.'}
+        if(s.mounted)return stop('Носитель уже подключён. Прочитай файл через `less /mnt/setup.sh` без повторного монтирования.')
+        return {patch:{mounted:true},proof:'mounted',out:cmd.includes('-o ro')?'':'mount: /mnt: WARNING: source write-protected, mounted read-only.'}
       }
       if(cmd==='less /mnt/setup.sh'||cmd==='cat /mnt/setup.sh'){
         if(!s.mounted||s.stock)return stop('Подключи диск с ключом.', '/mnt/setup.sh: No such file or directory')
@@ -203,7 +203,7 @@ export function chapter12(){
         if(!s.nginx)return stop('Сначала установи пакет nginx.','Failed to start nginx.service: Unit nginx.service not found.')
         return {patch:{active:true}}
       }
-      if(/^systemctl (?:status|is-active) nginx(?:\.service)?(?: --no-pager)?$/.test(cmd)){
+      if(/^systemctl (?:--no-pager )?(?:status|is-active) nginx(?:\.service)?(?: --no-pager)?$/.test(cmd)){
         const status=s.active?'active':'inactive'
         if(cmd.includes('is-active'))return {out:status,bad:!s.active,proof:s.nginx?'service':'',
           more:s.active?undefined:'Ответ inactive не объясняет причину. Проверь службу через `systemctl status nginx`.'}
@@ -212,22 +212,32 @@ export function chapter12(){
       }
       if(cmd.startsWith('lsblk'))return layout(s,cmd)
       if(cmd.startsWith('df '))return diskSpace(s,cmd)
-      if(/^curl (?:-I|-sI|--head) http:\/\/(?:127\.0\.0\.1|localhost)\/?$/.test(cmd)){
-        if(!webReady(s))return {proof:'offline',bad:true,out:'curl: (7) Failed to connect to 127.0.0.1 port 80: Connection refused'}
+      if(cmd.startsWith('curl ')){
+        const args=cmd.slice(5).split(' '),flags=args.filter(a=>a.startsWith('-'))
+        if(flags.length!==args.length-1||!args.some(a=>/^http:\/\/(?:127\.0\.0\.1|localhost)\/?$/.test(a)))return
+        if(!flags.every(a=>/^(-[4sSI]+|--head|--silent|--show-error|--ipv4)$/.test(a))||!flags.some(a=>a==='--head'||a.includes('I')))return
+        const silent=flags.some(a=>a==='--silent'||/^-[4sSI]*s/.test(a))&&!flags.some(a=>a==='--show-error'||a.includes('S'))
+        if(!webReady(s))return {proof:'offline',bad:true,out:silent?'':'curl: (7) Failed to connect to 127.0.0.1 port 80: Connection refused'}
         return {proof:'http',out:'HTTP/1.1 200 OK\nServer: nginx/1.22.1\nContent-Type: text/html'}
       }
     },
     steps:[
-      show('Старт с образа','Амина открывает вторую точку DAYMAYR. В учебной install-01 чистый диск и ISO Debian 12. Терминала ещё нет. Выбери текстовую установку и автоматический адрес на первом адаптере.','Install|1|DHCP',[['Install','обычная установка без графического интерфейса'],['1','первый адаптер для установки'],['DHCP','автоматическая выдача сетевых настроек']],s=>s.net,{form:[['mode','Пункт загрузочного меню'],['nic','Номер адаптера'],['ip','Настройка сети']]}),
+      show('Старт с образа','Амина открывает вторую точку DAYMAYR. В учебной install-01 чистый диск и ISO Debian 12. Терминала ещё нет. Выбери текстовую установку и автоматический адрес на первом адаптере.','Install|1|DHCP',[['Install','обычная установка без графического интерфейса'],['1','первый адаптер для установки'],['DHCP','автоматическая выдача сетевых настроек']],s=>s.net,{values:()=>['','1',''],form:[['mode','Пункт загрузочного меню'],['nic','Номер адаптера'],['ip','Настройка сети']]}),
       show('Доступ через sudo','Задай имя как в панели и создай student. Оставь пароль root пустым, чтобы Debian настроил sudo. Пароль обычной учётки в модели уже задан. Никаких секретов не вводи.','install-01|пусто|student',[['install-01','имя компьютера, домен оставляем пустым'],['пусто','оба поля root пропускаем, прямой вход root отключён'],['student','первый обычный пользователь']],s=>s.user,{form:[['host','Имя компьютера'],['root','Поле root · оставь пустым или напиши «пусто»'],['login','Логин первого пользователя']]}),
       goal('Сверь объём','Выбери ручную разметку пустого диска 80 ГиБ. Установщик показывает десятичные гигабайты, поэтому число в окне больше. При чужих данных остановись.','Вручную|85,9 ГБ','В режиме «Вручную» выбери размер из окна. Один ГиБ равен 1 073 741 824 байтам.',s=>s.disk,{form:[['mode','Способ разметки'],['disk','Объём пустого диска с единицами']]}),
-      show('Два раздела загрузки','Выдели по 512 МиБ прошивке UEFI и ядру. Укажи назначение первого раздела и файловую систему для второго. В десятичных единицах это примерно по 537 МБ.','ESP|512|ext4|512',[['ESP','системный раздел EFI, будет подключён к /boot/efi'],['ext4','файловая система отдельного /boot'],['512','без суффикса размер читается в единицах поля']],s=>s.efi,{form:[['esp','Использовать первый как'],['esize','Размер первого, МиБ'],['boot','Тип для /boot'],['bsize','Размер /boot, МиБ']]}),
-      goal('Отдели данные','Домашним папкам отдай 10 ГиБ, сайту и журналам вместе 40 ГиБ. В десятичных МБ это примерно 10737 и 42950. Оба раздела ext4. Укажи общий каталог сайта и журналов.','/home|10|/var|40','Сравни /var/www и /var/log. Размеры вводи в ГиБ или явно укажи другие единицы. В одном ГиБ 1024 МиБ.',s=>s.data,{form:[['userdir','Домашние папки'],['home','Размер, ГиБ'],['service','Сайт и журналы'],['var','Размер, ГиБ']]}),
-      goal('Заверши черновик','Отведи 2 ГиБ подкачке. Она нужна при нехватке оперативной памяти и не требует папки. Весь остаток отдай корневой ext4.','swap|2|/|остаток','Подкачка — `swap`, примерно 2147 МБ. Для корня укажи косую черту и слово «остаток».',s=>s.root,{form:[['swap','Использовать как'],['size','Размер подкачки, ГиБ'],['root','Точка корня'],['left','Размер корня']]}),
-      alone('Проверка перед записью','Сверь черновик. ESP и /boot по 512 МиБ, /home 10 ГиБ, /var 40 ГиБ, swap 2 ГиБ, / около 27 ГиБ. Записывай только на пустой диск учебной машины. При сомнении откажись.','install-01|да','Проверь имя и объём диска. Ответ «нет» сохраняет черновик.',s=>s.written,{form:[['machine','Имя учебной машины'],['write','Записать изменения · да / нет']]}),
-      show('Сервер без рабочего стола','Базовая система записана. Дополнительные диски не сканируем. Выбери удалённый вход и стандартные утилиты. Графику отключи, у машины 2 ГиБ памяти. Модель завершит установку и перезапустится.','SSH server|standard system utilities|нет',[['SSH server','служба удалённого входа'],['standard system utilities','стандартные утилиты Debian'],['нет','снять выбор со среды рабочего стола и GNOME']],s=>s.boot,{form:[['remote','Сетевая служба'],['system','Набор утилит'],['gui','Графическая среда · да / нет']]}),
+      show('Два раздела загрузки','Прошивка UEFI ищет загрузчик на разделе ESP. Ядро будет лежать на отдельном /boot. Сверь размеры и выбери типы разделов.','ESP|512|ext4|512',[['ESP','системный раздел EFI, будет подключён к /boot/efi'],['ext4','файловая система отдельного /boot'],['512','без суффикса размер читается в единицах поля']],s=>s.efi,{
+        groups:[[0,'Загрузчик UEFI'],[2,'Ядро Linux · /boot']],values:()=>['','512','','512'],
+        form:[['esp','Назначение'],['esize','Размер ESP, МиБ'],['boot','Файловая система'],['bsize','Размер /boot, МиБ']]}),
+      goal('Отдели данные','Оба раздела используют ext4. Укажи, где подключить каждый. Для сайта и журналов нужна общая папка, иначе часть данных останется на корневом разделе.','/home|10|/var|40','Сравни /var/www и /var/log. Размеры вводи в ГиБ или явно укажи другие единицы. В одном ГиБ 1024 МиБ.',s=>s.data,{
+        groups:[[0,'Пользователи'],[2,'Сайт и журналы']],values:()=>['','10','','40'],
+        form:[['userdir','Домашние папки'],['home','Размер для пользователей, ГиБ'],['service','Общая папка'],['var','Размер для сайта и журналов, ГиБ']]}),
+      goal('Заверши черновик','Отведи 2 ГиБ подкачке. Она нужна при нехватке оперативной памяти и не требует папки. Весь остаток отдай корневой ext4.','swap|2|/|остаток','Подкачка — `swap`, примерно 2147 МБ. Для корня укажи косую черту и слово «остаток».',s=>s.root,{
+        groups:[[0,'Подкачка'],[2,'Корневая система · ext4']],values:()=>['','2','','остаток'],
+        form:[['swap','Назначение'],['size','Размер, ГиБ'],['root','Точка монтирования'],['left','Размер корня']]}),
+      alone('Проверка перед записью','Сверь три строки черновика. Загрузка занимает 1 ГиБ, данные 50 ГиБ. После подкачки для корня должно остаться около 27 ГиБ. Подтверди запись только на пустой учебный диск. При сомнении откажись.','install-01|да','Проверь имя и объём диска. Ответ «нет» сохраняет черновик.',s=>s.written,{form:[['machine','Имя учебной машины'],['write','Записать изменения · да / нет']]}),
+      show('Сервер без рабочего стола','Базовая система записана. Дополнительные диски не сканируем. Выбери удалённый вход и стандартные утилиты. Графику отключи, у машины 2 ГиБ памяти. Модель завершит установку и перезапустится.','SSH server|standard system utilities|нет',[['SSH server','служба удалённого входа'],['standard system utilities','стандартные утилиты Debian'],['нет','снять выбор со среды рабочего стола и GNOME']],s=>s.boot,{values:()=>['','standard system utilities',''],form:[['remote','Сетевая служба'],['system','Набор утилит'],['gui','Графическая среда · да / нет']]}),
       goal('Первый вход','Войди через консоль под созданным пользователем. В панели VirtualBox выбери «Подключить диск с ключом». В Debian появится устройство /dev/sr1. Файлы ещё не открыты. Личные ключи не нужны.','student|Подключить диск с ключом','Вход под обычным пользователем. Выбери носитель именно этой учебной машины.',s=>s.media,{form:[['login','Пользователь'],['media','Действие в VirtualBox']]}),
-      goal('Подключи носитель','Теперь в Debian смонтируй /dev/sr1 в пустую папку /mnt. Монтирование сделает файлы носителя доступными в этой папке. Предупреждение о режиме только для чтения здесь нормально.','sudo mount /dev/sr1 /mnt','Сначала укажи носитель, потом папку.',s=>s.mounted),
+      goal('Подключи носитель','Теперь в Debian смонтируй /dev/sr1 в пустую папку /mnt. Монтирование сделает файлы носителя доступными в этой папке. Предупреждение о режиме только для чтения здесь нормально.','sudo mount /dev/sr1 /mnt','Выполни `mount` с правами администратора. Сначала укажи носитель, потом папку.',(s,p)=>s.mounted&&['mounted','script'].includes(p),{checkNext:true}),
       show('Что получит права','Прочитай выдержки из setup.sh. Скрипт добавит ключ панели и внутренний адрес. Проверь также правило sudo для student. На сервере до запуска изучи весь файл и сверь источник.','less /mnt/setup.sh',[['less','просмотр без запуска. В модели закроется автоматически, на сервере выход по q'],['/mnt/setup.sh','файл на учебном носителе'],['(root) NOPASSWD','указанную команду можно выполнить от root без пароля']],(s,p)=>s.reviewed&&p==='script'),
       goal('Границы доступа','В setup.sh для student есть правило `NOPASSWD: '+powerOff+'`. Какое действие оно разрешает без пароля? Сверь глагол после systemctl.','выключение','Power off означает отключение питания. Параметр --no-block позволяет не ждать завершения.',saw('privilege'),{set:{reviewOpen:true},form:[['right','Выключение / перезагрузка / любые команды']]}),
       goal('Свяжи с панелью','Источник и права проверены. Только в модели install-01 выполни setup.sh с правами администратора. Панель сможет выключить эту машину.','sudo bash /mnt/setup.sh','Передай полный путь интерпретатору `bash` через `sudo`.',(s,p)=>s.ssh&&['connected','daemon'].includes(p)),
@@ -236,9 +246,12 @@ export function chapter12(){
       alone('Разметка в Linux','Выведи дерево диска с размерами, типами файловых систем и подключениями. Найди ESP и активную подкачку.',layoutCmd,'Попроси `lsblk` показать NAME,SIZE,FSTYPE,MOUNTPOINTS.',saw('layout')),
       alone('Реальный запас','Покажи размеры и свободное место всех смонтированных систем в удобных единицах. Флаг `-h` сам подбирает единицы для каждого числа (K, M, G). Подкачка здесь не появится.','df -h','Используй `df` без ограничения одной папкой. Чтобы видеть и типы файловых систем, добавь `-T`.',saw('all')),
       alone('Проверка магазина','Запроси заголовки главной страницы на локальном веб-сервере. Проверь код ответа и имя программы.','curl -I http://127.0.0.1','Вспомни флаг `-I` и адрес localhost.',(s,p)=>s.ssh&&s.htop&&p==='http'),
-      alone('Другая машина','На новом stock-02 такая же разметка, но витрина склада не открывается. Nginx установлен. Проверь текущее состояние его службы.','systemctl is-active nginx','Спроси `systemctl`, активен ли nginx.',(s,p)=>s.stock&&p==='service',{set:{stock:true,active:false,media:false,mounted:false}}),
+      alone('Другая машина','На новом stock-02 такая же разметка, но витрина склада не открывается. Nginx установлен. Проверь текущее состояние его службы.','systemctl is-active nginx','Спроси `systemctl`, активен ли nginx.',(s,p)=>s.stock&&p==='service',{
+        set:{stock:true,active:false,media:false,mounted:false},
+        beforeChange:{active:'Сначала проверь состояние nginx на stock-02. Если запустить службу сейчас, причину отказа уже не увидишь.'}
+      }),
       alone('Восстанови ответ','Запусти веб-сервер склада и перепроверь локальный HTTP. Служба без ответа сайта не решит задачу.','sudo systemctl start nginx && curl -I http://localhost','Запусти службу, затем повтори проверку заголовков.',(s,p)=>s.stock&&s.active&&p==='http'),
-      alone('Поместится ли коллекция','Фотографу на складе нужно ещё 8 ГиБ. Передай команде проверки места путь /var/www, чтобы определить раздел именно этой папки. Смотри на Avail.','df -h /var/www','К проверке места добавь путь каталога сайта.',(s,p)=>s.stock&&s.active&&p==='site',{more:'Передай путь к самому каталогу сайта, чтобы узнать, на каком он разделе.'}),
+      alone('Поместится ли коллекция','Фотографу нужно ещё 8 ГиБ. Передай команде проверки места путь /var/www. Столбец Avail покажет, сколько места на разделе сайта доступно обычному пользователю.','df -h /var/www','К проверке места добавь путь каталога сайта.',(s,p)=>s.stock&&s.active&&p==='site',{more:'Передай путь к самому каталогу сайта, чтобы узнать, на каком он разделе.'}),
       alone('Ответ фотографу','Можно ли сейчас загрузить всю партию на stock-02? Учти свободное место на разделе сайта.','нет','Сравни размер партии с доступным объёмом, а не с полным размером раздела.',(s,p)=>s.stock&&s.active&&s.spaceChecked&&p==='shortage',{form:[['fits','Загружать все фото · да / нет']]})
     ],
     end:['Сайт отвечает, место проверено','На складе 7 ГиБ свободно, партия в 8 ГиБ не поместится. На install-01 отдельно проверь вход student, SSH, подкачку, все точки монтирования, пакеты и HTTP.']
@@ -254,13 +267,16 @@ export function chapter12(){
   const keyTarget='~/.ssh/authorized_keys'
   const address=(cmd,ip)=>{
     if(cmd==='hostname -I')return {proof:'address',out:ip}
-    if(!/^ip (?:-4 )?(?:-br(?:ief)? )?(?:a|addr|address)(?: show)?(?: (?:dev )?ens19)?$/.test(cmd))return null
+    if(!/^ip (?:(?:-4 )?(?:-br(?:ief)? )?|-br(?:ief)? -4 )(?:a|addr|address)(?: show)?(?: (?:dev )?ens19)?$/.test(cmd))return null
     return {proof:'address',out:cmd.includes('-br')?'ens19            UP             '+ip+'/24':'3: ens19: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP\n    inet '+ip+'/24 brd 10.10.10.255 scope global ens19'}
   }
   const probe=(cmd,ip,connected)=>{
-    const args=cmd.replace(/^ping (?:-4 )?/,'').replace(/-c(?=[1-5])/,'-c ').split(' ')
-    const first=args[0]==='-c',dest=first?args[2]:args[0],n=Number(first?args[1]:args[2])
-    if(args.length!==3||!first&&args[1]!=='-c'||!Number.isInteger(n)||n<1||n>5)return stop('Ограничь пробу через -c. В учебной сети можно отправить от одного до пяти пакетов.')
+    const args=cmd.slice(5).replace(/-c(?=[1-5])/,'-c ').split(' ')
+    const ipv4=args.indexOf('-4')
+    if(ipv4>=0&&args[ipv4-1]!=='-c')args.splice(ipv4,1)
+    const first=args[0]==='-c',dest=first?args[2]:args[0],count=first?args[1]:args[2]
+    if(args.length!==3||!first&&args[1]!=='-c'||!/^[1-5]$/.test(count))return stop('Ограничь пробу через -c. В учебной сети можно отправить от одного до пяти пакетов.')
+    const n=Number(count)
     if(![app,db].includes(dest))return stop('Этот тренажёр моделирует только два внутренних адреса магазина.')
     const self=dest===ip,ok=self||connected
     const lines=['PING '+dest+' ('+dest+') 56(84) bytes of data.']
@@ -272,6 +288,10 @@ export function chapter12(){
   }
   const makeArchive='tar -czf '+archive+' -C '+blog+' .'
   const checkArchive='tar -tzf '+archive
+  const archiveList=/^tar -?(?:tzf|ztf|tf) \/tmp\/blog_backup\.tar\.gz$/
+  const listFiles=(s,proof)=>s.prefix
+    ?{proof,out:[s.prefix,...Object.keys(s.backup).map(f=>s.prefix+f)].join('\n')}
+    :stop('Архив пока не создан. Сначала упакуй папку.')
   const hasPages=s=>pageNames.every(f=>s.pages[f])
   const archived=s=>hasPages(s)&&pageNames.every(f=>s.pages[f]===s.backup[f])
   const host=s=>s.side==='db'?'db-server':'app-server'
@@ -296,6 +316,11 @@ export function chapter12(){
         ['Если сервер проверен','В этом же поле повтори ssh '+remote],
         ['Перед ответом yes','Дождись нового запроса и снова сравни отпечатки. При расхождении сообщи администратору.']
       ]],topology]
+      if(s.practice&&!s.known)return [topology,['SSH · две разные проверки',[
+        ['Ключ хоста',s.trustedKey?'Отпечаток app-server сохранён':'Как узнать app-server при входе'],
+        ['Ключ student',s.added?'Вход с базы разрешён':s.public?'Открытая часть готова к переносу':s.pair?'Пара на db-server':'Чем student подтвердит право входа'],
+        ['Направление входа','db-server → app-server']
+      ]]]
       return [topology,['DAYMAYR · доступ и блог',[
         ['Ключ базы',s.added?'Открытый ключ добавлен':s.pair?'Пара на db-server':'Ещё не создан',!!s.trustedKey&&!s.added],
         ['Узел SSH',s.known?'Отпечаток подтверждён':s.added?'Открой сеанс с db-server':'Не проверен',s.practice&&!s.known],
@@ -304,7 +329,7 @@ export function chapter12(){
         ['Архив',archived(s)?'Все страницы':Object.keys(s.backup).length?'Неполный':'Не создан',(s.prefix||Object.keys(s.pages).length>=2)&&!archived(s)]
       ]]]
     },
-    run(s,c,editor){
+    run(s,c,editor,step){
       if(s.challenge){
         if(!editor)return stop('Сверь отпечатки и ответь в поле клиента SSH.')
         if(c.includes('&&'))return invalid('answer','Клиент SSH ждёт отдельный ответ. Убери `&&` и команды оболочки.')
@@ -331,6 +356,8 @@ export function chapter12(){
         }
         if(s.side==='ssh'){
           if(!s.dir||!s.nano)return stop('Сначала установи nano и создай /var/www/blog на сервере приложения.')
+          const target=pageNames.find(name=>!s.pages[name])
+          if(target&&a!==target)return invalid('file','Сейчас нужна страница '+target+'. Проверь имя файла в задании.')
           if(!pageNames.includes(a))return invalid('file','В папке блога ожидаются index.html, about.html и contact.html. Проверь имя.')
           if(!/^h[1-6]$/i.test(b))return invalid('tag','Нужен тег заголовка h1–h6 без скобок. Тег title для этого не подходит.')
           if(!d||/[<>]/.test(d))return invalid('title','Введи непустой текст заголовка без разметки.')
@@ -372,7 +399,8 @@ export function chapter12(){
           // До ответа клиента вход не состоялся. Правую часть && выполнять нельзя.
           return {patch:{challenge:true,declined:false},proof:'challenge',halt:true,more:'Снова открыт запрос SSH. Сверь оба отпечатка в панели app-server. В этом же поле замени команду на ответ.',out:"The authenticity of host '10.10.10.2 (10.10.10.2)' can't be established.\nED25519 key fingerprint is "+fingerprint+'.\nAre you sure you want to continue connecting (yes/no/[fingerprint])?'}
         }
-        if(!ssh[1])return {patch:{side:'ssh'},proof:'session',halt:true,out:'Welcome to Ubuntu 24.04 LTS',more:'Сеанс открыт. Для разовой команды вернись через `exit` и передай команду после адреса SSH.'}
+        if(!ssh[1])return {patch:{side:'ssh'},proof:'session',halt:true,out:'Welcome to Ubuntu 24.04 LTS',more:'Сеанс открыт на app-server. Продолжай работу в его терминале.'}
+        if(archiveList.test(ssh[1].replace(/^(['"])(.*)\1$/,'$2')))return listFiles(s,'remote-archive')
         if(/^(['"]?)sudo (?:-n )?cat \/root\/network_test\.txt\1$/.test(ssh[1])){
           return s.note?{proof:'remote-note',out:'Сеть работает!'}:stop('Записка на app-server ещё не создана.')
         }
@@ -383,47 +411,59 @@ export function chapter12(){
       // Как и запрос подтверждения SSH, выход останавливает цепочку в текущей оболочке.
       if(c==='exit'||c==='logout')return {patch:{side:'db'},proof:'logout',halt:true,out:'logout\nConnection to 10.10.10.2 closed.',more:'Сеанс завершён. Следующую команду введи отдельной строкой на db-server. Для возврата на приложение повтори `ssh '+remote+'`.'}
       if(cmd.endsWith('> '+note)||cmd.endsWith('| tee '+note))return stop('Перенаправление выполняет оболочка student. Права нужны процессу записи, передай строку через sudo tee.','bash: /root/network_test.txt: Permission denied')
-      if(/^echo (?:'Сеть работает!'|"Сеть работает!") \| sudo tee \/root\/network_test\.txt$/.test(c))return {patch:{note:true},out:'Сеть работает!'}
+      if(/^echo (?:'Сеть работает!'|"Сеть работает!") \| sudo tee \/root\/network_test\.txt$/.test(c))return {patch:{note:true},out:'Сеть работает!',proof:'local-note'}
       if(cmd==='cat '+note)return c.startsWith('sudo ')?s.note?{proof:'local-note',out:'Сеть работает!'}:stop('Пока нет записки.'):admin()
       if(/^(?:apt(?:-get)? install|mkdir )/.test(cmd)&&!c.startsWith('sudo '))return admin()
-      if(/^apt(?:-get)? install (?:-y )?nano(?: -y)?$/.test(cmd))return {patch:{nano:true},out:s.nano?'nano is already the newest version.':'Setting up nano (7.2-2ubuntu0.1) ...'}
-      if(/^mkdir (?:-p )?\/var\/www\/blog\/?$/.test(cmd))return {patch:{dir:true}}
-      if(cmd==='ls '+blog||cmd==='ls '+blog+'/')return {proof:'files',out:Object.keys(s.pages).sort().join('  ')}
-      const create=cmd.match(/^tar -?(?:czf|zcf) \/tmp\/blog_backup\.tar\.gz (\/var\/www\/blog\/?|-C \/var\/www(?:\/blog\/? \.|\/? blog\/?))$/)
+      if(/^apt(?:-get)? install (?:-y )?nano(?: -y)?$/.test(cmd))return {patch:{nano:true},proof:'editor',out:s.nano?'nano is already the newest version.':'Setting up nano (7.2-2ubuntu0.1) ...'}
+      if(/^mkdir (?:-p )?\/var\/www\/blog\/?$/.test(cmd))return {patch:{dir:true},proof:'directory'}
+      if(cmd==='ls '+blog||cmd==='ls '+blog+'/')return !s.dir?stop('Сначала создай каталог блога на app-server.','ls: cannot access '+blog+': No such file or directory'):{proof:'files',out:Object.keys(s.pages).sort().join('  ')}
+      const create=cmd.match(/^tar -?(?:cz|zc|cvz|czv|vcz|zvc|zcv|vzc)f \/tmp\/blog_backup\.tar\.gz (\/var\/www\/blog\/?|-C \/var\/www(?:\/blog\/? \.|\/? blog\/?))$/)
       if(create){
+        if(step?.inspectArchive)return stop('Сначала посмотри, что попало в пробный архив. Если заменить его сейчас, нельзя будет сравнить копию с папкой блога.')
         if(!s.dir)return stop('Для архива нужна исходная папка.','tar: /var/www/blog: Cannot open: No such file or directory')
         if(c.startsWith('sudo '))return stop('Страницы доступны для чтения. Сохрани новый архив от student, чтобы этот пользователь мог обновить его.')
         const absolute=create[1].startsWith('/')
         const prefix=absolute?'var/www/blog/':cmd.endsWith(' .')?'./':'blog/'
-        return {patch:{backup:{...s.pages},prefix},out:absolute?"tar: Removing leading `/' from member names":''}
+        const output=absolute?["tar: Removing leading `/' from member names"]:[]
+        if(cmd.split(' ')[1].includes('v'))output.push(prefix,...Object.keys(s.pages).map(f=>prefix+f))
+        return {patch:{backup:{...s.pages},prefix},proof:'packed',out:output.join('\n')}
       }
-      if(/^tar -?(?:tzf|ztf|tf) \/tmp\/blog_backup\.tar\.gz$/.test(cmd)){
-        if(!s.prefix)return stop('Архив пока не создан. Сначала упакуй папку.')
-        return {proof:'archive',out:[s.prefix,...Object.keys(s.backup).map(f=>s.prefix+f)].join('\n')}
-      }
+      if(archiveList.test(cmd))return listFiles(s,'archive')
     },
     steps:[
       show('Адрес приложения','Амина открывает вторую точку DAYMAYR. В учебной схеме Proxmox есть две гостевые машины. Ты на app-server. Узнай внутренний IPv4-адрес.','ip a',[['ip','настройки сети Linux'],['a','сокращение address'],['inet и /24','адрес и длина префикса сети']],saw('address')),
       show('Почему нет ответа','С app-server отправь четыре пакета базе по адресу 10.10.10.3. Сравни transmitted и received. При потере всех пакетов проверь, куда подключены машины.','ping -c 4 '+db,[['ping','проверить отклик ICMP'],['-c 4','остановиться после четырёх запросов'],[db,'адрес соседа, не свой адрес']],saw('unreachable4'),{more:'Нужны четыре запроса к базе. Ответ от самого приложения не проверит связь.'}),
       show('Исправь сеть','Потери 100% — ни одного ответа. У гостей разные мосты. Мост соединяет адаптеры внутри сегмента. Переведи внутренний адаптер базы на мост приложения. Внешние интерфейсы не трогай.','db-server|vmbr1',[['db-server','гостевая машина базы'],['vmbr1','внутренний мост приложения в модели Proxmox']],s=>s.linked,{form:[['guest','Машина'],['bridge','Network Device · Bridge']]}),
       goal('Повтори пробу','Ещё раз отправь четыре пакета с приложения на 10.10.10.3. Ожидаем четыре ответа. Это подтверждает связь по IP, но служба базы ещё не проверена.','ping -c 4 '+db,'Используй ограничение числа пакетов `-c`.',saw('peer4')),
-      show('Ключ хоста','В практике обе машины VirtualBox уже в одной сети. В доверенной консоли app-server узнай отпечаток открытого ключа хоста. Он поможет узнать приложение при первом входе с базы.',hostKey,[['ssh-keygen -l','показать отпечаток'],['-f','выбрать файл'],['ssh_host_ed25519_key.pub','открытый ключ сервера, не пользователя']],(s,p)=>s.trustedKey&&p==='fingerprint',{set:{practice:true}}),
+      show('Ключ хоста','В практике VirtualBox сеть уже готова, адреса те же. Останься в доверенной консоли app-server. Получи отпечаток ключа хоста, чтобы потом узнать сервер при входе с базы.',hostKey,[['ssh-keygen -l','показать отпечаток'],['-f','выбрать файл'],['ssh_host_ed25519_key.pub','открытый ключ, по которому клиент узнаёт сервер']],(s,p)=>s.trustedKey&&p==='fingerprint',{set:{practice:true}}),
       alone('Проверь обратный путь','Теперь открыта консоль db-server. Проверь связь в другую сторону двумя пакетами. Адрес приложения 10.10.10.2.','ping -c 2 '+app,'Укажи адрес приложения, а не адрес базы.',(s,p)=>s.side==='db'&&p==='peer2',{set:{side:'db'}}),
-      show('Учебная пара','Создай пару ключей для student на db-server. Стандартное имя свободно. Модель принимает настройки учебной пары без ввода секретов. При запросе перезаписи остановись.','ssh-keygen -t ed25519',[['ssh-keygen','создать пару ключей текущего пользователя'],['-t ed25519','тип ключа'],['id_ed25519','закрытая часть остаётся на db-server']],(s,p)=>s.pair&&['created','public'].includes(p)),
+      show('Учебная пара','Ключ хоста опознаёт сервер. Теперь создай на db-server пару для входа пользователя student. В учебной модели имя свободно, вводить секреты не нужно. При запросе перезаписи остановись.','ssh-keygen -t ed25519',[['ssh-keygen','создать пару ключей текущего пользователя'],['-t ed25519','тип ключа'],['id_ed25519','закрытая часть остаётся на db-server']],(s,p)=>s.pair&&['created','public'].includes(p)),
       goal('Какую часть переносить','Выведи открытую часть ключа из ~/.ssh. У неё то же имя с окончанием .pub. Модель показывает сокращение и сохраняет ссылку на учебный ключ.','cat '+theKey,'Прочитай `id_ed25519.pub` под student. Файл без суффикса не открывай.',saw('public')),
-      show('Сохрани доступ панели','В редакторе двух консолей укажи источник открытого ключа на базе и файл на приложении. Добавь отдельную строку. Имеющийся ключ лаборатории должен остаться.',theKey+'|'+keyTarget+'|добавить',[['.pub','передаётся только открытая часть'],['authorized_keys','кому разрешён вход под student'],['добавить','сохранить прежние строки файла']],s=>s.added,{form:[['src','db-server · путь к открытому ключу'],['dst','app-server · файл разрешённых ключей'],['mode','Добавить или заменить']]}),
+      show('Сохрани доступ панели','В редакторе двух консолей укажи источник открытого ключа на базе и файл на приложении. Добавь отдельную строку. Имеющийся ключ лаборатории должен остаться.',theKey+'|'+keyTarget+'|добавить',[['.pub','передаётся только открытая часть'],['authorized_keys','кому разрешён вход под student'],['добавить','сохранить прежние строки файла']],s=>s.added,{
+        groups:[[0,'Источник · db-server'],[1,'Получатель · app-server']],values:s=>[s.public?theKey:'','',''],
+        form:[['src','Открытый ключ student'],['dst','Файл разрешённых ключей'],['mode','Добавить или заменить']]}),
       show('Первый вход','С базы подключись к приложению под student. Остановись на вопросе SSH. Ответ вводят отдельно после сверки отпечатков.','ssh '+remote,[['ssh','открыть удалённую оболочку'],['student@','пользователь на принимающем сервере'],[app,'адрес приложения'],['Команда после адреса','в кавычках можно передать одну команду вместо открытия оболочки']],(s,p)=>s.challenge&&p==='challenge'),
-      goal('Узнай сервер','Сверь обе строки ED25519 целиком. При расхождении введи no и сообщи администратору. Продолжай только при совпадении.','yes','После отказа в том же поле повтори вход с db-server. Ответь `yes` только при совпадении отпечатков.',(s,p)=>s.known&&s.side==='ssh'&&p==='accepted',{form:[['answer','Ответ SSH · yes / no / отпечаток · после no ввод команды входа']]}),
-      goal('Оставь записку','Вход по SSH подтверждён. Для дежурного на app-server запиши «Сеть работает!» в новый /root/network_test.txt вне сайта. Права нужны процессу записи.',"echo 'Сеть работает!' | sudo tee "+note,'Передай текст в одинарных кавычках через `echo` и запиши его с помощью `sudo tee`.',s=>s.note),
-      goal('Подготовь блог','Амина хочет разместить адрес новой точки в блоге. На app-server установи редактор nano и создай /var/www/blog для страниц.','sudo apt install nano && sudo mkdir -p '+blog,'Примени `apt install` и затем `mkdir -p`. Проверь, что приглашение всё ещё указывает на app-server.',s=>s.nano&&s.dir,{more:'Нужны редактор и папка. Проверь, что уже готово на app-server.'}),
-      show('Заголовок страницы','В учебном редакторе nano открыт каталог блога с правом записи. Создай главную страницу index.html с видимым заголовком. Редактор сам закроет тег.','index.html|h1|Коллекция DAYMAYR',[['index.html','файл главной страницы'],['h1','заголовок первого уровня'],['Коллекция DAYMAYR','текст внутри тега']],s=>!!s.pages['index.html'],{form:pageForm()}),
+      goal('Узнай сервер','Сверь обе строки ED25519 целиком. При расхождении введи no и сообщи администратору. Продолжай только при совпадении.','yes','После отказа в том же поле повтори вход с db-server. Ответь `yes` только при совпадении отпечатков.',(s,p)=>s.known&&s.side==='ssh'&&p==='accepted',{
+        form:[['answer','Ответ SSH · yes / no / отпечаток · после no ввод команды входа']],
+        example:s=>s.declined&&{cmd:'ssh '+remote,text:'Вход отменён. Если администратор подтвердил адрес, с db-server снова подключись к app-server. Затем сверь оба отпечатка.',hint:'Повтори команду входа в том же поле. Дождись вопроса SSH.'}
+      }),
+      goal('Оставь записку','На app-server запиши «Сеть работает!» в /root/network_test.txt для дежурного. Папка закрыта для student. Права нужны программе, которая пишет файл.',"echo 'Сеть работает!' | sudo tee "+note,'Перенаправление `>` выполняет оболочка student. Передай вывод `echo` по конвейеру программе `sudo tee`, которая запишет файл от root.',(s,p)=>s.side==='ssh'&&s.note&&p==='local-note'),
+      goal('Подготовь блог','Амина хочет разместить адрес новой точки в блоге. На app-server установи редактор nano и создай /var/www/blog для страниц.','sudo apt install nano && sudo mkdir -p '+blog,'Примени `apt install` и затем `mkdir -p`. Проверь, что приглашение всё ещё указывает на app-server.',(s,p)=>s.side==='ssh'&&s.nano&&s.dir&&['editor','directory','files'].includes(p),{more:'Нужны редактор и папка. Проверь, что уже готово на app-server.'}),
+      show('Заголовок страницы','В модели редактор уже открыт с правами записи в /var/www/blog. Для index.html задай видимый заголовок. Редактор сам закроет тег. На сервере для записи сюда понадобятся права администратора.','index.html|h1|Коллекция DAYMAYR',[['index.html','файл главной страницы'],['h1','заголовок первого уровня'],['Коллекция DAYMAYR','текст внутри тега']],s=>!!s.pages['index.html'],{form:pageForm()}),
       goal('О магазине','В том же каталоге создай about.html с заголовком об истории магазина. Придумай свой текст.','about.html|h1|О магазине','Укажи имя файла, тег h1 и непустой заголовок.',s=>!!s.pages['about.html'],{form:pageForm()}),
-      show('Пробный архив','Сделай архив первых двух страниц в /tmp/blog_backup.tar.gz. Пока это промежуточный снимок. Файл сохраняется за пределами исходной папки.',makeArchive,[['tar -czf','создать архив с gzip и указать имя файла'],[archive,'временный архив'],['-C '+blog,'перейти в папку блога перед упаковкой'],['.','включить её содержимое']],s=>!!s.backup['index.html']&&!!s.backup['about.html']),
+      show('Пробный архив','Сделай архив первых двух страниц в /tmp/blog_backup.tar.gz. Пока это промежуточный снимок. Файл сохраняется за пределами исходной папки.',makeArchive,[['tar -czf','создать архив с gzip и указать имя файла'],[archive,'временный архив'],['-C '+blog,'перейти в папку блога перед упаковкой'],['.','включить её содержимое']],(s,p)=>s.side==='ssh'&&!!s.backup['index.html']&&!!s.backup['about.html']&&['packed','archive'].includes(p)),
       alone('Новое поручение','Амина просит добавить контакты. Создай contact.html с заголовком для посетителей. Существующий архив сам не обновится.','contact.html|h1|Как нас найти','Укажи имя в единственном числе, тег заголовка и текст.',hasPages,{form:pageForm()}),
-      alone('Что забыли упаковать','Проверь состав пробного архива без распаковки. Сравни список с тремя страницами в каталоге.',checkArchive,'Запроси у `tar` список файлов внутри архива с gzip.',saw('archive')),
+      alone('Что забыли упаковать','Проверь состав пробного архива без распаковки. Сравни его с тремя страницами в /var/www/blog. Какой страницы посетители не увидят после восстановления?',checkArchive,'Запроси у `tar` список файлов внутри архива с gzip.',saw('archive'),{
+        inspectArchive:true,
+        example:s=>archived(s)&&{text:'В сохранённой копии уже есть contact.html. Проверь список. В первом архиве были лишь index.html и about.html. Какая страница добавилась?'}
+      }),
       alone('Обнови копию','Заново упакуй папку в тот же учебный архив и проверь его содержимое. Внутри должны быть все три страницы.',makeArchive+' && '+checkArchive,'Повтори создание архива и выведи его список без распаковки.',(s,p)=>archived(s)&&p==='archive',{more:'Проверь, что архив пересобран после добавления contact.html. Затем снова выведи список.'}),
       alone('Вернись на базу','Закончи удалённый сеанс. По приглашению убедись, что вернулся на db-server.','exit','Команда выхода из текущей оболочки — `exit`.',(s,p)=>s.side==='db'&&['logout','hostname'].includes(p)),
-      alone('Чтение с другой машины','С db-server одной командой SSH прочитай /root/network_test.txt на приложении без диалога. Если потребуется пароль, `sudo -n` завершится отказом. На стенде чтение разрешено.',"ssh "+remote+" 'sudo -n cat "+note+"'","Передай удалённую команду чтения в кавычках после адреса SSH. Флаг -n относится к sudo.",(s,p)=>s.side==='db'&&s.known&&s.added&&s.note&&s.nano&&archived(s)&&p==='remote-note')
+      alone('Чтение с другой машины','С db-server одной командой SSH прочитай /root/network_test.txt на приложении без диалога. Если потребуется пароль, `sudo -n` завершится отказом. На стенде чтение разрешено.',"ssh "+remote+" 'sudo -n cat "+note+"'","Передай удалённую команду чтения в кавычках после адреса SSH. Флаг -n относится к sudo.",(s,p)=>s.side==='db'&&s.known&&s.added&&s.note&&s.nano&&archived(s)&&p==='remote-note',{feedback:{session:'Сейчас открыта оболочка app-server. Вернись на db-server через `exit` и передай команду чтения прямо после адреса SSH.'}}),
+      alone('Проверка из другой точки','На складе сверяют копию перед восстановлением. С db-server одной командой SSH покажи состав архива блога на app-server. Не открывай сеанс и не распаковывай файлы.',
+        "ssh "+remote+" '"+checkArchive+"'","После адреса SSH поставь в кавычках команду просмотра списка архива. Проверь, есть ли contact.html.",
+        (s,p)=>s.side==='db'&&s.known&&s.added&&s.note&&s.nano&&archived(s)&&p==='remote-archive',
+        {feedback:{session:'Открыт сеанс приложения. Вернись на базу через `exit` и укажи команду просмотра после адреса SSH.',logout:'Ты на db-server. Теперь передай команду просмотра после адреса SSH.', 'remote-note':'Записку можно прочитать, но для проверки копии нужен список файлов внутри архива.'}})
     ],
     end:['Обе машины на связи','Проверены оба направления, вход по ключу, записка и актуальный архив блога. В практике начинай с готовых машин. Если архив в /tmp пропал после запуска, собери его заново из /var/www/blog.']
   }

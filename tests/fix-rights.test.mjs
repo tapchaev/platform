@@ -1676,7 +1676,7 @@ test('18 · фильтр по 168 байтам не доказывает выб�
 })
 
 test('8–19 · маршрут сохраняет все шаги и проходит целиком без подмены состояния',()=>{
-  assert.deepEqual(ids.map(id=>models[id].steps.length),[15,16,15,16,15,19,18,20,19,15,18,22])
+  assert.deepEqual(ids.map(id=>models[id].steps.length),[15,16,15,16,17,19,18,20,19,15,18,22])
   for(const id of ids){
     const lesson=models[id]
     let state=lesson.start

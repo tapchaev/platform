@@ -38,7 +38,7 @@ await preview(async({open,url})=>{
     return result
   }
   const early=await tree()
-  assert.equal(early.count,'49 из 49')
+  assert.equal(early.count,'Linux · 49 из 49')
   assert.equal(early.lamps,15)
   assert.equal(early.next,null)
   assert.equal(early.href,'#/courses')

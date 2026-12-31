@@ -1,4 +1,4 @@
-import {play,ok,miss,unknown,esc,frame,deadPage,ownProcesses} from './tools.mjs'
+import {play,ok,miss,unknown,esc,frame,deadPage,ownProcesses,connectionFailure} from './tools.mjs'
 
 const langs={
   node:['Node.js','node app.js','/usr/bin/node app.js','app.js  package.json'],
@@ -46,10 +46,10 @@ export function serviceTask(saved){
     if(s.pending)return {key:'wait',step:s.step,title:s.pending==='boot'?'Сервер загружается':s.pending==='fail'?'Новый процесс запущен':'Процесс остановлен',
       text:s.pending==='boot'?'Проверяем, запустится ли служба без терминала.':s.pending==='fail'?'Серия сбоев продолжается. Следи за PID.':'До следующей попытки одна учебная секунда.',delay:s.pending==='fail'?450:1000}
     switch(s.step){
-      case 0:return {...t(s.lang,'Запусти приложение магазина','Амина ждёт страницу заказов DAYMAYR. Я Аслан. Запусти приложение из папки `/srv/app` на учебном сервере. Можно сменить язык.',
+      case 0:return {...t(s.lang,'Запусти приложение магазина','Амина ждёт страницу заказов. В тренажёре запусти приложение из папки `/srv/app`. Можно сменить язык.',
         'Запускай из текущей папки. Нужные файлы покажет `ls`.',langs[s.lang][1]),show:true,fix:'Проверь расширение файла. В Go перед именем нужны точка и косая черта.',
         selected:s.lang,options:Object.entries(langs).map(([id,[label]])=>[id,label])}
-      case 1:return {...t('lid','Что будет без терминала?','Приложение работает на переднем плане. Закрой соединение с сервером и посмотри на страницу Амины.',
+      case 1:return {...t('lid','Что будет без терминала?','Приложение заняло терминал и зависит от этого сеанса. В тренажёре разорви связь с сервером и проверь страницу Амины.',
         'В этой сессии приложение получит сигнал при разрыве связи.','1'),prompt:'Действие',options:[['1','1. Закрыть ноутбук']]}
       case 2:return {...t('policy','Кто поднимет процесс?','Сеанс оборвался, заказы пропали. Теперь процессом будет управлять systemd. Выбери значение Restart для запуска после сбоя и после обычного выхода.',
         '`no` отключает повторы. `on-success` сработает только при успешном завершении.','always'),prompt:'Restart',options:['no','on-success','always'].map(v=>[v,v])}
@@ -105,14 +105,14 @@ export function serviceTask(saved){
     }
     s.clock++;s.wait++
     const out=start()
-    if(s.failed)return ok(out,'Система остановила повторы. Следующий шаг — устранить причину отказа.')
+    if(s.failed)return ok(out,'Система остановила повторы. Мы завершили серию тестовых сбоев.')
     if(s.more){s.more--;s.pending='fail'}
     s.step=age().length===5?6:5
     return ok(out)
   }
   function run(line){
     const sudo=/^sudo\s+/.test(line),x=line.replace(/^sudo\s+/,'').replace(/\s+/g,' ')
-    const a=x.toLowerCase()
+    const a=line.replace(/\s+/g,' ').toLowerCase()
     if(s.step===1){
       if(!['1','закрыть ноутбук'].includes(a))return miss('Сейчас терминал занят процессом. Выбери закрытие ноутбука.')
       s.up=false;s.step=2
@@ -134,7 +134,7 @@ export function serviceTask(saved){
     }
     if(s.step===9){
       if(!['1','перезагрузка'].includes(a))return miss('Выбери перезагрузку только внутри тренажёра.')
-      s.pending='boot';s.up=false
+      s.beforeBoot=s.pid;s.pending='boot';s.up=false
       return ok('Сервер перезагружается…')
     }
     if(!s.step&&Object.hasOwn(langs,line)){s.lang=line;return {...ok(),at:'Язык',cmd:langs[line][0],shell:false}}
@@ -142,14 +142,22 @@ export function serviceTask(saved){
     if(program){
       if(s.up)return miss('Адрес уже занят.','EADDRINUSE: port 3000')
       if(s.step)return miss('Так процесс опять будет зависеть от терминала. Теперь нужен запуск через systemd.')
-      s.lang=program;s.step=1;s.up=true
+      if(program!==s.lang)return miss('В папке файлы для '+langs[s.lang][0]+'. Проверь их через ls или выбери '+langs[program][0]+' над терминалом.')
+      if(sudo)return miss('Приложению на порту 3000 не нужны права администратора. Запусти его без sudo.')
+      s.step=1;s.up=true
       return ok('DAYMAYR · listening on :3000')
     }
     if(x==='pwd')return ok('/srv/app')
     if(x==='ls')return ok(langs[s.lang][3])
     if(x==='ps')return ownProcesses()
     if(x==='ps aux')return observe(s.up?`USER   PID COMMAND\napp   ${s.pid} ${langs[s.lang][1]}`:'Процесса нет.','pid')
-    if(/^curl (?:-I )?(?:http:\/\/)?(?:localhost|127\.0\.0\.1|app\.dev):3000\/?$/.test(x))return ok(s.up?'HTTP/1.1 200 OK':'curl: (7) Connection refused')
+    if(/^curl (?:(?:-[sSiI]+|--head|--include|--silent|--show-error) )*(?:http:\/\/)?(?:localhost|127\.0\.0\.1|app\.dev):3000\/?$/.test(x)){
+      if(!s.up)return connectionFailure(x.split(' ').slice(1,-1))
+      const header='HTTP/1.1 200 OK'
+      if(/ --head | -[sSiI]*I/.test(x))return ok(header)
+      const body='DAYMAYR · Заказы · '+langs[s.lang][0]+'\nPID '+s.pid
+      return observe((/ --include | -[sSiI]*i/.test(x)?header+'\n\n':'')+body,'pid')
+    }
     if(/^journalctl -u app(?:\.service)?(?: --no-pager)?$/.test(x))return ok(s.events.join('\n')||'-- No entries --')
     if(x==='cat /etc/systemd/system/app.service'&&s.step>=3)return ok(unit(s.lang,'always'))
     const ctl=x.replace(/ --no-pager(?= |$)/g,'').replace(/^systemctl enable (app(?:\.service)?) --now$/,'systemctl enable --now $1')
@@ -216,9 +224,10 @@ export function serviceTask(saved){
     return `<div><h2>Приложение вернулось после загрузки</h2><pre>Loaded: loaded (${load()})
 Active: ${active()} (running)
 Main PID: ${s.pid}</pre>
-      <p>На странице заказов тот же PID — ${s.pid}. После пяти сбоев служба остановилась. Между попытками прошло ${s.wait} учебных секунд. Пока процесс стоял, страница не отвечала.</p>
+      <p>${s.beforeBoot?'До перезагрузки был PID '+esc(s.beforeBoot)+'. ':''}Сейчас на странице заказов PID ${s.pid}, как в статусе службы.</p>
+      <p>После каждого сбоя systemd ждал по одной учебной секунде. Пять запусков исчерпали лимит. Шестой запуск система заблокировала.</p>
       <p><code>enabled</code> означает запуск при загрузке, <code>active</code> — работу сейчас.</p>
-      <p class="acts"><a class="go" href="#/dev">Открыть «Своё приложение»</a></p></div>
+      <p class="acts"><a class="go" href="#/dev?from=sluzhba">Я пишу код · 18 уроков</a><a class="quiet" href="#/dev">Своё приложение · 3 урока</a></p></div>
       <div><h3>Служба DAYMAYR</h3><p>В примере есть пользователь app, приложение и права на папку /srv/app. На своём сервере сначала проверь эти условия и путь к программе.</p><pre>${esc(unit(s.lang,'always'))}</pre></div>`
   }
   return {state:s,title:'Приложение, которое встаёт само',done:'Автозагрузка проверена',count:11,task,run,tick,paint,finish,prompt:()=>'dev@server:/srv/app'}

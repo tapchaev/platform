@@ -27,7 +27,7 @@ function browser(data=new Map()){
   const record=(id,r)=>lab.record(id,work.find(t=>t.id===id),r)
   return {lab,record,data,events:()=>events,copy:createBackup(store,order),path:path(chapters,minutes,store,criteria)}
 }
-for(const id of [21,49])test('старый полный зачёт до нового критерия · '+id,()=>{
+for(const id of [21,35,49])test('старый полный зачёт до нового критерия · '+id,()=>{
   const total=criteria[id],old=receipt(total-1,15)
   for(const key of ['last','earned']){
     const b=browser(new Map([[prefix+key+'.v1.'+id,JSON.stringify(old)]]))
