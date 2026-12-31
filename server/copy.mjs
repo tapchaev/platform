@@ -1,5 +1,6 @@
 // node server/copy.mjs source.db new.db [--restore]
-// Always write a separate file. A restored instance requires fresh sign-ins.
+// Always write a separate file. Both a new snapshot and a legacy snapshot
+// prepared with --restore must be safe to install without a second command.
 import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {closeSync,openSync,linkSync,unlinkSync} from 'node:fs'
@@ -12,17 +13,17 @@ closeSync(openSync(temp,'wx',0o600))
 try{
   const db=new DatabaseSync(from,{readOnly:true})
   try{db.prepare('VACUUM INTO ?').run(temp)}finally{db.close()}
-  const copy=new DatabaseSync(temp,{readOnly:!mode})
+  const copy=new DatabaseSync(temp)
   let count
   try{
     if(copy.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||
        copy.prepare('PRAGMA foreign_key_check').get())throw Error('invalid copy')
-    if(mode==='--restore'){
-      copy.exec(`PRAGMA secure_delete=ON; BEGIN IMMEDIATE;
-        CREATE TABLE IF NOT EXISTS recovery_lock(id INTEGER PRIMARY KEY CHECK(id=1)) STRICT;
-        INSERT OR IGNORE INTO recovery_lock VALUES(1);
-        DELETE FROM sessions; DELETE FROM logins; COMMIT;`)
-    }
+    // The existing restore script can install this file directly. No live
+    // sessions, pending sign-ins or purchase rights before reconciliation.
+    copy.exec(`PRAGMA secure_delete=ON; BEGIN IMMEDIATE;
+      CREATE TABLE IF NOT EXISTS recovery_lock(id INTEGER PRIMARY KEY CHECK(id=1)) STRICT;
+      INSERT OR IGNORE INTO recovery_lock VALUES(1);
+      DELETE FROM sessions; DELETE FROM logins; COMMIT;`)
     count=copy.prepare('SELECT count(*) n FROM users').get().n
   }finally{copy.close()}
   // Atomic publication without replacing another backup, even during a race.
