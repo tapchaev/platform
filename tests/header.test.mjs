@@ -23,7 +23,7 @@ test('старое правило выгрузки для nav не двигае�
 test('у всех уроков один финал',()=>{
   for(const name of ['school/first-login.js','school/pilot.js','school/reader-build.mjs'])assert.match(read(name),/strictUI\.Finish/,name)
 })
-test('финал рисуется для каждого из 49 уроков, и для урока 45 с одним заданием',async()=>{
+test('финал рисуется для каждого из 49 уроков, включая обе проверки урока 45',async()=>{
   const {chapters}=await import('../school/path.mjs'),recall=await import('../school/recall.mjs')
   const {familiar}=await import('../school/recall-more.mjs'),{first}=await import('../school/recall-first.mjs')
   const graded={...recall.changes,...familiar},order=chapters.flatMap(c=>c.ids)
@@ -41,11 +41,12 @@ test('финал рисуется для каждого из 49 уроков, и
   // Разбор это половина урока: пока сервер не проверил работу, главная кнопка ведёт к ней.
   const flat=node=>!node||typeof node!=='object'?String(node??''):Array.isArray(node)?node.map(flat).join(' '):flat(node.kids)
   const links=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(links):[...(node.type==='a'?[node.props.href]:[]),...links(node.kids)]
-  assert.match(flat(Finish({id:29})),/Разобрано\. Теперь руками/)
-  assert.deepEqual(links(Finish({id:29})),['#/lesson/29?lab=1'])
+  assert.match(flat(Finish({id:29})),/Тренажёр пройден/)
+  assert.match(flat(Finish({id:3})),/Linux.*Lab.*VirtualBox.*тренажёра/)
+  assert.deepEqual(links(Finish({id:29})),['#/lesson/29?lab=1','#/profile'])
   // Там, где сервер не запустить, путь дальше остаётся главным.
-  assert.deepEqual(links(Finish({id:28})),[])
-  assert.match(flat(Finish({id:28})),/подождёт в Кабинете/)
+  assert.deepEqual(links(Finish({id:28})),['#/profile'])
+  assert.match(flat(Finish({id:28})),/подождёт в разделе\s+«Мой прогресс»/)
   sure.add(29)
   assert.match(flat(Finish({id:29})),/Урок \d+ пройден/)
 })
@@ -57,7 +58,8 @@ test('на экране урока одно дело: самопроверка �
   assert.doesNotMatch(page,/\}nav\{(?:order:3|width:100%;order:3)/)
   // На первом экране новичок пишет команду, у знакомого с терминалом и разработчика своя дверь.
   const start=read('school/trail/start.html')
-  assert.match(start,/<input[^>]+value="mv IMG_202607\* 07"/)
+  // Первую команду человек набирает сам.
+  assert.doesNotMatch(start,/<input[^>]+value=/);assert.ok(start.includes('<code>mv IMG_202607* 07</code>'))
   for(const door of ['#avariya','#sluzhba'])assert.ok(start.includes('href="'+door+'"'),door)
   // Бесплатный модуль виден целиком: глава 1, сети и четыре задания.
   for(const href of ['#/courses/1','#/net','#foto','#sait','#avariya','#sluzhba'])assert.ok(page.includes('href="'+href+'"'),href)

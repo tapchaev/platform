@@ -116,9 +116,13 @@ test('Debian and ELF regressions from the student walkthrough',t=>{
  assert.ok(!exported('nginx/stable 1 arm64\ntree/stable 2 arm64\n'))
  assert.ok(!exported('nginx\tinstall\ntree-doc\tinstall\n'))
  writeFileSync(join(cwd,'report-generator'),'#!/bin/bash\n',{mode:0o700})
- const elf=v=>probe(32,'readelf(){ echo "libmissing1.so.1 libmissing2.so.'+v+'"; }; ldconfig(){ echo "/opt/missing_libs/libmissing1.so.1 /opt/missing_libs/libmissing2.so.'+v+'"; }')
- assert.ok(elf(2).includes('binary')&&elf(2).includes('cache'))
- assert.ok(!elf(1).includes('binary')&&!elf(1).includes('cache'))
+ // The guest directory is absent in this fixture. Do not query the host's /opt
+ // with GNU find flags. launch-grading.test.mjs checks the permission mask.
+ const elf=v=>probe(32,'find(){ return 1; }; readelf(){ echo "libmissing1.so.1 libmissing2.so.'+v+'"; }; ldconfig(){ echo "/opt/missing_libs/libmissing1.so.1 /opt/missing_libs/libmissing2.so.'+v+'"; }')
+ const good=elf(2),bad=elf(1)
+ assert.ok(good.includes('binary')&&good.includes('cache'))
+ assert.ok(!bad.includes('binary')&&!bad.includes('cache'))
+ for(const result of [good,bad])assert.ok(result.includes('loose-lib-dir')&&!result.includes('libs'))
 })
 test('FreePBX recordings must exist for the default channel language or a fallback',t=>{
  const cwd=mkdtempSync(join(tmpdir(),'course-sounds-'))

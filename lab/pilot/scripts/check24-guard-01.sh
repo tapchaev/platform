@@ -26,8 +26,29 @@ login_seen && echo login-confirmed
 ( cfg=$(asroot /usr/sbin/sshd -T) && grep -qx 'permitrootlogin no' <<<"$cfg" && grep -qx 'maxauthtries 3' <<<"$cfg" && grep -qx 'passwordauthentication no' <<<"$cfg" ) >/dev/null 2>&1 && echo sshd
 # sshd слушает 2222, порт 22 закрыт
 ( listen 2222 && ! listen 22 ) >/dev/null 2>&1 && echo port
-# UFW активен, разрешены 2222, 80 и 443
-( u=$(asroot ufw status);grep -q 'Status: active' <<<"$u" || exit 1;for p in 2222 80 443;do allowed "$p" "$u" || exit 1;done ) >/dev/null 2>&1 && echo firewall
+# Only incoming permissions count. Keep rules, addresses and comments in the guest.
+firewall(){
+  local rules line to port ssh=0 http=0 https=0
+  local action='^(.*[^[:space:]])[[:space:]]+(ALLOW|LIMIT)[[:space:]]+([^[:space:]]+)'
+  local target='^([0-9]+(,[0-9]+)*)(/tcp)?([[:space:]]+[(][^()]+[)])*([[:space:]]+on[[:space:]]+[^[:space:]]+)?$'
+  rules=$(asroot ufw status verbose) || return 1
+  grep -qx 'Status: active' <<<"$rules" || return 1
+  grep -Eq '^Default: (deny|reject) \(incoming\)' <<<"$rules" || { echo firewall-wide; return 1; }
+  while IFS= read -r line; do
+    [[ ${line%%#*} =~ $action ]] || continue
+    case ${BASH_REMATCH[3]} in OUT|FWD) continue;; esac
+    to=${BASH_REMATCH[1]}
+    [[ $to =~ $target ]] || { echo firewall-extra; return 1; }
+    # Do not let an IPv6-only allowance mask a missing rule for the IPv4 client.
+    for port in ${BASH_REMATCH[1]//,/ }; do
+      case $port in 80|443|2222) ;; *) echo firewall-extra; return 1;; esac
+      [[ $to == *'(v6)'* ]] && continue
+      case $port in 80) http=1;; 443) https=1;; 2222) ssh=1;; esac
+    done
+  done <<<"$rules"
+  ((ssh && http && https))
+}
+firewall && echo firewall
 # Активен jail sshd с тремя попытками и блокировкой на час
 ( active fail2ban && asroot fail2ban-client status sshd && [[ $(asroot fail2ban-client get sshd maxretry) == 3 && $(asroot fail2ban-client get sshd bantime) == 3600 ]] && asroot fail2ban-client get sshd actions | grep -Eq '(^|[[:space:]])ufw([[:space:]]|$)' ) >/dev/null 2>&1 && echo jail
 exit 0

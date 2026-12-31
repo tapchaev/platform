@@ -16,7 +16,7 @@ function render(){
  document.body.dataset.link=link
  $('#who').textContent=$('#whose').textContent=selected
  $('#tip').hidden=!inside||typed
- $('#where').textContent=(c.vm.area?.startsWith('demo-')?'Готовый пример, без зачёта. ':'')+(inside?'Команды выполняются там, а не на твоём компьютере':'')
+ $('#where').textContent=(c.vm.area?.startsWith('demo-')?'Готовый пример, без зачёта. ':'')+(inside?'SSH · Команды выполняются на этой виртуальной машине':'')
  $('#status').textContent=c.status;$('#status').hidden=inside
  // The very command behind this window. Only the path of the key is shown, never the key.
  $('#line').textContent='ssh -p '+c.vm.port+' -i ~/.cyborg-obarg/pilot/vbox/seed/'+name+'/key student@127.0.0.1'

@@ -80,17 +80,40 @@ function TalkDesk({lines,ask,typing,over,skip,whole}){
   P.useLayoutEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[lines.length,!!ask])
   P.useLayoutEffect(()=>{deskAnswers.put(whole?[]:lines)},[lines,whole])
   P.useEffect(()=>()=>deskAnswers.put([]),[])
-  return h('section',{className:'workbench talk-desk','aria-label':'Терминал разбора','data-ask':!!ask},
+  // A click anywhere in the terminal puts the cursor on its line, a selection stays.
+  const focus=()=>{if(!String(getSelection()))log.current.querySelector('input')?.focus({preventScroll:true})}
+  return h('section',{className:'workbench talk-desk','aria-label':'Терминал разбора'},
     h('div',{className:'editorHead'},h('b',null,'student@daymayr',h('i',null,'тренажёр в браузере')),
       skip&&h('button',{type:'button',className:'td-skip',title:'Знаю тему, начать самопроверку сейчас',onClick:skip},'Сразу к самопроверке')),
-    h('div',{className:'td-log',ref:log,tabIndex:0,role:'log','aria-label':'Команды разбора'},
-      lines.length?lines.map((line,i)=>line.cmd?h('pre',{key:i,className:'td-cmd','data-at':line.at},line.cmd):h('pre',{key:i,className:'td-out'},line.text)):
-        h('p',null,'Здесь появятся команды, которые ты наберёшь, и ответы сервера.')),
-    h('div',{className:'td-line'},ask||h('p',null,typing?'Аслан отвечает…':over?'Разбор окончен.':'Сейчас прочитай Аслана и ответь ему слева.')))
+    h('div',{className:'td-log',ref:log,tabIndex:ask?-1:0,role:'log','aria-label':'Команды разбора',onClick:focus},
+      lines.map((line,i)=>line.cmd?h('pre',{key:i,className:'td-cmd','data-at':line.at},line.cmd):h('pre',{key:i,className:'td-out'},line.text)),
+      ask||!lines.length&&h('p',null,'Здесь ты будешь набирать команды, а сервер отвечать.')),
+    h('div',{className:'td-line'},h('p',null,typing?'Аслан отвечает…':over?'Разбор окончен.':ask?'Набери команду Аслана и нажми Enter.':'Прочитай Аслана и ответь ему слева.')))
+}
+// The line of the terminal itself: every command of the talk is typed here.
+function TermLine({commands,done,at:place}){
+  const h=P.createElement,field=P.useRef(null)
+  const [at,next]=P.useState(0),[line,edit]=P.useState(''),[hint,say]=P.useState('')
+  // A phone would cover the message with its keyboard, so it waits for a tap.
+  P.useEffect(()=>{if(matchMedia('(hover:hover)').matches)field.current?.focus({preventScroll:true})},[at])
+  const where=n=>commands.slice(0,n).reduce(talkPlace,place)
+  const enter=e=>{
+    e.preventDefault()
+    if(!line.trim())return say('Строка пустая. Набери команду из сообщения Аслана.')
+    if(!sameCommand(line,commands[at]))return say(commandHint(line,commands[at]))
+    if(at+1===commands.length)return done()
+    next(at+1);edit('');say('')
+  }
+  return h('form',{className:'td-form',onSubmit:enter},
+    commands.slice(0,at).map((cmd,i)=>h('pre',{key:i,className:'td-cmd','data-at':where(i)},cmd)),
+    h('div',null,h('label',{htmlFor:'td-in'},where(at)+' $'),
+      h('input',{id:'td-in',ref:field,value:line,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,maxLength:200,enterKeyHint:'go',
+        'aria-label':'Команда для сервера','aria-describedby':'td-hint',placeholder:'набери команду',onChange:e=>{edit(e.target.value);say('')}}),
+      h('button',{type:'submit','aria-label':'Выполнить'},'↵')),
+    h('p',{id:'td-hint',role:'status'},hint||commands.length>1&&'Команда '+(at+1)+' из '+commands.length))
 }
 // The place of the reply under the talk while the terminal waits for a command.
-function TalkWait({gap}){
+function TalkWait(){
   const h=P.createElement
-  return h('p',null,gap?'Какая команда здесь нужна? Набери её справа':'Набери эту команду в терминале справа',
-    h('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:'M4 12h16m-7-7 7 7-7 7'})))
+  return h('p',{className:'td-wait'},'Твой ход: набери команду в терминале справа')
 }

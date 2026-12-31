@@ -5,13 +5,6 @@ function createNetScenes(React){
   const {useState,useRef,useEffect,useLayoutEffect}=React
   const div=(className,...children)=>h('div',{className},...children)
   const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
-  const wait=ms=>new Promise(done=>setTimeout(done,still()?0:ms))
-  // A scene may be left in the middle of a flight.
-  function useAlive(){
-    const alive=useRef(true)
-    useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
-    return alive
-  }
   const Letter=()=>h('svg',{className:'ns-letter',viewBox:'0 0 34 24','aria-hidden':true},h('rect',{x:1,y:1,width:32,height:22,rx:4}),h('path',{d:'M2 3l15 11L32 3'}))
 
   // Two sides and the letters between them. `now` flies one letter after another.
@@ -30,57 +23,7 @@ function createNetScenes(React){
       !lines.length&&h('p',{className:'ns-hush'},'Здесь пока тихо. Ответь, и письма полетят.'))
   }
 
-  // A picture in twelve numbered packets.
-  const twelve=Array.from({length:12},(_,i)=>i+1),arrive=[3,1,5,2,4,8,6,10,7,12,9,11]
-  const spot=n=>({'--x':((n-1)%4)/3*100+'%','--y':Math.floor((n-1)/4)/2*100+'%'})
-  let dropped=[4,7,10]
-  function pieces({data:{mode},win,won}){
-    const alive=useAlive()
-    const [lost,lose]=useState(mode==='tcp'?dropped:[]),[got,get]=useState([]),[phase,go]=useState('ready'),[again,ask]=useState([])
-    async function send(){
-      if(mode==='udp')dropped=lost.slice()
-      go('fly')
-      for(const n of arrive){
-        await wait(260)
-        if(!alive.current)return
-        if(!lost.includes(n))get(list=>list.concat(n))
-      }
-      await wait(500)
-      if(!alive.current)return
-      go('there')
-      if(mode!=='tcp')win()
-    }
-    async function repeat(n){
-      if(again.includes(n))return
-      const all=again.concat(n)
-      ask(all)
-      await wait(350)
-      if(!alive.current)return
-      get(list=>list.concat(n))
-      if(all.length===lost.length){await wait(700);alive.current&&win()}
-    }
-    const picking=mode==='udp'&&phase==='ready'
-    const status=won?(mode==='udp'?'Доехало '+(12-lost.length)+' из 12. Отправитель об этом не знает.':'Доехали все 12.'):
-      phase==='fly'?'Летят…':
-      phase==='there'?'Не хватает: '+lost.filter(n=>!again.includes(n)).join(', ')+'. Нажми на пустое место.':
-      picking?(lost.length<3?'Выбери кусок, который потеряется. Осталось '+(3-lost.length)+'.':'Эти три не доедут. Отправляй.'):
-      mode==='tcp'?'По дороге опять потеряются '+lost.join(', ')+'.':'Двенадцать кусков готовы.'
-    const cell=(n,side)=>{
-      const here=side===0||got.includes(n)
-      const tap=side===0&&picking||side===1&&mode==='tcp'&&phase==='there'&&!here
-      const name=side===0?'Кусок '+n+(lost.includes(n)?', потеряется':''):here?'Кусок '+n+' на месте':tap?'Попросить кусок '+n+' ещё раз':'Кусок '+n+' ещё не пришёл'
-      const props={className:'ns-piece',style:spot(n),'data-here':here,'data-lost':side===0&&mode!=='send'&&lost.includes(n),'data-side':side,'data-again':side===1&&again.includes(n),'aria-label':name}
-      return h('li',{key:n},tap?h('button',{type:'button',...props,'aria-pressed':side===0?lost.includes(n):undefined,
-        onClick:()=>side?repeat(n):lose(l=>l.includes(n)?l.filter(x=>x!==n):l.length<3?l.concat(n):l)},h('b',null,n)):h('span',{role:'img',...props},h('b',null,n)))
-    }
-    return div('ns-pieces',
-      div('ns-two',
-        h('figure',null,h('figcaption',null,'Отправляет Амина'),h('ol',null,twelve.map(n=>cell(n,0)))),
-        h('figure',null,h('figcaption',null,'Получает сервер'),h('ol',{'data-whole':got.length===12},twelve.map(n=>cell(n,1))))),
-      h('p',{className:'ns-status',role:'status'},status),
-      phase==='ready'&&h('button',{type:'button',className:'ns-act',disabled:mode==='udp'&&lost.length<3,onClick:send},'Отправить картину'))
-  }
-
+  // The application course uses the original sort and order widgets.
   // One letter at a time goes to its box. A wrong guess comes back at the end.
   function sort({data:{bins,items,ask='Куда это письмо?',back='Письмо вернётся в конце.'},win,won}){
     const [queue,set]=useState(()=>items.map((_,i)=>i)),[last,say]=useState(null)
@@ -114,207 +57,12 @@ function createNetScenes(React){
       !won&&div('ns-choices',show.filter(i=>i>=n).map(i=>h('button',{key:i,type:'button',onClick:()=>tap(i)},h('b',null,lines[i][1]),h('small',null,lines[i][2])))))
   }
 
-  const windows=[
-    ['22','SSH','сюда входит администратор','Администратор хочет войти на сервер'],
-    ['25','SMTP','почта от других серверов','Другой сервер привёз почту'],
-    ['53','DNS','отвечает, какой адрес у имени','Кто-то спрашивает адрес сайта по имени'],
-    ['80','HTTP','сайт без шифрования','Старая ссылка, которая начинается с http://'],
-    ['443','HTTPS','сайт с замком','Покупатель открывает сайт с замком'],
-    ['5432','PostgreSQL','база с заказами','Программа магазина пришла за списком заказов']]
-  function ports({data:{mode},win,won}){
-    const recall=mode==='recall'
-    const [lit,light]=useState([]),[queue,set]=useState([4,0,5,2,1,3]),[miss,say]=useState(''),[last,see]=useState(null)
-    const ask=recall&&queue.length?windows[queue[0]]:null
-    function tap(i){
-      if(recall){
-        if(i!==queue[0]){say('Это окошко '+windows[i][0]+': '+windows[i][1]+', '+windows[i][2]+'. Письмо вернётся в конце.');set(queue.slice(1).concat(queue[0]));return}
-        say('');set(queue.slice(1))
-      }
-      see(i)
-      const all=lit.includes(i)?lit:lit.concat(i)
-      light(all)
-      if(all.length===windows.length&&!won)win()
-    }
-    return div('ns-ports',
-      h('p',{className:'ns-status',role:'status','data-miss':!!miss},miss||(won&&(recall||last==null)?'Все письма доставлены.':recall?(last==null?'Кто пришёл? Нажми его окошко.':windows[last][0]+', '+windows[last][1]+'. Кто следующий?'):
-        last==null?'Нажми на любое окошко.':windows[last][0]+', '+windows[last][1]+': '+windows[last][2]+'.'+(won?' Свет горит везде.':''))),
-      ask&&h('p',{className:'ns-card',key:queue[0]+'.'+queue.length},h(Letter),h('b',null,ask[3])),
-      h('div',{className:'ns-house','data-lit':lit.length},h('p',null,'Сервер магазина'),h('ul',null,windows.map(([port,name,who],i)=>{
-        const on=lit.includes(i)
-        return h('li',{key:port},h('button',{type:'button','data-lit':on,disabled:won||recall&&on,onClick:()=>tap(i),'aria-label':'Порт '+port+(on?', '+name:'')},h('b',null,port),h('span',null,on?name:' ')))
-      }))))
-  }
-
-  function knock({data:{doors},win,won}){
-    const [at,set]=useState(null),[seen,see]=useState([])
-    function tap(i){
-      set({i,n:(at?.n||0)+1})
-      const all=seen.includes(i)?seen:seen.concat(i)
-      see(all)
-      if(all.length===doors.length&&!won)win()
-    }
-    const door=at&&doors[at.i]
-    return div('ns-knock',
-      h('div',{className:'ns-doors'},doors.map(([port,name,,word],i)=>h('button',{key:port,type:'button',onClick:()=>tap(i),'data-kind':seen.includes(i)?i:'','aria-pressed':at?.i===i},h('b',null,port),h('small',null,seen.includes(i)?name:'постучаться')))),
-      door?h(Talk,{key:at.n,sides:['Касса','10.0.2.1:'+door[0]],now:door[2].concat([['=','Программа напишет: '+door[3]]])}):h('p',{className:'ns-hush'},'Выбери дверь.'))
-  }
-
-  // What a router on the way can read. The cipher is a real one.
-  let secret=''
-  async function seal(text){
-    const bytes=new TextEncoder().encode(text)
-    let out
-    try{
-      const key=await crypto.subtle.generateKey({name:'AES-GCM',length:128},false,['encrypt'])
-      out=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:crypto.getRandomValues(new Uint8Array(12))},key,bytes))
-    }catch{
-      // A page opened from a file has no crypto.subtle everywhere. A one-time pad hides as well.
-      const pad=crypto.getRandomValues(new Uint8Array(bytes.length+16))
-      out=pad.map((b,i)=>b^(bytes[i]||0))
-    }
-    return [...out].map(b=>b.toString(16).padStart(2,'0')).join(' ')
-  }
-  function spy({data:{mode},win,won}){
-    const alive=useAlive(),safe=mode==='https'
-    const [word,write]=useState(safe?secret:''),[road,see]=useState(null),[stage,go]=useState(0)
-    async function send(e){
-      e.preventDefault()
-      const text=word.trim()
-      if(!text||stage===1)return
-      secret=text
-      const body='login=amina&password='+text
-      see({body:safe?await seal(body):body,text})
-      go(1);await wait(1500)
-      if(!alive.current)return
-      go(2)
-      if(!won)win()
-    }
-    return div('ns-spy',
-      h('form',{onSubmit:send},h('label',{htmlFor:'ns-word'},'Слово вместо пароля'),h('input',{id:'ns-word',value:word,maxLength:24,autoComplete:'off',spellCheck:false,placeholder:'например, кофе42',onChange:e=>write(e.target.value)}),
-        h('button',{type:'submit',className:won?'':'ns-act',disabled:!word.trim()},stage===2?'Ещё раз':'Отправить')),
-      h('div',{className:'ns-way','data-stage':stage,'data-safe':safe,'aria-hidden':true},h('span',null,'Амина'),h('i',null,h(Letter)),h('span',null,'Чужой роутер'),h('i',null,h(Letter)),h('span',null,'Магазин')),
-      div('ns-eyes',
-        h('section',{'data-open':stage>0,'data-bad':!safe},h('h3',null,'Видит чужой роутер'),
-          road&&stage?h(React.Fragment,null,h('p',null,'Кому: 203.0.113.10, порт '+(safe?443:80)+', сайт shop.lab'),
-            safe?h('pre',null,road.body):h('pre',null,'POST /login HTTP/1.1\nHost: shop.lab\n\nlogin=amina&password=',h('mark',null,road.text))):h('p',null,'Ждёт письмо…')),
-        h('section',{'data-open':stage===2},h('h3',null,'Видит магазин'),stage===2?h('pre',null,'login=amina&password='+road.text):h('p',null,'Ждёт письмо…'))),
-      h('p',{className:'ns-status',role:'status'},stage===2?(safe?'Роутер: «Кому, вижу. Что внутри, не знаю».':'Роутер: «Спасибо, записал».'):'Слово останется на этой странице, в интернет оно не уйдёт.'))
-  }
-
-  // Diffie and Hellman with paint. Mixing is an average, so the order does not matter.
-  const base=[244,211,94],theirs=[38,120,190],mine=[['Малиновая',[196,40,98]],['Изумрудная',[20,140,88]],['Оранжевая',[232,104,28]]]
-  const mix=(...c)=>c[0].map((_,i)=>Math.round(c.reduce((s,x)=>s+x[i],0)/c.length)),css=c=>'rgb('+c.join()+')'
-  function paint({win,won}){
-    const [own,choose]=useState(null),[n,go]=useState(0)
-    const a=own&&mix(base,own[1]),b=mix(base,theirs),both=own&&mix(base,own[1],theirs),guess=own&&mix(a,b)
-    const next=['Смешать с жёлтой','Обменяться смесями','Добавить свою тайную','А что сможет шпион?']
-    const say=['Жёлтую краску видят все. Выбери свою тайную.','Смеси готовы. По смеси не понять, какая краска в ней спрятана.','Смеси поменялись местами. Шпион видел обе.','Цвет одинаковый! Каждый добавил свою тайную в чужую смесь.','Шпион смешал всё, что видел. Цвет другой: тайных красок у него нет.']
-    const pot=(name,c,hide)=>div('ns-pot',h('i',{style:c?{'--c':css(c)}:null,'data-empty':!c}),h('span',null,name,hide&&h('small',null,'никому')))
-    return div('ns-paint',
-      !own?h('div',{className:'ns-colours',role:'group','aria-label':'Твоя тайная краска'},mine.map(m=>h('button',{key:m[0],type:'button',onClick:()=>choose(m)},h('i',{style:{'--c':css(m[1])}}),m[0]))):
-      div('ns-lab',
-        h('section',null,h('h3',null,'Ты'),pot('тайная',own[1],true),n>0&&pot(n>1?'смесь магазина':'твоя смесь',n>1?b:a),n>2&&pot('общий ключ',both)),
-        h('section',{className:'mid'},h('h3',null,'На виду у всех'),pot('жёлтая',base),n>1&&pot('твоя смесь',a),n>1&&pot('смесь магазина',b),n>3&&pot('догадка шпиона',guess)),
-        h('section',null,h('h3',null,'Магазин'),pot('тайная',n>2?theirs:null,true),n>0&&pot(n>1?'твоя смесь':'смесь магазина',n>1?a:b),n>2&&pot('общий ключ',both))),
-      h('p',{className:'ns-status',role:'status'},own&&!n?'Тайная выбрана. Смешай её с жёлтой, магазин сделает то же со своей.':say[n]),
-      own&&n<4&&h('button',{type:'button',className:'ns-act',onClick:()=>{go(n+1);if(n===3)win()}},next[n]))
-  }
-
-  const covers=[['Слой 7','GET /kofe','сама просьба'],['Слой 4','порт 443','в какое окошко'],['Слой 3','IP 203.0.113.10','в какой дом'],['Слой 2','MAC aa:4c:19:e0:52:7d','кому из соседей отдать']]
-  function wrap({win,won}){
-    const [n,set]=useState(0),[miss,say]=useState('')
-    const full=n===covers.length-1
-    function read(i){
-      if(i===2){say('');win()}
-      else say(i===3?'MAC говорит, что письмо отдали именно этому роутеру. А куда его везти дальше?':i===1?'Порт прочитает сервер, когда письмо доедет. Роутеру нужен дом.':'Письмо внутри роутер не читает. Ему нужна только дорога.')
-    }
-    let inner=null
-    for(let i=0;i<=n;i++){
-      const label=h(full?'button':'div',{className:'ns-tag',...(full?{type:'button',disabled:won,onClick:()=>read(i),'data-right':won&&i===2}:{})},h('small',null,covers[i][0]),h('b',null,covers[i][1]),h('span',null,covers[i][2]))
-      inner=h('div',{key:i,className:'ns-cover','data-n':i},label,inner)
-    }
-    return div('ns-wrap',inner,
-      h('p',{className:'ns-status',role:'status','data-miss':!!miss},miss||(won?'Роутер прочитал IP и повёз дальше.':full?'Письмо у роутера. Какую надпись он прочитает, чтобы выбрать дорогу? Нажми на неё.':'Программа написала письмо. Дальше его подпишут слои ниже.')),
-      !full&&h('button',{type:'button',className:'ns-act',onClick:()=>set(n+1)},'В конверт: '+covers[n+1][0].toLowerCase()+', '+covers[n+1][1].split(' ')[0]))
-  }
-
-  // The browser of Amina: what is on the screen at this moment of the way.
-  function Screen({state,error}){
-    return h('div',{className:'ns-screen','data-state':error?'error':state,role:'img','aria-label':error?'На экране: '+error[0]:state==='done'?'На экране витрина магазина':state==='html'?'На экране текст без картинок':'Экран пока пустой'},
-      h('p',null,h('i',null),h('i',null),h('i',null),h('span',null,(state==='empty'?'':'https://')+'shop.lab/kofe')),
-      error?div('ns-error',h('b',null,error[0]),h('small',null,error[1])):
-        div('ns-page',h('b',null,'Кофе в зёрнах'),h('span',null),h('small',null,'480 ₽'),h('u',null,'В корзину')))
-  }
-  function Fall({way,n,now}){
-    const total=way.at(-1)[2]
-    return h('ol',{className:'ns-fall','aria-label':'На что ушло время'},way.map(([name,from,to],i)=>{
-      const part=now==null?(i<n?1:0):Math.min(1,Math.max(0,(now-from)/(to-from)))
-      return h('li',{key:name,'data-on':part>0},h('span',null,part||now!=null?name:'…'),h('i',null,h('u',{style:{left:from/total*100+'%',width:part?Math.max(1.2,(to-from)/total*100*part)+'%':0}})),h('b',null,part===1?to-from+' мс':''))
-    }))
-  }
-  const view=n=>n<7?'empty':n<8?'html':'done'
-  function Journey({way,n}){
-    const ms=n?way[Math.min(n,way.length)-1][2]:0
-    return div('ns-journey',div('ns-top',h(Screen,{state:n?n<7?'wait':view(n):'empty'}),h('p',{className:'ns-clock'},h('b',{key:ms},ms),h('span',null,'мс'))),h(Fall,{way,n}))
-  }
-  function journey({way,win,won}){
-    const alive=useAlive(),[now,tick]=useState(0),[runs,done]=useState(0),[busy,set]=useState(false)
-    const total=way.at(-1)[2]
-    function run(length){
-      set(true);tick(0)
-      const from=performance.now(),time=still()?1:length
-      const frame=t=>{
-        if(!alive.current)return
-        const part=Math.min(1,Math.max(0,(t-from)/time))
-        tick(Math.round(part*total))
-        if(part<1)requestAnimationFrame(frame)
-        else{set(false);done(r=>r+1);if(length===total&&!won)win()}
-      }
-      requestAnimationFrame(frame)
-    }
-    const n=way.filter(w=>now>=w[2]).length
-    return div('ns-journey',div('ns-top',h(Screen,{state:n<6?now?'wait':'empty':view(n)}),h('p',{className:'ns-clock'},h('b',null,now),h('span',null,'мс'))),h(Fall,{way,now}),
-      h('p',{className:'ns-status',role:'status'},won?'Это и был тот самый миг.':runs?'Это было в 50 раз медленнее. А теперь по-настоящему. Не моргай.':'Сначала медленно.'),
-      h('div',{className:'ns-pair'},!runs?h('button',{type:'button',className:'ns-act',disabled:busy,onClick:()=>run(total*50)},'Показать медленно'):
-        h('button',{type:'button',className:won?'':'ns-act',disabled:busy,onClick:()=>run(total)},won?'Ещё раз':'С настоящей скоростью')))
-  }
-
-  const faults=[
-    ['DNS не ответил',['Не удалось найти IP-адрес сервера shop.lab','ERR_NAME_NOT_RESOLVED'],'Имя не превратилось в адрес. До сервера дело даже не дошло.'],
-    ['Охранник молчит',['Превышено время ожидания ответа от shop.lab','ERR_CONNECTION_TIMED_OUT'],'Письма уходят и пропадают. Это фаервол, обрыв или выключенный сервер.'],
-    ['Nginx остановлен',['Сайт shop.lab не позволяет установить соединение','ERR_CONNECTION_REFUSED'],'Отказ пришёл сразу. Сервер жив, но на порту 443 никто не ждёт.'],
-    ['Сертификат просрочен',['Подключение не защищено','NET::ERR_CERT_DATE_INVALID'],'Соединение есть, а паспорт сайта недействителен. Браузер не пускает.'],
-    ['Программа упала',['502 Bad Gateway','nginx'],'Nginx на месте и сам об этом говорит. Не ответила программа за ним.'],
-    ['Страницу удалили',['404 Not Found','Такой страницы нет'],'Вся дорога исправна, все программы живы. Просят то, чего нет.']]
-  function faultsPlay({data:{mode},win,won}){
-    const find=mode==='find'
-    const [at,set]=useState(null),[seen,see]=useState([]),[queue,put]=useState([4,1,3,0,5,2]),[last,say]=useState(null)
-    const now=find?queue[0]:at
-    function tap(i){
-      if(!find){
-        set(i)
-        const all=seen.includes(i)?seen:seen.concat(i)
-        see(all)
-        if(all.length===faults.length&&!won)win()
-        return
-      }
-      const right=i===queue[0],next=right?queue.slice(1):queue.slice(1).concat(queue[0])
-      say({right,text:right?faults[i][2]+(next.length?' А это следующий снимок.':''):'Нет, при такой поломке браузер написал бы: «'+faults[i][1][0]+'». Снимок вернётся в конце.'})
-      if(right)see(seen.concat(i))
-      put(next)
-      if(!next.length)win()
-    }
-    return div('ns-faults',h(Screen,{key:String(now)+queue.length,state:'done',error:now!=null?faults[now][1]:null}),
-      h('p',{className:'ns-status',role:'status','data-miss':find&&last&&!last.right},find?(last?last.text:'Что сломалось?'):at==null?'Пока всё работает. Сломай что-нибудь.':faults[at][2]),
-      h('div',{className:'ns-choices three'},faults.map(([name],i)=>h('button',{key:name,type:'button',disabled:find&&(won||seen.includes(i)),'data-seen':seen.includes(i),'aria-pressed':!find&&at===i,onClick:()=>tap(i)},h('b',null,name)))))
-  }
-
   // An envelope travels over the scheme of the lesson. A «!» at the end: it is lost there.
   function fly(box,route){
     const names=route.split(' '),lost=names.at(-1)==='!'
     if(lost)names.pop()
     const from=box.getBoundingClientRect()
-    if(still()||!from.width)return
+    if(still()||!from.width||!box.animate)return
     const at=names.map(id=>box.querySelector('[data-node="'+id+'"]')?.getBoundingClientRect()).filter(Boolean).map(r=>[r.left-from.left+r.width/2,r.top-from.top+r.height/2])
     if(!at.length)return
     box.querySelector('.ns-trip')?.remove()
@@ -329,5 +77,222 @@ function createNetScenes(React){
     el.animate(steps,{duration:520*steps.length,easing:'linear'}).finished.then(()=>el.remove(),()=>el.remove())
   }
 
-  return {Talk,Journey,fly,plays:{pieces,sort,order,ports,knock,spy,paint,wrap,journey,faults:faultsPlay}}
+
+  // Network controls are native buttons. The diagram and the accessible text
+  // both use the same observations; a missing reply never becomes a diagnosis.
+  const button=(id,label,p,extra={})=>h('button',{key:id,type:'button','data-move':id,
+    'data-wrong':p.s.wrong===id,'data-show':p.s.hint===2&&p.task?.answer===id,
+    onClick:()=>p.move(id),...extra},label)
+  const row=(name,value,bad=false)=>h('div',{key:name,'data-bad':bad},h('span',null,name),h('strong',null,value))
+  const facts=(...rows)=>div('nx-facts',...rows)
+
+  function Graph(p){
+    const {lesson,s,task,step,at}=p,m=s.net,id=lesson.id,box=useRef(null)
+    const {nodes,links}=step.scheme||lesson.scheme,hub=nodes.find(n=>n.kind==='switch')
+    const interactive=graphChoice(p),unmeasured=hub&&step.final&&!s.done.length
+    useEffect(()=>{if(s.trip&&box.current)fly(box.current,s.trip)},[s.trip,s.actions.length,s.log.length])
+    function item(n){
+      const k=n.id,probe=m.probes[n.ip?.[1]],bridge=k==='br0'
+      let detail=n.ip?.[1]||n.ns,flag='',exists=true,bad=false
+      if(id===1&&s.step===0&&k==='site'&&!s.won)detail='shop.lab'
+      if(id===3&&k==='kassa'&&(s.step>1||s.step===1&&s.won))detail=m.kassaIP
+      if(id===4){
+        exists=m.nodes.includes(k)
+        detail=!exists?'ещё не создан':m[k+'IP']||'нет адреса'
+        if(m[k+'Attached'])flag='veth-'+k+' · '+(m[k+'Up']?'UP':'DOWN')
+        bad=!!(flag&&!m[k+'Up'])
+      }
+      if(id===5){
+        if(bridge){exists=!!m.bridge;detail=exists?'br0 · '+(m.bridgeUp?'UP':'DOWN'):'не создан'}
+        else if(unmeasured)flag='Порт не проверен'
+        else{
+          flag='br-'+k+' · '+(!m.members.includes(k)?'свободен':m[k+'Up']?'UP':'DOWN')
+          bad=m.members.includes(k)&&!m[k+'Up']
+        }
+      }
+      if(k==='kassa'&&id===7)detail=m.kassaIP
+      if(k==='router'&&id===7)detail=m.viaKassa+' · 10.0.2.254'
+      if(k==='router'&&id===6)detail='10.0.1.254 · '+(m.siteGateway||'10.0.2.254')
+      if([6,11].includes(id)){
+        if(k==='router'&&(id===6||s.step>=4&&s.done.length||s.step>4)){
+          flag='Пересылка · '+(m.forward?'да':'нет')
+          bad=!m.forward
+        }else if(k==='router'&&m.samples?.['vr-kassa']&&m.samples['vr-site']===0){
+          flag='Между входом и выходом потеряны запросы'
+          bad=true
+        }
+        if(k!=='router'&&id===6){
+          const via=k==='site'?m.viaSite:m.viaKassa
+          flag=via?'Шлюз '+via:'Нет маршрута'
+          if(via&&k==='site'&&m.siteRoute!=='default')flag=m.siteRoute+' через '+via
+          bad=!via
+        }
+      }
+      if(k==='site'){
+        if(id===7&&m.seenSource&&(!step.final||s.won))flag='Источник '+m.seenSource
+        if((id===8||id===11&&s.step>=6)&&m.inspected){
+          flag=m.rules.length?m.rules.map(([port,target])=>target+' '+port).join(' · '):'INPUT · ACCEPT'
+          bad=m.rules.some(([port])=>!step.final||port===8080)
+        }
+        if(id===10&&m.resolved)flag=m.resolved
+        if(id===1&&m.delivered)flag='Чек принят'
+      }
+      if(probe&&id===3){flag='Ответов '+probe.got+' из '+probe.count;bad=!probe.got}
+      const content=h(React.Fragment,null,h('b',null,n.name),h('code',null,detail),flag&&h('small',null,flag))
+      const props={className:'nx-node','data-node':k,'data-on':exists,'data-bad':bad,'data-at':at===k}
+      return interactive?button(k,content,p,props):h('div',{key:k,...props},content)
+    }
+    const wire=(l,i)=>{
+      let state='ok'
+      if(id===1&&step.final&&i===1&&!m.link)state=s.moves.length?'bad':'idle'
+      if(id===4)state=!m.pair?'none':!m.skladAttached||!m.kassaAttached?'idle':m.kassaUp&&m.skladUp?'ok':'bad'
+      if(hub)state=unmeasured||!m.members.includes(l.a)?'idle':m[l.a+'Up']&&m.bridgeUp?'ok':'bad'
+      if(id===11&&!m.forward)state=!i&&m.samples?.['vr-kassa']?'ok':'idle'
+      const label={ok:'есть соединение',idle:'ещё не проверено',none:'нет соединения',bad:'связь прервана'}[state]
+      return h('i',{key:i,className:'nx-wire','data-is':state,role:'img','aria-label':label})
+    }
+    return h('div',{ref:box,className:'nx-graph'+(hub?' nx-star':''),role:'group','aria-label':'Схема сети'},
+      hub?h(React.Fragment,null,item(hub),div('nx-row',...links.map((link,i)=>
+        h('div',{key:link.a,className:'nx-branch'},wire(link,i),item(nodes.find(n=>n.id===link.a)))))):
+        nodes.flatMap((n,i)=>i?[wire(links[i-1],i-1),item(n)]:[item(n)]))
+  }
+
+  function Ladder(p){
+    const {s,task,step,layers,lesson}=p
+    return h('ol',{className:'nx-ladder',reversed:true,'aria-label':'Уровни модели OSI'},layers.map(([name,job],i)=>{
+      const key=String(i+1),done=s.net.tickets?.includes(key)||step.level&&(i+1<step.level||s.won&&i+1===step.level)
+      const content=h(React.Fragment,null,h('b',null,key),h('strong',null,name),
+        h('span',null,done?'Проверено':step.final?'':lesson.steps[i].verb||job))
+      return h('li',{key,'data-done':!!done},task?.options.some(([id])=>id===key)?button(key,content,p):h('div',null,content))
+    }).reverse())
+  }
+  function Packet({s}){
+    const tags={mac:'Кадр Ethernet · MAC шлюза',ip:'Пакет IPv4 · IP сервера',tcp:'Сегмент TCP · 80'}
+    let inside=div('nx-inside','HTTP · GET /coat')
+    for(const key of s.moves)inside=div('nx-inside',tags[key],inside)
+    return inside
+  }
+  function Pieces(p){
+    const {s,task}=p,m=s.net,first=!s.step,missing=m.lost||['4','7']
+    const cells=side=>h('div',{className:'nx-cells'},Array.from({length:8},(_,i)=>{
+      const id=String(i+1),lost=missing.includes(id),got=side===0||m.received?.includes(id)||!first&&!lost
+      const label=side===0?'Часть '+id+(lost?' потеряется':''):got?'Часть '+id+' получена':'Часть '+id+' не получена'
+      const props={key:id,'data-lost':side===0?lost:!got&&lost,'data-on':!!got,'aria-label':label}
+      return side===(first?0:1)&&task?.options.some(([k])=>k===id)?button(id,id,p,props):
+        h('span',{...props,role:'img'},got?id:'·')
+    }))
+    return div('nx-parts',h('section',null,h('strong',null,'Касса · 8 частей'),cells(0)),
+      h('section',null,h('strong',null,'Получено · '+(m.received?.length??6)+' из 8'),cells(1)))
+  }
+  function Stopwatch({lesson,s}){
+    const {way}=lesson,total=way.at(-1)[2],time=s.net.elapsed||0
+    const [frame,tick]=useState(null)
+    useEffect(()=>{
+      if(frame===null)return
+      const id=setTimeout(()=>tick(frame===way.length?null:frame+1),still()?0:420)
+      return ()=>clearTimeout(id)
+    },[frame])
+    const elapsed=frame===null?time:way[frame-1][2]
+    return div('nx-watch',
+      h('code',null,'https://shop.lab/coat'),
+      div('nx-timer',h('b',null,elapsed+' мс'),elapsed===total?'Пальто · 8 900 ₽':elapsed>=150?'HTML получен':'Ждём страницу',
+        time===total&&h('button',{type:'button',onClick:()=>tick(frame?null:1)},frame?'Остановить':'Повторить медленно')),
+      h('ol',{'aria-label':'Время этапов'},way.map(([name,from,to])=>h('li',{key:name,'data-on':to<=elapsed},
+        h('span',null,to<=elapsed?name:'…'),h('i',null,to<=elapsed&&h('u',{style:{left:from/total*100+'%',width:Math.max(1,(to-from)/total*100)+'%'}})),
+        h('b',null,to<=elapsed?(to-from)+' мс':'')))))
+  }
+  function PageView({s,task,step}){
+    const m=s.net,cert=step.play==='cert',repair=step.play==='repair'
+    const result=m.loaded||m.verified
+    const path=step.paths?.[s.moves.length]||step.paths?.at(-1)||'/coat'
+    const title=cert?m.host||m.expected||'shop.lab':repair?'sale.daymayr.test/coat':'shop.lab'+path
+    const status=result?'200 OK':repair?'ERR_CONNECTION_TIMED_OUT':cert?'Проверка сертификата':step.play==='status'?'502 Bad Gateway':task?.prompt||'Проверки завершены'
+    return div('nx-browser',h('code',null,title),h('strong',{'data-bad':!result&&!cert},status),
+      result?h('b',null,'DAYMAYR · Пальто · 8 900 ₽'):cert?h('span',null,m.cert?m.cert[0]+' · '+m.cert[1]+'–'+m.cert[2]+' июня':'Удостоверяющий центр DAYMAYR · учебная цепочка'):null,
+      repair&&facts(row('Слушатель',m.observed.includes('ss')?m.listening?'LISTEN · 443':'нет слушателя':'нет замера'),
+        row('Фильтр',m.observed.includes('counter')?m.denied?'DROP · 12 → '+m.hits:'Доступ разрешён':'нет замера')))
+  }
+  function Recordings({s,step}){
+    const m=s.net
+    const excerpt=packets=>packets?.map(packet=>packet.split('\n')[1]?.trim()).filter(Boolean).join(' ')
+    return facts(row('cap.pcap',m.visible||s.step>=4?excerpt(m.files['cap.pcap']):m.files['cap.pcap']?'4 пакета':'нет записи'),
+      m.trial&&!step.final&&row('Только смена порта · TCP 443',excerpt(m.trial)),
+      step.final&&row('web.pcap',m.readFile==='web.pcap'?excerpt(m.files['web.pcap']):m.files['web.pcap']?'4 пакета':'нет записи'))
+  }
+  function Evidence(p){
+    const {lesson,step,s,task}=p,m=s.net,n=s.moves.length
+    if(step.play==='order'){
+      const {lines,sides,end}=step.with,placed=lines.slice(0,n)
+      // Events with different recipients have no common pair of endpoints.
+      if(!sides)return n?h('ol',{className:'nx-route','aria-label':step.title},
+        placed.map(([event],i)=>h('li',{key:i},event))):null
+      return h(Talk,{sides,was:placed.slice(0,-1),now:placed.slice(-1).concat(s.won&&end?[end]:[]),key:n})
+    }
+    if(step.play==='pieces')return h(Pieces,p)
+    if(step.play==='level'||step.play==='ladder')return h(Ladder,p)
+    if(step.play==='wrap')return h(Packet,p)
+    if(step.play==='journey'||step.play==='timing')return h(Stopwatch,p)
+    if(['faults','repair','status','cert'].includes(step.play))return h(PageView,p)
+    if(step.play==='knock'){
+      const doors=step.with.doors,last=doors.find(d=>d[0]===s.moves.at(-1))
+      return h(React.Fragment,null,last&&h(Talk,{key:last[0],sides:['Касса','Порт '+last[0]],now:last[2]}),
+        facts(...doors.map(([port,,,status])=>row(port+'/tcp',s.moves.includes(port)?status:'нет пробы'))))
+    }
+    if(step.play==='spy'){
+      const protectedMode=step.with.mode==='https',value=m.marker||'COAT-17'
+      return div('nx-trace',facts(row('Браузер',m.marker||'выбери метку'),row('По пути',n?protectedMode?'Зашифрованные данные':'tag='+value:'нет отправки',n>0&&!protectedMode),row('Магазин',n?'tag='+value:'ждёт запрос')),
+        h('small',null,protectedMode?'Условная передача · TLS · 203.0.113.10:443':'Условная передача · HTTP · 203.0.113.10:80'))
+    }
+    if(step.play==='delivery')return facts(row('Начало',step.final?'SYN '+m.syn:'SEQ 4001'),row('Данные',step.final?m.first?m.bytes+' байтов':'ждём ACK':'12 байтов'),row('Ответ','ACK '+(m.ack||m.first||s.moves.at(-1)||'…')))
+    if(step.play==='sort')return facts(row('Накладная',s.moves[0]||'выбери транспорт'),row('Звук',s.moves[1]||'выбери транспорт'))
+    if(step.play==='clients')return h(Talk,{sides:['Ноутбук','Витрина'],was:[['>','51514 → 443','Карточка товара'],['>','51515 → 443','Корзина']],now:n?[['<','443 → 51515','Ответ для корзины']]:[]})
+    if(step.play==='ports')return facts(row('Клиент','Касса'),row('Протокол',s.step?'DNS':'HTTPS'),row('Порт',s.moves.at(-1)||'…'))
+    if(step.play==='filter')return facts(row('TCP 5432','LISTEN'),row('Правило','DROP'),row('Совпадений',n?'7 → 8':'7'))
+    if(step.play==='policy')return m.web===undefined?facts(row('Внешний доступ',m.allowed[0]||'нет'),row('База',m.local?'внутри':'проверить')):
+      facts(row('Снаружи · TCP 8443',m.web?'Соединение установлено':'Недоступен'),row('Снаружи · TCP 5432',m.blocked?'Фильтр отбросил запрос':'Соединение установлено'))
+    if(step.play==='nat')return facts(row('10.0.1.1:38182','10.0.2.254:38182'),row('10.0.1.2:38182','10.0.2.254:48182'))
+    if(lesson.id===7)return step.final&&m.seenSource&&!s.won?null:facts(row(step.final?'Касса филиала':'Первая касса',m.kassaIP+':38182'),row(m.seenSource?'У сервера · '+m.readFile:'У сервера',m.seenSource?m.seenSource+':38182':'нет замера'))
+    if(lesson.id===9)return h(Recordings,p)
+    if(m.before)return n?facts(row('getent',m.hosts[m.resolved]),row('dig',m.dnsStatus)):
+      facts(row('До обновления',m.before.join(' · ')),row('После',s.done.length?m.listeners.join(' · '):'нет замера'))
+    if(lesson.id===11&&!m.forward&&m.samples)return facts(row('Вход · vr-kassa',m.samples['vr-kassa']+' запроса'),
+      row('Выход · vr-site',m.samples['vr-site']===0?'0 запросов':'нет замера',m.samples['vr-site']===0))
+    if(lesson.id===10)return facts(row('Имя','shop.lab'),row('В файле кассы',m.hosts['shop.lab']||'нет записи'),row('DNS',s.step>3||s.step===3&&s.won?'NXDOMAIN':'нет замера'))
+    if(lesson.id===1&&s.step===0)return facts(row('Имя','shop.lab'),row('IPv4',n?'10.0.2.1':'адрес неизвестен'))
+    return null
+  }
+
+  function Choice(p){
+    const {task,move}=p
+    if(!task)return null
+    if(task.input)return h('form',{className:'nx-answer',onSubmit:e=>{
+      e.preventDefault()
+      const input=e.currentTarget.elements.ack
+      move(input.value.trim());input.value=''
+    }},h('label',{htmlFor:'net-ack'},task.input),h('input',{id:'net-ack',name:'ack',inputMode:'numeric',maxLength:8,autoComplete:'off',required:true,'aria-describedby':'net-prompt'}),
+      h('button',{type:'submit'},'Подтвердить'))
+    if(onDiagram(p))return null
+    return h('div',{className:'nx-choices',role:'group','aria-label':task.prompt},task.options.map(([id,text])=>button(id,text,p)))
+  }
+  function graphChoice({lesson,task}){
+    return lesson.id===1&&task?.options.some(([k])=>k==='router')&&task.options.some(([k])=>k==='pc')&&task.options.some(([,label])=>!/\d/.test(label))
+  }
+  function onDiagram(p){
+    return ['pieces','level'].includes(p.step.play)||p.step.play==='ladder'&&p.task?.options.some(([key])=>/^\d$/.test(key))||graphChoice(p)
+  }
+  function Board(p){
+    const {step,s,lesson,task}=p
+    const graph=(step.scheme||lesson.scheme)&&!['order','timing','faults','repair'].includes(step.play)&&!(task&&step.play==='report'&&lesson.id!==3)
+    const inline=onDiagram(p)
+    const prompt=task&&h('p',{className:'nx-question',id:'net-prompt',tabIndex:-1,'aria-live':'polite'},task.prompt)
+    return div('nx-board',
+      inline&&prompt,
+      graph&&h(Graph,p),
+      h(Evidence,p),
+      !inline&&prompt,
+      h(Choice,p),
+      !p.beat&&s.note&&h('div',{className:'nx-note',role:'status',key:s.actions.length+'.'+s.log.length,'data-bad':!!s.log.at(-1)?.bad&&!s.moves.length},s.note),
+      s.error&&!p.beat&&h('p',{className:'nx-error',role:'alert'},s.error))
+  }
+  return {Talk,Board,fly,plays:{sort,order}}
 }

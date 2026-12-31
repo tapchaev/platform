@@ -25,6 +25,8 @@ test('every machine in the course inventory carries its own port',()=>{
 test('the real terminal names the server and explains where commands run',()=>{
   const page=read('lab/pilot/desk/console.html'),code=read('lab/pilot/desk/console.js')
   for(const id of ['who','where','how','line','hint'])assert.ok(page.includes('id="'+id+'"'),id)
-  assert.match(code,/Команды выполняются там, а не на твоём компьютере/)
+  assert.match(code,/SSH · Команды выполняются на этой виртуальной машине/)
+  assert.match(page,/VirtualBox.*hostname/)
+  assert.match(page,/exit.*продолжает работать.*Выключить/)
   assert.doesNotMatch(code,/readFile|PRIVATE KEY/)
 })

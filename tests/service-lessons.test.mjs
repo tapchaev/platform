@@ -64,7 +64,7 @@ test('46 · copyable manual setup in order, local-only mail, three different use
 
 test('22 and 44 · keep progress positions, simulator checks and both submission screens',()=>{
   const order=chapters.flatMap(c=>c.ids)
-  for(const [id,n,length,command] of [[6,22,170,'nginx -t'],[8,44,137,'sudo systemctl status asterisk']]){
+  for(const [id,n,length,command] of [[6,22,170,"curl -i 'http://127.0.0.1:48021/?p=36'"],[8,44,137,'sudo systemctl status asterisk']]){
     assert.equal(order[n-1],id)
     assert.equal(rows[id].dialogue.length,length)
     assert.equal(commands.get(id),command)

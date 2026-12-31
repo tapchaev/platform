@@ -2,10 +2,38 @@
 script=0
 args=0
 nostop=0
+# Both checks must see the same logical lines, without here-document data.
+read26(){
+  sed -e ':a' -e '/\\$/{N;s/\\\n/ /;ta' -e '}' "$1" | awk '
+    here!="" {if ($1==here) here=""; next}
+    quote=="" && /^[[:space:]]*#/ {next}
+    quote=="" && !/<<</ && match($0,/<<-?[[:space:]]*["\047\\]?[A-Za-z_][A-Za-z_0-9]*/) {
+      here=substr($0,RSTART,RLENGTH); gsub(/[^A-Za-z_0-9]/,"",here)
+    }
+    {
+      # Quoted diagnostics can span lines. Keep simple quoted arguments.
+      if (quote=="") line=""
+      for (i=1;i<=length($0);i++) {
+        c=substr($0,i,1)
+        if (c=="\\" && quote!="\047") {i++; continue}
+        if (quote!="") {
+          if (c!=quote) {word=word c; continue}
+          # Preserve the path in "$3/backup_$(date +%F).tar.gz" as one word.
+          gsub(/[[:space:];|&]/,"_",word)
+          line=line (quote=="\""?word:"_")
+          quote=""
+        } else if (c=="\"" || c=="\047") {quote=c; word=""}
+        else if (c=="#" && line~/(^$|[[:space:];]$)/) break
+        else line=line c
+      }
+      if (quote!="") {word=" "; next}
+      print line
+    }'
+}
 # The task says «report and stop». Find a branch that only prints its complaint and goes on.
 # Doubtful code is given the benefit: a flag, a call or a nested tar counts as handling.
 goes_on(){
-  sed -e ':a' -e '/\\$/{N;s/\\\n/ /;ta' -e '}' "$1" | awk '
+  read26 "$1" | awk '
     function trim(s) {sub(/^[[:space:]]+/,"",s); sub(/[[:space:]]+$/,"",s); return s}
     # A missing third folder may simply be created, so only the two sources matter.
     function about(s,  o,v) {
@@ -48,7 +76,7 @@ goes_on(){
         if (wait!="") {push("fn",0); name[d]=wait; wait=""} else push("{",0)
         run(substr(s,2)); return
       }
-      if (s~/(^|[[:space:]])tar[[:space:]]/) for (i=1;i<=d;i++) inside[i]=1
+      if (s~/^((command|exec)[[:space:]]+)?(\/(usr\/)?bin\/)?tar[[:space:]]/) for (i=1;i<=d;i++) inside[i]=1
       if (about(s) && s~/^(\[|test[[:space:]]|\(\(|!)/) {
         left=""; rest=s
         while (match(rest,/\|\||&&/)) {
@@ -68,20 +96,9 @@ goes_on(){
       }
       if (!talks(s) || s~/&&|\|\|/) handled()
     }
-    here!="" {if (trim($0)==here) here=""; next}
     {
-      sub(/^[[:space:]]*#.*/, ""); sub(/[[:space:]]+#.*/, "")
-      if ($0!~/<<</ && match($0,/<<-?[[:space:]]*["\047]?[A-Za-z_]+/)) {here=substr($0,RSTART,RLENGTH); gsub(/[^A-Za-z_]/,"",here)}
-      # Split on «;» outside quotes.
-      quote=""; part=""
-      for (i=1;i<=length($0);i++) {
-        c=substr($0,i,1)
-        if (quote!="") {if (c==quote) quote=""}
-        else if (c=="\"" || c=="\047") quote=c
-        else if (c==";") {run(part); part=""; continue}
-        part=part c
-      }
-      run(part)
+      n=split($0,parts,";")
+      for (k=1;k<=n;k++) run(parts[k])
     }
     END {exit !bad}'
 }
@@ -89,18 +106,45 @@ for f in backup26.sh backup.sh; do
   [[ -f $f && -s $f && -x $f ]] && bash -n "$f" || continue
   script=1
   # Read text, do not run the script. Accept direct checks and a loop over sources.
-  if awk '
-    {sub(/^[[:space:]]*#.*/, ""); sub(/[[:space:]]+#.*/, "")}
-    /\$1([^0-9]|$)|\$\{1\}/ {one=1}
-    /\$2([^0-9]|$)|\$\{2\}/ {two=1}
-    /\$3([^0-9]|$)|\$\{3\}/ {three=1}
-    /\$@|\$\{@/ {all=1}
-    /\$#|\$\{#\}/ {count=1}
-    /(^|[^$0-9{])3([^0-9}]|$)/ {exact=1}
-    /(^|[;[:space:]])(for|while)([[:space:]]|$)/ {loop=1}
-    {checks+=gsub(/-d[[:space:]]+/,"")}
-    END {exit !(count&&exact&&((one&&two&&three)||all)&&(checks>=2||(checks&&loop)))}
-  ' "$f"; then
+  if read26 "$f" | awk '
+    function source(word) {
+      gsub(/["{}]/,"",word)
+      return origin[word]
+    }
+    BEGIN {origin["$1"]="1"; origin["$2"]="2"}
+    {
+      gsub(/;|&&|\|\||\(\(|\)\)|==|!=/," & ")
+      gsub(/\$\{#\}/,"$#")
+      for (i=1;i<=NF;i++) {
+        if ($i=="echo" || $i=="printf") {
+          while (i<=NF && $i!~/^(;|&&|\|\|)$/) i++
+          continue
+        }
+        if ($i~/\$3([^0-9]|$)|\$\{3\}/) three=1
+        if ($i~/\$@|\$\{@/) all=1
+        # The number and $# must belong to the same test.
+        if ($i~/^(\[\[?|test|\(\()$/) {
+          j=i+1+($(i+1)=="!")
+          a1=$j; op=$(j+1); a2=$(j+2)
+          if ((a1=="$#" && a2=="3") || (a1=="3" && a2=="$#")) {
+            if (op~/^(-eq|-ne|==|=|!=)$/) count=1
+            if (op=="-lt" || op=="<") lower=1
+            if (op=="-gt" || op==">") upper=1
+          }
+        } else if ($i~/^[A-Za-z_][A-Za-z0-9_]*=/) {
+          split($i,a,"="); origin["$" a[1]]=source(a[2])
+        } else if ($i=="for" && $(i+2)=="in") {
+          items=""
+          for (j=i+3;j<=NF && $j!=";";j++)
+            items=items ($j~/^"?\$(@|\{@(:1:2)?\})"?$/ ? "12" : source($j))
+          origin["$" $(i+1)]=(items~/1/?"1":"") (items~/2/?"2":"")
+        } else if ($i=="-d" && (i==1 || $(i-1)~/^(\[\[?|test|!|&&|\|\||-a|-o)$/)) {
+          checked=checked source($(i+1))
+        }
+      }
+    }
+    END {exit !((count||(lower&&upper))&&(three||all)&&checked~/1/&&checked~/2/)}
+  '; then
     if goes_on "$f"; then nostop=1; else args=1;break;fi
   fi
 done
@@ -110,7 +154,22 @@ done
 p=saad_store_backups
 # Оба источника и два исходных рисунка созданы
 ( [[ -d $p/projects && -f $p/images/image1.jpg && -f $p/images/image2.png ]] ) >/dev/null 2>&1 && echo source
-# Датированный архив содержит projects и оба файла images
-a=$(recent "$p/backups/backup_")
-( [[ -s $a && -f $a && ! -L $a ]] && archive_has "$a" 'projects/.*' 'images/image1\.jpg' 'images/image2\.png' ) >/dev/null 2>&1 && echo archive
+# Read the archive as the student. Never unpack it onto the machine.
+current26(){
+  local a list name entry
+  a=$(recent "$p/backups/backup_") || return 1
+  [[ -f $a && -s $a && ! -L $a ]] || return 1
+  set -o pipefail
+  list=$(timeout 6 tar -tzf "$a" | head -n 501) || return 1
+  [[ $(printf '%s\n' "$list" | wc -l) -le 500 ]] || return 1
+  [[ $(grep -Ec '(^|/)projects/$' <<<"$list") == 1 ]] || return 1
+  for name in image1.jpg image2.png; do
+    entry=$(awk -F/ -v n="$name" 'NF>=2 && $(NF-1)=="images" && $NF==n {print}' <<<"$list")
+    [[ -n $entry && $entry != *$'\n'* && $entry != /* && /$entry != */../* ]] || return 1
+    [[ -f $p/images/$name && ! -L $p/images/$name ]] || return 1
+    timeout 6 tar -tvzf "$a" -- "$entry" | grep -q '^-' || return 1
+    timeout 6 tar -xOzf "$a" -- "$entry" | cmp -s - "$p/images/$name" || return 1
+  done
+}
+( current26 ) >/dev/null 2>&1 && echo archive
 exit 0

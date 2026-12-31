@@ -29,7 +29,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   function duty(id){
     const task=byID.get(id),own=ox[id].homework,server=path.minutes[id]-path.talk[id]
     return {label:info(id).label,title:id===4?'Обложка для Амины':own?.title||task.workTitle||task.title,can:canInstall,phone,
-      go:'Сделать на '+(task.ids.length>1?'двух серверах':task.ids[0])+(server>0?' · '+phrase(server):'')}
+      go:'Перейти в Lab'+(server>0?' · '+phrase(server):'')}
   }
   const url=kind=>'#/courses?kind='+kind
   const box=(className,...children)=>h('div',{className},...children)
@@ -68,28 +68,38 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot tell whether Lab is installed, so it shows the command and what is inside it.
   const site='https://cyberobarg.ru/install',command='curl -fsSL '+site+' | sh'
-  const platform=globalThis.navigator?.platform||'',phone=/iPhone|iPad|Android/.test(globalThis.navigator?.userAgent||'')
-  const canInstall=!phone&&!/^Win/.test(platform)
+  const platform=globalThis.navigator?.platform||'',phone=/iPhone|iPad|Android/.test(globalThis.navigator?.userAgent||'')||mac&&globalThis.navigator?.maxTouchPoints>1
+  const linux=/Linux.*(?:x86_64|amd64|x64)/i.test(platform)
+  // Browsers often report MacIntel even on Apple silicon. Ask for the chip
+  // shown by “About this Mac” before displaying the installation command.
+  const canInstall=!phone&&(mac||linux)
   function Install({ids=['linux-01'],to}){
-    if(!canInstall)return h('div',{className:'lab-get'},h('p',null,phone?
+    const transfer=canInstall&&carry.partner&&!carry.inLab
+    const progress=h('p',null,'Прогресс пока в этом браузере. ',transfer?'При первом переходе из этой вкладки Lab предложит его добавить. Если предложение не появилось, перенеси файл. ':'Для переноса нужен файл. ',
+      h('a',{className:'tr-quiet',href:'#/profile'},'Мой прогресс'),' → «Перенести или стереть» → «Сохранить в файл». В другом браузере там же выбери «Загрузить из файла».')
+    if(!canInstall)return h('div',{className:'lab-get'},progress,h('p',null,phone?
       'С телефона сервер не запустить, ему нужен компьютер с macOS или Linux. Уроки это не задерживает: они идут прямо здесь.':
-      'Для Windows программа с серверами ещё готовится. Уроки это не задерживает: они идут в браузере, а практика останется в курсе.'))
-    const known=carryUI.hasLab(),enter=className=>h(carryUI.Enter,{className,to},known?'Открыть в Lab':'Lab уже стоит, открыть')
+      (/^Win/.test(platform)?'Для Windows программа с серверами ещё готовится. ':'')+'Для Lab нужен Mac с чипом Apple M1 или новее либо Ubuntu или Debian на Intel/AMD x64. Уроки и самопроверки доступны в браузере.'))
+    const known=carryUI.hasLab(),enter=className=>h(carryUI.Enter,{className,to},'Открыть в Lab')
     const ram=ids.reduce((n,id)=>n+machine(id).ram,0)
     const steps=h(Fragment,null,
       h('p',null,h('b',null,'Что понадобится. '),'8 ГБ на диске и '+ram+' ГБ свободной памяти. В первый раз скачается около 850 МБ. Каждый следующий сервер займёт ещё примерно 3 ГБ.'),
-      h('p',null,h('b',null,'Зачем VirtualBox. '),'Внутри этой бесплатной программы живёт сервер. Lab сама предложит её поставить, тогда '+(mac?'macOS':'система')+' один раз спросит пароль.'),
-      h('p',null,h('b',null,'Что делает строка. '),'Скачивает Lab с нашего сайта и кладёт '+(mac?'в «Программы»':'в твою домашнюю папку')+'. Настройки не трогает и ничего не отправляет.'),
-      h('p',null,mac?'Нажми ⌘ и пробел, набери «Терминал» и открой его. Вставь команду и нажми Enter:':'Открой терминал, вставь команду и нажми Enter:'),
+      h('p',null,h('b',null,'1. В терминале своего компьютера установи Lab. '),'Команда ниже скачает Lab с нашего сайта и положит '+(mac?'в «Программы»':'в твою домашнюю папку')+'.'),
+      h('p',null,mac?'Нажми ⌘ и пробел, набери «Терминал» и открой его. Вставь команду и нажми Enter.':'Открой терминал, вставь команду и нажми Enter.'),
+      h('p',null,h('a',{href:site,target:'_blank',rel:'noopener noreferrer'},'Открыть текст установщика'),'. Проверь его до запуска. Эту команду выполняй только на своём компьютере.'),
       h(bx,{value:command}),
-      box('bench-act',h(Copy,{quiet:known}),!known&&enter('tr-quiet')),
+      box('bench-act',h(Copy,{quiet:known})),
+      h('p',null,h('b',null,'2. Запусти Lab. '),mac?'Если появится кнопка «Установить VirtualBox», нажми её и подтверди установку в macOS.':'Если Lab предложит установить VirtualBox, нажми Enter и подтверди установку. Оставь окно терминала открытым, пока занимаешься.'),
+      h('p',null,h('b',null,'3. Вернись в эту вкладку. '),'Нажми «Открыть в Lab». Затем в уроке выбери «'+(ids.length>1?'Включить серверы':'Включить сервер')+'». Lab сама подготовит '+(ids.length>1?'машины':'машину')+' в VirtualBox.'),
+      !known&&box('bench-act',enter('tr-quiet')),
       h('details',null,h('summary',null,'Разобрать команду по словам'),
         h('dl',null,...[['curl',' скачивает маленький скрипт с нашего сайта'],['|','передаёт его следующей программе, не сохраняя на диск'],['sh','выполняет скрипт: он скачивает DAYMAYR Lab, сверяет контрольную сумму и кладёт программу на место']]
           .flatMap(([word,text])=>[h('dt',{key:word},h('code',null,word)),h('dd',{key:word+'-'},text)])),
-        h('p',null,'Инженер не запускает чужую команду вслепую: сначала смотрит, что внутри. ',h('a',{href:site,target:'_blank',rel:'noopener noreferrer'},'Прочитать скрипт'),'.'),
         h('p',null,'Удалить программу можно так же, серверы и файлы останутся:'),h(bx,{value:'curl -fsSL '+site+' | sh -s -- --uninstall'})))
     return box('lab-get',known&&box('bench-act',enter('tr-go vm-entry')),
-      known?h('details',null,h('summary',null,'Поставить Lab на этот компьютер'),box('lab-steps',steps)):steps)
+      mac&&h('p',null,'Открой меню Apple → «Об этом Mac». Для Lab нужен чип Apple M1 или новее. Если указан Intel, проходи уроки в браузере.'),
+      linux&&h('p',null,'Пробная версия для Ubuntu и Debian на Intel/AMD x64.'),
+      known||mac?h('details',null,h('summary',null,mac?'У меня чип Apple, показать установку':'Поставить Lab на этот компьютер'),box('lab-steps',steps)):steps,progress)
   }
   function Copy({quiet}){
     const [done,set]=React.useState('')
@@ -107,6 +117,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     const byCommand=h(Fragment,null,
       h('p',null,mac?'Значит, у тебя прежняя Lab: кнопку слышат версии с 0.3.14. Обнови её один раз командой, дальше хватит кнопки. ':'Lab обновляется той же командой, которой ставилась. ',
         mac?'Вставь строку в программу «Терминал» и нажми Enter. Если Lab открыта, команда сама её закроет и откроет новую.':'Закрой окно Lab, вставь строку в терминал и нажми Enter:'),
+      h('p',null,h('a',{href:site,target:'_blank',rel:'noopener noreferrer'},'Открыть текст установщика'),'. Проверь его до запуска. Эту команду выполняй только на своём компьютере.'),
       h(bx,{value:command}),box('bench-act',h(Copy,{quiet:true})))
     return box('lab-get lab-update',
       !carry.inLab&&h('p',null,'Что нового в '+newest.version+': '+newest.notes.join('. ')+'.'),
@@ -127,11 +138,59 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
       h('a',{href:'#/lab?project=daymayr',className:'lp-link'},'Открыть серверы магазина'))
   }
   // Everything a curious student may ask about the machine. Closed until asked.
-  function More({ids}){
+  // A local, opt-in support note. Never include a path, identity, terminal
+  // string, raw failure message or a student's answer in the clipboard.
+  function supportCode(health,state,receipt){
+    if(!local)return 'browser'
+    if(!health)return 'wait'
+    if(['unsupported','package','version','virtualbox','service','driver'].includes(health.diagnosis))return health.diagnosis
+    if(health.diagnosis!=='ready')return 'offline'
+    if(health.agent!==true)return 'agent'
+    if(state==='offline')return 'offline'
+    if(state==='loading')return 'wait'
+    return receipt?.example===false&&receipt.passed<receipt.total?'check-failed':'ready'
+  }
+  function Help({no,state,receipt}){
+    const [health,show]=React.useState(null),[notice,say]=React.useState('')
+    async function read(e){
+      if(!local)return
+      show(null)
+      say('')
+      if(!e.currentTarget.open)return
+      try{
+        const res=await fetch('/lab-status',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+        const status=res.ok?await res.json():null
+        show(status||{})
+      }catch{show({})}
+    }
+    const code=supportCode(health,state,receipt)
+    const shell=typeof health?.shell==='string'&&/^\d+\.\d+\.\d+\+\d+$/.test(health.shell)?health.shell:'не определена'
+    const agent=typeof health?.protocol==='string'&&/^daymayr-vbox-\d+-host-v\d+$/.test(health.protocol)?health.protocol:'не подключён'
+    const note=['Урок '+no,'Уроки '+newest.edition,'Lab '+shell,'Агент '+agent,'Состояние '+code].join(' · ')
+    async function copy(){
+      try{await navigator.clipboard.writeText(note);say('Скопировано. Вставь сводку в своё письмо.')}
+      catch{say('Выдели строку выше и скопируй её вручную.')}
+    }
+    return h('details',{className:'ssh-how vm-support',onToggle:read},h('summary',null,'Не получается?'),
+      !local&&canInstall&&h('p',null,'Если не удалось поставить саму Lab, вернись к установке в этом уроке.'),
+      (local||canInstall)&&h('p',null,mac
+        ?'Если установка VirtualBox прервалась, открой DAYMAYR Lab в «Программах». В окне «Установка не завершена» нажми «Повторить установку».'
+        :'Если установка VirtualBox прервалась, запусти Lab снова. Когда она предложит установить VirtualBox, нажми Enter.'),
+      (local||canInstall)&&h('p',null,'Если соединение пропало, открой Lab и дождись запуска. ',local
+        ?'В уроке под сообщением «Сервер пока не отвечает» нажми «Подключиться снова».'
+        :'Вернись на сайт и нажми «Открыть в Lab».'),
+      h('p',null,'Если проверка не прошла, открой «Подсказку» под первым невыполненным условием. Исправь его на сервере и нажми «Проверить ещё раз».'),
+      h('p',null,'Можно написать ',h('a',{href:'mailto:'+accountUI.mail},'автору курса'),'. Опиши, на каком шаге остановился. Пароли и ключи оставь у себя.'),
+      h('p',null,'Эту сводку можно приложить к письму. Она никуда не отправляется.'),
+      h('p',{className:'vm-summary'},note),
+      h('button',{type:'button',className:'tr-quiet',disabled:code==='wait',onClick:copy},'Скопировать сводку'),
+      h('p',{role:'status'},notice))
+  }
+  function More({ids,no,receipt}){
     const {machines}=labInventory
     const fold=(title,...children)=>h('details',{className:'ssh-how'},h('summary',null,title),...children)
     return h('section',{className:'srv-more','aria-label':'Подробнее о сервере'},h('h2',null,'Подробнее'),
-      h(Ssh,{ids}),
+      h(Ssh,{ids}),h(Help,{key:no,no,receipt}),
       canInstall&&fold('Обновить DAYMAYR Lab',h(Update)),
       fold('Что это за '+(ids.length>1?'машины':'машина'),h('p',null,'Виртуальная машина: отдельный компьютер, который живёт в программе VirtualBox. У неё своя память, свой диск и свой адрес в учебной сети.'),
         h('ul',{className:'srv-list'},...ids.map(id=>{const vm=machine(id);return h('li',{key:id},h('code',null,id),h('b',null,vm.title),h('span',null,system(vm)+', '+vm.ram+' ГиБ памяти, диск '+vm.size+' ГиБ, адрес '+vm.ip))}))),
@@ -155,19 +214,19 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
     const early=!project&&!wanted&&[1,2].includes(next)
     const onward=next&&h('a',{className:'tr-go',href:'#/lesson/'+next},lessonCall(next,Ea(e0).choices))
     const head=box('co-heading srv-head',h('h1',null,project?'Серверы магазина':'Мой сервер'),
-      h('p',null,project?'Четыре машины, на которых в конце курса работает весь магазин Амины.':'Настоящий Linux внутри твоего компьютера. На нём можно ошибаться: сам компьютер это не затронет. Разбор объясняет, а здесь ты делаешь сам.'))
+      h('p',null,project?'Четыре машины, на которых в конце курса работает весь магазин Амины.':'У учебного сервера свой диск с Linux. Для работы VirtualBox использует память, место на диске и процессор твоего компьютера.'))
     if(early)return h(Fragment,null,head,h('section',{className:'srv-card'},
       h('h2',null,'Сейчас сервер не нужен'),
       h('p',null,'Первые два урока целиком идут в браузере. С третьего урока после разбора ждёт работа на настоящем сервере.'),
-      box('srv-act',onward,h('a',{className:'tr-quiet',href:'#/lab?lesson='+work[0].id},'Подготовить сервер заранее'))),h(More,{ids:work[0].ids}))
+      box('srv-act',onward,h('a',{className:'tr-quiet',href:'#/lab?lesson='+work[0].id},'Подготовить сервер заранее'))),h(More,{ids:work[0].ids,no:work[0].no}))
     const lesson=!project&&h('p',{className:'srv-for'},'Для урока '+task.no+'. ',h('a',{href:href(task)},task.title))
     if(local)return h(Fragment,null,head,lesson,
-      h(DeskFrame,{key:task.n+(project?'-project':''),taskNumber:task.n,machine:project?'daymayr':null,onAction:navigate}),h(More,{ids}))
+      h(DeskFrame,{key:task.n+(project?'-project':''),taskNumber:task.n,machine:project?'daymayr':null,onAction:navigate}),h(More,{ids,no:task.no,receipt:project?null:last(task.id)}))
     return h(Fragment,null,head,h('section',{className:'srv-card'},lesson,
-      h('h2',null,canInstall?carryUI.hasLab()?'Сервер ждёт в DAYMAYR Lab':'Поставь DAYMAYR Lab, один раз':phone?'Сервер живёт на компьютере':'На Windows сервера пока нет'),
+      h('h2',null,canInstall?carryUI.hasLab()?'Сервер ждёт в DAYMAYR Lab':'Подойдёт ли компьютер для Lab?':phone?'Сервер живёт на компьютере':'Уроки доступны в браузере'),
       canInstall&&h('p',null,'Эта программа включает '+names+', открывает к '+(ids.length>1?'ним':'нему')+' терминал и проверяет работу. Сайту самому это делать нельзя.'),
       h(Install,{ids,to:project?'#/lab?project=daymayr':'#/lab?lesson='+task.id}),
-      canInstall?carry.partner&&h('p',null,'Прогресс перейдёт в Lab вместе с тобой.'):box('srv-act',onward)),h(More,{ids}))
+      !canInstall&&box('srv-act',onward)),h(More,{ids,no:task.no}))
   }
-  return {Overview,Route,Ssh,Install,Update,labNews,canInstall,machine,system,Infrastructure,groups,info,kind,finished,duty,ordinal,url,total}
+  return {Overview,Route,Ssh,Install,Help,Update,labNews,canInstall,machine,system,Infrastructure,groups,info,kind,finished,duty,ordinal,url,total}
 }

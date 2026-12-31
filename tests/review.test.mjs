@@ -126,3 +126,9 @@ test('прежние оценки карточек читаются, битая 
   blocked.rate(blocked.plan(history,now).fresh[1],true,now)
   assert.equal(blocked.plan(history,now).fresh.length,2)
 })
+
+test('№18 · перед кодом HTTP в этом журнале стоит конец запроса, один размер не проходит',()=>{
+  const card=cards.find(c=>c.id==='cmd-24')
+  assert.ok(card.options[0].includes('" 50[23] '))
+  assert.match(card.why,/502 байта/)
+})

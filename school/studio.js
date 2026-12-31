@@ -191,7 +191,11 @@ function createStudio(React,path){
     },[text])
     return h('pre',{className:'hw-sample',ref},text)
   }
-  function LabHomework({id,source,work,stepIndex}){
+  function Preparation({id}){
+    const {homework:work,brief}=ox[id]
+    return h(LabHomework,{id,source:courseLab.instructions(id,OE(brief)),work,prepare:true})
+  }
+  function LabHomework({id,source,work,stepIndex,prepare}){
     const lines=source.split('\n')
     const range=ref=>Array.isArray(ref)?lines.slice(ref[0],ref[1]+1).join('\n'):lines[ref].trim()
     function part(value){
@@ -204,6 +208,13 @@ function createStudio(React,path){
     }
     const step=([heading,...parts],i)=>h(React.Fragment,{key:i},
       h('h4',null,h('span',null,i+1),heading),...parts.map(part))
+    if(prepare){
+      const setup=id===36?work.steps.slice(0,1):work.steps.slice(2,4)
+      return h('details',cls('sp-brief hw hw-work hw-preparation'),
+        h('summary',null,id===36?'Перед поиском — подготовить сервер':'Как подготовить ключ для входа'),
+        h('p',null,BE(id===36?'Здесь нужны программы, которые мы научимся устанавливать в уроке 13. Подготовь их по образцу. Поиск и отчёт сделай сам.':'Сначала сделай снимок выключенной `guard-01` и подготовь учётную запись `secadmin`. Оставь вход `student` открытым. Пример ниже нужен только для настройки ключа.')),
+        ...setup.map(([heading,...parts])=>h(React.Fragment,{key:heading},h('h4',null,heading),...parts.map(part))))
+    }
     return box('hw hw-lab',
       h(HomeworkIntro,{work}),
       h(courseLab.Practice,{id},box('hw-home',h('span',null,BE(work.where)))),
@@ -239,12 +250,12 @@ function createStudio(React,path){
       box('hw-columns',
         stepIndex!==steps.length&&h('section',cls('hw-work'),
           title(3,id===4?'Для проверки каталога':'Что сделать в терминале'),
-          h('p',cls('hw-tools'),BE(tools)),
+          (id!==3||stepIndex===null)&&h('p',cls('hw-tools'),BE(tools)),
           h('ol',{className:'hw-steps',style:{counterReset:'workStep '+(stepIndex||0)}},steps.map((item,i)=>stepIndex===null||stepIndex===i?step(item,i):null))),
         (stepIndex===null||stepIndex===work.steps.length)&&h('aside',cls('hw-result'),
           title(3,'Как себя проверить'),
           h('p',null,BE(check)),
-          h('pre',{'aria-label':'Папки и файлы после работы',tabIndex:0},tree))),
+          h('pre',{role:'region','aria-label':'Папки и файлы после работы',tabIndex:0},tree))),
       id===4&&h(CatalogPreview),
       extra&&h(Archive,{work}),
       h('p',cls('hw-credit'),id===11?
@@ -264,7 +275,23 @@ function createStudio(React,path){
   function Practice({id,onStep}){
     const {homework:work,brief}=ox[id],count=work?.steps?.length||0
     const live=courseLab.local&&count>0
-    const [stepIndex,setStep]=React.useState(live?0:null)
+    const key='cyborg.linux.practice.step.v1.'+id
+    const [stepIndex,setStep]=React.useState(()=>{
+      if(!live)return null
+      try{
+        const saved=JSON.parse(sessionStorage.getItem(key))
+        // The position after the last task is «Проверь себя».
+        if(Number.isInteger(saved)&&saved>=0&&saved<=count)return saved
+      }catch{}
+      return 0
+    })
+    function go(step){
+      if(live)try{
+        if(step===null||step===0)sessionStorage.removeItem(key)
+        else sessionStorage.setItem(key,String(step))
+      }catch{}
+      setStep(step)
+    }
     const first=React.useRef(true)
     const panel=React.useRef(null)
     React.useLayoutEffect(()=>{
@@ -276,10 +303,10 @@ function createStudio(React,path){
     },[stepIndex])
     const source=courseLab.instructions(id,OE(brief))
     return h('div',{ref:panel,className:'sp sp-practice','data-lesson':id},
-      stepIndex===null&&count>0&&h(StepGuide,{key:'guide',steps:count,step:stepIndex,onChange:setStep}),
+      stepIndex===null&&count>0&&h(StepGuide,{key:'guide',steps:count,step:stepIndex,onChange:go}),
       work?h(Homework,{key:'work',id,source,work,stepIndex}):h(React.Fragment,{key:'work'},
         h(courseLab.Practice,{id}),h(Brief,{text:source})),
-      stepIndex!==null&&h(StepGuide,{key:'guide',steps:count,step:stepIndex,onChange:setStep}),
+      stepIndex!==null&&h(StepGuide,{key:'guide',steps:count,step:stepIndex,onChange:go}),
       id===30&&h(MailLab),
       id===20&&h('p',null,'Проверь, открывается ли нужная страница.'),
       id===29&&h('p',null,'Проверь доступ от имени другого пользователя.'),
@@ -343,5 +370,5 @@ function createStudio(React,path){
       ready&&link('#/shop','Открыть собранную витрину →','sp-text'),
       ready&&box('sp-photo',small('DAYMAYR   /   BOUTIQUE'),title(2,'Новая коллекция'),h('span',null,'✓ Амина видит обложку')))
   }
-  return {Next,OnServer,Done,Ticket,related,More,Board,Pace,Lab,Practice,Archive,LessonHeader,Brief,Talk,Reply,showPractice}
+  return {Next,OnServer,Done,Ticket,related,More,Board,Pace,Lab,Practice,Preparation,Archive,LessonHeader,Brief,Talk,Reply,showPractice}
 }

@@ -1,0 +1,153 @@
+// Standalone HTML supplied from disk on both origins, including every popup.
+// All traffic is intercepted in this disposable context. No site or Lab is queried.
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {preview,go,type,intro,history,fit} from './preview.mjs'
+import {firstServer} from './first-server.mjs'
+const site='https://cyberobarg.ru',lab='http://127.0.0.1:58618'
+const here='#/lesson/3?lab=1'
+await preview(async({open})=>{
+  const p=await open(1366,800,{userAgent:'Macintosh'}),context=p.context()
+  await context.addInitScript(()=>Object.defineProperty(navigator,'platform',{get:()=>'MacIntel'}))
+  const {unexpected,opened,calls}=await firstServer(context,site)
+  async function checkHost(tab){
+    await tab.locator('.vm-session[data-view=desk]').waitFor({timeout:18000})
+    const frame=tab.frameLocator('iframe.vm-console')
+    const input=frame.locator('.xterm-helper-textarea')
+    await input.pressSequentially('hostname')
+    await input.press('Enter')
+    await frame.locator('.xterm-rows > div').filter({hasText:/^\s*linux-01\s*$/}).waitFor()
+    assert.equal(await tab.locator('.sc-term:visible').count(),0)
+  }
+  for(const id of [1,2]){
+    await go(p,site+'/',id)
+    for(const cmd of intro[id])await type(p,cmd,'#fl-in')
+    await p.locator('.tr-finish').first().waitFor()
+  }
+  const done=async(tab,ids)=>assert.deepEqual((await history(tab)).map(h=>h.id).sort(),ids)
+  await done(p,[1,2])
+  await p.goto(site+'/'+here)
+  const install=p.locator('.lab-get')
+  await install.locator('summary').first().press('Enter')
+  assert.match(await install.innerText(),/Вернись в эту вкладку.*Открыть в Lab/)
+  const link=install.getByRole('link',{name:'Открыть в Lab',exact:true})
+  const href=await link.getAttribute('href')
+  assert.equal(href,lab+'/'+here+'&carry=1')
+  for(const accept of [false,true]){
+    const [popup]=await Promise.all([p.waitForEvent('popup'),link.click()])
+    const modal=popup.locator('dialog.carry')
+    await modal.waitFor()
+    assert.equal(popup.url(),lab+'/'+here)
+    assert.match(await modal.innerText(),/Взять прогресс с сайта[\s\S]+2 урока Linux/)
+    await done(popup,[])
+    if(!accept){
+      await modal.getByText('Не сейчас').click()
+      await modal.waitFor({state:'hidden'})
+      await done(popup,[])
+      await popup.close()
+      continue
+    }
+    await Promise.all([popup.waitForEvent('load'),modal.getByText('Добавить прогресс').click()])
+    await popup.locator('.vm-room:visible .sp-practice[data-lesson="3"]').waitFor({state:'attached'})
+    await done(popup,[1,2])
+    assert.equal(popup.url(),lab+'/'+here)
+    await fit(popup)
+    assert.deepEqual(opened,[])
+    const panel=popup.frameLocator('iframe.vm-loaded')
+    await panel.getByRole('button',{name:'Включить сервер',exact:true}).click()
+    await checkHost(popup)
+    await popup.close()
+  }
+  const again=await context.newPage()
+  await again.goto(lab+'/#/')
+  await again.locator('.tr-learn a[href="#/lesson/3"]').first().press('Enter')
+  await again.locator('.vm-stages').waitFor()
+  assert.equal(await again.locator('.vm-modes,.vm-room').count(),0)
+  await again.goto(lab+'/'+here)
+  await again.locator('.vm-room:visible .sp-practice[data-lesson="3"]').waitFor({state:'attached'})
+  await done(again,[1,2])
+  assert.equal(await again.locator('dialog.carry:visible').count(),0)
+  await checkHost(again)
+  assert.deepEqual(calls,['boot'])
+  assert.deepEqual(opened,[[3,'linux-01'],[3,'linux-01']])
+  assert.deepEqual(unexpected,[])
+  console.log('Два адреса из локальной копии · 1, 2 → №3 в Lab, отказ, согласие, hostname, закрытие, возврат через «Учиться» и hostname без повторного запуска, 0 сетевых обращений')
+
+  // The file path is also available on a different device, without a popup.
+  const path='cyborg.linux.path.v1',first='cyborg.linux.first.v1',display='cyborg.linux.display.v1'
+  const answer='cyborg.linux.lpic1.v1.101.62',later='cyborg.linux.lpic1.v1.102.60'
+  const last='cyborg.linux.vbox.last.v1.49',earned='cyborg.linux.vbox.earned.v1.49'
+  const passed={example:false,passed:9,total:9,time:30},failed={example:false,passed:7,total:10,time:50}
+  const seed=(tab,records)=>tab.evaluate(data=>{
+    for(const [key,value] of Object.entries(data))localStorage.setItem(key,JSON.stringify(value))
+  },records)
+  const read=(tab,key)=>tab.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+  async function move(tab,origin){
+    await tab.goto(origin+'/#/profile')
+    await tab.locator('.co-profile h1').waitFor()
+    const block=tab.locator('.tr-move')
+    if(!await block.isVisible())await tab.locator('summary').filter({hasText:'Перенести или стереть'}).press('Enter')
+    await block.waitFor()
+    return block
+  }
+  await seed(p,{[last]:passed,[answer]:{ok:true,at:40},[later]:{ok:true,at:30},[display]:{name:'Лейла'}})
+  const source=await move(p,site)
+  const [download]=await Promise.all([p.waitForEvent('download'),source.getByText('Сохранить в файл',{exact:true}).click()])
+  const contents=readFileSync(await download.path()),file=JSON.parse(contents)
+  assert.deepEqual(file.data[answer],{ok:true,at:40})
+  assert.deepEqual(file.data[last],passed)
+  assert.ok(file.data[first][1].passed)
+  assert.match(download.suggestedFilename(),/^cyberobarg-.*\.json$/)
+  const target=await open(360,780)
+  const otherDevice=await firstServer(target.context(),site)
+  await target.goto(lab+'/#/profile')
+  await target.locator('.co-profile h1').waitFor()
+  await seed(target,{[path]:{history:[{id:5,time:1}]},[first]:{1:{commands:['hostname']}},
+    [answer]:{ok:false,at:10},[later]:{ok:false,at:50},[last]:failed,[display]:{name:'Ася'}})
+  await target.reload()
+  const block=await move(target,lab)
+  const upload=buffer=>block.locator('input[type=file]').setInputFiles({name:'test.json',mimeType:'application/json',buffer})
+  await upload(Buffer.from('[]'))
+  await block.getByText(/не файл прогресса/).waitFor()
+  await done(target,[5])
+  await upload(contents)
+  await block.getByText(/2 урока Linux, 1 работа на сервере/).waitFor()
+  await fit(target)
+  await block.getByRole('button',{name:'Отмена',exact:true}).click()
+  await done(target,[5])
+  assert.equal(await read(target,earned),null)
+  await upload(contents)
+  await Promise.all([target.waitForEvent('load'),block.getByRole('button',{name:'Добавить',exact:true}).click()])
+  await target.locator('.co-profile h1').waitFor()
+  await target.getByText(/Прогресс из файла добавлен/).waitFor()
+  await done(target,[1,2,5])
+  assert.deepEqual(await read(target,earned),passed)
+  assert.deepEqual(await read(target,last),failed)
+  assert.deepEqual(await read(target,answer),{ok:true,at:40})
+  assert.deepEqual(await read(target,later),{ok:false,at:50})
+  assert.equal((await read(target,display)).name,'Ася')
+  assert.deepEqual((await read(target,first))[1].passed,file.data[first][1].passed)
+  assert.deepEqual(otherDevice.unexpected,[])
+  const other=await target.context().newPage()
+  await other.goto(site+'/#/profile')
+  await other.locator('.co-profile h1').waitFor()
+  await seed(other,{[display]:{name:'Лейла'}})
+  await other.evaluate(()=>localStorage.setItem('cyborg.carry.v1','yes'))
+  const send=block.getByRole('link',{name:'Отправить результаты на сайт'})
+  const [returned]=await Promise.all([target.waitForEvent('popup'),send.click()])
+  const consent=returned.locator('dialog.carry')
+  await consent.waitFor()
+  assert.match(await consent.innerText(),/Ася.*Лейла.*смешаются/)
+  await done(returned,[])
+  await Promise.all([returned.waitForEvent('load'),consent.getByText('Добавить прогресс').click()])
+  await returned.locator('.co-profile h1').waitFor()
+  await done(returned,[1,2,5])
+  assert.equal((await read(returned,display)).name,'Лейла')
+  assert.deepEqual(await read(returned,earned),passed)
+  assert.deepEqual(await read(returned,last),failed)
+  assert.equal(returned.url(),site+'/#/profile')
+  assert.deepEqual(otherDevice.unexpected,[])
+  assert.deepEqual(unexpected,[])
+  console.log('Lab → сайт · разные имена требуют явного согласия даже при разрешённом ранее переносе')
+  console.log('Файл · скачивание, отказ от неверного файла, отмена, вводный урок, прежний зачёт, новая попытка, имя и два ответа LPIC')
+})

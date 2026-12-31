@@ -33,7 +33,7 @@ test('the practice room finds its character and letters inside the installed Lab
 })
 test('one main button at a time, and a finished training stays quiet',()=>{
   const ui=read('school/virtualbox/ui.js'),studio=read('school/studio.js'),css=read('school/virtualbox/room.css')
-  assert.match(ui,/quietly=won&&task\.kind==='train'/)
+  assert.match(ui,/quietly=success&&won===receipt\.time&&task\.kind==='train'/)
   assert.match(studio,/'Сделано, осталась проверка':'Сделано, к шагу '/)
   // The way back to an earlier lesson is never called a skip.
   assert.match(studio,/number\(next\)<number\(id\)\?'К пропущенному уроку ':skip\?/)

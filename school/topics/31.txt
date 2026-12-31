@@ -28,8 +28,7 @@ $ sudo useradd -m -G developers said
 $ sudo mkdir -p /srv/project_alpha
 С Папка сейчас принадлежит `root root`, как в прошлый раз.
 А Знакомая картина. Владельцем пусть останется `root`, а группу поменяй на `developers`. Команда тебе знакома.
-? sudo chown :developers /srv/project_alpha | sudo chown root:developers /srv/project_alpha | sudo chgrp developers /srv/project_alpha
-?? Хозяина и группу меняет `chown`, между ними двоеточие. Если владелец остаётся прежним, его имя можно не писать.
+% sudo chown :developers /srv/project_alpha
 С Группа теперь `developers`. А права?
 А Владельцу и группе — всё, посторонним — ничего. Это `770`. И ещё одна цифра впереди.
 $ sudo chmod 2770 /srv/project_alpha

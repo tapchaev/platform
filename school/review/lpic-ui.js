@@ -10,7 +10,7 @@ function createLpicUI(React,path,{Round,Again},practice,firstLesson){
   const ready=q=>({...q,bare:true,options:q.options&&[q.answer,...q.options.filter(text=>text!==q.answer)]})
   function Locked(){
     return div('qz-end',h('h2',null,'Первый вопрос откроет урок '+path.number(firstLesson)),
-      h('p',null,'Дальше их будет больше с каждым уроком. Это тренировка по части тем экзаменов 101-500 и 102-500. Чтобы сдать их, нужна отдельная подготовка.'),
+      h('p',null,'Новые вопросы откроются по мере изучения тем. Это тренировка по части тем экзаменов 101-500 и 102-500. Чтобы сдать их, нужна отдельная подготовка.'),
       div('qz-act',h('a',{className:'tr-go',href:path.start().href},path.start().continue?'Продолжить курс':'К первому уроку')))
   }
   function Filters({exam,items,pick}){

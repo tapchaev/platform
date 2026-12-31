@@ -1,7 +1,6 @@
 // The long dialogues are the same in both modes. Reading a transcript
 // never calls the bookmark or grade actions.
-function useLessonReader(source,path,log,change,id){
-  const {turns,pick}=useGuesses(id,source)
+function useLessonReader(turns,path,log,change,id){
   const stops=readerStages[schoolPath.number(id)]
   const key='cyborg.linux.guide.v1.'+id
   // Only the transcript bookmark is stored here. Entering this view must
@@ -92,21 +91,13 @@ function useLessonReader(source,path,log,change,id){
       input?.scrollIntoView({block:'nearest'})
     })
   }
-  // The main commands are typed by hand; a second look at the same place never asks again.
-  const [typed,setTyped]=P.useState(null)
-  const asks=!whole&&!history.typing&&current.reply&&typed!==path?turns[current.index]:null
-  function entered(){
-    if(/Вывод:/.test(current.reply))return send()
-    setTyped(path)
-    focusReply(()=>log.current?.parentElement)
-  }
-  const guess=!whole&&!history.typing&&current.reply&&!asks?.type?turns[current.index+1]?.guess:null
+  const asks=!whole&&!history.typing&&current.reply&&turns[current.index]?.type||null
   const messages=history.typing?current.messages.slice(0,history.cut):next!==undefined?content.messages.slice(0,next):content.messages
   const commands=P.useMemo(()=>talkLines(turns,turns.length).length>0,[turns])
   // While Aslan is typing, his next message must not be given away by the terminal.
   const seen=history.typing?turns.findIndex((_,i)=>turns.slice(0,i+1).filter(t=>t.role==='student').length===path.length)+1||current.index:current.reply?current.index+1:turns.length
-  const lines=P.useMemo(()=>talkLines(turns,seen,!!asks?.type),[turns,seen,!!asks?.type])
-  return {guess,pick:option=>{pick(current.index+1,option);send()},commands,lines,at:talkPrompt(turns,seen,!!asks?.type),asks:asks?.type?asks:null,entered,done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
+  const lines=P.useMemo(()=>talkLines(turns,seen,!!asks),[turns,seen,!!asks])
+  return {commands,lines,asks,at:talkPrompt(turns,seen,!!asks),done:!current.reply&&!history.typing,whole,guide,stage,place,rest,stops,marks,visit,stages,step:Math.min(current.index+1,turns.length),total:turns.length,percent,toggle,focusInput,history,send,reply:content.reply,messages}
 }
 // Inline filenames should look the same before and after sending. Keep raw terminal output literal.
 function readerAnswer(text){

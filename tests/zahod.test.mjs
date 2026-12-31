@@ -64,7 +64,7 @@ test('у каждой работы свой предмет, часть появ�
   assert.deepEqual(parts(checks),['','',''])
   assert.deepEqual(parts(checks,{example:true,passed:3,total:3}),['','',''])
   assert.deepEqual(parts(checks,{passed:2,total:3,failed:['b']}),['on','miss','on'])
-  assert.deepEqual(parts(checks,{passed:1,total:3}),['on','miss','miss'])
+  assert.deepEqual(parts(checks,{passed:1,total:3}),['','',''])
   assert.deepEqual(parts(checks,{passed:3,total:3}),['on','on','on'])
   // Условия работы сменились после обновления: старый отчёт ничего не доказывает.
   assert.deepEqual(parts(checks,{passed:2,total:2}),['','',''])

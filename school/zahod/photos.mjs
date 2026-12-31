@@ -1,43 +1,158 @@
-import {say} from './persona.mjs'
-import {esc,wait,plural,terminal,stage,lessons,pile,heap,month,carry,lost} from './tools.mjs'
-// ---------- 0. Рутина: 312 снимков ----------
-export function photos(root){
-  const s=stage(root,{}),sorted=carry.sorted;carry.sorted=false
-  let step=sorted?5:0,cmds=sorted?2:0,night=false
-  s.view(`<div class="pile"><p class="cap"><b></b><span></span></p><div class="bed"></div></div>`)
-  const cap=s.viewEl.querySelector('.cap b'),cap2=s.viewEl.querySelector('.cap span')
-  const table=pile(s.viewEl.querySelector('.bed'),15,left=>{cap.textContent=heap(left);cap2.textContent=night?'03:00, ты спишь':'Папка «Фото», 2026 год'}),{all,made,fly}=table
-  if(sorted)all.forEach(p=>{p.in=true;made.add(p.m)})
-  const T=[
-    [`<h2>312 снимков в одной куче</h2><p>Руками их раскладывать минут двадцать пять, если быстро. Попробуем иначе: попросим компьютер. Посмотри, как называются файлы. Набери <code>ls</code> и нажми Enter.</p>`,'ls'],
-    [`<h2>Дата уже есть в имени</h2><p><code>IMG_<b>202607</b>14</code> — это 14 июля 2026 года. Заведи папку для июля:</p><p><code>mkdir 07</code></p>`,'mkdir 07'],
-    [`<h2>Теперь одна звёздочка</h2><p>Она значит «а дальше что угодно». Эта строка возьмёт все снимки июля сразу:</p><p><code>mv IMG_202607* 07</code></p>`,'mv IMG_202607* 07'],
-    [`<h2>41 снимок, одна строка</h2><p>Осталось одиннадцать месяцев. Повторять одно и то же скучно, а скуку отдают скрипту. Это файл с командами. Он лежит рядом, прочитай его, прежде чем запускать:</p><p><code>cat razbor.sh</code></p>`,'cat razbor.sh'],
-    [`<h2>Он читает имя и находит месяц</h2><p>Такой скрипт напишет и нейросеть. Но запускать его или нет, решаешь ты, поэтому и стоило прочитать. Здесь ничего не удаляется. Запускай:</p><p><code>bash razbor.sh</code></p>`,'bash razbor.sh'],
-    [`<h2>Завтра появятся новые</h2><p>Пусть компьютер разбирает их без тебя. Выбери, когда:</p><div class="seg" role="group" aria-label="Когда запускать"><button data-c="0 3 * * *">каждую ночь в три</button><button data-c="0 3 * * 0">по воскресеньям</button><button data-c="0 * * * *">каждый час</button></div>`,'']]
-  const show=()=>{s.talk(T[step][0]);term.ghost(T[step][1])}
-  const good=async ms=>{say(s.pz,'ok','да');step++;await wait(ms);show()}
-  const SH='for f in IMG_*.jpg; do\n  m=${f:8:2}        # месяц: 9-й и 10-й знак имени\n  mkdir -p "$m"     # папка, если её ещё нет\n  mv "$f" "$m/"     # снимок в папку\ndone'
-  const term=terminal(s.t,{host:'you@home',who:()=>s.pz,run:async(c,print)=>{cmds++;const x=c.replace(/\s+/g,' '),bad=(t,b)=>{print(t,'bad');say(s.pz,'miss',b||'не то')},left=table.left()
-    if(x==='clear')return term.clear()
-    if(/^ls\b/.test(x)){print((left?'IMG_20260714_1822.jpg  IMG_20260102_0911.jpg  IMG_20261031_2204.jpg\nIMG_20260508_1340.jpg  IMG_20260719_0755.jpg  IMG_20260223_1616.jpg\n… и ещё '+(left-6)+'\n':'')+[...made].sort((a,b)=>a-b).map(m=>month(m)+'/').concat('razbor.sh').join('  '));return step===0?good(500):say(s.pz,'wait')}
-    let m=x.match(/^mkdir (-p )?(\d\d)\/?$/);if(m){const k=+m[2]-1;if(k<0||k>11)return bad('Месяцев двенадцать: от 01 до 12.');if(made.has(k)&&!m[1])return bad(`mkdir: папка ${m[2]} уже есть`);made.add(k);table.still();if(step===1&&k===6)return good(450);return say(s.pz,'wait',m[2])}
-    m=x.match(/^mv IMG_2026(\d\d)\*(?:\.jpg)? (\d\d)\/?$/);if(m){const k=+m[1]-1;if(!made.has(+m[2]-1))return bad(`Папки ${m[2]} ещё нет. Сначала <b>mkdir ${m[2]}</b>`,'mkdir?');if(m[1]!==m[2])return bad(`Так снимки за ${m[1]} уедут в папку ${m[2]}. Компьютер бы послушался. Проверь числа.`,'точно?')
-      if(!all.some(p=>p.m===k&&!p.in))return bad('Таких снимков в куче нет.');const n=fly(p=>p.m===k,12);print(`Перенесено: ${n}`);if(step===2)return good(1500);return say(s.pz,'ok',String(n))}
-    if(/^mv\b/.test(x))return bad('Нужны две вещи: что взять и куда положить. Например <b>mv IMG_202607* 07</b>','куда?')
-    if(/^cat (\.\/)?razbor\.sh$/.test(x)){print(esc(SH));return step===3?good(500):say(s.pz,'wait')}
-    if(/^(bash |sh |\.\/)(\.\/)?razbor\.sh$/.test(x)){if(step<3)return bad('Это скрипт. Дойдём до него через минуту.','рано');const n=fly(()=>true,5);print(`Перенесено: ${n}`);say(s.pz,'run',String(n));if(step<5){step=5;await wait(2300);say(s.pz,'ok',"готово");show();s.t.classList.add('dim')}return}
-    if(/^rm\b/.test(x))return bad('Стой. Эта команда удаляет навсегда, корзины здесь нет.','стоп')
-    if(/^mkdir (-p )?\d$/.test(x))return bad(`Папка <b>${x.slice(-1)}</b> тоже подойдёт человеку, но в именах файлов месяц записан двумя цифрами. Назови её <b>0${x.slice(-1)}</b>.`,'0'+x.slice(-1)+'?')
-    bad(lost(x,T[step][1],['ls','mkdir','mv','cat','bash','sh','rm']))}})
-  const when={'0 3 * * *':['каждую ночь в три','Ноль минут, три часа, любой день.'],'0 3 * * 0':['по воскресеньям в три ночи','Последний ноль — это воскресенье.'],'0 * * * *':['каждый час','Ноль минут каждого часа.']}
-  s.sayEl.onclick=async e=>{const b=e.target.closest('button');if(!b)return
-    if(b.dataset.c){const c=b.dataset.c;term.print(`<span class="ps">расписание</span>  ${c}  bash razbor.sh`,'cmd');say(s.pz,'ok',c);s.talk(`<h2>Записано: ${when[c][0]}</h2><p><code>${c}</code></p><p>${when[c][1]} Это расписание называется cron, ему пятьдесят лет, и по нему до сих пор работают серверы по всему миру.</p><button class="go" data-n>Лечь спать</button>`);s.sayEl.querySelector('.go').focus({preventScroll:true})}
-    if('n'in b.dataset){b.disabled=true;root.classList.add('night');night=true;say(s.pz,'sleep');table.add(14,11);term.print('Новых снимков: 14','cmd');await wait(1700);term.print('03:00  bash razbor.sh   перенесено 14','good');fly(()=>true,60);await wait(2200);root.classList.remove('night');night=false;table.still();fin()}}
-  function fin(){say(s.pz,'ok','утро')
-    s.end(`<div class="rep"><h2>Утро. Всё уже разложено</h2><p>Ты спишь, а четырнадцать новых снимков легли на место. Скажи компьютеру один раз, и дальше он сделает это без тебя.</p><dl><div><dt>${all.length}</dt><dd>снимков по папкам</dd></div><div><dt>${cmds} ${plural(cmds,'команда','команды','команд')}</dt><dd>и больше ни одной завтра</dd></div></dl>
-      <h3>То же самое делают</h3><ol class="road plain"><li>с отчётом, который собирают каждую пятницу</li><li>с копией документов на случай, если диск умрёт</li><li>со счетами, письмами и таблицами</li><li>с сайтом: проверить каждую минуту и написать, если упал</li></ol></div>
-      <div><h3>Скрипт настоящий, забирай</h3><pre>${esc(SH)}</pre><p class="sm">Подходит для имён с датой, так называют снимки многие телефоны на Android. Сначала попробуй на копии папки. <button class="quiet" data-copy="${esc(SH)}">Скопировать</button></p>
-      <h3>Папку на своём компьютере видишь только ты. А сайт?</h3><p>Ещё три минуты, и у тебя будет свой. Его откроют с любого телефона.</p><p class="acts"><a class="go" href="#sait">Поднять свой сайт</a><a class="quiet" href="${lessons()}">Сразу к урокам</a></p></div>`)}
-  show();term.focus()
+import {play,ok,miss,unknown,esc,lessons,pile,photoCounts,month,heap,plural} from './tools.mjs'
+
+// Скрипт на экране и в памятке один и тот же. Тренажёр меняет только свою модель папок.
+export const photoScript=`#!/usr/bin/env bash
+for f in IMG_*.jpg; do
+  [ -f "$f" ] || continue
+  [[ $f =~ ^IMG_[0-9]{4}(0[1-9]|1[0-2])[0-9]{2}_.+\\.jpg$ ]] || continue
+  year=\${f:4:4}
+  month=\${f:8:2}
+  dir="$year-$month"
+  mkdir -p "$dir" && mv -n "$f" "$dir/"
+done`
+const schedules=[
+  ['0 3 * * *','Каждую ночь в три','Чт, 31 декабря · 03:00','Ноль минут, три часа, в любой день.'],
+  ['0 3 * * 0','По воскресеньям','Вс, 3 января 2027 · 03:00','Последний ноль задаёт воскресенье.'],
+  ['0 * * * *','Каждый час','Ср, 30 декабря · 19:00','Ноль минут каждого часа.']
+]
+const cron=i=>schedules[i][0]+' cd ~/Фото && bash razbor.sh'
+const folder=m=>'2026-'+month(m)
+const file=(m,i)=>'IMG_2026'+month(m)+String((i+13)%28+1).padStart(2,'0')+'_'+(1822+i%28+Math.floor(i/28)*100)+'.jpg'
+const total=photoCounts.reduce((a,b)=>a+b,0)
+// Два знака шаблона для этой папки. При несовпадении растягиваем последнюю *.
+function matches(pattern,name){
+  let i=0,j=0,star=-1,end=0
+  while(j<name.length){
+    if(pattern[i]==='?'||pattern[i]===name[j]){i++;j++}
+    else if(pattern[i]==='*'){star=i++;end=j}
+    else if(star<0)return false
+    else{i=star+1;j=++end}
+  }
+  return /^\**$/.test(pattern.slice(i))
 }
+const scriptCommand=/^(?:bash (?:\.\/)?|\.\/)razbor\.sh$/
+const tasks=[
+  {title:'Разбери снимки для Амины',text:'В папке «Фото» смешались 312 снимков товаров DAYMAYR. Я Аслан. Посмотрим, есть ли в именах дата. Набери команду и нажми Enter.',
+    cmd:'ls',show:true,hint:'`ls` выводит имена файлов и папок. Первая буква — маленькая латинская L.',fix:'Переключись на английский. Нужны две буквы, без знака $.'},
+  {title:'Приготовь папку для июля',text:'В имени `IMG_20260714_1822.jpg` после года идёт месяц, потом день. Создай папку для июля 2026 года. Год поможет отличить снимки от прошлогодних.',
+    cmd:'mkdir 2026-07',show:true,hint:'`mkdir` создаёт папку. Через пробел идёт её имя.',fix:'Между годом и месяцем поставь дефис. Ноль перед семёркой нужен.'},
+  {title:'Перенеси только июль',text:'`mv` переносит файлы. Сначала укажи, какие взять, потом куда. Звёздочка подходит к любому продолжению имени. Посмотри, какие снимки останутся в общей куче.',
+    cmd:'mv IMG_202607* 2026-07',show:true,hint:'До звёздочки стоит общий для всех июльских снимков префикс. Пробел отделяет папку.',fix:'В имени файла цифры идут подряд, в имени папки есть дефис. Сохрани заглавные IMG.'},
+  {title:'Теперь август сам',text:'Снимки июля уже на месте. Амина ждёт августовскую коллекцию. Создай для неё папку по тому же правилу.',
+    fresh:true,cmd:'mkdir 2026-08',hint:'Вспомни, как создают папку. Месяц после дефиса состоит из двух цифр.'},
+  {title:'Отбери снимки августа',text:'Перенеси все августовские файлы в новую папку. Сверь, сколько осталось вне папок.',
+    cmd:'mv IMG_202608* 2026-08',hint:'Для переноса нужна `mv`. Общая часть имени заканчивается на 08, дальше нужна звёздочка.'},
+  {title:'Прочитай скрипт до запуска',text:'Осталось десять месяцев. Я положил в папку файл команд `razbor.sh`. Прочитай его с помощью `cat`. Куда он отправит декабрьский снимок?',
+    cmd:'cat razbor.sh',hint:'`cat` печатает содержимое файла. Имя поставь после пробела.'},
+  {title:'Разложи остальные снимки',text:'`for` кладёт в `f` одно имя за раз. Возьмём `IMG_20261214_1822.jpg`. Срез `${f:4:4}` пропускает 4 знака и берёт 2026, `${f:8:2}` пропускает 8 и берёт 12. Получится папка `2026-12`. Запусти скрипт.',
+    detail:'`continue` пропускает запись, если это не файл или имя не подходит. Например, `IMG_old.jpg` останется на месте.',
+    cmd:'bash razbor.sh',show:true,hint:'`mkdir -p` не ругается на готовую папку. `mv -n` оставляет исходник на месте, если в папке уже есть файл с тем же именем.',fix:'Скрипт использует возможности Bash. Пиши `bash`, затем имя файла.'},
+  {title:'Когда разбирать новые фото?',text:'Сейчас среда, 30 декабря, 18:20. Сервер магазина работает круглосуточно. Выбери расписание для cron, который запускает команду по часам. Можно ввести номер.',
+    prompt:'Расписание',options:schedules.map(([,label],i)=>[String(i+1),(i+1)+'. '+label]),cmd:'1',hint:'Первый вариант сработает уже ближайшей ночью. Спящий компьютер пропустил бы запуск.'},
+  {title:'Пришли 14 новых фотографий',text:'Амина добавила декабрьские снимки. Переводим часы сервера к следующему запуску.',delay:1300},
+  {title:'Проверь декабрь',text:'У Амины был 21 декабрьский снимок. Посмотри содержимое папки за декабрь 2026 года. Сколько стало после запуска?',
+    cmd:'ls 2026-12',hint:'`ls` с именем папки показывает, что в ней находится.'}
+]
+
+export function photoTask(saved){
+  const s={step:0,made:[],moved:[],schedule:null,...saved}
+  if(saved&&s.step>=8&&!schedules[s.schedule])return photoTask()
+  const count=m=>photoCounts[m]+(m===11&&s.step>=8?14:0)
+  const left=m=>s.moved.includes(m)?0:count(m)
+  const pending=()=>photoCounts.reduce((n,_,m)=>n+left(m),0)
+  const task=()=>s.step<tasks.length?{...tasks[s.step],step:s.step,key:s.step}:null
+  function advance(out,note){s.step++;return ok(out,note)}
+  function list(m){
+    const files=[]
+    // Показываем реальные имена из оставшихся групп, в том числе после переноса.
+    const groups=m===undefined?[6,7,0,9,4,1,2,3,5,8,10,11]:[m]
+    const size=m===undefined?pending():s.moved.includes(m)?count(m):0
+    for(let i=0;files.length<Math.min(6,size);i++)for(const g of groups)
+      if(files.length<6&&i<(m===undefined?left(g):size))files.push(file(g,i))
+    if(size>6)files.push('… ещё '+(size-6))
+    if(m===undefined)files.push(...s.made.map(folder).sort(),'razbor.sh')
+    return files.join('  ')
+  }
+  function run(line){
+    const x=line.replace(/\s+/g,' ')
+    if(s.step===7&&!scriptCommand.test(x)){
+      const i=schedules.findIndex(([spec],i)=>x===String(i+1)||x===spec)
+      if(i<0)return miss('Выбери одно из трёх расписаний или напиши его номер.')
+      s.schedule=i
+      return advance(cron(i),schedules[i][3]+' Сначала переходим в папку «Фото». Только при успехе запускается Bash.')
+    }
+    if(x==='pwd')return ok('/home/you/Фото')
+    let match=x.match(/^ls(?: -[1al]+)?(?: (?:\.\/)?(2026-(0[1-9]|1[0-2]))\/?| \.)?$/)
+    if(match){
+      if(!match[1])return s.step===0?advance(list()):ok(list())
+      const m=+match[2]-1
+      if(!s.made.includes(m))return miss('Такой папки ещё нет.')
+      if(s.step===9&&m===11)return advance(list(m),'35 снимков. Все 14 новых попали в декабрь.')
+      return ok(list(m))
+    }
+    if(/^mkdir (?:-p )?\d\d\/?$/.test(x))return miss('Добавь к месяцу год через дефис, чтобы не смешать съёмки разных лет.')
+    match=x.match(/^mkdir (-p )?(?:\.\/)?2026-(0[1-9]|1[0-2])\/?$/)
+    if(match){
+      const m=+match[2]-1
+      if(s.made.includes(m))return match[1]?ok():miss('Папка уже есть. Снимки пока остаются там же.','mkdir: File exists')
+      if(m!==(s.step===1?6:s.step===3?7:-1))return miss('Проверь, за какой месяц Амина сейчас просит разобрать снимки. Папки не менялись.')
+      s.made.push(m)
+      return advance('','Появилась папка '+folder(m)+'. В ней пока пусто.')
+    }
+    match=x.match(/^mv (?:-n )?(?:\.\/)?([a-zA-Z0-9_.*?-]+) (?:\.\/)?2026-(0[1-9]|1[0-2])\/?$/)
+    if(match){
+      const pattern=match[1],m=+match[2]-1
+      if(matches(pattern,'razbor.sh')||s.made.some(k=>matches(pattern,folder(k))))return miss('Под шаблон попали папки или сам скрипт. Уточни имя снимков.')
+      let n=0
+      for(let k=0;k<photoCounts.length;k++)for(let i=0;i<left(k);i++){
+        if(!matches(pattern,file(k,i)))continue
+        if(k!==m)return miss('Месяц в имени файла отличается от месяца папки. Я остановил перенос.')
+        n++
+      }
+      if(!s.made.includes(m))return miss('Сначала создай папку для этого месяца.')
+      if(!left(m))return miss('Эти снимки уже в папке. Проверь следующий месяц.')
+      if(m!==(s.step===2?6:s.step===4?7:-1))return miss('Этот месяц сейчас не разбираем.')
+      if(n!==left(m))return miss('По шаблону подходит '+n+' из '+left(m)+' снимков. Оставь общей частью год и месяц. Файлы пока на месте.')
+      s.moved.push(m)
+      return advance('',folder(m)+' — '+n+' '+plural(n,'снимок','снимка','снимков')+'. Осталось в общей папке '+pending()+'.')
+    }
+    if(/^cat (?:\.\/)?razbor\.sh$/.test(x))return {...(s.step===5?advance(photoScript):ok(photoScript)),readFromTop:true}
+    if(/^sh (?:\.\/)?razbor\.sh$/.test(x))return miss('В sh такой разбор имени может не работать. Этот скрипт написан для Bash.')
+    if(scriptCommand.test(x)){
+      if(s.step<6)return miss(s.step===5?'Сначала прочитай скрипт. Проверь, что он сделает с файлами.':'Сначала разложи июль и август вручную.')
+      if(!pending())return ok('','Новых снимков нет. Папки остались как были.')
+      const n=pending()
+      s.moved=photoCounts.map((_,i)=>i);s.made=s.moved.slice()
+      return advance('','Разложено '+n+' '+plural(n,'снимок','снимка','снимков')+'. В общей папке больше нет отдельных снимков.')
+    }
+    if(/^rm\b/.test(x))return miss('Для разбора фотографий ничего удалять не нужно. Все снимки на месте.')
+    return unknown(x,['ls','mkdir','mv','cat','bash','sh'])
+  }
+  let table,stamp
+  function paint(el){
+    const first=!table
+    if(first){
+      el.innerHTML='<div class="win pile"><div class="bar"><span>~/Фото · 2026</span><b></b></div><div class="bed" aria-hidden="true"></div><p class="caption" role="status"></p></div>'
+      table=pile(el.querySelector('.bed'),14,remaining=>{el.querySelector('.bar b').textContent=heap(remaining)})
+    }
+    if(stamp===s.step)return
+    stamp=s.step
+    if(s.step>=8&&table.all.length===total)table.add(14,11)
+    for(const m of s.made)table.made.add(m)
+    const inPlace=p=>s.moved.includes(p.m)&&(s.step!==8||table.all.indexOf(p)<total)
+    if(first){table.all.forEach(p=>p.in=inPlace(p));table.still()}
+    else table.fly(inPlace,s.step===7?3:12)
+    const countIn=m=>table.all.filter(p=>p.in&&p.m===m).length
+    el.querySelector('.caption').textContent=s.step>=8?schedules[s.schedule][2]+' · '+(s.step===8?'ожидаем cron':'в декабре '+countIn(11)+' фото'):
+      s.step===7?'12 папок · '+total+' снимков':s.made.map(m=>folder(m)+' / '+countIn(m)).join('  ·  ')||'Каждая точка — один снимок товара'
+  }
+  function finish(){
+    return `<div><h2>${total+14} снимков по папкам</h2><p>Амина нашла все 35 декабрьских фото. Расписание сработало в ближайший срок.</p><pre>${esc(cron(s.schedule))}</pre><p>Если компьютер спит или выключен, обычный cron пропустит запуск.</p>
+      <p class="acts"><a class="go" href="#sait">Сделать афишу</a><a class="quiet" href="${lessons()}">К урокам</a></p></div>
+      <div><h3>Скрипт для Bash</h3><p>Формат имени — <code>IMG_20260714_1822.jpg</code>. Сначала проверь на копии папки. Дубликаты останутся на месте.</p>
+      <pre>${esc(photoScript)}</pre><button class="quiet" data-copy="${esc(photoScript)}">Скопировать скрипт</button></div>`
+  }
+  return {state:s,title:'Рутина одной строкой',done:'Декабрь проверен',count:tasks.length,task,run,paint,finish,prompt:()=>'you@home:~/Фото',
+    tick:()=>advance(schedules[s.schedule][2]+'  bash razbor.sh','Разобрано ещё 14 снимков.')}
+}
+export function photos(root){return play(root,'foto',photoTask)}

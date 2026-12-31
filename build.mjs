@@ -1,13 +1,15 @@
 // Build a standalone landing page with the user's preview and its original hash routes.
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {ascentBundle} from './school/ascent/build.mjs'
+import {workshops} from './school/workshops/index.mjs'
 import {courseTitles} from './school/lesson-titles.mjs'
 import {chapters,minutes,developer} from './school/path.mjs'
 import {buildWeb} from './school/web-build.mjs'
 import {installer} from './lab/installer.mjs'
-import {editCourse,readLessons} from './school/course-copy.mjs'
+import {editCourse} from './school/course-copy.mjs'
 import {talkMinutes} from './school/talk-time.mjs'
 import {ids as topicIds} from './school/topics/index.mjs'
 import {changes,createChecker,matchesPractice,practiceResponse,terminalReply} from './school/recall.mjs'
@@ -41,6 +43,7 @@ import {netModule} from './school/net/build.mjs'
 import {entryModule,entryMarkup,personaStyle,personaScript} from './school/zahod/build.mjs'
 import {lessons as netLessons} from './school/net/lessons.mjs'
 import {lessons as appLessons} from './school/app/lessons.mjs'
+import {playLessons,playShell,playState,playRescue,playMissing,playAdvice,playEnter,playComplete} from './school/play-lessons.mjs'
 import {program,tasks} from './school/trail/program.mjs'
 import {practiceTask} from './school/virtualbox/formats.mjs'
 import {machines,company} from './lab/pilot/machines.mjs'
@@ -87,8 +90,9 @@ change('Готово к проверке · Ctrl + Enter','Введи коман
 const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString('base64')
 const lab = '<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
+const talk=talkMinutes()
 const landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length,owner.accounts)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
-  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html').replace('KEEP_PROGRESS',()=>owner.accounts?'Без входа он хранится в этом браузере. Войди через Яндекс ID, и продолжишь на любом устройстве.':'Он хранится в этом браузере. На другое устройство его можно перенести файлом из кабинета.').replace('TRAIL_PROGRAM',()=>program(netLessons.length,appLessons.length,vmLessons.length)))
+  .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html').replace('TALK_HOURS',String(Math.round(Object.values(talk).reduce((a,b)=>a+b)/60))).replace('KEEP_PROGRESS',()=>owner.accounts?'Без входа он хранится в этом браузере. Войди через Яндекс ID, и продолжишь на любом устройстве.':'Прогресс хранится в этом браузере. Чтобы продолжить в Lab, нажми «Открыть в Lab» в уроке и подтверди перенос. Для другого устройства открой «Мой прогресс» → «Перенести или стереть» → «Сохранить в файл». На новом устройстве выбери «Загрузить из файла». Файлы учебного сервера в эту копию не входят.').replace('TRAIL_PROGRAM',()=>program(netLessons.length,appLessons.length,vmLessons.length)))
   .replaceAll('AUTHOR_NAME',author.name).replaceAll('AUTHOR_MAIL',author.email).replaceAll('AUTHOR_INSTAGRAM',author.instagram) + lab + entryMarkup(file)
 const styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + personaStyle(file) + file('school/trail/landing.css')
 const logic = entryModule(file) + '\n' + ['studio-stand','linux-stand','linux-lab','network','landing'].map(name=>file('school/'+name+'.js')).join('\n').replace('CHAPTER_THOUGHTS',()=>JSON.stringify(thoughts)).replace('NET_LESSONS',()=>JSON.stringify(netLessons.map(l=>[l.id,l.title])))
@@ -137,7 +141,7 @@ const courseTitles=${JSON.stringify(courseTitles).replaceAll('<','\\u003c')}
 const lessonAliases=new Map(e0.flatMap(c=>c.lessons.map(l=>[l.id,l.title])))
 for(const c of e0)for(const l of c.lessons)l.title=courseTitles[l.id]||l.title
 schoolPath.initialize(e0,Wn)
-${file('school/virtualbox/plan.js').replace('LAB_RELEASE',()=>file('lab/pilot/version.json').trim())}
+${file('school/virtualbox/plan.js').replace('LAB_RELEASE',()=>JSON.stringify({...JSON.parse(file('lab/pilot/version.json')),edition:'COURSE_EDITION'}))}
 ${file('school/virtualbox/exam.js')}
 ${file('school/virtualbox/things.mjs').replace(/^export /gm,'')}
 ${file('school/virtualbox/thing.js')}
@@ -199,18 +203,26 @@ function AppGone(){P.useEffect(()=>{location.replace('#/dev')},[]);return null}
 const strictUI=createStrictUI(P,schoolPath,${JSON.stringify(freedom)},${JSON.stringify(thoughts)},${JSON.stringify({sections,brandMark,developer,freeTasks:tasks})})
 const studioUI = createStudio(P,schoolPath)
 const courseNavigation = createCourseNavigation(P,schoolPath,courseTitles)
+const playLessons=${JSON.stringify(playLessons).replaceAll('<','\\u003c')}
+${[playShell,playState,playRescue,playMissing,playAdvice,playComplete].map(String).join('\n')}
+const playEnter=${playEnter}
+${file('school/workshops/engine.mjs').replace(/^export /gm,'')}
+const workshopLessons={}
+${Object.values(workshops).map(factory=>'Object.assign(workshopLessons,('+factory.toString().replace(/<\/script/gi,'<\\/script')+')())').join('\n')}
+${file('school/workshops/ui.js')}
+${file('school/play.js')}
 ${file('school/pilot.js')}
 function LinuxRoute({courses}) {
   const id = Number($x().id)
   if(id===1||id===2)return p.jsx(introChapter.Page,{id,done:Ea(courses).done},id)
-  const training=id===3||id===4?p.jsx(Pilot,{id,done:Ea(courses).done},id):p.jsx(UE,{courses},id)
-  return p.jsxs(P.Fragment,{children:[training,p.jsx(courseLab.Workspace,{id},'vm-'+id)]})
+  const training=playLessons[id]||workshopLessons[id]?p.jsx(Pilot,{id,done:Ea(courses).done},id):p.jsx(UE,{courses},id)
+  return p.jsx(courseLab.Workspace,{id,children:training},'vm-'+id)
 }
 function UE({courses:o}){`)
 change('p.jsx(UE,{courses:c},d)', 'p.jsxs(P.Fragment,{children:[p.jsx(LinuxRoute,{courses:c},d),p.jsx(strictUI.LessonLinks,{})]})')
 // Run and complete share one validator. A solution or a hint cannot award XP.
 change('if(c.command.trim().replace(/\\s+/g," ")!==d.command)return{error:{status:422,data:{error:"Проверь команду и аргументы."}}};u.output=ox[i].output',
-  'if(l==="complete"&&(i===3||i===4)&&!pilotReady(i))return{error:{status:422,data:{error:"Закончи разбор с Асланом."}}};if(l==="run"&&recallFirst.open(i)){const step=recallFirst.run(i,c.command);return step.ok?{data:{output:step.output,first:true}}:{error:{status:422,data:{error:step.error}}}}const result=checkRecall(i,c.command);if(i===1||i===2 ? !introChapter.passed(i,c.attempts) : result?!result.ok:!matchesPractice(i,c.command,d.command))return{error:{status:422,data:{error:result?.error||(i===26&&/^apt-cache\\s+show\\s+nginx$/.test(c.command.trim())?"Через apt-cache тоже можно посмотреть описание. Здесь тренируем именно apt. Попробуй запросить тот же пакет через неё.":(recallTasks[i]?terminalReply(i,c.command,recallTasks[i]):"Проверь команду и аргументы."))}}};u.output=i===1||i===2?ox[i].output:result?.output??practiceResponse(i,c.command,d.command,ox[i].output)')
+  'if(l==="complete"&&(i===3||i===4)&&!pilotReady(i))return{error:{status:422,data:{error:"Закончи разбор с Асланом."}}};if(l==="run"&&recallFirst.open(i)){const step=recallFirst.run(i,c.command);return step.ok?{data:{output:step.output,first:true}}:{error:{status:422,data:{error:step.error}}}}const result=checkRecall(i,c.command);if(i===1||i===2 ? !introChapter.passed(i,c.attempts) : result?!result.ok:!matchesPractice(i,c.command,d.command))return{error:{status:422,data:{error:result?.error||(i===26&&/^apt-cache\\s+show\\s+curl$/.test(c.command.trim())?"Через apt-cache тоже можно посмотреть описание. Здесь тренируем именно apt. Попробуй запросить тот же пакет через неё.":(recallTasks[i]?terminalReply(i,c.command,recallTasks[i]):"Проверь команду и аргументы."))}}};u.output=i===1||i===2?ox[i].output:result?.output??practiceResponse(i,c.command,d.command,ox[i].output)')
 change('B.download="lesson-"+o.id+".sh"','B.download="lesson-"+schoolPath.number(o.id)+".sh"')
 change('"borz-code-"+o.id','draftKey(o.id)')
 change('localStorage.getItem("borz-code-"+l)||""','readPracticeDraft(l)')
@@ -251,7 +263,7 @@ change('p.jsx(jv,{text:OE(d)})','p.jsx(studioUI.Brief,{text:OE(d)})')
 // Many dialogues open on step 1, so only answers count there. Lessons 1 and 2
 // have no answers, their steps are accepted commands.
 change('case"open":Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;break;',
-  'case"open":if(i>2?(c.choices||"")===(Wn.choices[i]||""):(c.step||0)===(Wn.steps[i]||0))break;Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;schoolPath.sync(i);break;')
+  'case"open":if(i>2?(c.choices||"")===(Wn.choices[i]||"")&&c.step===Wn.steps[i]:(c.step||0)===(Wn.steps[i]||0))break;Wn.last=i,Wn.steps[i]=c.step,Wn.choices[i]=c.choices;schoolPath.sync(i);break;')
 // The right answer earns the lesson at once. Closing the tab before the last
 // button loses nothing, and the finish still greets it as the first time.
 change(',l==="complete"&&(u.xp=Wn.history.some(h=>h.id===i)?0:100,u.xp&&Wn.history.push({id:i,time:Date.now()}));break}',
@@ -292,7 +304,7 @@ change('  </head>\n  <body>', `<style>
   ${file('school/virtualbox/plan.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))}
   #root{${file('school/strict/header.css')}}
-  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/virtualbox/passage.css').replace('PASSAGE_MARK','data:image/svg+xml;base64,'+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'+brandMark+'</svg>').toString('base64'))+file('school/virtualbox/thing.css')+file('school/cabinet/cabinet.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
+  ${(file('school/trail/theme.css')+file('school/trail/talk.css')+file('school/trail/play.css')+file('school/net/net.css')+file('school/virtualbox/room.css')+file('school/virtualbox/passage.css').replace('PASSAGE_MARK','data:image/svg+xml;base64,'+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'+brandMark+'</svg>').toString('base64'))+file('school/virtualbox/thing.css')+file('school/cabinet/cabinet.css')+file('school/trail/scene.css').replace(/VM_(HOST|CLIENT)/g,(_,name)=>
     'data:image/webp;base64,'+readFileSync(join(dir,'lab/pilot/desk/'+name.toLowerCase()+'.webp')).toString('base64'))).replace(/TRAIL_SIGN_(CYR|LAT)/g,(_,name)=>'data:font/woff2;base64,'+readFileSync(join(dir,'assets/trail/geologica-'+name.toLowerCase()+'.woff2')).toString('base64'))
     .replace('TRAIL_WALKER','data:image/svg+xml;base64,'+readFileSync(join(dir,'assets/ascent/walker.svg')).toString('base64'))}
 </style></head>\n  <body>`)
@@ -305,13 +317,17 @@ change('<body><div style="background:#173932;', `<body data-school>
     ${file('school/progress.js')}
     window.linuxPath=createLinuxPath(${JSON.stringify(chapters)},${JSON.stringify(minutes)},{
       getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
-    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)},${JSON.stringify(talkMinutes(readLessons(html)))},${JSON.stringify(developer.flatMap(p=>p.ids))})
+    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)},${JSON.stringify(talk)},${JSON.stringify(developer.flatMap(p=>p.ids))})
   </script>
   <div id="school"><template shadowrootmode="open"><style>${styles}</style>${landing}</template></div>
   <div id="lesson-banner" role="navigation" aria-label="Школа инженеров" style="background:#173932;`)
 change('>Просмотр · без списаний и отправки сообщений · изменения до перезагрузки', '><span id="local-profile" hidden></span><span id="path-storage" hidden>Хранилище недоступно. Прогресс сохранится до перезагрузки.</span>')
 change('    <div id="root"></div>', `    <div id="root"></div>
   <script>(()=>{${logic}})()</script>`)
+// The site and Lab can show different lessons even with the same app version.
+const edition=createHash('sha256').update(html).digest('hex').slice(0,10)
+change('COURSE_EDITION',edition)
+change('<meta charset="UTF-8" />','<meta charset="UTF-8" /><meta name="course-edition" content="'+edition+'">')
 writeFileSync(output, html)
 console.log('Built index.html')
 // The Lab shows the same character while its server sleeps and starts.
@@ -319,7 +335,7 @@ if(!trial){
   writeFileSync(join(dir,'lab/pilot/desk/persona.js'),personaScript(file))
   writeFileSync(join(dir,'lab/pilot/desk/persona.css'),personaStyle(file))
 }
-console.log('Built web/index.html ·',buildWeb(html,dir,out),'assets')
+console.log('Built web/index.html ·',buildWeb(html,dir,out,workshops),'assets')
 // What curl gets from cyberobarg.ru/install. The archives themselves are not in Git.
 writeFileSync(join(out,'web/install'),installer(file('lab/install.sh'),JSON.parse(file('lab/release.json'))))
 // The same release in a form the installed Lab reads to learn about a new version.

@@ -37,6 +37,7 @@ function createDisplayPreferences(profile,storage){
       apply(data)
       try{storage.setItem(key,JSON.stringify(values()));stored=true}
       catch{stored=false}
+      globalThis.dispatchEvent?.(new Event('cyborg:display'))
     },
     stored:()=>stored
   }

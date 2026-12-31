@@ -1,84 +1,78 @@
-// Run with the local course and agent. Never create, start or grade a VM here.
+// Check the actual course and cabinet HTML with all requests answered in memory.
 import assert from 'node:assert/strict'
-import {createRequire} from 'node:module'
-import {mkdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {readFileSync} from 'node:fs'
+import {preview,go,fit,history,ids} from './preview.mjs'
+import {serveDesk,frameName} from '../lab/pilot/desk/assets.mjs'
+import {lessons} from '../lab/pilot/lessons.mjs'
+import {machines} from '../lab/pilot/machines.mjs'
 
-const {chromium}=createRequire(import.meta.url)('playwright')
-const staging=process.argv.includes('--staging')
-const course='http://127.0.0.1:'+(staging?58718:58618)+'/#/'
-const agent='http://127.0.0.1:'+(staging?58717:58715)
-const out=process.env.EVIDENCE
-if(out)mkdirSync(out,{recursive:true})
-const browser=await chromium.launch({channel:'chrome'})
-const errors=[]
-try{
-  const p=await browser.newPage({viewport:{width:1440,height:910},reducedMotion:'reduce'})
-  p.setDefaultTimeout(12500)
-  p.on('pageerror',err=>errors.push(err.message))
-  p.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])})
-  await p.route(agent+'/api/**',r=>{
-    if(r.request().method()==='GET')return r.continue()
-    errors.push(r.request().url())
+const course='http://127.0.0.1:58618',agent='http://127.0.0.1:58715'
+const html=readFileSync(new URL('../index.html',import.meta.url))
+const state={version:'test',platform:'darwin',arch:'arm64',ram:16,lessons,checks:{},examples:[],
+  vms:machines.map(m=>({...m,state:'absent',ready:false}))}
+await preview(async({open})=>{
+  const p=await open(1440,910),unexpected=[]
+  await p.route('**/*',async r=>{
+    const req=r.request(),u=new URL(req.url()),path=u.pathname
+    if(req.method()==='GET'){
+      if(u.origin===course){
+        if(path==='/')return r.fulfill({contentType:'text/html',body:html})
+        if(path==='/lab-version')return r.fulfill({json:{version:'test',latest:null}})
+        if(path==='/lab-status')return r.fulfill({json:{agent:true,diagnosis:'ready',virtualbox:true,mac:true}})
+        if(path==='/favicon.ico')return r.fulfill({status:204})
+      }else if(u.origin===agent){
+        if(path==='/api/state')return r.fulfill({json:state})
+        if(path==='/embed/17')return r.fulfill({contentType:'text/html',body:'<!doctype html><title>Статус</title>'})
+        let response
+        if(await serveDesk(path,frameName(path),(status,body,contentType)=>{response={status,body,contentType}},'test',[course]))
+          return r.fulfill(response)
+      }
+    }
+    unexpected.push([req.method(),u.origin,path])
     return r.abort()
   })
-  const snap=async name=>out&&p.screenshot({path:join(out,name+'.jpg'),quality:91})
-  const fits=async frame=>assert.ok(await frame.locator('html').evaluate(el=>el.scrollWidth<=innerWidth+1))
   const q=sel=>p.locator(sel)
-  await p.goto(course)
-  await q('.ed-side .ed-nav-lab').waitFor()
-  await p.evaluate(()=>document.fonts.ready)
-  await snap('cabinet')
-  const rows=q('.ed-lessons .sp-row')
-  assert.equal(await rows.count(),4)
-  assert.equal(await rows.first().getAttribute('aria-current'),'step')
-  assert.equal(await q('.ed-side nav a').count(),5)
-  for(const i of [2,3])assert.match(await rows.nth(i).innerText(),/linux-01/)
-  assert.deepEqual(await q('.ed-lessons .co-status').evaluateAll(nodes=>nodes.map(a=>a.hash)),['#/lesson/3?lab=1','#/lesson/4?lab=1'])
-  await q('.sp-hero .sp-cta').click()
-  await q('#fl-in').waitFor()
+  await p.goto(course+'/#/')
+  const start=q('.tr-learn .tr-go[href="#/lesson/1"]').first()
+  await start.press('Enter')
   assert.equal(await q('#fl-in').inputValue(),'')
-  await p.goto(course+'lesson/17')
-  await q('.thread .turn.mentor').first().waitFor()
-  assert.match(await q('.chat').innerText(),/Аслан/)
-  assert.equal(await q('.dm-story-heading h1').innerText(),'Журналы Nginx')
-  assert.equal(await q('.ed-links a').count(),2)
-  assert.equal(await p.getByText('Вставить команду').count(),0)
-  const left=await q('.chat').boundingBox(),right=await q('.workbench').boundingBox()
+  await go(p,course+'/',ids[16])
+  await p.evaluate(()=>document.fonts.ready)
+  const left=await q('.sc-instruction').boundingBox(),right=await q('.sc-term').boundingBox()
   assert.ok(right.x>=left.x+left.width-1)
-  await snap('lesson-17')
-  await q('.sp-rail a[href="#/"]').click()
-  await q('.ed-side .ed-nav-lab').click()
-  const f=p.frameLocator('iframe.vm-cabinet')
-  const node=key=>f.locator('[data-do="node:'+key+'"]')
-  await f.locator('#chapter').selectOption('14')
-  await f.locator('#task').selectOption('47')
-  assert.equal(await f.locator('.topo-node').count(),3)
-  await node('db-01').click()
-  assert.equal(await f.locator('.vm-name h2').innerText(),'db-01')
-  assert.match(await f.locator('.node-info').innerText(),/192\.168\.56\.40/)
-  await node('monitor-01').click()
-  assert.equal(await f.locator('.vm-name h2').innerText(),'monitor-01')
-  await node('monitor-01').click()
-  assert.equal(await f.locator('.node-info').count(),0)
-  await snap('lab-47')
-  for(const width of [390,320]){
-    await p.setViewportSize({width,height:820})
-    await fits(p)
-    await fits(f)
-    await node('db-01').click()
-    await node('db-01').scrollIntoViewIfNeeded()
-    await fits(f)
-    await snap('lab-'+width)
+  assert.equal(await p.getByText('Вставить команду').count(),0)
+  assert.ok(await q('#sc-in').isVisible())
+  const cabinet=async n=>{
+    const t=lessons.find(x=>x.no===n)
+    await p.goto(course+'/#/lab?lesson='+t.id)
+    const f=p.frameLocator('iframe.vm-cabinet[src*="/cabinet/'+t.n+'"]')
+    await f.locator('.vm-name h2').filter({hasText:t.ids[0]}).waitFor()
+    return f
   }
-  await f.locator('#chapter').selectOption('5')
-  await f.locator('#task').selectOption('17')
-  await node('storage').click()
-  assert.match(await f.locator('.node-info').innerText(),/web-01 .*ГиБ/)
-  await q('.ed-side .ed-nav-home').click()
-  await fits(p)
-  await q('.ed-side a[href="#/review"]').click()
-  await p.waitForURL(course+'review')
-  assert.deepEqual(errors,[])
-  console.log('Cabinet, lesson, selection of both hosts, disk details and narrow screens OK')
-}finally{await browser.close()}
+  const f=await cabinet(47)
+  const node=id=>f.locator('[data-do="machine:'+id+'"]')
+  const task=lessons.find(t=>t.no===47)
+  assert.deepEqual(await f.locator('.machine-caption b').allTextContents(),task.ids)
+  for(const width of [1440,390,320]){
+    await p.setViewportSize({width,height:800})
+    for(const id of ['db-01','monitor-01']){
+      await node(id).press('Enter')
+      assert.equal(await f.locator('.vm-name h2').innerText(),id)
+      const details=f.locator('details.about')
+      if(!await details.evaluate(d=>d.open))await details.locator('summary').press('Enter')
+      assert.equal(await details.locator('.ip code').innerText(),machines.find(m=>m.id===id).ip)
+      assert.ok(await f.locator('html').evaluate(el=>el.scrollWidth<=innerWidth+1),'Сервер '+id+' на '+width)
+      await fit(p)
+    }
+  }
+  const g=await cabinet(17)
+  const disk=g.locator('details.about')
+  if(!await disk.evaluate(d=>d.open))await disk.locator('summary').press('Enter')
+  assert.match(await disk.innerText(),/ГиБ/)
+  await q('#root .tr-me:visible').press('Enter')
+  await q('.co-profile').waitFor()
+  await fit(p)
+  assert.deepEqual(await history(p),[])
+  assert.deepEqual(unexpected,[])
+  console.log('Курс и панель Lab, два сервера, адреса и диск, 1440, 390, 320, без операций на ВМ')
+})

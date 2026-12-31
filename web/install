@@ -1,5 +1,5 @@
 #!/bin/sh
-# DAYMAYR Lab 0.3.14 · установка одной командой
+# DAYMAYR Lab 0.4.0 · установка одной командой
 #
 #   Установить или обновить:  curl -fsSL https://cyberobarg.ru/install | sh
 #   Удалить программу:        curl -fsSL https://cyberobarg.ru/install | sh -s -- --uninstall
@@ -14,11 +14,11 @@
 set -eu
 umask 022
 
-FROM='https://cyberobarg.ru/lab/0.3.14'
+FROM='https://cyberobarg.ru/lab/0.4.0'
 MAC_FILE='DAYMAYR-Lab-mac-arm64.zip'
-MAC_SHA='cee5361a56ce7d58207cf40c9d5e7466ce92306015f63d201583d771f3cfa111'
+MAC_SHA='495cf96fc034fe70488763899916c42a80d2d788cdbf219ed81792d7b1b89694'
 LINUX_FILE='DAYMAYR-Lab-linux-x64.tar.gz'
-LINUX_SHA='baa56bb0e9f07a618d59cb6d6c7c7cc589acde2c8ca502c36f9fcfa92a1d5454'
+LINUX_SHA='1efae0292828f260e93bea082a3a754a00b407de0960b8cbb9f6d1ff952c1cd3'
 APP_NAME='DAYMAYR Lab.app'
 APP_ID='app.daymayr.lab'
 
@@ -31,7 +31,7 @@ clean() { if [ -n "$work" ]; then rm -rf "$work"; fi; }
 
 fetch() { # имя файла, ожидаемая сумма, размер словами
   work=$(mktemp -d "${TMPDIR:-/tmp}/daymayr-lab.XXXXXX")
-  say "Скачиваю DAYMAYR Lab 0.3.14, $3"
+  say "Скачиваю DAYMAYR Lab 0.4.0, $3"
   curl -fL --proto '=https' --retry 2 --connect-timeout 20 --progress-bar -o "$work/$1" "$FROM/$1" ||
     stop 'Не получилось скачать. Проверь интернет и запусти команду ещё раз.'
   if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$work/$1"); else got=$(sha256sum "$work/$1"); fi
@@ -79,7 +79,7 @@ install_mac() {
   fi
   app=$(mac_app)
   if [ -d "$app" ]; then mac_ours "$app"; fi
-  fetch "$MAC_FILE" "$MAC_SHA" '65 МБ'
+  fetch "$MAC_FILE" "$MAC_SHA" '67 МБ'
   /usr/bin/ditto -x -k "$work/$MAC_FILE" "$work/new"
   mac_ours "$work/new/$APP_NAME"
   /usr/bin/codesign --verify --deep --strict "$work/new/$APP_NAME" ||
@@ -128,7 +128,7 @@ install_linux() {
   bin="$HOME/.local/bin/daymayr-lab"
   if [ -e "$home" ] && [ ! -f "$home/lab/pilot/course.mjs" ]; then stop "В папке $home лежит что-то другое. Я её не трогаю."; fi
   if [ -e "$home" ]; then linux_closed "$home"; fi
-  fetch "$LINUX_FILE" "$LINUX_SHA" '70 МБ'
+  fetch "$LINUX_FILE" "$LINUX_SHA" '71 МБ'
   mkdir "$work/new"
   tar -xzf "$work/$LINUX_FILE" -C "$work/new"
   [ -x "$work/new/DAYMAYR/start.sh" ] || stop 'Архив неполный. Ничего не установлено.'

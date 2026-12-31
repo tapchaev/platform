@@ -47,7 +47,7 @@
 #root .sh-row li[data-state=pass][data-photo]:before{filter:none}#root .sh-row li[data-photo=cover][data-state=pass]:before{background:#f2e2c0 var(--dm-items) 2% 2%/310% auto}
 #root .sh-row li[data-state=miss]{border:2px solid var(--jacket);color:var(--wait);background:color-mix(in srgb,var(--jacket) 14%,var(--snow))}#root .sh-row li[data-state=miss]:not([data-photo]):before{content:"! "}
 #root .sh-row li[data-state=miss][data-photo]:before{content:"!";display:grid;place-items:center;background:none;filter:none;font:800 40px/1 var(--sign)}
-#root .sh-fix{margin:0 0 12px;padding:12px 16px;border-radius:4px;background:color-mix(in srgb,var(--jacket) 14%,var(--snow))}#root .sh-fix b{font:750 21px/1.2 var(--sign);color:var(--ink)}#root main.wrap:has(.ed-links) .vm-brief .sh-fix p{margin:4px 0 0;font-size:16px;color:var(--ink)}
+
 #root .sh-more{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:8px}
 #root main.wrap:has(.ed-links) .vm-brief .sh-more button{min-height:44px;font:400 16px/1.4 var(--ed-font);color:var(--soft);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 
@@ -84,8 +84,11 @@
 #root .vm-session[data-view=desk][data-middle=true] .vm-result{display:none}
 #root main.wrap:has(.ed-links) .vm-session[data-view=desk][data-done=true] .vm-result .vm-next{display:flex;justify-content:center;align-items:center;flex:1 1 100%;min-height:58px;border-radius:6px;background:var(--jacket);color:var(--on-jacket)!important;font:750 21px/1.15 var(--sign);text-decoration:none}
 #root main.wrap:has(.ed-links) .vm-session[data-view=desk][data-done=true] .vm-controls{display:none}
-#root main.wrap:has(.ed-links) .vm-session[data-view=desk] .vm-brief .vm-correction{margin:0 0 14px;padding:12px 16px;border:0;border-radius:4px;background:color-mix(in srgb,var(--jacket) 14%,var(--snow));color:var(--ink);font-size:16px}
+#root main.wrap:has(.ed-links) .vm-session .vm-brief .vm-correction{margin:0 0 14px;padding:12px 16px;border:0;border-radius:4px;background:color-mix(in srgb,var(--jacket) 14%,var(--snow));color:var(--ink);font-size:16px}
 #root main.wrap:has(.ed-links) .vm-session .vm-correction summary{color:var(--ink);text-decoration:underline;text-underline-offset:4px;min-height:32px}
+#root .vm-brief .vm-recap{margin:8px 0 16px;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+#root .vm-brief .vm-recap summary{cursor:pointer;min-height:32px;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+#root .vm-brief .vm-recap details{padding:10px 0;border-top:1px solid var(--rule-2)}
 #root main.wrap:has(.ed-links) .vm-session .vm-ok{color:var(--ink)}#root .vm-ok strong{display:block;font:800 21px/1.2 var(--sign);color:var(--trail);margin:4px 0 8px}
 #root main.wrap:has(.ed-links) .vm-session .vm-ok ul{list-style:none;margin:0 0 10px;padding:0}#root .vm-ok li{position:relative;margin:0;padding:9px 0 9px 30px;border-top:1px solid var(--rule-2);font-size:16px;line-height:1.45}#root .vm-ok li:before{content:"✓";position:absolute;left:4px;color:var(--trail);font-weight:700}
 #root main.wrap:has(.ed-links) .vm-session[data-view=room] .vm-result :is(a,.vm-skip){color:var(--ink)}

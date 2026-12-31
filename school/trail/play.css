@@ -1,0 +1,242 @@
+/* Уроки Linux: чёрный экран, белый текст. Оранжевый только там, где что-то не так или идёт текущий шаг. */
+html:has(.sc),body:has(.sc),body:has(.sc) #root,body:has(.sc) #root>*{background:#000}
+#root main.wrap:has(.sc){width:calc(100vw - 2*var(--edge));max-width:none;padding-top:0}
+#root .sc{--line:#2b2b2b;--gray:#a3a3a3;--white:#f2f2f2;--bad:#ff9a5c;color:var(--white);font:500 18px/1.55 var(--ed-font)}
+#root .sc-nav{display:flex;align-items:center;gap:18px;min-height:60px}
+#root main.wrap .sc .sc-nav>:is(a,span){color:var(--gray)!important;font-size:16px}#root main.wrap .sc-nav>a:first-child{margin-left:0;padding-left:0}#root main.wrap .sc .sc-nav>a:hover{color:var(--white)!important}#root main.wrap .sc .sc-nav>:last-child:not(span){background:none}#root main.wrap .sc .sc-nav :is([aria-current],[aria-pressed=true],[aria-selected=true],[data-active=true]):not(:has([aria-pressed])),#root main.wrap .sc .sc-nav :is([aria-current],[aria-pressed=true],[aria-selected=true],[data-active=true]) :is(*,small){background:#262626;color:#fff!important}#root .sc-nav>:last-child:not(span){margin-left:auto}
+#root .sc-play{display:grid;grid-template-columns:minmax(0,clamp(332px,28vw,400px)) minmax(0,1fr);gap:0 clamp(28px,3vw,48px);align-items:start;padding:14px 0 20px}
+#root .sc-face{width:112px;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#161616}#root .sc-face .pz{width:78%;margin:9% auto 0}
+#root main.wrap .sc h1{margin:18px 0 0;font:500 16px/1.4 var(--ed-font);letter-spacing:0;color:var(--gray)}
+#root .sc-road{display:flex;gap:4px;margin:8px 0 22px}#root .sc-road i{flex:1;max-width:40px;height:3px;background:var(--line)}
+#root .sc-road i[data-is=done]{background:#8a8a8a}#root .sc-road i[data-is=now]{background:var(--jacket)}
+#root main.wrap .sc h2{margin:0;font:800 28px/1.15 var(--sign);letter-spacing:-.012em;color:#fff;text-wrap:balance}
+#root main.wrap .sc-guide p{margin:14px 0 0;font:500 18px/1.55 var(--ed-font);color:var(--white)}
+#root main.wrap .sc-guide code{padding:0;border:0;background:none;color:#fff;font:700 .94em var(--code);overflow-wrap:anywhere}
+#root main.wrap .sc-guide .sc-cmd{display:block;min-width:0;margin:16px 0 0;padding:6px 14px;border:0;border-left:2px solid #707070;border-radius:0;background:none}
+#root main.wrap .sc-guide label.sc-cmd{cursor:text}
+#root main.wrap .sc[data-lesson="1"] .sc-guide label.sc-cmd:before{content:"Пример";display:block;margin-bottom:2px;color:var(--gray);font:500 16px/1.35 var(--ed-font)}
+#root main.wrap .sc .sc-term form :is(input,textarea)[id]{caret-color:var(--jacket)}
+#root main.wrap .sc-guide .sc-cmd code{font-size:18px;line-height:1.5}
+#root main.wrap .sc-guide .sc-alone{color:var(--gray);font-size:16px}
+#root .sc-links{display:flex;flex-wrap:wrap;gap:0 12px}
+#root .sc-parts{display:grid;gap:4px;margin:12px 0 0;font:500 16px/1.4 var(--ed-font)}#root .sc-parts>div{display:flex;flex-wrap:wrap;gap:0 10px}#root .sc-parts dd{margin:0;color:var(--gray)}
+#root main.wrap .sc-hint{margin-top:16px;padding:8px 16px;min-height:44px;border:1px solid #6e6e6e;border-radius:4px;background:none;color:#fff;font:600 16px/1.4 var(--ed-font);cursor:pointer}#root main.wrap .sc-hint:hover{border-color:#fff}
+#root main.wrap .sc-go{display:inline-flex;align-items:center;min-height:56px;margin-top:22px;padding:10px 26px;border:0;border-radius:4px;background:var(--jacket);color:var(--on-jacket);font:750 21px/1.15 var(--sign);cursor:pointer}
+#root .sc-past{margin-top:20px;color:var(--gray);font-size:16px}#root main.wrap .sc-past summary{width:fit-content;min-height:40px;color:var(--gray);line-height:40px;cursor:pointer}
+#root .sc-past ol{max-height:280px;overflow:auto;margin:0;padding:0 8px 0 0;list-style:none}#root .sc-past li{padding:10px 0;border-top:1px solid var(--line);line-height:1.5}#root .sc-past li b{color:var(--white)}
+#root .sc-desk{display:grid;gap:14px;min-width:0}#root .sc-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}
+
+#root .sc-win{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#0a0a0a}
+#root .sc-bar{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 16px;border-bottom:1px solid var(--line);color:var(--gray);font-size:16px}
+#root .sc-bar>i{display:none}#root .sc-bar b{margin-left:auto;font-weight:600;color:var(--gray);text-align:right}#root .sc-win[data-is=ok] .sc-bar b{color:#fff}#root .sc-win[data-is=bad] .sc-bar b{color:var(--bad)}
+#root .sc-page{height:min(400px,calc(100vh - 470px));min-height:250px;overflow:auto;scrollbar-color:#444 transparent}
+
+#root .sc-files{padding:12px 16px}#root .sc-files ul{margin:0;padding:0;list-style:none}#root .sc-files ul ul{margin-left:11px;padding-left:15px;border-left:1px solid #3a3a3a}
+#root .sc-item{display:inline-flex;align-items:center;gap:9px;min-height:25px;padding:0 8px;border-radius:3px;color:var(--white);font:600 16px/1.3 var(--code)}
+#root .sc-item[data-kind=dir]:not(:has(em)):after{content:"/";margin-left:-9px;color:var(--gray)}#root .sc-item[data-kind=file]{color:#bdbdbd;font-weight:500}
+#root .sc-item[data-here=true]{background:#2a2a2a;color:#fff}#root .sc-item em{font:500 14px/1.3 var(--ed-font);color:#cfcfcf}
+#root .sc-item[data-new=true]{animation:sc-new 1.6s step-end}@keyframes sc-new{from{background:#fff;color:#000}}
+
+#root .sc-shop{display:grid;gap:10px;align-content:start;justify-items:center;min-height:100%;box-sizing:border-box;padding:14px 20px;text-align:center;color:#fff}
+#root .sc-logo{width:100%;font:800 28px/1.2 var(--sign);letter-spacing:.12em}#root main.wrap .sc-shop p{margin:0;color:var(--white);font:500 16px/1.4 var(--ed-font)}
+#root .sc-shop strong{font:750 21px/1.2 var(--sign)}#root .sc-shop em{margin-left:10px;padding:1px 8px;border:1px solid #fff;border-radius:3px;color:#fff!important;font-style:normal;font-size:16px}
+#root .sc-photo{display:grid;place-items:center;width:100%;min-height:72px;box-sizing:border-box;border-radius:4px;background:#1d1d1d;color:#fff;font:650 18px/1.3 var(--ed-font);animation:sc-in .5s step-end}#root .sc-photo[data-of=coat]{min-height:44px}@keyframes sc-in{from{background:#fff;color:#000}}
+#root .sc-gap{display:block;box-sizing:border-box;width:100%;padding:9px;border:1px dashed #6b4a35;border-radius:4px;color:var(--bad);font:500 16px/1.4 var(--ed-font);letter-spacing:0;text-align:center}
+#root main.wrap .sc :is(.sc-gap,.sc-buy) code{padding:0;border:0;background:none;color:var(--bad);font:600 16px/1.4 var(--code);overflow-wrap:anywhere}
+#root main.wrap .sc-shop .sc-lost,#root main.wrap .sc-shop .sc-lost b{color:var(--bad)}
+#root .sc-buy{padding:8px 24px;border-radius:4px;background:#fff;color:#000;font:650 16px/1.2 var(--ed-font)}#root .sc-buy[data-live=false]{border:1px dashed #6b4a35;background:none;color:var(--bad)}
+#root .sc-shop[data-plain=true]{justify-items:start;text-align:left}#root .sc-shop[data-plain=true] :is(strong,.sc-logo){font-family:"Times New Roman",serif;font-weight:400;letter-spacing:0}
+#root .sc-icon{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:8px;border-radius:3px;background:#fff;color:#000;font:800 14px/1 var(--sign)}
+
+#root .sc-who{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr);gap:14px;height:100%;padding:26px;box-sizing:border-box;align-content:center}
+#root .sc-who>div{padding:20px;border:1px dashed #4a4a4a;border-radius:4px;color:var(--gray);font-size:16px}#root .sc-who strong{display:block;margin-top:8px;overflow-wrap:anywhere;font:700 21px/1.3 var(--code);color:var(--gray)}
+#root .sc-who>div[data-known=true]{border:1px solid #6e6e6e;animation:sc-in .5s step-end}#root .sc-who>div[data-known=true] strong{color:#fff}
+#root main.wrap .sc-who p{grid-column:1/-1;margin:4px 0 0;min-height:28px;text-align:center;color:var(--white);font:500 18px/1.5 var(--ed-font)}#root main.wrap .sc-who p code{padding:0;border:0;background:none;color:#fff;font:700 18px/1.5 var(--code)}
+
+#root .sc-term{height:264px;overflow:auto;box-sizing:border-box;padding:16px 20px;border:1px solid var(--line);border-radius:6px;background:#000;color:var(--white);font:500 16px/1.5 var(--code);overflow-wrap:anywhere;cursor:text;scrollbar-color:#444 transparent}
+#root .sc-term :is(input,textarea)::placeholder{color:var(--gray);opacity:1}
+#root .sc-term:focus-within{border-color:#8a8a8a}
+#root main.wrap .sc-term button.ed-sr{padding:0;border:0;min-width:0;min-height:0}
+#root .sc-line{margin-bottom:6px;overflow-wrap:anywhere}#root .sc-line b{font-weight:600;color:#fff}#root .sc-ps{color:var(--gray);white-space:pre-wrap}
+#root main.wrap .sc-term pre{margin:0;padding:0;border:0;background:none;color:#d4d4d4;font:500 16px/1.5 var(--code);white-space:pre-wrap;word-break:normal;overflow:visible;min-height:0;max-height:none}#root main.wrap .sc-term pre[data-bad=true]{color:var(--bad)}
+#root main.wrap .sc-term p{margin:4px 0 8px;color:#d4d4d4;font:500 16px/1.5 var(--ed-font)}#root main.wrap .sc-term p[data-bad=true]{color:var(--bad)}#root .sc-term p:empty{display:none}#root main.wrap .sc-term p code{padding:0;border:0;background:none;color:#fff;font:600 16px/1.5 var(--code)}
+#root main.wrap .sc-term form{display:flex;align-items:baseline;gap:10px;margin:0;padding:0;border:0;background:none;box-shadow:none}
+#root main.wrap .sc-term label{flex:none;max-width:75%;color:var(--gray);font:500 16px/1.5 var(--code);letter-spacing:0}
+#root main.wrap .sc .sc-term form :is(input,textarea)[id]{flex:1;min-width:0;width:0;height:30px;margin:0;padding:0;border:0!important;outline:0!important;border-radius:0;box-shadow:none!important;background:none;color:#fff;caret-color:#fff;caret-shape:block;font:600 16px/1.5 var(--code)}#root .sc-term :is(input,textarea)::placeholder{color:#8a8a8a;opacity:1}
+@media(max-width:1180px){#root .sc-play{grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:0 28px}}
+@media(max-width:900px){#root .sc-play{grid-template-columns:minmax(0,1fr);gap:20px}}
+@media(prefers-reduced-motion:reduce){#root .sc *{animation:none!important}}
+
+/* Состояние учебного сервера, панели настроек и проверка по памяти. */
+#root main.wrap:has(.vm-room:not([hidden])) :is(.sc-play,.sc-reference){display:none}
+#root .sc-status{display:grid;align-content:start;margin:0;padding:4px 18px 12px}
+#root .sc-status>div{padding:10px 0;border-bottom:1px solid var(--line)}
+#root .sc-status>div:last-child{border:0}
+#root .sc-status dt{color:var(--gray);font:500 16px/1.35 var(--ed-font);overflow-wrap:anywhere}
+#root .sc-status dd{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--white);font:600 16px/1.4 var(--code)}
+#root .sc-status [data-new=true] dd{animation:sc-new 1.15s step-end}
+#root .sc-status [data-bad=true] dd,#root main.wrap .sc-config p{color:var(--bad)}
+#root main.wrap .sc-config{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,214px),1fr));align-items:end;gap:10px 14px;padding:14px 16px;margin:0;background:#000;border:1px solid var(--line);border-radius:6px;box-shadow:none}
+#root main.wrap .sc-config label{display:grid;gap:4px;color:var(--gray);overflow-wrap:anywhere;font:500 16px/1.32 var(--ed-font);letter-spacing:0;min-width:0}
+#root main.wrap .sc-config input{width:100%;box-sizing:border-box;padding:7px 10px;min-width:0;border:1px solid #6e6e6e;border-radius:4px;background:#000;color:#fff;font:500 16px/1.5 var(--code)}
+#root main.wrap .sc-config p{grid-column:1/-1;margin:0}
+#root main.wrap .sc-config p:empty{display:none}
+#root main.wrap .sc-config .sc-go{justify-self:start;margin:0;grid-column:1/-1;min-height:44px;font-size:18px}
+#root main.wrap .sc-skip{display:block;color:var(--gray);background:none;border:0;text-decoration:underline;text-underline-offset:4px;padding:8px 0;margin-top:12px;font:500 16px/1.5 var(--ed-font);cursor:pointer}
+#root main.wrap .sc-skip:hover{color:#fff}
+#root main.wrap .sc-guide pre.sc-sample{display:block;min-height:0;max-height:none;margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:500 16px/1.5 var(--code);color:var(--white)}
+#root .sc-checks{display:grid;gap:14px;min-width:0}
+#root .sc-checks>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding-block:12px;border-top:1px solid var(--line);color:#fff}
+#root main.wrap .sc-checks p{margin:0;font:500 17px/1.55 var(--ed-font);color:inherit;overflow-wrap:anywhere}
+#root main.wrap .sc-checks>p{color:var(--gray)}
+#root main.wrap .sc-checks+.sc-term{height:clamp(280px,49vh,540px)}
+#root main.wrap .sc-reference{margin:24px auto;color:#b8b8b8;font:500 16px/1.6 var(--ed-font)}
+#root main.wrap .sc-reference summary{cursor:pointer;width:fit-content;color:#b8b8b8}
+#root .sc-reference>div{max-width:760px;margin:auto}
+#root .sc-reference section{padding:12px 0;overflow-wrap:anywhere;color:#f2f2f2}
+#root .sc-reference section>b{color:#bbb}
+#root .sc-reference [data-who=student]{border-left:2px solid #555;padding-left:18px}
+#root .sc-page:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+#root .sc-config :focus-visible,#root .sc-reference summary:focus-visible,#root .sc button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#root .sc-guide,#root .sc-bar,#root .sc-hint{min-width:0;overflow-wrap:anywhere}
+@media(min-width:901px) and (max-height:820px){
+  #root .sc-face{width:78px}
+  #root .sc-term{height:clamp(175px,calc(100vh - 445px),248px)}
+  #root .sc-page{min-height:210px}
+}
+@media(max-width:900px){
+  #root .sc-desk>.sc-term,#root .sc-desk>.sc-config{grid-row:1}
+  #root .sc-face{float:left;width:48px;margin-right:14px}
+  #root main.wrap .sc h1{margin-top:0}
+  #root .sc-road{margin:8px 0 20px}
+  #root .sc-guide h2{clear:both}
+  #root main.wrap .sc .sc-term,#root main.wrap .sc-checks+.sc-term{padding:10px 12px;height:auto;min-height:100px;max-height:34vh}
+  #root main.wrap .sc-term form{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+  #root main.wrap .sc-term label{max-width:100%;overflow-wrap:anywhere}
+  #root main.wrap .sc .sc-term form :is(input,textarea)[id]{width:100%}
+}
+@media(max-width:600px){
+  #root .sc-who{grid-template-columns:minmax(0,1fr);padding:10px;gap:6px}
+  #root .sc-who>div{padding:6px 10px}
+  #root .sc-who strong{display:inline;margin-left:10px;font-size:16px}
+  #root .sc-pair{grid-template-columns:minmax(0,1fr)}
+  #root .sc-page{height:auto;max-height:245px;min-height:140px}
+  #root .sc-nav{flex-wrap:wrap;gap:6px 12px}
+  #root .sc-checks{grid-auto-flow:row}
+}
+#root .nx-app .nt-scheme{min-height:100%;margin:0;box-sizing:border-box}
+#root main.wrap .nx-app .sc-hint[data-wrong=true]{border-color:var(--bad);color:var(--bad)}
+#root main.wrap .sc-reference summary::marker{color:#aaa}
+#root .nx-app{--term-2:#101010;--term-line:#303030}
+#root .nx-app .ns-card{border:1px solid #494949;border-radius:6px;background:#141414;color:#fff;animation:none}
+#root .nx-app .ns-stage button{border-radius:6px;color:#fff}
+#root .nx-app .ns-card .ns-letter{display:none}
+#root .nx-app .ns-bins i{background:#aaa}
+#root .nx-app .sc-guide h2:focus{outline:none!important}
+#root .nx-app .ns-status[data-miss=true]{color:var(--bad)}
+#root .sc-lesson h2{scroll-margin-top:12px}
+#root .sc-previous{grid-column:1/-1;min-width:0;font:500 16px/1.5 var(--ed-font);color:var(--gray)}
+#root main.wrap .sc :is(.sc-previous,.sc-rescue) summary{cursor:pointer;color:var(--gray);font:500 16px/1.45 var(--ed-font);width:fit-content}
+#root .sc-rescue{margin-top:12px}
+#root .sc-sample{margin:14px 0 0;padding:10px 14px;display:grid;gap:6px;border:1px solid #494949;border-radius:4px;font:500 16px/1.38 var(--ed-font)}
+#root .sc-sample>div{display:flex;flex-wrap:wrap;gap:0 12px}
+#root .sc-sample dt{color:var(--gray)}
+#root .sc-sample dd{margin:0;min-width:0}
+@media(min-width:1240px){
+  #root .sc-config label[data-long=true]:not(:only-of-type){grid-column:span 2}
+}
+@media(min-width:901px) and (min-height:660px){
+  #root .sc-lesson .sc-desk:has(.sc-status):not(:has(.sc-config)){position:sticky;top:8px}
+}
+@media(min-width:901px){
+  #root .sc-lesson .sc-status>div{display:flex;align-items:baseline;gap:0 12px;flex-wrap:wrap}
+  #root .sc-lesson .sc-status dd{margin-top:0}
+  #root .sc-desk:has(.sc-status) .sc-page{height:clamp(235px,36vh,390px);min-height:0}
+  #root .sc-desk:has(.sc-status) .sc-term{height:clamp(222px,calc(64vh - 166px),450px)}
+  #root .sc-desk:has(.sc-config) .sc-page{height:auto;max-height:clamp(178px,30vh,286px)}
+  #root .sc-desk:has(.sc-config) .sc-status>div{padding-block:6px}
+  #root .sc-desk:has(.sc-config) .sc-status dd{margin-top:2px}
+  #root .sc-play:has(.sc-config) .sc-face{width:72px}
+}
+#root main.wrap .sc .sc-previous pre{margin:6px 0 0;padding:0;min-height:0;border:0;color:#eee;background:none;white-space:pre-wrap;overflow-wrap:anywhere;max-height:clamp(88px,15vh,185px);overflow:auto;font:500 16px/1.4 var(--code)}
+
+@media(min-width:901px) and (max-height:790px){
+  #root main.wrap .sc .sc-previous pre{max-height:12.5vh}
+  #root .sc-desk:has(.sc-config) .sc-status>div{padding-block:4px}
+  #root main.wrap .sc-config{padding-block:10px;gap:8px 14px}
+  #root .sc-desk:has(.sc-config) .sc-page{max-height:26vh}
+  #root main.wrap .sc-guide p{line-height:1.43}
+  #root main.wrap .sc-guide .sc-cmd{margin-top:12px;padding:8px 12px}
+  #root .sc-status>div{padding-block:6px}
+  #root .sc-lesson .sc-face{float:left;width:52px;margin-right:14px}
+  #root main.wrap .sc-lesson h1{margin-top:0}
+  #root .sc-lesson h2{clear:both}
+}
+/* The first pass has a sequence, with one action at the end of self-check. */
+#root .sc-nav .vm-stages{margin-left:auto;display:flex;align-items:center;gap:21px;line-height:1.28;font-size:16px;font-weight:550;color:#a6a6a6}
+#root .vm-stages span{display:grid;gap:2px;color:inherit;text-wrap:balance}
+#root .vm-stages span:first-child{color:#f5f5f5}
+#root .vm-stages span:first-child small{color:#ff853e}
+#root .vm-stages small{font-size:14px;font-weight:500;line-height:1.2;color:#aaa}
+#root .vm-stages i{font-style:normal;color:#888;font-size:21px}
+@media(max-width:950px){
+  #root .sc-nav .vm-stages{margin-inline:auto;gap:12px;font-size:14px}
+}
+@media(max-width:490px){
+  #root .sc-nav .vm-stages{width:100%;display:grid;grid-template-columns:1fr auto 1fr;gap:6px}
+}
+/* Keep the current environment visible even when the prompt is narrow. */
+#root main.wrap:has(.ed-links) :is(.sc-nav,.sp-rail) .vm-modes button[aria-pressed=false]{background:none;color:#ccc}
+#root main.wrap:has(.ed-links) :is(.sc-nav,.sp-rail) .vm-modes button[aria-pressed=false] small{background:none;color:var(--gray)}
+#root main.wrap:has(.ed-links) :is(.sc-nav,.sp-rail) .vm-modes button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #808080}
+@media(max-width:850px){
+  #root main.wrap:has(.ed-links) :is(.sc-nav,.sp-rail) .vm-modes{display:flex;margin-inline:auto;max-width:100%;padding:0}
+  #root main.wrap:has(.ed-links) :is(.sc-nav,.sp-rail) .vm-modes button[aria-pressed]{display:grid;min-width:0;min-height:46px;padding:4px 10px;font-size:14px;text-decoration:none;text-align:center;white-space:normal}
+  #root main.wrap:has(.ed-links) :is(.sc-nav,.sp-rail) .vm-modes button[aria-pressed] small{display:block;font-size:14px;margin:0}
+}
+/* On a small screen put the entry directly below the task. The explanations,
+   the state of the exercise and the two optional links follow the terminal. */
+@media(max-width:900px){
+  #root .sc-lesson{row-gap:0;align-items:stretch}
+  #root .sc-lesson :is(.sc-guide,.sc-instruction,.sc-desk){display:contents}
+  #root .sc-lesson .sc-desk>*{min-width:0;margin-top:12px;order:1;grid-row:auto}
+  #root .sc-lesson .sc-desk>:is(.sc-term,.sc-config){order:0}
+  #root .sc-lesson :is(.sc-parts,.sc-links,.sc-later){order:1}
+  #root .sc-lesson :is(.sc-past,.sc-skip){order:2;justify-self:start}
+  #root .sc-lesson .sc-past{min-width:0;margin-top:12px}
+  #root main.wrap .sc-lesson .sc-guide p{font-size:16px;line-height:1.45;margin-top:10px;overflow-wrap:anywhere}
+  #root main.wrap .sc-lesson .sc-guide .sc-cmd{padding:9px 12px}
+  #root main.wrap .sc-lesson .sc-guide .sc-cmd code{font-size:16px;line-height:1.4}
+  #root main.wrap .sc-lesson .sc-config{margin-top:14px}
+  #root .sc-lesson .sc-links:empty{display:none}
+  #root .sc-lesson .sc-status>div{padding-block:6px;display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}
+  #root .sc-lesson .sc-status dd{margin-top:2px;min-width:0}
+}
+#root main.wrap .sc-lesson .sc-term form{position:sticky;bottom:0;background:#000;box-shadow:0 12px 0 4px #000}
+#root main.wrap .sc .sc-term form textarea{min-height:30px;max-height:min(216px,25vh);resize:none;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;scrollbar-color:#555 transparent}
+#root main.wrap .sc-lesson .sc-term form:has(textarea){align-items:flex-start}
+#root .sc-outcome{display:none}
+#root .sc-config label[data-long=true]{grid-column:1/-1}
+@media(max-width:900px){
+  #root main.wrap .sc-lesson .sc-guide p.sc-outcome{display:block;color:var(--bad)}
+}
+#root main.wrap .sc-reference>div>section{border-bottom:1px solid #363636}
+#root main.wrap .sc-reference>div>section b{color:#fff}
+#root main.wrap .sc-reference>div>section p{margin:6px 0 0;color:#d4d4d4}
+#root main.wrap .sc-reference>div>section code{background:none;color:#fff;padding:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#root main.wrap .sc-reference>div>section .sc-parts dd,#root main.wrap .sc-reference .sc-sample dt{color:#bbb}
+#root main.wrap .sc-reference .sc-archive{margin-top:24px}
+#root main.wrap .sc-reference .sc-archive pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#root main.wrap .sc-lesson .sc-guide .sc-cmd code{hyphens:none;word-break:normal;white-space:pre-wrap}
+
+#root .sc-option{white-space:nowrap}
+#root main.wrap:has(.sc) .vm-session:has(.bench-room[data-first=true]) .bench-room{display:block;min-height:0;padding:clamp(16px,2.4vw,36px)}
+#root main.wrap:has(.sc) .bench-room[data-first=true] .bench-who{display:none}
+#root main.wrap:has(.sc) .bench-room[data-first=true] .bench-body{padding-bottom:0}
+#root main.wrap:has(.sc) .bench-room[data-first=true] h2{font-size:28px}
+#root main.wrap:has(.sc) .bench-room[data-first=true] p{font-size:16px;line-height:1.5}
+#root main.wrap:has(.sc) .bench-room[data-first=true] .lab-get{padding-top:12px;border-top:1px solid #394045}
+#root main.wrap:has(.sc) .bench-room[data-first=true] .lab-get>details>summary{font-size:18px}
+@media(max-width:900px){
+  #root .vm-session:has(.bench-room[data-first=true]) .vm-bench{order:-1}
+}

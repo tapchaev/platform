@@ -12,7 +12,7 @@ const course=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.inde
 const order=chapters.flatMap(c=>c.ids)
 const id=order[19],dns=course[id]
 const create=runInNewContext(['plan','exam','ui'].map(name=>read('school/virtualbox/'+name+'.js').replace('LAB_RELEASE',()=>read('lab/pilot/version.json'))).join('\n')+'\ncreateCourseLab',{location:{origin:'http://127.0.0.1:58618'}})
-const lab=create({},{order,number:key=>order.indexOf(key)+1},lessons,{})
+const lab=create({createContext:()=>({})},{order,number:key=>order.indexOf(key)+1},lessons,{})
 const source=lab.instructions(id,dns.brief)
 const lines=source.split('\n')
 const snippets=dns.homework.steps.map(([, ...items])=>items

@@ -21,11 +21,16 @@ mountuuid(){ local u;u=$(asroot blkid -s UUID -o value "$2") && test -n "$u" && 
 allowed(){ grep -Eq "^(([0-9]+,)*($1)(,[0-9]+)*)(/tcp)? +(ALLOW|LIMIT)" <<<"$2"; }
 # A dated archive stays valid for three days: the guest's clock is UTC and work may be checked next morning.
 recent(){
-  local shift day f
+  local shift day f mtime
   for shift in 0 1 2; do
-    day=$(date -d "-$shift day" +%F); f="$1$day.tar.gz"
-    asroot test -f "$f" && [[ $(date -d "@$(asroot stat -c %Y "$f")" +%F) == "$day" ]] && { printf '%s\n' "$f"; return; }
+    day=$(date -d "-$shift day" +%F) || return 1
+    f="$1$day.tar.gz"
+    asroot test -f "$f" && asroot test ! -L "$f" || continue
+    mtime=$(asroot stat -c %Y "$f") || continue
+    [[ $(date -d "@$mtime" +%F) == "$day" ]] || continue
+    printf '%s\n' "$f"
+    return 0
   done
-  printf '%s\n' "$1$(date +%F).tar.gz"
+  return 1
 }
 archive_has(){ local log f;log=$(asroot tar -tzf "$1") || return 1; shift; for f in "$@";do grep -Eq "(^|/)$f$" <<<"$log" || return 1;done; }

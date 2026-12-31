@@ -1,88 +1,267 @@
-// Real lesson, controls and lab frame. No real machine or student profile is used.
-import {createRequire} from 'node:module'
-import {readFileSync as file} from 'node:fs'
+// Real lesson, launcher, controls and terminal frames in a clean browser.
+// Only an in-memory transport is available. Never start or query a VM.
 import assert from 'node:assert/strict'
-import {lessons} from '../lab/pilot/lessons.mjs'
-import {byID} from '../lab/pilot/machines.mjs'
-const {chromium}=createRequire(import.meta.url)('playwright')
-const browser=await chromium.launch({channel:'chrome'})
-const p=await browser.newPage({viewport:{width:1360,height:940},offline:true,serviceWorkers:'block'})
-p.setDefaultTimeout(5800)
-const errors=[]
-p.on('pageerror',e=>errors.push(e.message))
-const origin='http://127.0.0.1:58618',agent='http://127.0.0.1:58715'
-const read=s=>file(new URL('../'+s,import.meta.url),'utf8')
-const doc=read('index.html'),frame=read('lab/pilot/view.html').replace('<body>','<body class="embedded" data-parents="'+origin+'">')
-const task=lessons[0],vm={...byID('linux-01'),state:'absent',ready:false}
-const lab={lessons:[task],vms:[vm],busy:null,notice:null,version:'test',arch:'arm64',ram:16,examples:[],checks:{}}
-const calls=[]
-await p.route('**/*',r=>{
- const req=r.request(),url=req.url()
- if(url===origin+'/')return r.fulfill({contentType:'text/html',body:doc})
- if(url===origin+'/lab-status')return r.fulfill({json:{agent:true,virtualbox:true,mac:true}})
- if(url===agent+'/embed/3')return r.fulfill({contentType:'text/html',body:frame})
- if(url===agent+'/app.js'||url===agent+'/styles.css')return r.fulfill({contentType:url.endsWith('css')?'text/css':'application/javascript',body:read('lab/pilot/'+url.split('/').pop())})
- if(url.startsWith(agent+'/console/3'))return r.fulfill({contentType:'text/html',body:'<p>Terminal</p>'})
- if(url===agent+'/api/state')return r.fulfill({json:lab})
- if(url===agent+'/api/action'&&req.method()==='POST'){
-  const {action,n}=req.postDataJSON()
-  if(n===3&&['boot','check'].includes(action)){
-   if(action==='boot')Object.assign(vm,{state:'running',ready:true,epoch:'boot'})
-   calls.push(action)
-   lab.checks[n]={passed:action==='boot'?[]:Object.keys(task.checks),time:Date.now(),installing:false,boot:'boot'}
-   lab.notice={n,action,serial:calls.length,ok:true,text:'Проверка завершена.'}
-   return r.fulfill({status:202,json:{serial:calls.length}})
+import {preview,go,act,models,type,intro,title,checks,history,fit,solve} from './preview.mjs'
+import {firstServer} from './first-server.mjs'
+const origin='http://127.0.0.1:58618'
+await preview(async({open,url})=>{
+  // A web visit offers installation. Explanations must precede any host commands.
+  for(const [platform,ua,width] of [['MacIntel','Macintosh',1366],['Linux x86_64','Linux',1024],['iPhone','iPhone',390],['Win32','Windows',1280]]){
+    const p=await open(width,800,{userAgent:ua})
+    await p.addInitScript(value=>Object.defineProperty(navigator,'platform',{get:()=>value}),platform)
+    await go(p,url,3)
+    const modes=p.locator('.vm-modes')
+    const stages=p.locator('.vm-stages')
+    assert.match(await stages.innerText(),/Сейчас\s+Разбор в тренажёре.*После самопроверки/s)
+    assert.equal(await modes.count(),0)
+    assert.equal(await stages.locator('a,button').count(),0)
+    assert.equal(await p.locator('a[href*="?lab=1"]:visible').count(),0)
+    await p.goto(url+'#/lesson/3?lab=1')
+    const help=p.locator('.bench-body')
+    await help.waitFor()
+    await fit(p)
+    assert.match(await modes.locator('[aria-pressed=true]').innerText(),/сервере в Lab/)
+    assert.equal(await p.locator('#sc-in').isVisible(),false)
+    if(ua==='Macintosh'||ua==='Linux'){
+      const info=await help.innerText()
+      assert.match(info,/VirtualBox.*Linux.*виртуальная машина/)
+      assert.match(info,/установи DAYMAYR Lab.*установить VirtualBox/)
+      if(ua==='Macintosh'){
+        assert.match(info,/вернись в эту вкладку.*Открыть в Lab.*Включить сервер.*hostname.*linux-01/)
+        assert.ok((await help.getByText('У меня чип Apple',{exact:false}).boundingBox()).y<780)
+        await help.getByText('У меня чип Apple',{exact:false}).click()
+      }
+      const text=await help.locator('.lab-get').innerText()
+      assert.match(text,/терминале своего компьютера[\s\S]+Открыть текст установщика[\s\S]+curl[\s\S]+Запусти Lab[\s\S]+VirtualBox[\s\S]+Включить сервер/)
+      const link=help.getByRole('link',{name:'Открыть в Lab',exact:true})
+      assert.match(await link.getAttribute('href'),/^http:\/\/127\.0\.0\.1:58618\/#\/lesson\/3\?lab=1$/)
+      assert.match(text,/Вернись в эту вкладку.*Открыть в Lab/)
+      assert.doesNotMatch(text,/Затем нажми «Открыть курс»/)
+      await help.getByText('Что будет дальше',{exact:true}).click()
+      assert.match(await help.innerText(),/не переносятся.*Выключить.*останутся/)
+    }else{
+      assert.doesNotMatch(await help.innerText(),/curl|Включить сервер/)
+      assert.match(await help.innerText(),/телефона|Windows/)
+    }
+    assert.match(await help.innerText(),/Сохранить в файл.*Загрузить из файла/)
+    await fit(p)
+    await modes.locator('.vm-train').press('Enter')
+    await p.locator('#sc-in').waitFor()
+    assert.equal((await history(p)).length,0)
+    if(ua==='iPhone'||ua==='Windows'){
+      // Re-enter the learner route on an unsupported device, without a profile jump.
+      await p.reload()
+      await stages.waitFor()
+      assert.match(await p.locator('.sc-later').innerText(),/можно отложить/)
+      for(const t of models[3].steps){
+        await title(p,t.name)
+        await act(p,t)
+      }
+      await p.getByRole('button',{name:'К самопроверке',exact:true}).press('Enter')
+      await solve(p,3)
+      await fit(p)
+      const finish=p.locator('.tf-place')
+      assert.doesNotMatch(await finish.innerText(),/Теперь соберём склад|Перейти в Lab/)
+      assert.match(await finish.innerText(),ua==='iPhone'?/С телефона сервер не запустить/:/Для Lab нужен Mac/)
+      assert.equal(await finish.locator('a.tr-go[href="#/lesson/4"]').count(),1)
+      assert.equal(await finish.locator('a[href="#/profile"]').count(),1)
+      assert.equal(await p.locator('a[href*="?lab=1"]:visible').count(),0)
+    }
+    await p.context().close()
   }
- }
- errors.push(url)
- return r.abort()
+  console.log('До установки · Mac, Linux, Windows и телефон · без загрузок и запуска')
+  // Let the real connection deadline expire with a non-responsive local
+  // frame. Restore the fake agent only when the learner has found the remedy.
+  await Promise.all(['virtualbox','agent'].map(async code=>{
+    const tab=await open(1280,790)
+    await tab.addInitScript(()=>Object.defineProperty(navigator,'platform',{get:()=>'MacIntel'}))
+    const {health,unexpected,calls}=await firstServer(tab)
+    const missing=code==='virtualbox'
+    Object.assign(health,{agent:false,virtualbox:!missing,diagnosis:missing?code:'ready'})
+    await tab.goto(origin+'/#/lesson/3?lab=1')
+    const retry=tab.getByRole('button',{name:'Подключиться снова',exact:true})
+    await retry.waitFor({timeout:15000})
+    const bench=tab.locator('.bench-body')
+    await bench.getByText(missing?/заверши установку VirtualBox/:/Программа с серверами закрыта/).waitFor()
+    assert.doesNotMatch(await bench.innerText(),/Открыть в Lab/)
+    const help=tab.locator('.vm-room:visible .vm-support')
+    await help.locator('summary').press('Enter')
+    await help.locator('.vm-summary').filter({hasText:'Состояние '+code}).waitFor()
+    assert.match(await help.innerText(),missing?/Повторить установку/:/Подключиться снова/)
+    Object.assign(health,{agent:true,virtualbox:true,diagnosis:'ready'})
+    await retry.press('Enter')
+    await tab.frameLocator('iframe.vm-loaded').getByRole('button',{name:'Включить сервер',exact:true}).waitFor()
+    assert.deepEqual(calls,[])
+    assert.deepEqual(unexpected,[])
+    await tab.context().close()
+  }))
+  console.log('Восстановление панели после отсутствия VirtualBox и потери связи · имитация Lab, без включения машины')
+  const p=await open(1366,800)
+  await p.addInitScript(()=>Object.defineProperty(navigator,'platform',{get:()=>'MacIntel'}))
+  const {vm,calls,unexpected,opened,failNext,checks:criteria}=await firstServer(p)
+  const snap=name=>process.env.EVIDENCE&&p.screenshot({path:process.env.EVIDENCE+'/'+name+'.png'})
+  for(const id of [1,2]){
+    await go(p,origin+'/',id)
+    assert.match(await p.locator('.sc-nav').innerText(),/Тренажёр/)
+    assert.equal(await p.locator('.vm-modes,.vm-stages').count(),0)
+    for(const [index,cmd] of intro[id].entries()){
+      if(cmd==='whoami'&&index===2){
+        await type(p,'who am i','#fl-in')
+        assert.match(await p.locator('.sc-term [role=status]').innerText(),/слитно/)
+        assert.doesNotMatch(await p.locator('.sc-term').innerText(),/who: command not found/)
+      }
+      if(cmd==='ls'&&id===2){
+        await type(p,'1s','#fl-in')
+        assert.match(await p.locator('.sc-term [role=status]').innerText(),/list/)
+      }
+      if(cmd==='mkdir images'){
+        await type(p,'mkdir catalog/images','#fl-in')
+        assert.match(await p.locator('.sc-term [role=status]').innerText(),/уже в catalog/)
+      }
+      const field=p.locator('#fl-in')
+      if(cmd==='cd sites'||cmd==='whoami'&&(await field.inputValue())==='Whoami'){
+        await field.press(cmd==='whoami'?'w':'s')
+        assert.equal(await field.inputValue(),cmd)
+        await field.press('Enter')
+      }else await type(p,cmd,'#fl-in')
+      if(index+1<intro[id].length){
+        const label=await p.locator('.sc-instruction h2').innerText()
+        const point='Шаг '+(index+2)+' из '+intro[id].length
+        assert.equal(await p.locator('.sc-road').getAttribute('aria-label'),point)
+        await p.reload()
+        await field.waitFor()
+        assert.equal(await p.locator('.sc-road').getAttribute('aria-label'),point)
+        assert.equal(await p.locator('.sc-instruction h2').innerText(),label,[id,index,cmd].join(' '))
+        if(['Whoami','cd Sites'].includes(cmd))assert.equal(await field.inputValue(),cmd)
+      }
+    }
+    await p.locator('.tr-finish').waitFor()
+  }
+  assert.match(await p.locator('.tf-note').first().innerText(),/Урок 3.*тренажёре.*склад.*Lab и VirtualBox/)
+  await snap('lesson-2-ready')
+  await p.locator('.tf-act a[href="#/lesson/3"]').click()
+  for(const t of models[3].steps){
+    await title(p,t.name)
+    assert.equal(await p.locator('.vm-modes,.vm-room').count(),0)
+    assert.match(await p.locator('.vm-stages').innerText(),/Разбор в тренажёре/)
+    assert.equal(await p.locator('.sc-bar span').first().innerText(),'Файлы в тренажёре')
+    await act(p,t)
+  }
+  await p.getByRole('button',{name:'К самопроверке',exact:true}).click()
+  for(const t of checks(3)){
+    await p.locator('#sc-check').waitFor()
+    assert.match(await p.locator('.vm-stages').innerText(),/Сейчас\s+Самопроверка в тренажёре/)
+    assert.equal(await p.locator('.vm-modes,.vm-room').count(),0)
+    await type(p,t.command,'#sc-check')
+  }
+  await title(p,'Самопроверка пройдена')
+  assert.match(await p.locator('.vm-stages').innerText(),/Готово/)
+  await p.getByRole('button',{name:'К итогам',exact:true}).click()
+  await p.locator('.tr-finish').waitFor()
+  assert.match(await p.locator('.tf-place').innerText(),/Linux.*Lab.*VirtualBox.*тренажёра/)
+  assert.deepEqual(calls,[])
+  assert.deepEqual(opened,[])
+  assert.equal(await p.locator('.vm-stages,.vm-modes').count(),0)
+  assert.match(await p.locator('.tf-act .tr-go').innerText(),/Перейти в Lab/)
+  await snap('lesson-3-bridge')
+  await p.locator('.tf-act a[href="#/lesson/3?lab=1"]').click()
+  const panel=p.frameLocator('iframe.vm-loaded')
+  const boot=panel.getByRole('button',{name:'Включить сервер',exact:true})
+  await boot.waitFor()
+  assert.match(await p.locator('.vm-train').innerText(),/Итоги\s+тренажёра/)
+  assert.match(await panel.locator('.say').innerText(),/VirtualBox.*linux-01.*hostname/)
+  assert.deepEqual(calls,[])
+  await snap('lesson-3-ready')
+  await boot.click()
+  await p.locator('.vm-session[data-view=desk]').waitFor({timeout:18000})
+  const ssh=p.frameLocator('iframe.vm-console')
+  await ssh.locator('#who').getByText('linux-01',{exact:true}).or(ssh.locator('#who').filter({hasText:'linux-01'})).first().waitFor()
+  assert.equal(await p.locator('.sc-term:visible').count(),0)
+  assert.equal(await p.locator('.vm-console:visible').count(),1)
+  await p.locator('.fp').waitFor({state:'detached'})
+  // Use pointer coordinates. Playwright's automatic scrolling of the entire
+  // frame during locator.click would itself move the header out of view.
+  async function toggleHelp(){
+    const r=await ssh.locator('#hint').boundingBox()
+    assert.ok(r.y>=0&&r.y+r.height<=p.viewportSize().height)
+    await p.mouse.click(r.x+r.width/2,r.y+r.height/2)
+  }
+  await toggleHelp()
+  await ssh.locator('#how').waitFor()
+  assert.match(await ssh.locator('#how').innerText(),/VirtualBox.*hostname[\s\S]+exit.*продолжает работать.*Выключить/)
+  await toggleHelp()
+  await ssh.locator('#how').waitFor({state:'hidden'})
+  assert.match(await p.locator('.vm-brief').innerText(),/hostname.*linux-01/)
+  assert.deepEqual(opened,[[3,'linux-01']])
+  const input=ssh.locator('.xterm-helper-textarea')
+  await input.pressSequentially('hostname')
+  await input.press('Enter')
+  await ssh.locator('.xterm-rows > div').filter({hasText:/^\s*linux-01\s*$/}).waitFor()
+  const guide=p.locator('.vm-brief .hw-steps li').first()
+  assert.ok(await guide.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.hw-guide').getBoundingClientRect().top+1))
+  await snap('lesson-3-terminal')
+  // Leaving the SSH session must not switch off the VM. The two actions are separate.
+  await input.pressSequentially('exit')
+  await input.press('Enter')
+  const outside=p.locator('.fp-fin.on')
+  await outside.waitFor({timeout:15000})
+  assert.match(await outside.innerText(),/Сервер остался работать/)
+  assert.equal(vm.state,'running')
+  assert.deepEqual(calls,['boot'])
+  await snap('lesson-3-exit')
+  await outside.locator('.fp-again').click()
+  await ssh.locator('#off').waitFor({timeout:16000})
+  await ssh.locator('#off').click({timeout:16000})
+  assert.match(await ssh.locator('#off').innerText(),/Точно выключить.*Файлы останутся/)
+  assert.equal(vm.state,'running')
+  await ssh.locator('#off').click()
+  await boot.waitFor({timeout:16000})
+  assert.equal(vm.state,'poweroff')
+  assert.deepEqual(calls,['boot','stop'])
+  await boot.click()
+  await p.locator('.vm-session[data-view=desk]').waitFor({timeout:18000})
+  await ssh.locator('#off').waitFor({timeout:16000})
+  assert.equal(vm.state,'running')
+  assert.equal(await p.locator('.vm-next').count(),0)
+  // One click followed by keyboard navigation. Deliberate double-clicks at
+  // the same location are ignored by the course until the next interaction.
+  for(let i=0;i<6;i++){
+    const next=p.locator('.hw-guide[data-step="'+(i+1)+'"] .hw-on')
+    if(i===0)await next.click()
+    else await next.press('Enter')
+    await p.locator('.hw-guide[data-step="'+(i+2)+'"]').waitFor()
+  }
+  await p.locator('.hw-guide[data-step="7"]').waitFor()
+  await snap('lesson-3-beforecheck')
+  const [missing]=Object.keys(criteria)
+  failNext.push(missing)
+  await panel.getByRole('button',{name:'Проверить работу',exact:true}).click()
+  const problem=p.locator('.vm-correction')
+  await problem.locator('strong').filter({hasText:criteria[missing]}).waitFor()
+  await problem.getByText('Подсказка',{exact:true}).press('Enter')
+  assert.ok((await problem.locator('details[open] p').last().innerText()).length>15)
+  assert.equal(await p.locator('.vm-next').count(),0)
+  assert.equal(await p.evaluate(()=>localStorage.getItem('cyborg.linux.vbox.earned.v1.3')),null)
+  const terminal=p.locator('iframe.vm-console')
+  const box=await terminal.boundingBox()
+  assert.ok(box.y>=0&&box.y+box.height<=p.viewportSize().height)
+  await snap('lesson-3-correction')
+  const support=p.locator('.vm-room:visible .vm-support')
+  await support.locator('summary').press('Enter')
+  await support.locator('.vm-summary').filter({hasText:'Состояние check-failed'}).waitFor()
+  assert.equal((await terminal.boundingBox()).height,box.height,'Помощь не сворачивает терминал')
+  await support.locator('summary').press('Enter')
+  await support.locator('summary').evaluate(el=>el.closest('.vm-room').querySelector('.vm-console').scrollIntoView({block:'nearest'}))
+  await panel.getByRole('button',{name:'Проверить ещё раз',exact:true}).click()
+  await p.locator('.vm-next').waitFor()
+  assert.equal(await problem.count(),0)
+  assert.match(await p.locator('.vm-result').innerText(),/6 из 6/)
+  await p.locator('.vm-next').evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)))
+  await snap('lesson-3-verified')
+  await p.locator('.vm-next').click()
+  await p.waitForURL(/lesson\/4$/)
+  await p.locator('.sc-play').waitFor()
+  assert.deepEqual(calls,['boot','stop','boot','check','check'])
+  assert.deepEqual(unexpected,[])
+  console.log('1 → 2 → разбор 3 → самопроверка → имитация включения → hostname → exit → повторный вход → выключение → запуск → 5/6 → подсказка → 6/6 → 4')
 })
-const snap=name=>process.env.EVIDENCE&&p.screenshot({path:process.env.EVIDENCE+'/'+name+'.jpg',quality:86})
-try{
- await p.goto(origin+'/#/lesson/2')
- for(const cmd of ['ls','cd sites','mkdir catalog','cd catalog','pwd','mkdir images','cd images','pwd']){
-  const input=p.locator('#fl-in')
-  await input.fill(cmd);await input.press('Enter')
- }
- await p.locator('.fl-actions').waitFor()
- const action=p.locator('.fl-actions a').first()
- assert.match(await action.innerText(),/подготовить ВМ/)
- assert.match(await p.locator('.fl-instruction').innerText(),/Apple Silicon/)
- await action.scrollIntoViewIfNeeded()
- await snap('lesson-2-ready')
- await action.click()
- await p.locator('.first-setup [role=status]').getByText(/VirtualBox на связи/).waitFor()
- assert.equal(await p.locator('.first-route li').count(),5)
- assert.deepEqual(calls,[],'no machine changes in preparation')
- await snap('lesson-3-setup')
- await p.locator('.first-setup button').last().click()
- await p.locator('.pilot-mode').click()
- for(let i=0;i<8;i++)await p.locator('.pilot-next').click()
- await p.fill('#pilot-input','ls assets')
- await p.locator('.execute').click()
- await p.locator('.workbench .full').click()
- await p.locator('.pilot-result').waitFor()
- assert.deepEqual(calls,[])
- await p.locator('.pilot-result .fl-actions .fl-main').click()
- await p.locator('.vm-room .sp-practice').waitFor()
- const panel=p.frameLocator('iframe.vm-loaded')
- const cta=panel.locator('.intro .primary')
- assert.equal(await cta.innerText(),'Запустить ВМ')
- await cta.click()
- await cta.filter({hasText:'Открыть терминал'}).waitFor()
- await snap('lesson-3-terminal-ready')
- await cta.click()
- await p.locator('.vm-room .vm-console').waitFor()
- assert.equal(await p.locator('.vm-room .sp-practice').count(),1)
- assert.equal(await p.locator('.vm-next').count(),0)
- await cta.filter({hasText:'Проверить работу'}).click()
- await p.locator('.vm-next').waitFor()
- assert.match(await p.locator('.vm-result').innerText(),/6 из 6/)
- await snap('lesson-3-verified')
- await p.locator('.vm-next').click()
- await p.waitForURL(/lesson\/4$/)
- await p.locator('.pilot-thread').waitFor()
- assert.deepEqual(calls,['boot','check'])
- assert.deepEqual(errors,[])
- console.log('2 → preparation → 3 → dialogue → recall → boot → terminal → check 6/6 → 4')
-}finally{await browser.close()}

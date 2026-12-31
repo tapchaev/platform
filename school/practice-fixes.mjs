@@ -18,6 +18,13 @@ function bindZones(s){
 
 function permissions(s){
   const root='/var/www/daymayr-project'
+  s=amend(s,'sudo groupadd web-team\nsudo useradd -m -G web-team lena',
+    'getent group web-team || sudo groupadd web-team\ngetent group uploads || sudo groupadd uploads\nid lena || sudo useradd -m -G web-team lena')
+  s=amend(s,'Для этого добавь www-data в группу web-team: sudo usermod -aG web-team www-data.',
+    'Назначь папке gallery группу uploads и добавь в неё www-data. Права редакторов web-team веб-службе не нужны.')
+  s=amend(s,'sudo usermod -aG web-team www-data','sudo chown lena:uploads '+root+'/gallery\nsudo usermod -aG uploads www-data')
+  s=amend(s,'Команда usermod добавляет пользователя www-data в группу web-team.',
+    'Группа uploads может добавлять фото. Права на запись в корень проекта и запуск backup.sh остаются у редакторов.')
   return amend(s,'echo "echo "#!/bin/bash" | sudo tee '+root+'/backup.sh',
     'sudo touch '+root+'/settings.php\n'+
     "echo '#!/bin/bash' | sudo tee "+root+'/backup.sh >/dev/null')
@@ -125,7 +132,39 @@ function monitorReport(s){
 
 export function amendPractice(id,lesson){
   // Lesson 4 is about the slash that saves a mistyped folder, so its homework has it too.
-  if(id===4)lesson.brief=lesson.brief.replace(/^(mv .+ (?:css|js|images|catalog))$/gm,'$1/')
+  if(id===4){
+    const files=['style.css','script.js','photo1.jpg','photo2.png','photo3.gif','index.html','about.html','contacts.html']
+    const original=['mkdir -p ~/project_catalog',...files.map(name=>'touch ~/project_catalog/'+name)].join('\n')
+    // Keep the helper and noclobber local to the preparation block.
+    lesson.brief=amend(lesson.brief,original,`(
+  for dir in ~/project_catalog ~/project_catalog/{css,js,images,catalog,.daymayr-photos}; do
+    if [[ -L $dir ]]; then echo "Вместо папки $dir стоит ссылка. Подготовка остановлена."; exit 1; fi
+  done
+  mkdir -p ~/project_catalog && cd ~/project_catalog || exit 1
+  set -C
+  add() {
+    for dir in . css js images catalog; do
+      if [[ -L $dir/$1 ]]; then echo "Пропускаю ссылку $dir/$1"; return 0; fi
+      [[ -e $dir/$1 ]] && return 0
+    done
+    if [[ $# == 2 ]]; then
+      mkdir -p .daymayr-photos || exit 1
+      echo "$2" > "$1"
+    else
+      : > "$1"
+    fi
+  }
+  add style.css
+  add script.js
+  add photo1.jpg 'Зелёный пиджак'
+  add photo2.png 'Светлая рубашка'
+  add photo3.gif 'Кашемировый шарф'
+  add index.html
+  add about.html
+  add contacts.html
+)`).replace(/^cd ~\/project_catalog$/m,'[[ ! -L ~/project_catalog ]] && cd ~/project_catalog')
+      .replace(/^(mv .+ (?:css|js|images|catalog))$/gm,'$1/')
+  }
   if(id===35)lesson.brief=lesson.brief.replace('# saad_store Configuration','# DAYMAYR backup settings')
   // Keep diagnostics and raw request data out of the public storefront.
   if(id===49)lesson.brief=lesson.brief

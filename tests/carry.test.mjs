@@ -29,7 +29,8 @@ function connect(from,to){
 const progress={[path]:{steps:{},choices:{},history:[{id:1,time:10},{id:2,time:20}],last:3},[display]:{name:'Марат'}}
 
 test('Lab получает прогресс с сайта, спрашивает один раз и ничего не стирает',async()=>{
-  const from=tab(site,'#/lesson/3',progress),to=tab(lab,'#/lesson/3?lab=1&carry=1',{[path]:{history:[{id:3,time:30}],steps:{},choices:{}}})
+  const answers={'cyborg.linux.lpic1.v1.101.62':{at:50,ok:false},'cyborg.linux.lpic1.v1.102.1':{at:51,ok:true}}
+  const from=tab(site,'#/lesson/3',{...progress,...answers}),to=tab(lab,'#/lesson/3?lab=1&carry=1',{[path]:{history:[{id:3,time:30}],steps:{},choices:{}}})
   connect(from,to)
   const a=from.make(),b=to.make();a.answer()
   assert.equal(a.link('#/lesson/3?lab=1').href,lab+'/#/lesson/3?lab=1&carry=1')
@@ -38,6 +39,7 @@ test('Lab получает прогресс с сайта, спрашивает 
   assert.deepEqual([opened.file.lessons,opened.here.lessons,b.trusted(opened)],[2,1,false])
   assert.equal(to.store.read(path).history.length,1)
   assert.equal(b.add(opened),true)
+  for(const [key,answer] of Object.entries(answers))assert.deepEqual(to.store.read(key),answer)
   assert.deepEqual(to.store.read(path).history.map(e=>e.id),[1,2,3])
   assert.equal(to.store.read(display).name,'Марат');assert.equal(b.trusted(opened),true)
   // The same progress again is not news, so nobody is asked.
@@ -45,6 +47,22 @@ test('Lab получает прогресс с сайта, спрашивает 
   assert.equal(await to.make().receive(200),null)
   assert.equal(to.win.location.hash,'#/lab')
   assert.deepEqual([...new Set([...from.win.sent,...to.win.sent])].sort(),[lab,site].sort())
+})
+test('перенос предлагает прежний зачёт из last, даже если на сайте попытка свежее',async()=>{
+  const last='cyborg.linux.vbox.last.v1.3',earned='cyborg.linux.vbox.earned.v1.3'
+  const pass={passed:6,total:6,time:10,example:false},retry={...pass,passed:5,time:20}
+  const from=tab(lab,'#/lesson/3?lab=1',{[last]:pass}),to=tab(site,'#/lesson/3?carry=1',{[last]:retry})
+  connect(from,to)
+  from.make().answer()
+  const carry=to.make(),opened=await carry.receive(200)
+  assert.ok(opened)
+  assert.deepEqual([opened.file.works,opened.here.works],[1,0])
+  assert.equal(to.store.read(earned),null)
+  assert.ok(carry.add(opened))
+  assert.deepEqual(to.store.read(last),retry)
+  assert.deepEqual(to.store.read(earned),pass)
+  to.win.location.hash='#/lesson/3?carry=1'
+  assert.equal(await to.make().receive(200),null)
 })
 test('сайт узнаёт, ответила ли Lab: открытая спрашивает прогресс, выключенная молчит',async()=>{
   const from=tab(site,'#/lesson/3',progress),to=tab(lab,'#/lesson/3?carry=1',{})

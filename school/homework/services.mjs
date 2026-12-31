@@ -66,14 +66,14 @@ export const services={
         'Обнови систему через `sudo apt update` и `sudo apt upgrade`.'],
       ['Запусти веб-сервер','Установи Nginx через `sudo apt install nginx`. Проверь `sudo systemctl status nginx`.','Разреши HTTP командой `sudo ufw allow \'Nginx HTTP\'` и посмотри `sudo ufw status`.'],
       ['Подключи PHP 8.3','Поставь PHP-FPM и расширения для WordPress.',10,'Проверь версию PHP и состояние службы. Ищи `active (running)`. Если вывод занял весь экран, нажми `q`.',[16,17]],
-      ['Подготовь базу и файлы','Установи MariaDB через `sudo apt install mariadb-server`. Пройди `sudo mysql_secure_installation` по разбору. Проверь `sudo systemctl status mariadb`.',
-        'Создай базу `wordpress_db` и пользователя `wordpress_user`, как мы делали вместе. Скачай WordPress и скопируй файлы в `/var/www/html`.'],
+      ['Подготовь базу и файлы','Установи MariaDB через `sudo apt install mariadb-server`. Пройди `sudo mysql_secure_installation`. Проверь `sudo systemctl status mariadb`.',
+        'В разборе учётка уже была. Здесь создай базу `wordpress_db` и пользователя `wordpress_user` на `localhost` с учебным паролем. Дай ему права только на эту базу. Скачай WordPress и скопируй файлы в `/var/www/html`.'],
       ['Проверь, куда Nginx передаёт PHP','В `/etc/nginx/sites-available/default` нужен один блок `server`. Сверь путь к сокету PHP 8.3.',[31,52],{
         ask:'Nginx с PHP подружили. Только погоди применять изменения. Вдруг мы где-нибудь скобку потеряли? Проверь конфиг на ошибки.',
         hint:'У самого Nginx есть встроенная проверка конфигурации.',
         more:'Запусти `nginx` через `sudo`. Нужен короткий флаг с первой буквой слова test.',
         solution:[58]
-      },'Когда увидишь `test is successful`, примени изменения.',61,'Сверь владельца и права файлов WordPress с разбором.'],
+      },'Когда увидишь `test is successful`, примени изменения.',61,'Сверь владельца и права файлов WordPress. PHP-FPM должен их читать.'],
       ['Закончи установку в браузере','Открой тот же адрес, по которому проверял Nginx. На своём компьютере используй `http://127.0.0.1:48021` до конца работы.',
         'Нажми «Вперёд!». Укажи базу `wordpress_db`, логин `wordpress_user` и его пароль в MariaDB. Сервер базы — `localhost`. Оставь префикс `wp_` и нажми «Отправить».',
         'Нажми «Запустить установку». Назови сайт `john_coffee`, создай отдельную учётку администратора WordPress, укажи учебную почту и нажми «Установить WordPress».'],

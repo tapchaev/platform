@@ -13,7 +13,7 @@ import {followUp} from './student-voice.mjs'
 import {editDialogue} from './conversation.mjs'
 import {teachTopic} from './topics/index.mjs'
 import {correct} from './corrections.mjs'
-import {askToType} from './typing.mjs'
+import {askToType,askForRest} from './typing.mjs'
 // Editorial overlay for the talks in platform.html. Keep their turn indices intact.
 export const accounts = {
   29: { alex:'khalim' },
@@ -120,6 +120,7 @@ export function editCourse(html){
     if(homework[id])react(id,lesson)
     teachTopic(id,lesson)
     askToType(id,lesson)
+    askForRest(lesson)
     const exercise=changes[id]||familiar[id]
     if(exercise)lesson.output=exercise.output
   }

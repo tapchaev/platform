@@ -1,21 +1,22 @@
 // Questions at the end of a lesson, the interview with Aslan, the Cabinet map and LPIC-1 in isolated Chrome profiles.
-// node tests/review-browser.mjs http://127.0.0.1:58618/ [screenshot directory]
-import {createRequire} from 'node:module'
+// node tests/review-browser.mjs [local course URL] [screenshot directory]
+import {preview,intro,type} from './preview.mjs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {chapters} from '../school/path.mjs'
 import {cards} from '../school/review/cards.mjs'
 import {netCards} from '../school/net/cards.mjs'
 import {appCards} from '../school/app/cards.mjs'
-import {fullLpicBank} from '../school/review/lpic.mjs'
-const {chromium}=createRequire(import.meta.url)('playwright')
-const [base='http://127.0.0.1:58618/',screens]=process.argv.slice(2)
-const browser=await chromium.launch({channel:'chrome'})
-const order=chapters.flatMap(c=>c.ids),errors=[],questions=new Map([...cards,...netCards,...appCards].map(c=>[c.id,c]))
+import {fullLpicBank,lpicQuestions} from '../school/review/lpic.mjs'
+const screens=process.argv[3]
+await preview(async({open:newPage,url:base})=>{
+const order=chapters.flatMap(c=>c.ids),questions=new Map([...cards,...netCards,...appCards].map(c=>[c.id,c]))
 const plain=text=>text.replaceAll('`','')
 async function open({width=1440,ids=[],saved='light',blocked=false,net}={}){
-  const context=await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,reducedMotion:'reduce'})
+  const p=await newPage(width,900,{isMobile:width<600,hasTouch:width<600,reducedMotion:'reduce'})
+  const context=p.context()
   await context.addInitScript(({ids,saved,blocked,net})=>{
+    if(location.href==='about:blank')return
     if(!localStorage.seeded){
       localStorage.seeded=1
       localStorage.setItem('cyborg.linux.theme.v1',saved)
@@ -25,19 +26,15 @@ async function open({width=1440,ids=[],saved='light',blocked=false,net}={}){
     const set=Storage.prototype.setItem
     if(blocked)Storage.prototype.setItem=function(k,v){if(/review|lpic1/.test(k))throw Error('quota');return set.call(this,k,v)}
   },{ids,saved,blocked,net})
-  const p=await context.newPage()
-  p.setDefaultTimeout(8000)
-  p.on('pageerror',e=>errors.push(e.message))
-  p.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(base))errors.push(r.url())})
+  p.setDefaultTimeout(4500)
   return p
 }
 const go=async(p,hash)=>{await p.goto(base+'#/'+hash);await p.locator('#root h1').first().waitFor()}
 const stored=(p,prefix)=>p.evaluate(prefix=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>[k.slice(prefix.length),JSON.parse(localStorage[k])])),prefix)
 const fit=async(p,name)=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.qz-options button,.qz-card h2,.qz-why')].every(e=>e.scrollWidth<=e.clientWidth+1)),name+' не помещается')
 const snap=(p,name)=>screens&&p.screenshot({path:join(screens,name+'.png')})
-// A script click carries no pointer details, so the guard against double clicks lets it through.
-const press=locator=>locator.evaluate(el=>el.click())
-async function answer(p,right){
+const press=locator=>locator.press('Enter')
+async function answer(p,right,double=false){
   const card=p.locator('.qz-card'),id=await card.getAttribute('data-question'),q=questions.get(id)||fullLpicBank.find(x=>x.id===id)
   const good=q.fill?q.fill[0]:q.answer??plain(q.options[0])
   if(q.fill){
@@ -46,7 +43,9 @@ async function answer(p,right){
   }else{
     const buttons=p.locator('.qz-options button'),texts=await buttons.allInnerTexts()
     assert.deepEqual([...texts].sort(),q.options.map(t=>q.answer?t:plain(t)).sort(),id)
-    await press(buttons.nth(texts.findIndex(t=>(t===good)===right)))
+    const pick=buttons.nth(texts.findIndex(t=>(t===good)===right))
+    if(double)await pick.dblclick()
+    else await press(pick)
     assert.equal(await p.locator('.qz-options [data-is=yes]>span').innerText(),good)
     assert.equal(await p.locator('.qz-options [data-is=no]').count(),right?0:1)
   }
@@ -80,16 +79,19 @@ const same=(p,text)=>p.waitForFunction(text=>document.activeElement.innerText===
 async function finish(){
   const p=await open()
   await go(p,'lesson/1')
-  for(const cmd of ['hostname','whoami','pwd','hostname']){await p.fill('#fl-in',cmd);await p.press('#fl-in','Enter')}
+  for(const cmd of intro[1])await type(p,cmd,'#fl-in')
   await p.locator('.qz-card').waitFor()
   // The painting keeps the focus: a question below never pulls the page to itself.
   assert.notEqual(await p.evaluate(()=>document.activeElement.closest('.qz')?.className),'qz')
   await snap(p,'finish')
   assert.deepEqual(await stored(p,'cyborg.linux.review.v1.'),{})
   const missed=await answer(p,false)
+  assert.deepEqual(Object.keys(await stored(p,'cyborg.linux.review.v1.')),[missed])
   await same(p,'Следующий вопрос')
   await next(p)
-  await answer(p,true)
+  const second=await answer(p,true,true)
+  assert.equal(await p.locator('.qz-card').getAttribute('data-question'),second)
+  await p.locator('.qz-act button').first().waitFor()
   await next(p)
   await same(p,'Верно 1 из 2')
   const before=await stored(p,'cyborg.linux.review.v1.')
@@ -200,6 +202,37 @@ async function every(width,theme){
   assert.match(await p.innerText('.cb-steps'),/^Собеседование с Асланом[\s\S]*Повторить: [\s\S]*Вопросы LPIC-1\s+125 вопросов/)
   return 'Собеседование, '+width+' px, в браузере записана тема '+theme+': все 94 вопроса'
 }
+// The final missing lesson can be an introductory one. All 47 topic questions
+// are already available, including the ones tied to lesson 49.
+async function graduate(){
+  const p=await open({width:390,ids:order.filter(id=>id!==2)})
+  await go(p,'review?mode=lpic1')
+  await p.locator('.qz-card').waitFor()
+  assert.equal(await p.locator('#lp-jump').count(),0)
+  assert.equal(lpicQuestions.length,47)
+  const id=await answer(p,false),prefix='cyborg.linux.lpic1.v1.'
+  assert.ok(lpicQuestions.some(q=>q.id===id))
+  const records=await stored(p,prefix)
+  assert.equal(records[id].ok,false)
+  const q=await p.context().newPage()
+  q.setDefaultTimeout(4500)
+  await go(q,'lesson/2')
+  for(const cmd of intro[2])await type(q,cmd,'#fl-in')
+  await q.locator('.tr-finish').first().waitFor()
+  await p.locator('#lp-jump').waitFor()
+  assert.equal(await p.locator('#lp-jump option').count(),126)
+  assert.deepEqual(await stored(p,prefix),records)
+  assert.match(await p.locator('#lp-jump option[value="'+id+'"]').textContent(),/ошибка/)
+  await p.selectOption('#lp-jump',id)
+  await p.locator('.qz-card[data-question="'+id+'"]').waitFor()
+  assert.equal(await answer(p,true),id)
+  const fixed=await stored(p,prefix)
+  assert.deepEqual(Object.keys(fixed),[id])
+  assert.equal(fixed[id].ok,true)
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage['cyborg.linux.path.v1']).history.length),49)
+  await p.context().close()
+  return 'LPIC-1 · профиль 47 → 125, сохранение ошибки и исправление после завершения курса в другой вкладке'
+}
 async function lpic(width){
   const p=await open({width,ids:order})
   await go(p,'review?mode=lpic1')
@@ -219,7 +252,10 @@ async function lpic(width){
   assert.equal(records[await p.locator('.qz-card').getAttribute('data-question')].ok,false)
   return 'LPIC-1, '+width+' px: 125 вопросов, повтор ошибок'
 }
-try{
-  for(const line of await Promise.all([finish(),empty(),cabinet(1440,'light'),cabinet(390,'dark'),cabinet(320,'light'),every(1440,'dark'),every(320,'light'),lpic(1280),lpic(360)]))console.log(line)
-  assert.deepEqual(errors,[])
-}finally{await browser.close()}
+console.log(await finish())
+console.log(await graduate())
+console.log(await empty())
+for(const width of [1440,390,320])console.log(await cabinet(width,width===390?'dark':'light'))
+for(const width of [1440,320])console.log(await every(width,width===320?'light':'dark'))
+for(const width of [1280,360])console.log(await lpic(width))
+})

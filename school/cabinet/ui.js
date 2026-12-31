@@ -74,12 +74,20 @@ function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
   function Course({done}){
     const free=chapters[0].ids,nets=[1,2,3].filter(netUI.passed).length,started=free.filter(id=>done.has(id)).length
     const whole=done.size>started||netUI.count()>nets||started+nets===free.length+3
+    // Keep one shortcut per kind in course order. The meter links to the entire list.
+    const pending=[]
+    for(const id of whole?order:free){
+      if(!done.has(id)||!courseLab.supports(id)||courseLab.finished(id))continue
+      if(!pending.some(other=>courseLab.kind(other)===courseLab.kind(id)))pending.push(id)
+    }
     const served=ids=>[ids.filter(courseLab.supports).filter(courseLab.finished).length,ids.filter(courseLab.supports).length]
     const rows=whole?[['Уроки Linux',done.size,order.length,'#/courses'],['Работы на сервере',courseLab.served(),order.filter(courseLab.supports).length,'#/courses?kind=left'],
         ['Сети руками',netUI.count(),netUI.total,'#/net'],['Заявки Амины',chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,chapters.filter(c=>c.ticket).length,'#linux-lab']]:
       [['Уроки',started+nets,free.length+3,'#/courses'],['Работы на сервере',...served(free),'#/courses?kind=left']]
     return h('section',{className:'cb-course','aria-labelledby':'cb-course'},h('h2',{id:'cb-course'},whole?'Весь курс':'Бесплатный модуль'),
       h('ul',{className:'cb-two'},...rows.map(([name,value,max,href])=>h(Meter,{key:name,name,value,max,href}))),
+      ...pending.map(id=>h('a',{key:id,className:'cb-step',href:courseLab.href(id)},
+        h('span',null,h('strong',null,pendingWorkLabel(id)),h('small',null,'Урок '+number(id)+'. '+courseTitles[id]+' · Открыть на сервере')))),
       h('h2',null,'Задания на пять минут'),
       h('p',{className:'cb-tasks'},...freeTasks.map(([id,name])=>link('#'+id,'',name))))
   }

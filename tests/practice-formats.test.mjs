@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync,symlinkSync,unlinkSync,writeFileSync} from 'node:fs'
+import {copyFileSync,linkSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,symlinkSync,unlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {checkResult} from '../lab/pilot/grading.mjs'
 import {lessons} from '../lab/pilot/lessons.mjs'
 import {chapters} from '../school/path.mjs'
 import {createLabCards} from '../school/review/lab-cards.mjs'
@@ -43,22 +44,75 @@ test('All 249 VM checks match the rubric used in practice and review',()=>{
   assert.deepEqual(bundle,JSON.parse(JSON.stringify(work)))
 })
 
-test('Lesson 4 · the real grader rejects a link for the cover and accepts an independent copy',{skip:process.platform==='win32'},()=>{
+test('Lesson 4 · the real grader checks the originals, the cover and legacy photos',{skip:process.platform==='win32'},async()=>{
   const home=mkdtempSync(join(tmpdir(),'daymayr-catalog-'))
   const dir=join(home,'project_catalog')
   const script=fileURLToPath(new URL('../lab/pilot/scripts/check4.sh',import.meta.url))
-  const grade=()=>execFileSync('/bin/bash',[script],{cwd:home,env:{HOME:home,PATH:'/usr/bin:/bin'},encoding:'utf8'}).trim().split('\n')
+  const run=()=>execFileSync('/bin/bash',[script],{cwd:home,env:{HOME:home,PATH:'/usr/bin:/bin'},encoding:'utf8'}).trim()
+  const grade=()=>run().split('\n')
   try{
-    for(const [folder,files] of Object.entries({css:['style.css'],js:['script.js'],images:['photo1.jpg','photo2.png','photo3.gif'],catalog:['index.html','about.html','contacts.html']})){
+    const allBad=['bad-photo:1','bad-photo:2','bad-photo:3']
+    assert.deepEqual(grade(),allBad)
+    const photos=['photo1.jpg','photo2.png','photo3.gif']
+    const captions=['Зелёный пиджак\n','Светлая рубашка\n','Кашемировый шарф\n']
+    const originals=photos.map(name=>join(dir,'images',name))
+    for(const [folder,files] of Object.entries({css:['style.css'],js:['script.js'],images:photos,catalog:['index.html','about.html','contacts.html']})){
       mkdirSync(join(dir,folder),{recursive:true})
-      for(const file of files)writeFileSync(join(dir,folder,file),file)
+      for(const [i,file] of files.entries())writeFileSync(join(dir,folder,file),folder==='images'?captions[i]:'')
     }
     const preview=join(dir,'catalog/preview.jpg')
     symlinkSync('../images/photo1.jpg',preview)
-    const checks=Object.keys(lessons.find(t=>t.n===4).checks)
+    const task=lessons.find(t=>t.n===4)
+    const checks=Object.keys(task.checks)
+    const report=()=>checkResult(task,run)
     assert.deepEqual(grade(),checks.filter(k=>k!=='copy'))
     unlinkSync(preview)
-    copyFileSync(join(dir,'images/photo1.jpg'),preview)
+    linkSync(originals[0],preview)
+    assert.deepEqual(grade(),checks.filter(k=>k!=='copy'))
+    unlinkSync(preview)
+    copyFileSync(originals[1],preview)
+    assert.deepEqual(grade(),checks.filter(k=>k!=='copy'))
+    copyFileSync(originals[0],preview)
     assert.deepEqual(grade(),checks)
+
+    for(const [i,path] of originals.entries()){
+      copyFileSync(originals[(i+1)%3],path)
+      copyFileSync(originals[0],preview)
+      assert.deepEqual(grade(),['assets','bad-photo:'+(i+1),'html','copy','moved'])
+      writeFileSync(path,captions[i])
+    }
+    copyFileSync(originals[0],preview)
+    writeFileSync(originals[1],captions[1]+'\n')
+    writeFileSync(originals[2],'')
+    assert.deepEqual(grade(),['assets','bad-photo:2','bad-photo:3','html','copy','moved'])
+    unlinkSync(originals[1])
+    writeFileSync(originals[2],captions[2])
+    assert.deepEqual(grade(),['assets','bad-photo:2','html','copy'])
+    writeFileSync(join(home,'shirt'),captions[1])
+    symlinkSync(join(home,'shirt'),originals[1])
+    assert.deepEqual(grade(),['assets','bad-photo:2','html','copy'])
+    unlinkSync(originals[1])
+    for(const path of [...originals,preview])writeFileSync(path,'')
+    assert.deepEqual((await report()).passed,checks)
+    const marker=join(dir,'.daymayr-photos')
+    symlinkSync('missing',marker)
+    assert.deepEqual((await report()).badPhotos,[1,2,3])
+    unlinkSync(marker)
+    mkdirSync(marker)
+    for(const text of ['','подмена\n']){
+      for(const path of [...originals,preview])writeFileSync(path,text)
+      const result=await report()
+      assert.deepEqual(result.passed,['assets','html','moved'])
+      assert.deepEqual(result.badPhotos,[1,2,3])
+    }
+    originals.forEach((path,i)=>writeFileSync(path,captions[i]))
+    copyFileSync(originals[0],preview)
+    assert.deepEqual((await report()).passed,checks)
+    renameSync(join(dir,'images'),join(home,'images'))
+    symlinkSync(join(home,'images'),join(dir,'images'))
+    assert.deepEqual(grade(),['assets',...allBad,'html'])
+    renameSync(dir,join(home,'other'))
+    symlinkSync(join(home,'other'),dir)
+    assert.deepEqual(grade(),allBad)
   }finally{rmSync(home,{force:true,recursive:true})}
 })

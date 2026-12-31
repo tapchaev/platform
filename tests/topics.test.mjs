@@ -47,8 +47,7 @@ test('ошибка в тексте разбора останавливает с�
   assert.throws(()=>parse(head+'С два\nС три'),/two replies/)
   assert.throws(()=>parse(head+'\n== Второй\nА три\nС четыре'),/after a reply/)
   assert.throws(()=>parse(head+'> /home'),/without a command/)
-  assert.throws(()=>parse(head+'! два | нет\n! три | нет\nА четыре\nС пять'),/right answer/)
-  assert.throws(()=>parse(head+'! два | нет\n!! три | да\nС пять'),/answers a guess/)
+  assert.throws(()=>parse(head+'? pwd\nС пять'),/unknown mark/)
   assert.throws(()=>parse(head+'% pwd\n$ ls\nС пять'),/typed and shown/)
 })
 test('закладка в середине прежнего разбора сбрасывается один раз, зачёт остаётся',()=>{
@@ -77,26 +76,4 @@ test('в разборах нет результата без шага, кото�
   before(49,/php8\.1-fpm\.sock failed/,/sed -i 's\/php8\.1-fpm/)
   assert.doesNotMatch(text(38),/ -y /)
   assert.equal(text(38).match(/grep '<title>'/g).length,2)
-})
-test('предположение: свой ответ и свой отклик Аслана, без выбора разбор читается верно',()=>{
-  const pilot=read('school/pilot.js')
-  const told=new Function(pilot.slice(pilot.indexOf('function guessTold'),pilot.indexOf('function useGuesses'))+';return guessTold')()
-  const guesses=[3,4,11,35,36].flatMap(id=>data[id].dialogue.flatMap((t,i)=>t.guess?[[id,i,t]]:[]))
-  assert.ok(guesses.length>=24)
-  for(const [id,i,turn] of guesses){
-    const {dialogue}=data[id],next=dialogue[i+1]
-    assert.equal(turn.role,'student',id+'/'+i);assert.equal(next.role,'teacher',id+'/'+i)
-    // Вопрос задаёт Аслан, и до выбора он ответа не говорит.
-    assert.equal(dialogue[i-1].role,'teacher',id+'/'+i)
-    assert.equal(turn.text,turn.guess[turn.right][0]);assert.ok(next.text.startsWith(turn.guess[turn.right][1]))
-    const plain=next.text.slice(turn.guess[turn.right][1].length)
-    turn.guess.forEach(([text,say],n)=>{
-      const mine=told(dialogue,{[i]:n})
-      assert.equal(mine[i].text,text);assert.equal(mine[i+1].text,say+plain)
-      assert.equal(mine.length,dialogue.length)
-    })
-    assert.equal(told(dialogue,{[i]:9})[i].text,turn.text)
-  }
-  // Верный ответ не стоит всегда на одном месте.
-  assert.equal(new Set(guesses.map(([,,t])=>t.right)).size,3)
 })

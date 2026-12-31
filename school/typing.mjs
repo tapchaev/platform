@@ -1,5 +1,5 @@
-// The main commands of lessons 5–49 are typed by the learner, the rest stay a
-// conversation. Lessons 11, 35 and 36 mark theirs in school/topics. [turn, first words]: a moved dialogue fails the build here.
+// The learner types every command of a talk. The main ones are listed here so that a rewritten
+// dialogue cannot lose them, askForRest() finds the others. Lessons 11, 35 and 36 mark theirs in school/topics. [turn, first words]: a moved dialogue fails the build here.
 // The FreePBX lesson (9) happens in the browser panel and has nothing to type.
 export const typed={
   28:[[2,'whoami'],[29,'ls -la /root'],[34,'usermod -aG sudo'],[37,'groups intern'],[61,'sudo ls -la']],
@@ -43,6 +43,19 @@ export const typed={
   14:[[19,'sudo apt install'],[75,'systemctl restart'],[77,'systemctl enable'],[79,'systemctl status']],
   15:[[20,'ps aux'],[22,'ls /var/photostock'],[24,'tail']],
   49:[[10,'grep -n'],[28,'sudo chown'],[42,'curl -I'],[48,'systemctl is-enabled']]
+}
+// One whole line of a shell. Files, settings, SQL and loops are shown, not typed.
+const program=/^(?:sudo (?:-\S+ (?:\w+ )?)?)?(?:adduser|apt|apt-get|bash|blkid|cat|chmod|chown|cp|crontab|curl|date|df|dig|dpkg|du|echo|find|free|grep|groupadd|groups|head|history|id|install|ip|journalctl|kill|ldd|less|ln|ls|lsblk|lvcreate|lvextend|mkdir|mkfs\.ext4|mount|mv|nano|nginx|nslookup|passwd|ping|ps|pvcreate|pwd|renice|resize2fs|rm|smbclient|ss|ssh|su|systemctl|tail|tar|top|touch|truncate|ufw|umount|unzip|useradd|usermod|vgcreate|vgextend|wc|wget|who|whoami)(?= |$)/
+const typable=line=>line.length<=90&&!/\\$|<<|&&$|^\s|^(?:for|if|while|do|done|fi|then|else|case)\b/.test(line)&&(line.match(/"/g)||[]).length%2===0&&(line.match(/'/g)||[]).length%2===0
+export function askForRest(lesson){
+  lesson.dialogue.forEach((turn,i)=>{
+    const answer=lesson.dialogue[i+1]
+    if(turn.role!=='teacher'||turn.type||answer?.role!=='student')return
+    const commands=commandsOf(turn.text)
+    if(!commands.length||commands.length>3||!commands.every(typable))return
+    const printed=/Вывод:/.test(answer.text)&&commands.every(line=>/^[a-z.~\/$]/i.test(line))
+    if(printed||commands.every(line=>program.test(line)&&(line.includes(' ')||commands.length===1)))turn.type=commands
+  })
 }
 const mark=/^(?:bash|BASH|PLAINTEXT|📋|)$/
 // The commands stand at the end of the message, fenced or on lines of their own.

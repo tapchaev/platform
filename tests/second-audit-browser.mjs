@@ -1,198 +1,129 @@
-// UI regression for the second batch of the Linux audit. Read-only lab frames.
-// All drafts, downloads and simulated answers live in disposable browser contexts.
+// UI checks from P05, U05, U07–10, T08 and the one-terminal replacement
+// for the old script editor. Only the public course runs in this preview.
 import assert from 'node:assert/strict'
-import {createRequire} from 'node:module'
-import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {preview,ids,models,checks,title,type,fit,history} from './preview.mjs'
 import {openPracticeGuide} from './practice-guide.mjs'
-import {chapters} from '../school/path.mjs'
-const {chromium,firefox,webkit}=createRequire(import.meta.url)('playwright')
-const [url='http://127.0.0.1:58618/',out]=process.argv.slice(2)
-const order=chapters.flatMap(c=>c.ids)
-const engine={chromium,firefox,webkit}[process.env.ENGINE||'chromium']
-const b=await engine.launch(engine===chromium?{channel:'chrome'}:{})
-if(out)mkdirSync(out,{recursive:true})
-const report=[],errors=[]
-const samples=[
- [8,'id -Gn other','id -Gn'],[10,'ls -l ./main.html','ls -l ./index.html'],
- [13,'apt-cache show nginx','apt show nginx',/именно apt/],
- [25,'systemctl is-active ssh.service','systemctl is-active smbd.service'],
- [31,'ps -o pid,ni,comm -p 24','ps -o pid,ni,comm -p 42'],
- [32,'/sbin/ldconfig','/sbin/ldconfig -p'],
- [35,'lsblk --other','lsblk --tree'],[37,'lsblk --tree','lsblk --fs'],
- [46,'dig mail.daymayr.test','dig +short mail.daymayr.test',/полный ответ DNS/],
- [47,'systemctl is-active zabbix-server.service','systemctl is-active zabbix-agent.service']
-]
-const save=()=>out&&writeFileSync(join(out,'audit-browser.json'),JSON.stringify({report,errors},null,2))
-try{
- for(const width of [1366,375]){
-  const p=await b.newPage({viewport:{width,height:width>600?885:812},reducedMotion:'reduce'})
-  await p.route('**/api/**',r=>r.request().method()==='GET'?r.continue():r.abort())
-  p.setDefaultTimeout(7500)
-  p.on('pageerror',e=>errors.push(e.message))
-  const q=sel=>p.locator(sel).first()
-  const profile=()=>p.evaluate(()=>JSON.parse(localStorage['cyborg.linux.path.v1']))
-  const go=hash=>p.goto(url+'#/'+hash)
-  const lesson=(n,suffix='')=>go('lesson/'+order[n-1]+suffix)
-  const buttons=q('.vm-modes .vm-entry'),back=q('.vm-modes .vm-train')
-  const result={width,tests:[],downloads:[],answers:[],links:[]}
-  const ok=what=>{result.tests.push(what);console.log(width,what);save()}
-  report.push(result)
-  const snap=async name=>out&&p.screenshot({path:join(out,name+'-'+width+'.png')})
-  const noOverflow=async id=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Document width '+id)
-  // The same-lesson workspace replaces the retired modal. Switching between
-  // modes must keep the current lesson and must not require a separate window.
-  const opened=async n=>{
-    await q('.vm-room:visible .sp-practice[data-lesson="'+order[n-1]+'"]').waitFor()
-    assert.equal(await p.locator('.vm-room:visible').count(),1)
-    assert.equal(await buttons.getAttribute('aria-pressed'),'true')
-    assert.equal(await p.locator('dialog.vm-window[open]').count(),0)
-    await noOverflow('practice '+n)
-  }
-  const closed=async()=>{
-    await q('.vm-room:visible').waitFor({state:'hidden'})
-    assert.equal(await back.getAttribute('aria-pressed'),'true')
-  }
-  await lesson(5)
-  await buttons.waitFor()
-  await lesson(5,'?lab=1')
-  await opened(5)
-  await p.goBack()
-  await closed()
-  await p.goForward()
-  await opened(5)
-  await back.click()
-  await closed()
-  assert.equal(new URL(p.url()).hash,'#/lesson/11')
-  await buttons.focus()
-  await p.keyboard.press('Enter')
-  await opened(5)
-  await p.reload()
-  await opened(5)
-  await back.focus()
-  await p.keyboard.press('Enter')
-  await closed()
-  assert.ok(await back.evaluate(b=>b===document.activeElement),'mode focus')
-  await lesson(5,'?practice=1&lab=1')
-  await opened(5)
-  await back.click()
-  await closed()
-  assert.equal(new URL(p.url()).hash,'#/lesson/11')
-  ok('P05 Back, Forward, keyboard, reload and inline mode focus')
-  for(let n=3;n<=49;n++){
-    await lesson(n,'?lab=1')
-    await opened(n)
-    await back.click()
-    await closed()
-    assert.equal(new URL(p.url()).hash,'#/lesson/'+order[n-1])
-    result.links.push(n)
-  }
-  ok('P05 all 47 same-lesson links')
-  await go('')
-  await q('.sp-cta').waitFor()
-  await snap('student')
-  for(const path of ['','courses','profile','admin','plans','lesson/11']){
-    await go(path)
-    await q(path==='admin'||path==='plans'?'main h1':path==='profile'?'.cb-room':path==='lesson/11'?'.reader-guide':path==='courses'?'.sp-catalog':'.ed-progress').waitFor()
-    assert.doesNotMatch(await p.locator('body').innerText(),/Администратор|Тарифы|Управление(\n|$)|тестовые платежи|Перезагрузить демо|Логин · demo/i)
-    assert.equal(await p.locator('a[href*="/author"],a[href="#/admin"],a[href="#/plans"]').count(),0)
-    await noOverflow(path)
-  }
-  await go('author')
-  assert.match(await q('main h1').innerText(),/Такой страницы нет/)
-  ok('U08 student routes')
-  await go('courses')
-  const filter=q('.sp-catalog input')
-  const terms=[['tree',[3,5]],['PHP',[21,49]],['SSH',[24,43]],['ЗАББИХХ',[]],['№ 49',[49]],['Урок 05',[5]],['сети',[43]],['zabbix',[47,48]]]
-  for(const lab of [false,true]){
-    if(lab){
-      await go('courses?tab=work')
-      await q('.vm-catalog').waitFor()
+
+await preview(async({open,url})=>{
+  for(const w of [1366,375]){
+    const p=await open(w,w<700?812:768,{hasTouch:w<700})
+    const go=hash=>p.goto(url+'#/'+hash)
+    const lesson=(n,suffix='')=>go('lesson/'+ids[n-1]+suffix)
+    const room=p.locator('.vm-room:visible'),launch=p.locator('.vm-modes .vm-entry'),back=p.locator('.vm-modes .vm-train')
+    const opened=async n=>{
+      await room.locator('.sp-practice[data-lesson="'+ids[n-1]+'"]').waitFor()
+      assert.equal(await room.count(),1)
+      assert.equal(await launch.getAttribute('aria-pressed'),'true')
+      assert.equal(await p.locator('dialog.vm-window[open]').count(),0)
+      await fit(p)
     }
-    const input=lab?q('.co-tools input[type=search]'):filter
-    for(const [term,want] of terms){
-      await input.fill(term)
-      const hits=await p.locator(lab?'.vm-catalog a':'.sp-hit').evaluateAll(nodes=>nodes.map(a=>Number(a.hash.split('/').at(-1).split('?')[0])))
-      const found=hits.map(id=>order.indexOf(id)+1)
-      if(!want.length){
-        assert.deepEqual(found,[])
-        if(lab)assert.match(await q('.co-tools + [role=status]').innerText(),/Совпадений нет/)
-        else {
-          assert.match(await q('.sp-catalog [role=status]').innerText(),/Ничего не найдено.*SSH/)
-          await p.getByRole('button',{name:'Сбросить',exact:true}).click()
+    const closed=async n=>{
+      await room.waitFor({state:'hidden'})
+      await p.locator('.sc-play').waitFor()
+      assert.equal(await back.getAttribute('aria-pressed'),'true')
+      assert.equal(new URL(p.url()).hash,'#/lesson/'+ids[n-1])
+    }
+    await lesson(5)
+    await p.locator('.vm-stages').waitFor()
+    assert.equal(await launch.count(),0)
+    await lesson(5,'?lab=1');await opened(5)
+    await p.goBack();await closed(5)
+    await p.goForward();await opened(5)
+    await back.press('Enter');await closed(5)
+    await launch.press('Enter');await opened(5)
+    await p.reload();await opened(5)
+    await back.press('Enter');await closed(5)
+    assert.ok(await back.evaluate(b=>b===document.activeElement||b.getClientRects().length===0))
+    for(let n=3;n<=49;n++){
+      await lesson(n,n===5?'?practice=1&lab=1':'?lab=1')
+      await opened(n)
+      await back.press('Enter')
+      await closed(n)
+      const input=p.locator('.sc-desk :is(input,textarea)').first()
+      const scratch='запись '+n
+      assert.equal(await input.inputValue(),'')
+      await input.fill(scratch)
+      await launch.press('Enter')
+      await opened(n)
+      await back.press('Enter')
+      await closed(n)
+      assert.equal(await input.inputValue(),scratch)
+    }
+    assert.equal((await history(p)).length,0)
+    console.log(w,'47 открытий по прежним адресам, переходы и черновики без зачёта')
+    for(const [path,selector] of [['','.tr-learn'],['courses','.co-courses'],['profile','.co-profile'],['admin','.co-missing'],['plans','.co-missing'],['author','.co-missing'],['lesson/11','.sc-lesson']]){
+      await go(path)
+      await p.locator(selector).first().waitFor()
+      assert.doesNotMatch(await p.locator('body').innerText(),/Администратор|Тарифы|тестовые платежи|Перезагрузить демо|Логин · demo/i)
+      assert.equal(await p.locator('a[href*="/author"],a[href="#/admin"],a[href="#/plans"]').count(),0)
+      await fit(p)
+    }
+    // A single catalog now searches lessons and the related server work.
+    for(const path of ['courses','courses?kind=left']){
+      await go(path)
+      const input=p.getByRole('searchbox',{name:'Найти урок или главу'})
+      for(const [term,want] of [['tree',[3,5]],['PHP',[22,49]],['SSH',[24,43]],['ЗАББИХХ',[]],['№ 49',[49]],['Урок 05',[5]],['сети',[43]],['zabbix',[47,48]],...([21,22,30,31,32,33].map(n=>['Урок '+n,[n]]))]){
+        await input.fill(term)
+        const found=await p.locator('.sp-hit').evaluateAll(nodes=>nodes.map(a=>Number(a.hash.split('/').at(-1).split('?')[0])))
+        const numbers=found.map(id=>ids.indexOf(id)+1)
+        if(!want.length){
+          assert.deepEqual(found,[])
+          assert.match(await p.locator('.co-courses [role=status]').first().innerText(),/Ничего не нашлось/)
+          await p.getByRole('button',{name:'Сбросить',exact:true}).press('Enter')
           assert.equal(await input.inputValue(),'')
           assert.ok(await input.evaluate(el=>el===document.activeElement))
         }
+        if(/^№|^Урок/.test(term))assert.deepEqual(numbers,want)
+        for(const n of want)assert.ok(numbers.includes(n),term+' missing '+n+' got '+numbers)
+        await fit(p)
       }
-      if(term.match(/^№|^Урок/))assert.deepEqual(found,want)
-      for(const n of want)assert.ok(found.includes(n),term+' missing '+n+' got '+found)
-      if(term==='PHP'&&!lab)await snap('search')
-      await noOverflow(term)
     }
-    if(lab)await go('courses')
+    console.log(w,'пути ученика и поиск по обоим фильтрам')
+    const guide=async n=>{
+      await lesson(n,'?practice=1')
+      await opened(n)
+      await openPracticeGuide(p,ids[n-1])
+    }
+    await guide(4)
+    assert.equal(await p.locator('.hw-extra').first().evaluate(el=>el.open),false)
+    await guide(43)
+    await room.locator('a[href="#/lesson/4?blog=1"]').first().press('Enter')
+    await p.locator('.hw-extra[open]').first().waitFor()
+    await room.locator('a[href="#/lesson/16?practice=1"]').first().press('Enter')
+    await opened(43)
+    for(const [n,words] of [[43,['Proxmox','VirtualBox']],[45,['FreePBX','15 секунд']],[46,['mail-lab','mail-01']],[47,['15 секунд','Zabbix']],[48,['фотографий','видео']],[49,['витрин','final-01']]]){
+      await guide(n)
+      const text=await room.locator('.vm-scope').first().innerText()
+      for(const word of words)assert.ok(text.includes(word),n+' '+word)
+      await fit(p)
+    }
+    for(const [n,file] of [[21,'test_download.html'],[29,'my_report.txt'],[43,'blog_backup.tar.gz']]){
+      await guide(n)
+      assert.ok((await room.locator('.vm-temporary').first().innerText()).includes('/tmp/'+file))
+    }
+    console.log(w,'шесть описаний стендов, три временных файла и задание по блогу')
+    for(const [n,bad,good] of [[8,'id -Gn other','id intern'],[10,'ls -l ./main.html','ls -l ./index.html'],
+      [13,'apt show curl2','sudo apt show curl'],[25,"smbclient //192.168.56.53/design -U designer2 -c 'put update.txt coat.txt'","smbclient -U designer2 //192.168.56.53/design -c 'put update.txt scarf.txt'"],
+      [30,'ps aux --sort=-%cpu | head -6','ps aux --sort=-%mem | head -6'],[31,'nice -n 4','/usr/bin/nice'],[32,'ionice -p 24','ionice -p42'],[33,'/sbin/ldconfig','/sbin/ldconfig -p'],
+      [35,'lsblk --tree','lsblk --output NAME,FSTYPE'],[37,'sudo fsck -y /dev/sdb1','sudo fsck -t ext4 -p /dev/sdb1'],
+      [46,'dig mail.daymayr.test','dig +short mail.daymayr.test'],[47,'systemctl is-active zabbix-server.service','systemctl is-active zabbix-agent.service']]){
+      const id=ids[n-1]
+      await lesson(n);await title(p,models[id].steps[0].name)
+      await p.locator('.sc-skip').press('Enter')
+      const tasks=checks(id)
+      if(tasks.length===2)await type(p,tasks[0].command,'#sc-check')
+      await title(p,'Самопроверка · '+tasks.length+' из '+tasks.length)
+      await type(p,bad,'#sc-check')
+      await p.locator('#sc-check').waitFor()
+      assert.ok((await p.locator('.sc-term [role=status]').innerText()).length>0,bad)
+      assert.ok(!(await history(p)).some(x=>x.id===id))
+      await type(p,good,'#sc-check')
+      await title(p,'Самопроверка пройдена')
+      await p.getByRole('button',{name:'К итогам'}).press('Enter')
+      await p.locator('.tr-finish').first().waitFor()
+      assert.equal((await history(p)).filter(e=>e.id===id).length,1)
+    }
+    console.log(w,'12 неверных команд, 12 правильных альтернатив')
+    await p.context().close()
   }
-  ok('U05 both searches, empty state and exact numbers')
-  await lesson(4,'?practice=1')
-  await openPracticeGuide(p,order[3])
-  const more=q('.hw-extra')
-  assert.equal(await more.evaluate(el=>el.open),false)
-  await more.locator('summary').click()
-  await lesson(43,'?practice=1')
-  await openPracticeGuide(p,order[42])
-  await q('a[href="#/lesson/4?blog=1"]').click()
-  await q('.hw-extra[open]').waitFor()
-  await q('a[href="#/lesson/16?practice=1"]').click()
-  await q('.vm-room:visible .sp-practice[data-lesson="16"] .vm-scope').waitFor()
-  assert.equal(new URL(p.url()).hash,'#/lesson/16?practice=1')
-  ok('U07 extra work hidden at first and linked from lesson 43')
-  for(const [n,words] of [[43,['Proxmox','VirtualBox']],[45,['FreePBX','15 секунд']],[46,['mail-lab','mail-01']],[47,['15 секунд','Zabbix']],[48,['фотографий','видео']],[49,['витрин','final-01']]]){
-    await lesson(n,'?practice=1')
-    await openPracticeGuide(p,order[n-1])
-    const scope=q('.vm-room:visible .vm-scope')
-    const text=await scope.innerText()
-    for(const word of words)assert.ok(text.includes(word),n+' '+word)
-    if([43,46,49].includes(n)&&out)await scope.screenshot({path:join(out,'scope-'+n+'-'+width+'.png')})
-    await noOverflow(n)
-  }
-  for(const [n,s] of [[22,'test_download.html'],[29,'my_report.txt'],[43,'blog_backup.tar.gz']]){
-    await lesson(n,'?practice=1')
-    await openPracticeGuide(p,order[n-1])
-    assert.ok((await q('.vm-room:visible .vm-temporary').innerText()).includes('/tmp/'+s))
-  }
-  ok('U09 and U10 six scope labels and three temporary file notices')
-  const entry=q('.workbench textarea'),pass=q('.workbench .full'),log=q('.workbench [role=status]')
-  for(const [n,bad,good,feedback] of samples){
-    await lesson(n)
-    if(width<600)await q('.mobileCode').click()
-    const before=await log.innerText()
-    await entry.fill(bad);await entry.press('Enter')
-    await p.waitForFunction(text=>document.querySelector('.workbench [role=status]')?.innerText!==text,before)
-    assert.equal(await pass.count(),0,'accepted '+bad)
-    if(feedback)assert.match(await log.innerText(),feedback)
-    await entry.fill(good);await entry.press('Enter')
-    await pass.waitFor()
-    await pass.click()
-    await q('.sp-reward').waitFor()
-    assert.ok((await profile()).history.some(x=>x.id===order[n-1]))
-    result.answers.push(n)
-  }
-  ok('T08 positive and negative checks')
-  for(let n=5;n<=49;n++){
-    await lesson(n)
-    // Each batch starts from a newly loaded document, just as on a return visit.
-    if(n%8===5)await p.reload()
-    if(width<600)await q('.mobileCode').click()
-    const body='# '+n+' · проверка черновика'
-    await entry.fill(body)
-    const [download]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Скачать',exact:true}).click()])
-    assert.equal(download.suggestedFilename(),'lesson-'+n+'.sh')
-    assert.equal(readFileSync(await download.path(),'utf8').trim(),body)
-    result.downloads.push(download.suggestedFilename())
-    await download.delete()
-  }
-  ok('P04 all 45 names and contents')
-  assert.equal((await profile()).history.length,samples.length)
-  await p.close()
- }
- assert.deepEqual(errors,[])
-}finally{save();await b.close()}
+})

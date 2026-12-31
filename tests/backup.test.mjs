@@ -1,17 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {createBackup} from '../school/backup.mjs'
+import {lessons} from '../lab/pilot/lessons.mjs'
+import {chapters} from '../school/path.mjs'
+import {createLpicPractice,fullLpicBank} from '../school/review/lpic.mjs'
 
 function memory(entries={}){
   const map=new Map(Object.entries(entries).map(([k,v])=>[k,JSON.stringify(v)]))
   return {map,get length(){return map.size},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem(k,v){map.set(k,v)},read:k=>JSON.parse(map.get(k)??'null')}
 }
-const order=[1,2,3,4,11],path='cyborg.linux.path.v1',net='cyborg.linux.net.v1',cases='cyborg.linux.investigations.v1'
+const order=chapters.flatMap(c=>c.ids),path='cyborg.linux.path.v1',net='cyborg.linux.net.v1',cases='cyborg.linux.investigations.v1'
 const file=(data,extra)=>JSON.stringify({app:'cyborg-obarg-progress',version:1,saved:5000,data,...extra})
 
 test('a new browser receives the whole progress',()=>{
   const old=memory({[path]:{steps:{1:4},choices:{3:'nnn'},last:3,history:[{id:1,time:10},{id:2,time:20}]},[net]:{done:{1:30},steps:{2:3},last:2},
-    'cyborg.linux.display.v1':{name:'Марат',hints:true},'cyborg.linux.vbox.earned.v1.3':{passed:2,total:2,time:9,example:false},'private.other':{secret:1}})
+    'cyborg.linux.display.v1':{name:'Марат',hints:true},'cyborg.linux.vbox.earned.v1.3':{passed:6,total:6,time:9,example:false},'private.other':{secret:1}})
   const text=createBackup(old,order).save(5000),fresh=memory(),backup=createBackup(fresh,order)
   assert.equal(text.includes('secret'),false)
   const opened=backup.open(text)
@@ -21,7 +25,7 @@ test('a new browser receives the whole progress',()=>{
   assert.equal(fresh.read(path).choices[3],'nnn')
   assert.deepEqual(fresh.read(net),{steps:{2:3},done:{1:30},last:2})
   assert.equal(fresh.read('cyborg.linux.display.v1').name,'Марат')
-  assert.equal(fresh.read('cyborg.linux.vbox.earned.v1.3').passed,2)
+  assert.equal(fresh.read('cyborg.linux.vbox.earned.v1.3').passed,6)
 })
 test('loading an older file never takes anything back',()=>{
   const store=memory({[path]:{steps:{},choices:{4:'nnnn'},last:4,history:[{id:1,time:10},{id:2,time:20},{id:3,time:30}]},[net]:{done:{1:1,2:2},steps:{3:4},last:3},'cyborg.linux.display.v1':{name:'Аня'}})
@@ -59,7 +63,7 @@ test('a full storage is reported',()=>{
   assert.equal(backup.add(backup.open(file({[net]:{done:{1:1}}}))),false)
 })
 test('на двух устройствах остаётся последнее повторение, а не своё',()=>{
-  const day=864e5,now=Date.UTC(2026,11,29),card='cyborg.linux.review.v1.x',lpic='cyborg.linux.lpic1.v1.x',last='cyborg.linux.vbox.last.v1.5'
+  const day=864e5,now=Date.UTC(2026,11,29),card='cyborg.linux.review.v1.x',lpic='cyborg.linux.lpic1.v1.101.62',last='cyborg.linux.vbox.last.v1.10'
   const meet=(key,mine,theirs)=>{
     const a=memory({[key]:mine}),b=memory({[key]:theirs}),A=createBackup(a,order),B=createBackup(b,order)
     A.add(A.open(B.save()));return a.read(key)
@@ -84,4 +88,211 @@ test('урок, начатый заново, не возвращается к с
   }
   // Дальше снова побеждает тот, кто ушёл дальше после нового начала.
   assert.equal(meet(fresh,{...fresh,choices:{3:'nn'}}).choices[3],'nn')
+})
+
+const last=id=>'cyborg.linux.vbox.last.v1.'+id,earned=id=>'cyborg.linux.vbox.earned.v1.'+id
+const receipt=(total,time,extra)=>({total,passed:total,time,example:false,...extra})
+test('зачёт только в last переживает более свежий пример или неудачу с любой стороны',()=>{
+  for(const [id,total] of [[3,6],[4,5],[21,6],[49,10]]){
+    const pass=receipt(id===21||id===49?total-1:total,10)
+    for(const newer of [receipt(total,20,{example:true}),receipt(total,20,{passed:id===49?8:total-1})]){
+      for(const [mine,theirs] of [[pass,newer],[newer,pass]]){
+        const store=memory({[last(id)]:mine}),backup=createBackup(store,order)
+        const opened=backup.open(file({[last(id)]:theirs}))
+        assert.ok(backup.news(opened))
+        assert.ok(backup.add(opened))
+        assert.deepEqual(store.read(earned(id)),pass)
+        assert.deepEqual(store.read(last(id)),newer)
+        assert.equal(backup.news(opened),false)
+        assert.equal(backup.open(backup.save()).file.works,1)
+        assert.equal(store.read(path),null)
+      }
+    }
+  }
+})
+test('если для зачёта не хватило места, единственная успешная попытка остаётся в last',()=>{
+  const pass=receipt(9,10),store=memory({[last(49)]:pass}),backup=createBackup(store,order)
+  const write=store.setItem
+  store.setItem=(key,value)=>{if(key===earned(49))throw Error('quota');write(key,value)}
+  assert.equal(backup.add(backup.open(file({[last(49)]:receipt(10,20,{passed:8})}))),false)
+  assert.deepEqual(store.read(last(49)),pass)
+})
+test('текущие условия важнее прежних, а прежние не заменяют текущие',()=>{
+  for(const [id,total] of [[21,6],[49,10]]){
+    const old=receipt(total-1,9),current=receipt(total,12,{failed:[]})
+    for(const [mine,theirs] of [[old,current],[current,old]]){
+      const store=memory({[earned(id)]:mine}),backup=createBackup(store,order)
+      backup.add(backup.open(file({[last(id)]:theirs})))
+      assert.deepEqual(store.read(earned(id)),current)
+    }
+  }
+})
+test('47 работ из реального плана считаются по одному разу, только с полным результатом',()=>{
+  const data={}
+  for(const {id,checks} of lessons)data[last(id)]=receipt(Object.keys(checks).length,10)
+  const store=memory(),backup=createBackup(store,order),opened=backup.open(file(data))
+  assert.equal(opened.file.works,47)
+  backup.add(opened)
+  for(const {id} of lessons)assert.deepEqual(store.read(earned(id)),data[last(id)])
+  assert.equal(backup.open(backup.save()).here.works,47)
+})
+test('ошибки для повторения остаются в последней попытке, зачёт сохраняет исходный результат',()=>{
+  const [check]=Object.keys(lessons.find(l=>l.id===3).checks),pass=receipt(6,10)
+  const store=memory({[last(3)]:pass}),backup=createBackup(store,order)
+  for(const retry of [receipt(6,20,{passed:5,failed:[check],review:[check]}),receipt(6,30,{failed:[],review:[check]})]){
+    backup.add(backup.open(file({[last(3)]:retry})))
+    assert.deepEqual(store.read(last(3)),retry)
+    assert.deepEqual(store.read(earned(3)),pass)
+    assert.equal(backup.news(backup.open(backup.save())),false)
+  }
+})
+test('пример, неполный или повреждённый результат не дают зачёт и не вытесняют старый',()=>{
+  const attempts=[{example:true},{passed:5}]
+  const bad=[{example:0},{example:undefined},{total:1,passed:1},{total:2,passed:2},
+    {time:-1},{time:864e13},{failed:['dirs']},{failed:'dirs'},{passed:7},{total:0,passed:0},
+    {total:{toString:0}},{passed:4,failed:['dirs','dirs']}]
+  for(const patch of [...attempts,...bad]){
+    const r=receipt(6,20,patch),data={[last(3)]:r,[earned(3)]:r,[last(1)]:r,[earned(999)]:r}
+    const store=memory(),backup=createBackup(store,order),opened=backup.open(file(data))
+    assert.equal(opened.file.works,0)
+    backup.add(opened)
+    assert.equal(store.read(earned(3)),null)
+    assert.equal(store.read(earned(999)),null)
+    assert.equal(store.read(earned(1)),null)
+    assert.deepEqual(store.read(last(3)),attempts.includes(patch)?r:null)
+    const pass=receipt(6,10),previous=memory({[last(3)]:pass}),copy=createBackup(previous,order)
+    copy.add(copy.open(file(data)))
+    assert.deepEqual(previous.read(earned(3))||previous.read(last(3)),pass)
+  }
+})
+
+const first='cyborg.linux.first.v1'
+const intro1=['hostname','whoami','pwd','hostname']
+const intro2=['ls','cd sites','mkdir portfolio','cd portfolio','pwd','mkdir images','cd images','pwd']
+const source=readFileSync(new URL('../school/first-login.js',import.meta.url),'utf8')
+const chapter=Function('localStorage',source+'\nreturn createChapter')(memory())({createElement(){}},()=>[],{history:[]})
+const embedded=Function('introChapter','return ('+createBackup.toString()+')')(chapter)
+
+test('при переносе вводного урока сохраняется самая дальняя закладка, включая разминку',()=>{
+  for(const make of [createBackup,embedded])for(const [id,near,far] of [
+    [2,{commands:intro2.slice(0,1)},{commands:intro2.slice(0,7)}],
+    [2,{commands:intro2.slice(0,3),warm:['ls']},{commands:intro2.slice(0,4)}],
+    [1,{commands:intro1.slice(0,2),warm:['Whoami']},{commands:intro1.slice(0,2),warm:['Whoami','whoami']}]
+  ]){
+    const store=memory({[first]:{[id]:near}}),backup=make(store,order)
+    const opened=backup.open(file({[first]:{[id]:far}}))
+    assert.ok(backup.news(opened))
+    assert.ok(backup.add(opened))
+    assert.deepEqual(store.read(first)[id],far)
+    assert.equal(backup.news(opened),false)
+    assert.equal(backup.news(backup.open(file({[first]:{[id]:near}}))),false)
+  }
+})
+test('встроенный курс сравнивает только принятые команды и разминки',()=>{
+  const place={commands:intro1.slice(0,2),warm:['Whoami']}
+  const backup=embedded(memory({[first]:{1:place}}),order)
+  for(const other of [{commands:['hostname','whoami','ошибка']},{commands:place.commands,warm:['Whoami','ошибка']}])
+    assert.equal(backup.news(backup.open(file({[first]:{1:other}}))),false)
+})
+test('явное начало маршрута сохраняется при переносе в пустой профиль и при добавлении зачёта',()=>{
+  const start={last:4,place:4,route:'all'}
+  for(const [mine,theirs] of [[{last:1},start],[start,{last:1,history:[{id:1,time:8}]}]]){
+    const store=memory({[path]:mine}),backup=createBackup(store,order)
+    const opened=backup.open(file({[path]:theirs}))
+    assert.ok(backup.add(opened))
+    assert.equal(store.read(path).place,4)
+    assert.equal(backup.news(opened),false)
+  }
+})
+test('предпросмотр учитывает старые вводные зачёты один раз, команды без подтверждения не считает',()=>{
+  const book={1:{commands:[],passed:intro1,time:8},2:{commands:[],passed:intro2,time:12}}
+  for(const make of [createBackup,embedded]){
+    const store=memory({[first]:book,[path]:{history:[{id:1,time:8},{id:3,time:20}]}})
+    const backup=make(store,order),opened=backup.open(file({[first]:book}))
+    assert.deepEqual([opened.file.lessons,opened.here.lessons],[2,3])
+    const raw={1:{commands:intro1},2:{commands:intro2,passed:intro2,time:0}}
+    const empty=memory(),copy=make(empty,order),unconfirmed=copy.open(file({[first]:raw}))
+    assert.equal(unconfirmed.file.lessons,0)
+    assert.ok(copy.add(unconfirmed))
+    assert.equal(empty.read(path),null)
+    assert.equal(copy.open(copy.save()).file.lessons,0)
+    assert.equal(store.read(path).history.length,2)
+  }
+})
+test('две вводные работы объединяются отдельно, полная запись заменяет частичную в обе стороны',()=>{
+  const one={commands:intro1,passed:intro1,time:8},two={commands:intro2,passed:intro2,time:12}
+  const a={1:one,2:{commands:['ls']}},b={1:{commands:['hostname']},2:two}
+  for(const [mine,theirs] of [[a,b],[b,a]]){
+    const store=memory({[first]:mine}),backup=createBackup(store,order)
+    const opened=backup.open(file({[first]:theirs}))
+    assert.ok(backup.news(opened))
+    backup.add(opened)
+    assert.deepEqual(store.read(first),{1:one,2:two})
+    assert.equal(backup.news(opened),false)
+  }
+})
+test('явный повтор вводного урока сохраняет короткую позицию и прежнюю сдачу',()=>{
+  const full={commands:intro1,passed:intro1,time:8},place={commands:intro1.slice(0,2),warm:['Whoami']}
+  const a={[first]:{1:full},[path]:{history:[{id:1,time:8}]}}
+  for(const make of [createBackup,embedded])for(const repeat of [place,{...full,...place}]){
+    const b={[path]:{again:{1:50},last:1,steps:{1:0},choices:{1:''}},[first]:{1:repeat}}
+    for(const [mine,theirs] of [[a,b],[b,a]]){
+      const store=memory(mine),backup=make(store,order)
+      const opened=backup.open(file(theirs))
+      backup.add(opened)
+      assert.deepEqual(store.read(first)[1],{...full,...place})
+      assert.deepEqual(store.read(path).history,[{id:1,time:8}])
+      assert.equal(backup.news(opened),false)
+      const raw={[path]:{again:{1:50}},[first]:{1:{commands:intro1}}}
+      assert.equal(backup.news(backup.open(file(raw))),false)
+    }
+  }
+})
+test('если оба устройства знают об одном повторе, завершение повтора доходит до второго',()=>{
+  const full={commands:intro1,passed:intro1,time:8},again={again:{1:50},last:1}
+  const partial={...full,commands:intro1.slice(0,2)}
+  for(const [mine,theirs] of [[full,partial],[partial,full]]){
+    const store=memory({[first]:{1:mine},[path]:again}),backup=createBackup(store,order)
+    const opened=backup.open(file({[first]:{1:theirs},[path]:again}))
+    backup.add(opened)
+    assert.deepEqual(store.read(first)[1],full)
+    assert.equal(backup.news(opened),false)
+  }
+})
+test('повреждённое подтверждение вводного урока не заменяет место ученика',()=>{
+  const one={commands:['hostname','whoami']}
+  for(const passed of [true,'да',[],['hostname'],[1,2,3,4],Array(4).fill('hostname'),Array(13).fill('x')]){
+    const store=memory({[first]:{1:one}}),backup=createBackup(store,order)
+    backup.add(backup.open(file({[first]:{1:{commands:['hostname'],passed,time:9}}})))
+    assert.deepEqual(store.read(first)[1],one)
+  }
+})
+test('встроенный курс перепроверяет вводные уроки после переноса через учётную запись',()=>{
+  const alternate=['uname -n','id -un','pwd -P','cat /etc/hostname']
+  const partial={commands:['ls','cd sites']},store=memory({[first]:{2:partial}})
+  const backup=embedded(store,order),account=createBackup(memory(),order)
+  const record=commands=>({commands,passed:commands,time:10})
+  const broken=intro2.map(c=>c==='cd sites'?'cd Sites':c)
+  backup.add(backup.open(file({[first]:{2:record(broken)}})))
+  assert.deepEqual(store.read(first)[2],partial)
+  const done={1:record(alternate),2:record(intro2)}
+  account.add(account.open(file({[first]:done})))
+  const opened=backup.open(account.save())
+  backup.add(opened)
+  assert.deepEqual(store.read(first),done)
+  assert.equal(backup.news(opened),false)
+  assert.equal(store.read(path),null)
+})
+test('в файл и обратно проходят все реальные ключи LPIC, посторонние номера и битые ответы отбрасываются',()=>{
+  const source=memory(),bank=createLpicPractice(fullLpicBank,source),history=order.map(id=>({id}))
+  for(const [i,q] of bank.available(history,order).entries())bank.save(q,i%2===0,i+1)
+  const target=memory(),backup=createBackup(target,order)
+  const opened=backup.open(createBackup(source,order).save())
+  assert.equal(opened.data.size,125)
+  backup.add(opened)
+  assert.deepEqual(target.map,source.map)
+  const bad=Object.fromEntries(['101.0','101.66','102.61','103.1','101.1.1','101..1','x'].map(id=>[bank.prefix+id,{at:500,ok:true}]))
+  bad[bank.prefix+'101.62']={at:600,ok:1}
+  backup.add(backup.open(file(bad)))
+  assert.deepEqual(target.map,source.map)
 })

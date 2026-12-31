@@ -42,14 +42,15 @@ test('17 · sudo требуется у того процесса, который
  for(const cmd of ['sudo wc -l access.log','sudo wc --lines ./access.log','sudo wc -l /var/log/nginx/access.log','sudo cat access.log | wc -l'])assert.equal(check(17,cmd).ok,true,cmd)
  assert.equal(check(17,'sudo wc -l error.log').ok,false)
 })
-test('21 и 40 · права в симуляторе учитываются только для этих двух точных ответов',()=>{
+test('Samba, Nginx и LVM · права учитываются для проверенных вариантов',()=>{
  for(const [id,cmd] of [[6,'nginx -t'],[25,'lvs']]){
   assert.ok(recall.matchesPractice(id,cmd,cmd))
   assert.ok(recall.matchesPractice(id,' sudo   '+cmd+' ',cmd))
   assert.ok(!recall.matchesPractice(id,'sudo '+cmd+' ; id',cmd))
   assert.ok(!recall.matchesPractice(id,'sudo sudo '+cmd,cmd))
  }
- assert.ok(!recall.matchesPractice(7,'sudo systemctl is-active smbd','systemctl is-active smbd'))
+ assert.ok(recall.matchesPractice(7,'sudo systemctl is-active smbd','systemctl is-active smbd'))
+ assert.ok(!recall.matchesPractice(7,'sudo systemctl restart smbd','systemctl is-active smbd'))
  assert.equal(check(20,'sudo nginx -t').ok,true)
 })
 test('22 · установку traceroute объясняем до запуска трассировки',()=>{

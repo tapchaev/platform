@@ -114,14 +114,14 @@ async function grade(l,waitForZabbix=false,afterRestart=false){
  const until=Date.now()+80000
  while(true){
   progress('Проверяю задание · урок '+l.no)
-  const {passed,installing,details}=await checkResult(l)
+  const {passed,installing,details,badPhotos}=await checkResult(l)
   if(l.n===47&&waitForZabbix&&passed.includes('item')&&!passed.includes('fresh')&&passed.includes('maria')&&Date.now()<until){
    progress('Жду новую метрику от агента Zabbix')
    await delay(6000);continue
   }
   const verified=Boolean(l.restartCheck&&afterRestart&&passed.length===Object.keys(l.checks).length&&
     get(l.ids[0]).epoch&&await bootID(byID(l.ids[0]))===get(l.ids[0]).epoch)
-  checks.set(l.n,{passed,installing,details,verified,time:Date.now(),boot:initial})
+  checks.set(l.n,{passed,installing,details,badPhotos,verified,time:Date.now(),boot:initial})
   return
  }
 }

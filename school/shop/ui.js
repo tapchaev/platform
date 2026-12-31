@@ -218,7 +218,7 @@ function createShopUI(React,path,history,model){
         has(12)&&!has(15)&&pickup(),
         !!rows.length&&div('dm-checkout',div('dm-pair',h('b',null,'Итого'),h('b',null,money(total))),
           has(15)?button('К оформлению →',()=>open('checkout'),'dm-buy'):gate(15,'Открыть оформление'),
-          !has(15)&&h('small',null,'Заказы откроются после финального проекта и проверки витрины.')),
+          !has(15)&&h('small',null,'Чтобы оформить заказ, запусти корзину, пройди урок №49 и реши заявку Амины №6.')),
         !has(4)&&gate(4,'Запустить корзину'))
     }
     function pickup(){

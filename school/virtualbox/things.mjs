@@ -15,11 +15,10 @@ export const things={
   16:['net','Два сервера вместе','app ↔ db'],8:['board','Телефоны магазина','101 · 102'],9:['board','Меню и часы работы','pbx-01'],30:['board','Почтовый сервер','mail-01'],
   14:['board','Тревога по базе','Zabbix'],15:['board','Тревога по очереди','Zabbix'],49:['site','DAYMAYR Boutique','https']
 }
-// До первой проверки ничего не обещаем: части пустые. Список невыполненного Lab присылает
-// только сразу после проверки, поэтому без него части заполняются по числу.
+// Без конкретного списка ошибок частичный балл не определяет, что именно работает.
 export function parts(checks,receipt){
   const keys=Object.keys(checks),own=receipt&&!receipt.example&&receipt.total===keys.length?receipt:null
   if(!own)return keys.map(()=>'')
   if(Array.isArray(own.failed))return keys.map(key=>own.failed.includes(key)?'miss':'on')
-  return keys.map((_,i)=>i<own.passed?'on':'miss')
+  return keys.map(()=>own.passed===own.total?'on':own.passed===0?'miss':'')
 }

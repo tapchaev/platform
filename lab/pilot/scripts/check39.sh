@@ -7,8 +7,15 @@ sys=/sys/block/$d/md; dev=/dev/$d
 ( [[ $(cat "$sys/degraded") == 0 && $(cat "$sys/sync_action") == idle ]] && [[ $(grep -hl in_sync "$sys"/dev-*/state | wc -l) == 2 ]] ) >/dev/null 2>&1 && echo sync
 # Массив ext4 смонтирован в /srv/backup
 ( [[ $(mountdev /srv/backup) -ef $dev && $(asroot blkid -s TYPE -o value "$dev") == ext4 ]] ) >/dev/null 2>&1 && echo mounted
-# UUID массива в mdadm.conf
-( uuid=$(asroot mdadm --detail --export "$dev"|sed -n 's/^MD_UUID=//p') && [[ -n $uuid ]] && has "^[[:space:]]*ARRAY .*UUID=$uuid" /etc/mdadm/mdadm.conf ) >/dev/null 2>&1 && echo config
+# One active definition for this array. Other arrays and comments do not count.
+( uuid=$(asroot mdadm --detail --export "$dev"|sed -n 's/^MD_UUID=//p') && [[ -n $uuid ]] &&
+  asroot awk -v uuid="$uuid" '
+    { sub(/#.*/, "") }
+    toupper($1)=="ARRAY" {
+      for (i=2;i<=NF;i++) if (tolower($i)=="uuid=" tolower(uuid)) found++
+    }
+    END { exit !(found==1) }
+  ' /etc/mdadm/mdadm.conf ) >/dev/null 2>&1 && echo config
 # UUID ext4 в fstab
 ( mountuuid /srv/backup "$dev" && findmnt --fstab -nr -o OPTIONS --mountpoint /srv/backup |
     awk '$0~/(^|,)noauto(,|$)/{bad=1} END{exit !(NR==1&&!bad)}' ) >/dev/null 2>&1 && echo auto

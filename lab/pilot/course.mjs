@@ -24,18 +24,19 @@ async function current(url){
  }catch{return ''}
 }
 async function course(){
+ const edition=(await readFile(index,'utf8')).match(/<meta name="course-edition" content="([a-f0-9]{10})">/)?.[1]
  const preview=createServer(async(req,res)=>{
   // Readiness only. Checking the first lesson must never create, start or grade a VM.
   if(req.headers.host==='127.0.0.1:58618'&&req.method==='GET'&&req.url==='/lab-status'){
    const [health,diagnosis]=await Promise.all([available(),diagnose(vb)])
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin','X-Content-Type-Options':'nosniff'})
-   res.end(JSON.stringify({agent:health,virtualbox:diagnosis==='ready',diagnosis,setup:diagnosis==='virtualbox'?setupHint():undefined,mac:host.mac&&host.supported,supported:readyOnHost(),platform:host.platform,arch:host.arch,launcher:native?'DAYMAYR Lab.app':host.launcher,bundled}))
+   res.end(JSON.stringify({agent:health,protocol:health?agentName:null,shell:own.version+'+'+own.build,virtualbox:diagnosis==='ready',diagnosis,setup:diagnosis==='virtualbox'?setupHint():undefined,mac:host.mac&&host.supported,supported:readyOnHost(),platform:host.platform,arch:host.arch,launcher:native?'DAYMAYR Lab.app':host.launcher,bundled}))
    return
   }
   // The page only tells about a new version. Nothing here can start an update.
   if(req.headers.host==='127.0.0.1:58618'&&req.method==='GET'&&req.url==='/lab-version'){
    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin','X-Content-Type-Options':'nosniff'})
-   res.end(JSON.stringify({version:own.version,latest:fresh(),mac:native}))
+   res.end(JSON.stringify({version:own.version,build:own.build,edition,latest:fresh(),mac:native}))
    return
   }
   return serveCourse(req,res)

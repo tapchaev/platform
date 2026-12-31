@@ -128,9 +128,7 @@
   #root .tr-shop,#root .tr-cab{grid-template-columns:1fr}
 }
 @media(max-width:760px){
-  #root .ed-home{padding-bottom:calc(8px + env(safe-area-inset-bottom));font-size:16px}
-  /* Empty lines as tall as the tab bar: they grow with it when the phone enlarges the text. */
-  #root .ed-home:after{content:'\A\A\A\A\A';display:block;white-space:pre;font:14px/13px var(--ed-font)}
+  #root .ed-home{padding-bottom:calc(8px + var(--tab-room,66px));font-size:16px}
   #root .ed-home.co-frame .ed-content{padding:26px var(--edge) 40px}
   #root .tr-hero{min-height:430px;padding-block:26px 28px;gap:10px}
   #root .tr-hero:before{background-position:78% 30%}

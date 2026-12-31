@@ -7,7 +7,7 @@ function LessonHelp({children}){
 
 // Both the exported sign-up form and the standalone demo use this field.
 const studentNameField={
-  name:'name',autoComplete:'given-name',required:true,maxLength:32,
+  name:'name',type:'text',autoComplete:'given-name',required:true,maxLength:32,
   placeholder:'Твоё имя',autoCapitalize:'words',
   onInput:event=>{
     const f=event.currentTarget
@@ -30,6 +30,10 @@ function StudentWelcome(){
     if(name)say(face(),'wait',name)
     else appear(face())
   },[])
+  function requireName(event){
+    if(event.currentTarget.validity.valueMissing)
+      event.currentTarget.setCustomValidity(viewSettings.values().name?'Введи имя.':'Введи имя или выбери «Пока без имени».')
+  }
   function proceed(){location.replace('#'+target)}
   function type(text){
     setValue(text)
@@ -50,7 +54,7 @@ function StudentWelcome(){
     h('form',{onSubmit:submit},
       h('h1',{id:'student-greeting'},'Как тебя называть?'),
       h('p',null,'Наставник Аслан и Амина, хозяйка магазина, будут обращаться к тебе по имени.'),
-      h('label',{className:'field'},h('span',{className:'ed-sr'},'Имя'),h('input',{...studentNameField,autoFocus:true,value,onChange:e=>type(e.target.value)})),
+      h('label',{className:'field'},h('span',{className:'ed-sr'},'Имя'),h('input',{...studentNameField,autoFocus:true,value,onInvalid:requireName,onChange:e=>type(e.target.value)})),
       status.isError&&h('p',{role:'alert'},'Не получилось сохранить имя. Попробуй ещё раз.'),
       h('button',{className:'primary full',disabled:status.isLoading},'Познакомиться'),
       !viewSettings.values().name&&h('button',{className:'switch',type:'button',onClick:()=>{viewSettings.skip();proceed()}},'Пока без имени'),

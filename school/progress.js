@@ -1,5 +1,5 @@
 function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes,dev=[]){
-  const key='cyborg.linux.path.v1'
+  const key='cyborg.linux.path.v1',first='cyborg.linux.first.v1'
   const order=chapters.flatMap(c=>c.ids)
   // The whole lesson with the work on a server, and its part in the browser.
   const time=ids=>ids.reduce((n,id)=>n+minutes[id],0)
@@ -10,25 +10,33 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   const number=id=>order.indexOf(id)+1
   const pad=n=>String(n).padStart(2,'0')
   let available=true,profile,progress={},medals=[]
-  function read(k){
-    try{return JSON.parse(store.getItem(k))||{}}catch{return {}}
+  function read(k,empty={}){
+    try{return JSON.parse(store.getItem(k))||empty}catch{return empty}
   }
-  function persist(){
-    try{store.setItem(key,JSON.stringify(progress));available=true}catch{available=false}
+  function persist(value=progress){
+    try{store.setItem(key,JSON.stringify(value));available=true}catch{available=false}
     const status=globalThis.document?.getElementById('path-storage')
     if(status)status.hidden=available
   }
-  // A tab may have been open for hours. Merge already earned credit and read
-  // bookmarks for the other lessons before committing this tab's action.
-  function merge(saved,editing){
-    const earned=new Set(profile.history.map(x=>x.id))
-    for(const entry of Array.isArray(saved.history)?saved.history:[]){
-      if(order.includes(entry?.id)&&Number.isFinite(entry.time)&&!earned.has(entry.id)){
-        profile.history.push({id:entry.id,time:entry.time})
-        earned.add(entry.id)
+  const validTime=t=>Number.isSafeInteger(t)&&t>0&&t<864e13
+  const chronological=times=>Array.from(times,([id,time])=>({id,time})).sort((a,b)=>a.time-b.time)
+  function collect(times,...histories){
+    let changed=false
+    for(const history of histories)for(const entry of Array.isArray(history)?history:[]){
+      if(order.includes(entry?.id)&&validTime(entry.time)&&entry.time<(times.get(entry.id)??Infinity)){
+        times.set(entry.id,entry.time)
+        changed=true
       }
     }
-    profile.history.sort((a,b)=>a.time-b.time)
+    return changed
+  }
+  // A tab may have been open for hours. Merge already earned credit and read
+  // bookmarks for the other lessons before committing this tab's action.
+  function merge(saved,editing,otherHistory){
+    const earned=new Map()
+    collect(earned,saved.history)
+    const missing=collect(earned,profile.history,otherHistory)
+    profile.history.splice(0,profile.history.length,...chronological(earned))
     for(const id of order){
       const value=saved.choices?.[id]
       // A completed lesson can be freely replayed at a shorter position.
@@ -37,7 +45,8 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
         // A slower open tab may answer the same lesson. Preserve the furthest
         // linear answer, unless the learner explicitly starts another attempt.
         const current=profile.choices[id]||''
-        if(id<=2&&Number.isInteger(saved.steps?.[id])&&saved.steps[id]>profile.steps[id])
+        if(Number.isInteger(saved.steps?.[id])&&saved.steps[id]>(profile.steps[id]||0)&&
+          (id<=2||saved.steps[id]>=500&&saved.steps[id]<1000&&value===current))
           profile.steps[id]=saved.steps[id]
         if(typeof value!=='string'||!/^n{1,500}$/.test(value)||value.length<=current.length)continue
       }
@@ -49,6 +58,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     if(saved.again&&typeof saved.again==='object')progress.again={...saved.again}
     if(ways.includes(saved.route))progress.route=saved.route
     if(Array.isArray(saved.checked))progress.checked=order.slice(2).filter(id=>saved.checked.includes(id))
+    return missing
   }
   function initialize(courses,user){
     const src=new Map(courses.flatMap(c=>c.lessons).map(l=>[l.id,l]))
@@ -60,10 +70,20 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     profile=user
     progress.checked=[]
     renew()
-    merge(read(key))
+    merge(initialSave())
     medals=read('cyborg.linux.investigations.v1').medals||[]
+    const erasedAt=read('cyborg.forgotten',null)
     globalThis.addEventListener?.('storage',e=>{
-      if(e.key===key)merge(read(key))
+      if(e.key===key&&e.newValue!==null){
+        // A concurrent write may survive only in this event. Repair missing
+        // credit once, keeping the latest bookmarks and respecting erasure.
+        const saved=read(key,null)
+        if(!saved||read('cyborg.forgotten',null)!==erasedAt)return
+        let history
+        try{history=JSON.parse(e.newValue)?.history}catch{}
+        const missing=merge(saved,undefined,history)
+        if(missing&&Array.isArray(saved.history))persist({...saved,history:profile.history})
+      }
       if(e.key==='cyborg.linux.investigations.v1')medals=read(e.key).medals||[]
     })
     sync()
@@ -77,7 +97,8 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
       const before=store.getItem(mark),seen=before==='1'?[45,48,44,38,46,43,42,47,49]:(before||'').split(',').map(Number)
       const fresh=rewritten.filter(id=>!seen.includes(id))
       if(!fresh.length)return
-      const saved=read(key),done=new Set((Array.isArray(saved.history)?saved.history:[]).map(x=>x?.id))
+      const saved=read(key),done=new Map()
+      collect(done,saved.history)
       const stale=fresh.filter(id=>!done.has(id)&&saved.choices?.[id])
       for(const id of stale){delete saved.choices[id];if(saved.steps)delete saved.steps[id]}
       if(stale.length)store.setItem(key,JSON.stringify(saved))
@@ -102,6 +123,48 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     Object.assign(progress,{steps,choices,last,history})
     persist()
   }
+  // first-login.js is in the deferred bundle. Check its saved milestones here
+  // too, including the old portfolio name. The current attempt may be shorter.
+  function introPassed(id,commands){
+    if(!Array.isArray(commands)||commands.length>12||commands.some(s=>typeof s!=='string'||s.length>150))return false
+    const host=/^(hostname|uname -n|cat \/etc\/hostname)$/,pwd=/^pwd( -[LP])?$/
+    const home='/home/student',sites=home+'/sites',project=sites+'/catalog',images=project+'/images'
+    const goals=id===1?[host,/^(whoami|id -un)$/,pwd,host]:
+      [['ls',home],['cd',sites],['mkdir',project],['cd',project],pwd,['mkdir',images],['cd',images],pwd]
+    const dirs=new Set(['','/home',home,sites,home+'/documents'])
+    let step=0,cwd=home
+    for(const raw of commands){
+      const line=raw.trim().replace(/\s+/g,' ').replace(/\bportfolio\b/g,'catalog'),goal=goals[step]
+      if(Array.isArray(goal)){
+        const [cmd,...args]=line.split(' ')
+        if(cmd!==goal[0])continue
+        const parents=cmd==='mkdir'&&args[0]==='-p'
+        if(parents||cmd==='ls'&&/^-(a|l|la|al|1)$/.test(args[0]))args.shift()
+        if(args.length>1||!args.length&&cmd!=='ls')continue
+        const path=(args[0]||'.').replace(/^~(?=\/|$)/,home).replace(/^(["'])([^"']+)\1$/,'$2')
+        let dir=path.startsWith('/')?'':cwd
+        for(const part of path.split('/').filter(Boolean)){
+          if(!dirs.has(dir)&&!(parents&&dir===goal[1]&&part==='.')){dir=null;break}
+          if(part==='..')dir=dir.slice(0,dir.lastIndexOf('/'))
+          else if(part!=='.')dir+='/'+part
+        }
+        if(dir!==goal[1])continue
+        if(cmd==='cd')cwd=dir
+        if(cmd==='mkdir')dirs.add(dir)
+      }else if(!goal.test(line))continue
+      if(++step===goals.length)return true
+    }
+    return false
+  }
+  function initialSave(){
+    const saved=read(key),book=read(first)
+    const history=Array.isArray(saved.history)?saved.history:[]
+    if(!Array.isArray(book))for(const id of [1,2]){
+      const record=book[id]
+      if(validTime(record?.time)&&introPassed(id,record.passed))history.push({id,time:record.time})
+    }
+    return {...saved,history}
+  }
   // Real VM passes count towards the route without forging simulator XP or dialogue history.
   // Landing may render before the course. Use the same receipt boundaries as the
   // VM UI, including pre-upgrade passes, without synthesising dialogue history.
@@ -110,20 +173,20 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     if(!Number.isInteger(total)||total<=0)return 0
     for(const source of ['earned','last']){
       const r=read('cyborg.linux.vbox.'+source+'.v1.'+id)
-      if(r.example===false&&r.total===total&&r.passed===total&&
-         Number.isSafeInteger(r.time)&&r.time>0&&r.time<8640000000000000)return r.time
+      const earlier=(id===21&&total===6&&r.total===5)||(id===49&&total===10&&r.total===9)
+      if(r.example===false&&(r.total===total||earlier)&&r.passed===r.total&&(r.failed===undefined||Array.isArray(r.failed)&&!r.failed.length)&&
+         validTime(r.time))return r.time
     }
     return 0
   }
   function results(){
-    const history=profile?.history??read(key).history
-    const entries=(Array.isArray(history)?history:[]).filter(e=>order.includes(e?.id))
-    const times=new Map(entries.map(e=>[e.id,e.time]))
+    const times=new Map()
+    collect(times,profile?.history??initialSave().history)
     for(const id of order){
       const time=passedAt(id)
-      if(time&&(!times.has(id)||time<times.get(id)))times.set(id,time)
+      if(validTime(time)&&time<(times.get(id)??Infinity))times.set(id,time)
     }
-    return Array.from(times,([id,time])=>({id,time})).sort((a,b)=>a.time-b.time)
+    return chronological(times)
   }
   // Looking at a lesson is not a bookmark. Only an answer, a command or an
   // explicit choice of the starting lesson moves the student's place.
@@ -190,9 +253,8 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
       return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,profile),continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
     }
     // Landing script may run before the deferred React bundle.
-    const book=read('cyborg.linux.first.v1'),saved=read(key)
+    const book=read(first),saved=read(key)
     const done=completedLessons()
-    for(const i of [1,2])if(book[i]?.passed)done.add(i)
     const steps={...saved.steps}
     for(const i of [1,2])if(book[i]?.commands?.length)steps[i]=steps[i]||1
     const id=nextFrom(done,saved)

@@ -1,11 +1,3 @@
-// The field with the typed command is gone. The next Enter must press the reply.
-function focusReply(panel){
-  requestAnimationFrame(()=>{
-    if(document.activeElement===document.body)
-      // A guess takes the focus as a group: a ring on the first answer looks like a tip.
-      panel()?.querySelector('.guess,.responses button,.pilot-send,.pilot-next,.reader-try')?.focus({preventScroll:true})
-  })
-}
 // Keep the conversation in the DOM. Only an incoming answer waits for delivery.
 // The course owns the actual dialogue, chapter progress and bookmarks.
 function useChatHistory(log, revision, whole=false) {
@@ -18,7 +10,7 @@ function useChatHistory(log, revision, whole=false) {
   P.useEffect(()=>()=>clearTimeout(timer.current),[])
   function send(cut){
     if(ticket.current)return false
-    keyboard.current=document.activeElement?.matches('button:focus-visible,#pilot-type')
+    keyboard.current=document.activeElement?.matches('button:focus-visible,#td-in')
     const token={cut,typing:true}
     ticket.current=token
     setDelivery(token)
@@ -100,7 +92,7 @@ function useChatHistory(log, revision, whole=false) {
     else {
       latest(true)
       if(keyboard.current&&document.activeElement===document.body){
-        node.parentElement.querySelector('.guess,.responses button,.pilot-send,.pilot-next,.reader-try')?.focus({preventScroll:true})
+        node.parentElement.querySelector('.responses button,.pilot-send,.pilot-next,.reader-try')?.focus({preventScroll:true})
       }
     }
   },[revision,whole,delivery])

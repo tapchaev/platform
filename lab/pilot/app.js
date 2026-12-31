@@ -68,6 +68,8 @@ function notifyCourse(event='state'){
    const reboot=task.restartCheck&&(lockedLesson===49?notice.action==='verify-shop':notice.action==='verify-restart')
    if(notice.action==='check'||reboot&&(report.verified===true||result.passed<result.total)){
     result.failed=Object.keys(task.checks).filter(k=>!report.passed.includes(k))
+    if(lockedLesson===4&&result.failed.includes('photos')&&Array.isArray(report.badPhotos))
+      result.badPhotos=[1,2,3].filter(n=>report.badPhotos.includes(n))
    }
   }
   rememberCheck(null)
@@ -208,7 +210,7 @@ function drawRoom(l,all,{error,memory,limit,extra}){
  else if(outside&&!error){
   mood='out'
   const alone=running().every(m=>all.includes(m))
-  text='<h1>You’re out</h1><p>'+(many?'Серверы остались':'Сервер остался')+' работать и '+(many?'ждут. Зайти снова или выключить их':'ждёт. Зайти снова или выключить его')+', решаешь ты.</p>'+
+  text='<h1>Сеанс завершён</h1><p>'+(many?'Серверы остались':'Сервер остался')+' работать и '+(many?'ждут. Зайти снова или выключить их':'ждёт. Зайти снова или выключить его')+', решаешь ты.</p>'+
    '<div class="act"><button class="primary" data-action="inside" data-id="">Войти снова</button>'+(many&&!alone?'':btn(many?'halt':'stop','Выключить '+(many?'серверы':'сервер'),'power',many?'':all[0].id,'calm'))+'</div>'
  }else if(error&&memory){
   const lack=memory.available<memory.required
@@ -224,6 +226,7 @@ function drawRoom(l,all,{error,memory,limit,extra}){
   text='<h1>'+html(brief.title||l.title)+'</h1>'+
    (brief.request?'<div>'+(brief.from?'<p class="from">'+html(brief.from)+'</p>':'')+'<q>'+html(brief.request)+'</q></div>':'<p>'+html(brief.task||l.goal)+'</p>')+
    '<p class="plain">'+(limit?'Сейчас включены серверы другого урока. Чтобы хватило памяти, я сначала выключу их.':
+    l.n===3?'Lab запустит в VirtualBox твой сервер linux-01 и подключит к нему терминал урока. Первой командой hostname проверь, куда попал.':
     many?'Работать будем на двух серверах с Linux: '+html(names)+'. Команды, которые ты там введёшь, не тронут твой компьютер.':
     'Работать будем на отдельном сервере с Linux. Команды, которые ты там введёшь, не тронут твой компьютер.')+(brief.time?' '+html(brief.time):'')+'</p>'+
    '<div class="act">'+(limit?btn('switch','Переключить '+(many?'серверы':'сервер'),'play','','primary'):

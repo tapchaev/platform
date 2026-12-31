@@ -1,12 +1,15 @@
 // An example is a read-only illustration. Only a VM report can unlock feedback or earn credit.
 function createIndependentExam(React){
   const {createElement:h,Fragment,useState}=React
-  function Inputs({task}){
+  function Inputs({task,recover}){
     const {id}=task
     const {brief}=ox[id]
     if(id===4){
-      const start='mkdir -p ~/project_catalog\ncd ~/project_catalog\ntouch style.css script.js photo1.jpg photo2.png photo3.gif index.html about.html contacts.html'
-      return h('div',{className:'sh-first'},h('p',null,'Начни с восьми пустых файлов'),h(bx,{value:start}))
+      const [setup,enter]=Array.from(brief.matchAll(/^bash\n(.+(?:\n.+)*)/gm),m=>m[1])
+      return h('div',{className:'sh-first'},
+        h('p',null,'На linux-01 войди как student и вставь весь блок. Он откроет ~/project_catalog и добавит только недостающие файлы. Уже разложенные файлы останутся на месте.'),
+        recover&&h('p',null,'Если подпись неверная, сначала дай снимку свободное имя, например photo1-old.jpg. Повтори блок и переложи новый снимок из project_catalog. Если заменил первый снимок, заново подготовь обложку.'),
+        h(bx,{value:setup+'\n'+enter}))
     }
     if(id===42){
       const data=Array.from(brief.matchAll(/^cat > data\/raw\/(metrics\.txt|events\.log) << 'EOF'\n([\s\S]*?)\nEOF$/gm)).slice(0,2)
@@ -20,21 +23,26 @@ function createIndependentExam(React){
   function Shelves({checks,report}){
     const total=Object.keys(checks).length,failed=!report?null:report.passed===total?[]:Array.isArray(report.failed)?report.failed:null
     const state=key=>!failed?'wait':failed.includes(key)?'miss':'pass'
-    const word={wait:'место свободно',pass:'на месте',miss:'нужно исправить'}
-    const file=(name,key,photo)=>h('li',{key:name,'data-state':state(key),'data-photo':photo,'data-check':key},name,h('span',{className:'sh-say'},': '+word[state(key)]))
+    const bad=Array.isArray(report?.badPhotos)?report.badPhotos.filter(n=>[1,2,3].includes(n)):[]
+    const word={wait:'место свободно',pass:'на месте',miss:'нужно исправить',check:'проверь'}
+    function file(name,key,photo,number){
+      let status=state(key)
+      if(status==='miss'&&(key==='assets'||key==='html'))status='check'
+      if(key==='photos'&&status==='miss')status=!bad.length?'check':bad.includes(number)?'miss':'pass'
+      return h('li',{key:name,'data-state':status,'data-photo':photo,'data-check':key},name,h('span',{className:'sh-say'},': '+word[status]))
+    }
     const row=(name,...files)=>h('div',{className:'sh-row'},h('b',null,name),h('ul',{'aria-label':'Папка '+name},...files))
-    const fix={assets:['Стили и скрипт','style.css должен лежать в css, а script.js в js.'],photos:['Снимки','В images должны быть все три снимка.'],
-      html:['Страницы','В catalog должны быть index.html, about.html и contacts.html.'],
-      copy:['Осталась обложка','В catalog нет preview.jpg, или это ссылка на снимок. Нужна отдельная копия photo1.jpg.'],
-      moved:['Лишние файлы','Проверь, что все восемь файлов в папках, а в самой project_catalog их не осталось.']}
-    const first=failed&&['assets','photos','html','copy','moved'].find(key=>failed.includes(key))
     return h('section',{className:'sh'},
-      first&&h('div',{className:'sh-fix',role:'status'},h('b',null,fix[first][0]),h('p',null,fix[first][1])),
       h('h3',null,'Разложи их по папкам',failed&&h('span',null,'готово ',report.passed,' из ',total)),
-      h('p',{className:'sh-rule'},'Обложка preview.jpg: отдельная копия photo1.jpg'),
+      h('p',{className:'sh-rule','data-check':'moved','data-state':state('moved')},
+        'Перенеси все восемь файлов. В самой project_catalog их остаться не должно.'),
+      h('p',{className:'sh-rule'},'Для обложки создай отдельную копию photo1.jpg под именем preview.jpg.'),
       h('div',{className:'sh-two'},row('css',file('style.css','assets')),row('js',file('script.js','assets'))),
-      row('images',file('photo1.jpg','photos','jacket'),file('photo2.png','photos','shirt'),file('photo3.gif','photos','scarf')),
-      row('catalog',file('index.html','html'),file('about.html','html'),file('contacts.html','html'),file('preview.jpg','copy','cover')))
+      state('assets')==='miss'&&h('p',{className:'sh-rule'},'У style.css и script.js общая проверка. Сверь, в какой папке лежит каждый файл.'),
+      row('images',file('photo1.jpg','photos','jacket',1),file('photo2.png','photos','shirt',2),file('photo3.gif','photos','scarf',3)),
+      state('photos')==='miss'&&h('p',{className:'sh-rule'},'Проверь имена и подписи в images. По порядку должны быть пиджак, рубашка и шарф. Если все три снимка из старого урока пустые, оставь их как есть.'),
+      row('catalog',file('index.html','html'),file('about.html','html'),file('contacts.html','html'),file('preview.jpg','copy','cover')),
+      state('html')==='miss'&&h('p',{className:'sh-rule'},'У трёх HTML-файлов общая проверка. Сверь их имена в папке catalog.'))
   }
   function Criteria({checks,report}){
     const entries=Object.entries(checks)
@@ -88,18 +96,21 @@ function createIndependentExam(React){
     const button=(label,action)=>h('button',{type:'button',className:'lp-brief-link',onClick:action},label)
     if(study)return h(Fragment,null,button('← К условиям зачёта',()=>toggle(false)),h(studioUI.Practice,{id}))
     if(id===4)return h('div',{className:'sp sp-practice lp-exam','data-lesson':id},
-      !own&&!passed&&h(Inputs,{task}),
+      !passed&&(!own||own.passed===0)?h(Inputs,{task,recover:!!own}):
+        h('details',{className:'vm-recap'},h('summary',null,'Вернуть недостающие файлы'),h(Inputs,{task,recover:true})),
+      passed&&own&&own.passed<own.total&&h('p',{className:'lp-hint'},'Прежний зачёт сохранён. Ниже результат последней попытки.'),
       h(Shelves,{checks:card.checks,report:own}),
       h('div',{className:'sh-more'},
         button('Разобрать вместе с Асланом',()=>toggle(true)),
         button('Как выглядит проверка',preview)),
       h(studioUI.Archive,{work:ox[id].homework}))
     return h('div',{className:'sp sp-practice lp-exam','data-lesson':id},
+      (id===36||id===48)&&h(studioUI.Preparation,{id}),
       ...task.conditions.map((text,key)=>h('p',{key},text)),
       h(Inputs,{task}),h(courseLab.Practice,{id}),
       h(Criteria,{checks:card.checks,report:own}),
       h('p',{className:'lp-hint'},passed?'Зачёт сохранён. Повторные попытки его не отменят.':
-        own?'Исправь отмеченные пункты и нажми «Проверить работу» ещё раз. Число попыток не ограничено.':
+        own?'Исправь отмеченные пункты и нажми «Проверить ещё раз». Число попыток не ограничено.':
         'Выполни задание на своём сервере и нажми «Проверить работу». Для зачёта нужны все пункты. Число попыток не ограничено.'),
       (own||passed||receipt?.example)&&button('Разобрать с Асланом',()=>toggle(true)),
       !receipt&&!passed&&!local&&button('Сначала вместе с Асланом',()=>toggle(true)))

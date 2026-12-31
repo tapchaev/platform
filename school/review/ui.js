@@ -19,7 +19,7 @@ function createReviewUI(React,path,history,topicMap,book,lpic,firstExamLesson){
   function useRefresh(){
     const [,update]=React.useReducer(n=>n+1,0)
     React.useEffect(()=>{
-      const names=['storage','cyborg:review-rate','focus']
+      const names=['storage','cyborg:review-rate','cyborg:display','focus']
       const refresh=e=>{if(!e.key||e.key.startsWith(book.prefix)||e.key.startsWith(lpic.prefix)||['cyborg.linux.path.v1','cyborg.linux.display.v1',netUI.key,appUI.key].includes(e.key))update()}
       for(const name of names)window.addEventListener(name,refresh)
       return ()=>{for(const name of names)window.removeEventListener(name,refresh)}
@@ -61,6 +61,13 @@ function createReviewUI(React,path,history,topicMap,book,lpic,firstExamLesson){
   function Talk({topic,exam}){
     const [round,open]=React.useState(()=>({run:0,deck:deal(topic,[])})),[at,step]=React.useState(0)
     const {deck,run}=round
+    // An empty interview can acquire its first question from another tab.
+    // Once a question is on the screen, keep its answers stable.
+    React.useEffect(()=>{
+      if(deck.length)return
+      const available=deal(topic,[])
+      if(available.length)open({run,deck:available})
+    })
     const back=h('a',{className:'iv-back',href:'#/profile'},'← Кабинет')
     if(!deck.length)return h(React.Fragment,null,back,div('co-heading',h('h1',null,'Собеседование с Асланом')),
       div('qz-end',h('h2',null,'Вопросы появятся после урока 1'),

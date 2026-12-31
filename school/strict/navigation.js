@@ -1,7 +1,7 @@
 // State belongs to this tab. The URL holds the filter, not a second copy of progress.
 function createCourseNavigation(React,path,titles){
   const h=React.createElement
-  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Кабинет','/register':'Имя ученика','/review':'Собеседование с Асланом','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками','/dev':'Linux для разработчика'}
+  const pages={'/':'Учиться','/courses':'Курс','/project':'Магазин','/lab':'Мой сервер','/profile':'Мой прогресс','/register':'Имя ученика','/review':'Собеседование с Асланом','/shop':'Витрина DAYMAYR','/level':'Откуда начнём','/net':'Сети руками','/dev':'Linux для разработчика'}
   const positions=new Map(),origins=new Map()
   const section=hash=>hash.slice(1).split('?')[0]
   const lesson=hash=>Number(section(hash).match(/^\/lesson\/(\d+)$/)?.[1])
@@ -41,11 +41,15 @@ function createCourseNavigation(React,path,titles){
   // same place: a new question, a link away from the result. Nobody meant that.
   let last={}
   function settle(event){
-    if(!event.detail)return
+    // A keyboard click can have detail=1 in Firefox. It has no pointing device.
+    if(!event.detail||event.pointerId===-1||event.type==='input'){last={};return}
     const el=event.target.closest?.('a,button'),before=last
-    last={el,text:el?.textContent,x:event.clientX,y:event.clientY,time:event.timeStamp}
+    last={el,text:el?.textContent,x:event.clientX,y:event.clientY,page:event.pageY,time:event.timeStamp}
     if(!el||!before.el||event.timeStamp-before.time>450||Math.hypot(event.clientX-before.x,event.clientY-before.y)>12)return
     if(before.el===el&&before.text===el.textContent)return
+    // After scrolling, two existing commands can occupy the same screen pixel.
+    // Keep protecting controls that have just replaced the previous one.
+    if(before.el!==el&&before.el.isConnected&&Math.abs(event.pageY-before.page)>12)return
     // A third press in the same burst is still measured from the first one.
     last=before
     event.preventDefault()
@@ -57,7 +61,7 @@ function createCourseNavigation(React,path,titles){
     if(!a||!location.hash.startsWith('#/'))return
     const dest=a.hash,from=location.hash,id=lesson(dest)
     if(from===dest)return
-    if(id&&/^#\/(courses|dev|lab|project)([/?]|$)/.test(from))origins.set(id,from)
+    if(id&&/^#\/(courses|dev|lab|project|profile)([/?]|$)/.test(from))origins.set(id,from)
     if(id&&section(from)==='/')origins.delete(id)
     const thread=document.querySelector('#root .thread')
     positions.set(from,{dest,y:window.scrollY,thread:thread?.scrollTop})
@@ -82,9 +86,11 @@ function createCourseNavigation(React,path,titles){
     const {pathname,search}=yn()
     const previous=React.useRef('')
     React.useEffect(()=>{
+      document.addEventListener('input',settle,true)
       document.addEventListener('click',settle,true)
       document.addEventListener('click',capture,true)
       return ()=>{
+        document.removeEventListener('input',settle,true)
         document.removeEventListener('click',settle,true)
         document.removeEventListener('click',capture,true)
       }
@@ -103,15 +109,18 @@ function createCourseNavigation(React,path,titles){
       const hash=location.hash, pos=positions.get(hash)
       // Every interview starts anew, so there is no place to come back to.
       const restore=pathname!=='/review'&&pos&&(section(pos.dest)===before||before==='/review'&&lesson(hash))
+      const arrival=document.activeElement
       let frame,tries=0
       function land(){
         if(location.hash!==hash)return
         const heading=document.querySelector('#root main h1')
         if(!heading&&tries++<90){frame=requestAnimationFrame(land);return}
         if(document.querySelector('dialog[open]')||params().has('practice')||params().has('lab'))return
-        // The lesson bundle may arrive after the student has started typing.
-        // Never move the caret (or scroll away) from a live editor on that route.
-        if(document.activeElement?.matches('#root main :is(input,textarea,[contenteditable=true])'))return
+        // Leave focus where the learner put it while the page was loading.
+        // A summary, link or button can already be awaiting Enter.
+        const active=document.activeElement
+        if(active!==arrival&&active?.closest('#root'))return
+        if(active?.matches('#root main :is(input,textarea,select,summary,[contenteditable=true])'))return
         const link=restore&&Array.from(document.querySelectorAll('#root main a')).find(a=>a.hash===pos.dest)
         if(restore){
           window.scrollTo({top:pos.y,behavior:'instant'})
@@ -119,7 +128,9 @@ function createCourseNavigation(React,path,titles){
           if(thread&&pos.thread!=null)thread.scrollTop=pos.thread
         }
         if(heading)heading.tabIndex=-1
-        if((restore&&link)||(before&&before!==pathname))(link||heading)?.focus({preventScroll:true})
+        // A server list opens at its filter. The heading is above the viewport.
+        const filter=pathname==='/courses'&&document.querySelector('#root .co-tools select')
+        if(link||before&&before!==pathname)(link||filter||heading)?.focus({preventScroll:true})
       }
       frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(land)})
       return ()=>cancelAnimationFrame(frame)

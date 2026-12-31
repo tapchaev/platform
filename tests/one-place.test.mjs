@@ -67,6 +67,21 @@ test('вторая половина двойного щелчка не нажи�
   // The same button may be pressed as fast as one likes, the keyboard is never held back.
   assert.equal(click(done,2200,{clientX:300}),false)
   assert.equal(click(next,2250,{detail:0}),false)
+  assert.equal(click(done,2300),false)
+  assert.equal(click(done,2310,{type:'input'}),false)
+  assert.equal(click(next,2390),false)
+  // Firefox sends detail=1 and pointerId=-1 on consecutive Enter presses.
+  const key={detail:1,pointerId:-1,clientX:0,clientY:0}
+  assert.equal(click(done,2500,key),false)
+  assert.equal(click(next,2510,key),false)
+  assert.equal(click(done,2520,{...key,pointerId:1}),false)
+  assert.equal(click(next,2530,{...key,pointerId:1}),true)
+  const copy1=button('Копировать'),copy2=button('Копировать')
+  copy1.isConnected=true
+  assert.equal(click(copy1,3000,{pageY:300}),false)
+  assert.equal(click(copy2,3050,{pageY:800}),false)
+  copy2.isConnected=false
+  assert.equal(click(next,3080,{pageY:1400}),true)
 })
 test('запрещённое хранилище не мешает открыть курс',()=>{
   const source=read('build.mjs'),from=source.indexOf('const siteStore={'),to=source.indexOf('\n}\n',from)+2
@@ -87,13 +102,10 @@ test('пройденные раньше уроки 1 и 2 остаются пр�
   const from=source.indexOf('const units='),to=source.indexOf('// What the terminal itself')
   const units=new Function("const sites='',project='';"+source.slice(from,to)+'return units')()
   const warm=units.flatMap(u=>u.steps.flatMap(step=>step[6]?.before||[]))
-  for(const {say,guess,type} of warm){
-    assert.ok(say&&!!guess!==!!type)
-    if(guess)assert.equal(guess.filter(([text])=>text[0]==='+').length,1,say)
-  }
-  // A guess and a real mistake in both lessons.
+  for(const {say,type} of warm)assert.ok(say&&type)
+  // A real mistake in both lessons.
   for(const u of units){
     const all=u.steps.flatMap(step=>step[6]?.before||[])
-    assert.ok(all.some(x=>x.guess)&&all.some(x=>/not found|No such/.test(x.out)),u.title)
+    assert.ok(all.some(x=>/not found|No such/.test(x.out)),u.title)
   }
 })

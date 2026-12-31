@@ -16,14 +16,35 @@ function createCourseLab(React,path,work,labCards){
   }
   const requirements='Для практики нужен VirtualBox 7.2, его предложит поставить DAYMAYR Lab. Основная версия для Mac с Apple Silicon, для Linux на Intel/AMD есть пробная. Версия для Windows ещё готовится.'
   const howToLaunch=/^Mac/.test(globalThis.navigator?.platform)
-    ? 'Открой DAYMAYR Lab в папке «Программы». Если увидишь «Установить VirtualBox», нажми и подтверди установку в macOS. Затем нажми «Открыть курс».'
+    ? 'Открой DAYMAYR Lab в папке «Программы». Если увидишь «Установить VirtualBox», нажми и подтверди установку в macOS. Если установка прервалась, в окне Lab нажми «Повторить установку».'
     : 'Запусти ~/.local/bin/daymayr-lab, а если Lab распакована из архива — ./start.sh или Start.cmd. Если она предложит установить VirtualBox, нажми Enter. Оставь окно запуска открытым.'
   const key=id=>'cyborg.linux.vbox.last.v1.'+id
   const memory=new Map()
   const creditKey=id=>'cyborg.linux.vbox.earned.v1.'+id
   const earned=new Map()
   const changed='daymayr:vm-report'
-  const valid=(r,task)=>r&&Number.isInteger(r.passed)&&r.passed>=0&&r.passed<=task.count&&r.total===task.count&&Number.isSafeInteger(r.time)&&r.time>0&&r.time<8640000000000000&&typeof r.example==='boolean'
+  function valid(r,task){
+    if(!task||!r||!Number.isInteger(r.passed)||r.passed<0||r.passed>task.count||r.total!==task.count||
+       !Number.isSafeInteger(r.time)||r.time<=0||r.time>=8640000000000000||typeof r.example!=='boolean')return false
+    if(r.failed===undefined)return true
+    const keys=labCards.find(card=>card.lesson===task.id)?.checks
+    return Array.isArray(r.failed)&&r.failed.length===r.total-r.passed&&new Set(r.failed).size===r.failed.length&&
+      r.failed.every(k=>typeof k==='string'&&Object.hasOwn(keys||{},k))
+  }
+  // Two published rubrics gained one check. An earlier independent pass
+  // remains earned, but does not prove the new restore or secret check.
+  function previous(id,r){
+    const task=byID(id)
+    return task&&(id===21&&task.count===6||id===49&&task.count===10)&&r?.total===task.count-1&&
+      r.passed===r.total&&r.example===false&&(r.failed===undefined||Array.isArray(r.failed)&&!r.failed.length)&&Number.isSafeInteger(r.time)&&r.time>0&&r.time<8640000000000000
+  }
+  function earlier(id){
+    for(const k of [creditKey(id),key(id)])try{
+      const r=JSON.parse(localStorage.getItem(k))
+      if(independent(id,r))return null
+      if(previous(id,r))return r
+    }catch{}
+  }
   function last(id){
     const task=byID(id)
     if(!task)return null
@@ -44,13 +65,14 @@ function createCourseLab(React,path,work,labCards){
     const receipt=last(id)
     let pass=earned.get(id)
     if(!pass)try{pass=JSON.parse(localStorage.getItem(creditKey(id)))}catch{}
-    return independent(id,pass)?pass.time:independent(id,receipt)?receipt.time:0
+    return independent(id,pass)?pass.time:independent(id,receipt)?receipt.time:earlier(id)?.time||0
   }
   const credited=id=>!!passedAt(id)
   function saveCredit(id,r){
     if(!independent(id,r))return
-    const prior=earned.get(id)
-    if(prior&&prior.time<=r.time)return
+    let prior=earned.get(id)
+    if(!prior)try{prior=JSON.parse(localStorage.getItem(creditKey(id)))}catch{}
+    if(independent(id,prior)&&prior.time<=r.time)return
     earned.set(id,r)
     try{localStorage.setItem(creditKey(id),JSON.stringify(r))}catch{}
   }
@@ -59,16 +81,30 @@ function createCourseLab(React,path,work,labCards){
     const prior=last(id)
     // A second tab may have received the score first.
     if(prior?.time>=r.time)return
-    const receipt={passed:r.passed,total:r.total,time:r.time,example:r.example,...(r.verified===true&&r.passed===r.total&&[36,38,39,49].includes(task.n)?{verified:true}:{})}
-    if(task.kind==='exam'&&!r.example&&Array.isArray(r.failed)){
-      const checks=labCards.find(card=>card.lesson===id)?.checks
+    const old=earlier(id)
+    if(old&&!independent(id,prior)&&!independent(id,r)&&!independent(id,earned.get(id))){
+      try{localStorage.setItem(creditKey(id),JSON.stringify(old))}catch{}
+    }
+    const receipt={passed:r.passed,total:r.total,time:r.time,example:r.example,...(r.verified===true&&r.passed===r.total&&[15,36,38,39,49].includes(task.n)?{verified:true}:{})}
+    const checks=labCards.find(card=>card.lesson===id)?.checks
+    if(!r.example&&Array.isArray(r.failed)){
       const failed=Object.keys(checks||{}).filter(key=>r.failed.includes(key))
       if(failed.length===r.total-r.passed)receipt.failed=failed
+      if(id===4&&receipt.failed?.includes('photos')&&Array.isArray(r.badPhotos)){
+        const bad=[1,2,3].filter(n=>r.badPhotos.includes(n))
+        if(bad.length)receipt.badPhotos=bad
+      }
     }
     saveCredit(id,independent(id,receipt)?receipt:prior)
-    memory.set(id,receipt)
-    try{localStorage.setItem(key(id),JSON.stringify(receipt))}catch{}
+    // Retain only the names of checks to revisit in this assignment. Keep the
+    // earned receipt unchanged and never send server mistakes to the interview.
+    const review=Object.keys(checks||{}).filter(k=>receipt.failed?.includes(k)||
+      (!prior?.example&&prior?.failed?.includes(k))||Array.isArray(prior?.review)&&prior.review.includes(k))
+    const current=review.length?{...receipt,review}:receipt
+    memory.set(id,current)
+    try{localStorage.setItem(key(id),JSON.stringify(current))}catch{}
     window.dispatchEvent(new Event(changed))
+    return current
   }
   function useReceipt(id){
     const [,update]=useState(0)
@@ -151,25 +187,27 @@ function createCourseLab(React,path,work,labCards){
   function Bench({state,id,ids,kind,href:target,again}){
     const elsewhere=state==='elsewhere',vm=plan.machine(ids[0]),names=ids.join(' и ')
     const skip=h(studioUI.Next,{id,skip:true,className:'tr-quiet'})
-    const sleeping=names+(ids.length>1?' спят':' спит')
-    const what=ids.length>1?'Это отдельные учебные компьютеры внутри твоего. Испортить на них можно всё, на твои файлы это не повлияет.':
-      'Это отдельный учебный компьютер внутри твоего. Испортить на нём можно всё, на твои файлы это не повлияет.'
+    const heading=carryUI.hasLab()?names+(ids.length>1?' ждут в Lab':' ждёт в Lab'):'Как открыть '+names
+    const what=ids.length>1?'VirtualBox запускает две виртуальные машины. У каждой свой Linux и свои файлы.':
+      'VirtualBox запускает внутри твоего компьютера отдельный сервер с Linux. Это виртуальная машина. У неё свой диск и свои файлы.'
     // One thing to do on every screen. The rest is closed until asked.
     const room=(mood,word,...body)=>h('div',{className:'vm-help',role:state==='loading'?'status':undefined},
-      h('div',{className:'bench-room'},h(Sleeper,{mood,word}),h('div',{className:'bench-body'},...body)))
+      h('div',{className:'bench-room','data-first':id===3&&elsewhere},h(Sleeper,{mood,word}),h('div',{className:'bench-body'},...body)))
     if(state==='loading')return room('run','ищу',h('h2',null,'Ищу сервер на этом компьютере'),h('p',null,'Обычно это занимает пару секунд.'))
     if(elsewhere&&!plan.canInstall)return room('sleep','',h('h2',null,'Это задание подождёт'),h(plan.Install),
       h('div',{className:'bench-act'},h(studioUI.Next,{id,className:'vm-entry'})))
     if(!elsewhere)return room('miss','где ты?',h('h2',null,'Сервер пока не отвечает'),h(Health),
       h('div',{className:'bench-act'},h('button',{type:'button',className:'vm-entry',onClick:again},'Подключиться снова'),skip))
     return room('sleep','',
-      h('h2',null,sleeping),
-      h('p',null,what,' Будит '+(ids.length>1?'их':'его')+' программа DAYMAYR Lab, ставится она один раз.'),
+      h('h2',null,id===3?'Твой первый сервер с Linux':heading),
+      h('p',null,what),
+      !carryUI.hasLab()&&h('p',null,h('b',null,'Один раз '),'установи DAYMAYR Lab. При первом запуске она поможет установить VirtualBox.'),
+      h('p',null,h('b',null,'Затем '),'вернись в эту вкладку и нажми «Открыть в Lab». В уроке выбери '+'«'+(ids.length>1?'Включить серверы':'Включить сервер')+'». '+(id===3?'В терминале урока набери hostname. Ответ linux-01 означает, что ты на учебном сервере.':'Дальше команды вводи в терминале урока на '+names+'.')),
       h(plan.Install,{ids,to:target}),
-      carry.partner&&h('p',{className:'bench-note'},'Прогресс перейдёт вместе с тобой. В первый раз Lab спросит разрешения.'),
-      h('p',{className:'bench-note'},kind==='train'?'Разбор показал, как это делается. Здесь это делаешь ты, а Lab проверяет. ':(kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' на сервере: Lab проверит то, что ты на нём настроишь. ',skip),
+      h('p',{className:'bench-note'},kind==='train'?'Lab проверит результат на сервере. ':(kind==='exam'?'Зачёт сдаётся':'Этап проекта сдаётся')+' на сервере: Lab проверит то, что ты на нём настроишь. ',skip),
       h('details',{className:'ssh-how'},h('summary',null,'Что будет дальше'),
-        h('p',null,'Открой Lab: ',howToLaunch,' Там на этом же месте будет кнопка «Включить сервер». Первый запуск скачает диск с Linux, это около 600 МБ.'),
+        h('p',null,howToLaunch,' В первый раз Lab загрузит диск с Linux, это около 600 МБ.'),
+        id===3&&h('p',null,'У этого сервера свой диск. Файлы из тренажёра на него не переносятся. Когда закончишь, нажми «Выключить» над терминалом и подтверди. Файлы на диске останутся.'),
         h('p',null,requirements),
         h('p',null,'Памяти под '+(ids.length>1?'эти серверы':'этот сервер')+': '+ids.reduce((n,id)=>n+plan.machine(id).ram,0)+' ГиБ. '+plan.system(vm)+' скачается сам. Результаты проверок хранятся в курсе, который открывает Lab.')),
       h(plan.Ssh,{ids}))
@@ -183,10 +221,14 @@ function createCourseLab(React,path,work,labCards){
     return h('div',{className:'bench-who','aria-hidden':true,ref})
   }
   const practiceMode=params=>['lab','practice','blog'].some(key=>params.get(key)==='1')
-  function Launch({id}){
+  // A direct visit from the profile keeps the way back to the same Lab session.
+  const Visited=React.createContext(false)
+  function Launch({id,stage='finish'}){
     const [params,update]=I_()
-    const active=practiceMode(params)
-    useReceipt(id)
+    const active=practiceMode(params),visited=React.useContext(Visited)
+    // The last answer may save the result before the learner opens the summary.
+    const [returning]=useState(()=>path.completedLessons().has(id))
+    const receipt=useReceipt(id)
     function choose(vm){
       if(vm===active)return
       const next=new URLSearchParams(params)
@@ -195,12 +237,21 @@ function createCourseLab(React,path,work,labCards){
       update(next,{replace:true,preventScrollReset:true})
     }
     if(!byID(id))return null
+    // First pass: explain the order. The finish has its own action for Lab.
+    if(!active&&!visited&&!receipt&&!credited(id)){
+      if(stage==='finish')return null
+      if(!returning)return h('div',{className:'vm-stages'},
+        h('span',null,h('small',null,stage==='checked'?'Готово':'Сейчас'),stage==='lesson'?'Разбор в тренажёре':'Самопроверка в тренажёре'),
+        h('i',{'aria-hidden':true},'→'),
+        h('span',null,h('small',null,stage==='lesson'?'После самопроверки':'Дальше'),'Задание на сервере в Lab'))
+    }
     return h('div',{className:'vm-modes',role:'group','aria-label':'Режим урока'},
-      h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},'1. Разбор',h('small',null,'пойми, как это работает')),
-      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'2. ')+plan.info(id).label,h('small',null,'сделай на сервере')))
+      h('button',{className:'vm-train',type:'button','aria-pressed':!active,onClick:()=>choose(false)},
+        stage==='finish'?'1. Итоги':stage==='lesson'?'1. Разбор':'1. Самопроверка',h('small',null,stage==='finish'?'тренажёра':'в тренажёре')),
+      h('button',{className:'vm-entry',type:'button','aria-pressed':active,title:plan.info(id).name,onClick:()=>choose(true)},(credited(id)?'✓ ':'2. ')+plan.info(id).label,h('small',null,'на сервере в Lab')))
   }
   // The reader and the trusted SSH frame stay mounted when the learner switches modes.
-  function Workspace({id}){
+  function Workspace({id,children}){
     const [params]=I_()
     const active=practiceMode(params)
     const sample=id===4&&params.get('sample')==='1'
@@ -211,6 +262,9 @@ function createCourseLab(React,path,work,labCards){
       if(!active)return
       if(!sample)visit(true)
       const frame=requestAnimationFrame(()=>{
+        // The learner may already be following the return link. Moving focus
+        // between keydown and Enter would toggle the summary instead.
+        if(room.current?.contains(document.activeElement))return
         const extra=blog&&room.current?.querySelector('.hw-extra')
         if(extra){
           extra.open=true
@@ -224,20 +278,21 @@ function createCourseLab(React,path,work,labCards){
         }
       })
       return ()=>cancelAnimationFrame(frame)
-    },[active,blog,sample])
-    if(!byID(id)||(!visited&&!active))return null
-    return h('section',{ref:room,className:'vm-room',hidden:!active,'data-sample':sample,'aria-label':'Практика на сервере'},
-      (visited||!sample)&&h(Session,{key:id,task:byID(id),id}),sample&&h(Example))
+    },[id,active,blog,sample])
+    const showRoom=byID(id)&&(visited||active)
+    return h(Visited.Provider,{value:visited},children,showRoom&&h('section',{ref:room,className:'vm-room',hidden:!active,'data-sample':sample,'aria-label':'Практика на сервере'},
+      h('h1',{className:'ed-sr'},'Урок '+byID(id).no+'. '+(sample?'Пример проверки':plan.info(id).label+' на сервере')),
+      (visited||!sample)&&h(Session,{key:id,task:byID(id),id}),sample&&h(Example)))
   }
   function Session({id,task}){
     const receipt=useReceipt(id)
     const [machine,openConsole]=useState(()=>pendingConsole?.id===id?pendingConsole.machine:null)
     useLayoutEffect(()=>{pendingConsole=null},[])
-    const [issued,feedback]=useState(null)
-    const issue=receipt?.failed?.[0]||issued
+    const issue=!receipt?.example&&receipt?.failed?.[0]
     const [height,resize]=useState(160)
     const format=plan.info(id),exam=task.kind==='exam'
     const passed=credited(id)
+    const former=passed&&earlier(id)&&!independent(id,receipt)&&!independent(id,earned.get(id))
     const card=labCards.find(card=>card.lesson===id)
     const topic=card?.topics.find(t=>t.keys.includes(issue))
     const frame=useRef(null),passage=useRef(null),session=useRef(null)
@@ -310,10 +365,8 @@ function createCourseLab(React,path,work,labCards){
         wait()
         set('ready')
         const r=msg.result
-        if(!valid(r,task)||last(id)?.time>r.time)return
-        if(r.example)feedback(null)
-        record(id,task,r)
-        if(!r.example&&Array.isArray(r.failed)){feedback(r.failed[0]||null);celebrate(!r.failed.length&&r.passed===r.total)}
+        const saved=record(id,task,r)
+        if(saved)celebrate(independent(id,saved)?saved.time:0)
       }
       window.addEventListener('message',receive)
       timer=setTimeout(()=>set('offline'),7500)
@@ -323,17 +376,21 @@ function createCourseLab(React,path,work,labCards){
     const check=issue&&card?.checks[issue]
     const success=passed&&independent(id,receipt),left=receipt?receipt.total-receipt.passed:1
     // A training ends quietly, inside its own card. Tests and stages open the shop.
-    const quietly=won&&task.kind==='train'
-    return h('div',{ref:session,className:'vm-session','data-view':state==='ready'?view:'','data-terminal':!!machine,'data-middle':middle&&!issue&&!quietly,'data-done':quietly},
+    const quietly=success&&won===receipt.time&&task.kind==='train'
+    const revisit=success&&Array.isArray(receipt.review)?card?.topics.filter(t=>t.keys.some(k=>receipt.review.includes(k))):[]
+    const desk=h('div',{ref:session,className:'vm-session','data-view':state==='ready'?view:'','data-terminal':!!machine,'data-middle':middle&&!issue&&!quietly,'data-done':quietly},
       h('div',{className:'vm-mentor'},
         !exam&&h('header',null,h('i',{'aria-hidden':true}),h('strong',null,'Аслан ведёт по шагам'),h('span',null,task.kind==='train'?'Тренировка ':'Этап проекта ',plan.ordinal(task))),
         h('div',{ref:sheet,className:'vm-brief',tabIndex:0,role:'region','aria-label':'Условия задания'},
           h('h2',null,title),
-          h(Thing,{id,checks:card?.checks,receipt,ids:task.ids}),
+          (!middle||receipt||view!=='desk')&&h(Thing,{id,checks:card?.checks,receipt,ids:task.ids}),
+          revisit?.length>0&&h('details',{className:'vm-recap'},h('summary',null,'Вспомнить, что исправил'),
+            ...revisit.map(t=>h('details',{key:t.keys[0]},h('summary',null,t.question),h('p',null,t.answer)))),
           // What went wrong stands above the task, where the eyes already are.
-          check&&!success&&id!==4&&h('div',{className:'vm-correction',role:'status'},
+          check&&!success&&h('div',{className:'vm-correction',role:'status'},
             h('strong',null,left>1?'Осталось '+left+'. Начни с этого: «'+check+'»':'Осталось одно: «'+check+'»'),
-            topic&&h('details',null,h('summary',null,'Подсказка'),h('p',null,topic.question),h('p',null,topic.answer))),
+            topic?.clue&&h('p',null,topic.clue),
+            topic&&h('details',{key:issue},h('summary',null,topic.clue?'Как сравнить файлы':'Подсказка'),h('p',null,topic.question),h('p',null,topic.answer))),
           quietly&&h('div',{className:'vm-ok',role:'status'},h('strong',null,'Всё на месте'),
             h('ul',null,...Object.entries(card?.checks||{}).map(([key,text])=>h('li',{key},text))),
             h('button',{type:'button',className:'lp-brief-link',onClick:()=>celebrate(false)},'Вернуться к заданию')),
@@ -350,12 +407,16 @@ function createCourseLab(React,path,work,labCards){
           onLoad:hello}),
         state!=='ready'&&h(Bench,{state,id,ids:task.ids,kind:task.kind,href:href(task),again:()=>{set('loading');retry(v=>v+1)}})),
         h('div',{className:'vm-result',role:'status'},
+          former&&h('span',null,'Сдано по прежним условиям. Отдельно проверь ',id===21?'восстановление данных.':'доступ к секрету.'),
+          success&&!receipt.example&&[15,36,38,39,49].includes(task.n)&&h('span',null,receipt.verified?'Проверено после перезапуска.':'Сейчас работает. После перезапуска ещё не проверяли.'),
           receipt&&(success||!exam&&state!=='ready')&&h('span',null,receipt.example?'Пример · без зачёта':success?'✓ '+format.success:passed?'Результат сохранён · последняя попытка':'Последняя проверка',' · ',score(receipt)),
           (passed||state==='ready')&&h(studioUI.Next,{id,skip:!passed,className:passed?'vm-next':'vm-skip'}),
           passed&&carry.inLab&&h('a',carry.link('#/lesson/'+id),'Показать и на сайте ↗')),
         state==='ready'&&!machine&&h('div',{className:'bench-way'},h(plan.Route,{ids:task.ids,live:true}),h(plan.Ssh,{ids:task.ids})),
         machine&&h(DeskFrame,{key:visit,mode:'console',taskNumber:task.n,machine,onAction:atDoor})),
-      won&&state==='ready'&&task.kind!=='train'&&h(Shop,{id,title,format,ordinal:plan.ordinal(task),back:()=>celebrate(false)}))
+      success&&won===receipt.time&&state==='ready'&&task.kind!=='train'&&h(Shop,{id,title,format,ordinal:plan.ordinal(task),back:()=>celebrate(false)}))
+    // Expanded support must not take rows away from the task or SSH terminal.
+    return h(Fragment,null,desk,h(plan.Help,{no:task.no,state,receipt}))
   }
   // The end of a task on the server: the shop opens. The server keeps running behind it.
   function Shop({id,title,format,ordinal,back}){
@@ -363,7 +424,7 @@ function createCourseLab(React,path,work,labCards){
     useLayoutEffect(()=>ref.current?.focus({preventScroll:true}),[])
     return h('section',{className:'vm-shop',role:'status'},h('div',null,
       h('h2',{ref,tabIndex:-1},id===4?'Обложка в витрине':'Сделано'),
-      h('p',null,id===4?'У Амины своя копия снимка, а оригинал остался у дизайнера. Файлы на сервере лежат по местам, и это сделано без подсказок.':
+      h('p',null,id===4?'У Амины своя копия снимка, а оригинал остался у дизайнера. Проверка подтвердила, что файлы на сервере лежат по местам.':
         '«'+title+'». Lab зашла на сервер и проверила: все условия выполнены.'),
       h('p',{className:'vm-shop-note'},format.success,'. ',format.label,' ',ordinal,'.'),
       h('div',{className:'vm-shop-act'},h(studioUI.Next,{id,className:'vm-shop-next'}),

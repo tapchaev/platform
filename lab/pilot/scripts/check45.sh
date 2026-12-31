@@ -36,7 +36,7 @@ menu=$(query "SELECT i.id FROM ivr_details i JOIN ivr_entries a ON a.ivr_id=i.id
 [[ $menu =~ ^[0-9]+$ ]] || exit 0
 # Меню ведёт на 202 и 203, приветствие доступно для языка Asterisk
 recording_ready "$(query "SELECT r.filename FROM ivr_details i JOIN recordings r ON r.id=i.announcement WHERE i.id=$menu")" && echo ivr
-tc=$(query "SELECT c.timeconditions_id FROM timeconditions c JOIN timegroups_details g ON g.timegroupid=c.time WHERE c.truegoto LIKE 'ivr-$menu,%' AND LOWER(g.time) REGEXP '^10:00-(19:59|20:00)[|]mon-sat[|]' LIMIT 1")
+tc=$(query "SELECT c.timeconditions_id FROM timeconditions c JOIN timegroups_details g ON g.timegroupid=c.time WHERE c.truegoto LIKE 'ivr-$menu,%' AND LOWER(g.time) REGEXP '^10:00-19:59[|]mon-sat[|]' LIMIT 1")
 # The last minute belongs to the interval, so 19:59 is what the lesson teaches. 20:00 stays valid.
 # Рабочее расписание направляет звонок в IVR
 ( [[ $tc =~ ^[0-9]+$ ]] ) >/dev/null 2>&1 && echo hours

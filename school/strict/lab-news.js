@@ -4,18 +4,22 @@ function createLabNews(React,inLab){
   const h=React.createElement,key='cyborg.lab-news.v1'
   const told=()=>{try{return localStorage.getItem(key)}catch{return null}}
   const listeners=new Set()
-  let news=null,running
+  let news=null,running,reloading=false
   // An answer the learner is writing is worth more than a fresh page.
-  const writing=()=>[...document.querySelectorAll('textarea')].some(field=>field.value.trim())
+  const writing=()=>[...document.querySelectorAll('textarea,.sc-term input,.sc-config input,.term-line input,.talk-line input,input[aria-label*=Команд],input[role=textbox]')].some(field=>field.value.trim())
   async function ask(){
-    if(document.hidden)return
+    if(document.hidden||reloading)return
     try{
       const res=await fetch('/lab-version',{cache:'no-store',signal:AbortSignal.timeout(4000)})
       if(!res.ok)return
-      const {version,latest,mac}=await res.json()
+      const {version,build,edition,latest,mac}=await res.json()
+      const current=[version,build,edition].join('/')
       // Lab has been replaced under an open tab: this page belongs to the previous version.
-      if(running&&running!==version&&!writing())return location.reload()
-      running??=version
+      if(running&&running!==current&&!writing()&&!reloading){
+        reloading=true
+        return location.reload()
+      }
+      running??=current
       news=latest?{version:latest,mac}:null
       listeners.forEach(tell=>tell(news))
     }catch{}

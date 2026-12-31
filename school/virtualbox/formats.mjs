@@ -21,7 +21,7 @@ const exams=new Map([
   [42,[
     'В ~/filemaster нужны logs, scripts/analyze.sh, reports/daily_report.txt и scripts/config.env с LOG_LEVEL=debug и OUTPUT_DIR=./reports. Данные для data/raw возьми ниже.',
     'В reports/errors.txt оставь строки ERROR, в reports/issues.txt — ERROR и WARNING в исходном порядке. В data/processed/metrics_sorted.txt сохрани метрики по убыванию CPU.',
-    'В data/archive нужны точные копии исходников под именами metrics_2024-01-15.txt и events_2024-01-15.log.'
+    'В data/archive сделай отдельные копии исходников под именами metrics_2024-01-15.txt и events_2024-01-15.log. Если изменишь исходник, копия должна остаться прежней.'
   ]],
   [45,[
     'Нужны net-01 с BIND из урока 20 и client-01 с traceroute. Проверь обе сетевые карты, шлюз NAT и записи A и PTR для portal.game.test (192.168.56.10) на DNS 192.168.56.53.',

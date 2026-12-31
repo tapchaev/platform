@@ -37,14 +37,24 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       return ()=>document.removeEventListener('pointerdown',away)
     },[])
     return h('details',{className:'tr-menu',ref:box,onKeyDown:e=>{if(e.key==='Escape'){close();box.current.firstChild.focus()}}},
-      h('summary',{className:'tr-me','aria-label':(name||'Аккаунт')+', меню','data-here':here==='profile'||undefined},
-        h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
-        h('span',{className:'tr-who'},h('b',null,name||'Аккаунт'),h('small',null,count))),
+      h('summary',{className:'tr-me','aria-label':(name||'Аккаунт')+', '+count+' уроков. Меню','data-here':here==='profile'||undefined},
+        h('span',{className:'tr-ava','aria-hidden':true,'data-initial':Array.from(name||'Я')[0].toUpperCase()}),
+        h('span',{className:'tr-who'},h('b',null,name||'Аккаунт'),' ',h('small',null,count))),
       div('tr-drop',h('p',null,state.now==='in'?'Прогресс сохранён в аккаунте':'Нет связи, прогресс ждёт в браузере'),
         h('a',{href:'#/profile',onClick:close},'Мой прогресс'),
         h('a',{href:'#/profile?leave=1',onClick:close},'Выйти')))
   }
   function Header({section='home',over}){
+    reviewUI.useRefresh()
+    const tabs=React.useRef(null)
+    React.useLayoutEffect(()=>{
+      const bar=tabs.current
+      if(!bar||typeof ResizeObserver==='undefined')return
+      // At larger text sizes the fixed tabs may take two rows.
+      const size=new ResizeObserver(()=>bar.parentElement?.style.setProperty('--tab-room',bar.offsetHeight+'px'))
+      size.observe(bar)
+      return ()=>size.disconnect()
+    },[])
     const {name}=viewSettings.values()
     const here=parent[section]||section,count=path.mine().text
     const state=accountUI.use(false),inside=['in','late'].includes(state.now)
@@ -55,10 +65,10 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
         h('a',{href:'#start',className:'tr-logo','aria-label':'CyberObarg, на главную'},brand,h('span',null,'CyberObarg')),
         h('nav',{className:'tr-nav','aria-label':'Разделы курса'},...links(false)),
         accountUI.on&&state.now!=='ask'&&!inside&&h('a',{href:'#/account',className:'tr-in','aria-current':section==='account'?'page':undefined},'Войти'),
-        inside?h(Me,{name,count,state,here}):h('a',{href:'#/profile',className:'tr-me','aria-label':'Мой прогресс, пройдено '+count,'aria-current':here==='profile'?'page':undefined},
-          h('span',{className:'tr-ava','aria-hidden':true},Array.from(name||'Я')[0].toUpperCase()),
-          h('span',{className:'tr-who'},h('b',null,name||'Мой прогресс'),h('small',null,count)))),
-      h('nav',{className:'tr-tabs','aria-label':'Разделы'},...links(true)))
+        inside?h(Me,{name,count,state,here}):h('a',{href:'#/profile',className:'tr-me','aria-label':(name||'Мой прогресс')+', '+count+' уроков'+(name?'. Мой прогресс':''),'aria-current':here==='profile'?'page':undefined},
+          h('span',{className:'tr-ava','aria-hidden':true,'data-initial':Array.from(name||'Я')[0].toUpperCase()}),
+          h('span',{className:'tr-who'},h('b',null,name||'Мой прогресс'),' ',h('small',null,count)))),
+      h('nav',{className:'tr-tabs',ref:tabs,'aria-label':'Разделы'},...links(true)))
   }
   function Skip(){
     return h('button',{className:'co-skip',type:'button',onClick:()=>document.querySelector('#root .ed-body')?.focus()},'К содержанию')
@@ -102,7 +112,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       div('',h('small',null,'Глава «'+c.title+'» позади'),h('h2',null,name),h('p',null,words),
         gain&&h('p',{className:'tr-gain'},freedom[c.id-1])))
   }
-  const goal=id=>id===1?'Узнаешь, что это за сервер, под каким именем тебя пустили и в какой ты папке.':id===2?'Подготовишь место для фотографий новой коллекции.':courseLab.goal(id)
+  const goal=id=>id===1?'Узнаешь, что это за сервер, под каким именем тебя пустили и в какой ты папке.':id===2?'Подготовишь место для фотографий новой коллекции.':id===3?'Соберёшь витрину в тренажёре и подготовишь склад на своём сервере с Linux.':courseLab.goal(id)
   function Home({lessons,c,heroId,choices,done,n,extra}){
     const id=heroId,started=!extra&&lessonStarted(id,choices)
     const aim=extra?extra.note:goal(id)
@@ -179,7 +189,6 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
     const id=Number($x().id),c=chapterOf(id)
     if(!c)return null
     return h(React.Fragment,null,id===c.ids[0]&&h(netUI.Before,{chapter:c.id}),h(studioUI.More,{key:id,id}),h('nav',{className:'ed-links','aria-label':'Материалы урока'},
-      courseLab.info(id)&&a(courseLab.href(id),'ed-train',icon('go'),courseLab.info(id).label+' на сервере'),
       a('#/courses/'+c.id,'',icon('book'),'Уроки главы')))
   }
   return {Home,Level,Missing,Cabinet,Row,Tempo,Courses,Top,LessonLinks,title,goal,Frame,icon,plural,scene,Thought,Finish,...catalog}

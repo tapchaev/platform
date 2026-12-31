@@ -24,11 +24,19 @@ function LinuxRoute({courses}){
     if(loaded||!url)return
     let live=true
     const controller=new AbortController()
-    const timer=setTimeout(()=>controller.abort(),30000)
-    fetch(url,{signal:controller.signal}).then(response=>{
+    const timer=setTimeout(()=>{
+      if(live){live=false;set({id,attempt,failed:true})}
+      controller.abort()
+    },30000)
+    const chapter=workshopFiles[id]
+    const loadedChapter=chapter&&!workshopLessons[id]?import(attempt?chapter+'#retry-'+attempt:chapter).then(mod=>{
+      Object.assign(workshopLessons,mod.default())
+      if(!workshopLessons[id])throw Error('Missing workshop')
+    }):null
+    Promise.all([loadedChapter,fetch(url,{signal:controller.signal}).then(response=>{
       if(!response.ok)throw response
       return response.json()
-    }).then(data=>{
+    })]).then(([,data])=>{
       if(!live)return
       if(!Array.isArray(data.dialogue)||typeof data.brief!=='string')throw Error('Incomplete lesson')
       ox[id]=data
@@ -44,7 +52,7 @@ function LinuxRoute({courses}){
   const stale=failed&&state.stale
   const h=P.createElement
   return h('section',{className:'sp web-opening','aria-busy':!failed},
-    h('h2',{role:'status'},failed?'Не получилось загрузить урок':'Открываю урок '+schoolPath.number(id)+'…'),
+    h('h2',null,h('span',{role:'status'},failed?'Не получилось загрузить урок':'Открываю урок '+schoolPath.number(id)+'…')),
     failed&&h('p',null,stale?'Файл урока мог измениться. Обнови курс, чтобы вернуться сюда.':'Проверь соединение и попробуй ещё раз. Твоя закладка на месте.'),
     failed&&h('button',{className:'sp-cta',onClick:stale?()=>location.reload():retry},stale?'Обновить курс':'Попробовать ещё раз'),
     h('a',{href:'#/courses',className:'sp-text'},'Все главы →'))
@@ -100,7 +108,7 @@ export function cssRules(css){
 // styles React screens and travels with their script.
 const shared=/^(?:@font-face|:root(?:\[[^\]]*\])?\s*\{|(?:html|body)(?:\[data-school\]|:not\(\[data-school\]\) #school|\s*\{))/
 
-export function buildWeb(html,dir,out=dir){
+export function buildWeb(html,dir,out=dir,workshops={}){
   const base=join(out,'web'),folder=join(base,'assets'),generated=new Set()
   mkdirSync(folder,{recursive:true})
   const put=(target,data)=>{
@@ -108,17 +116,19 @@ export function buildWeb(html,dir,out=dir){
     writeFileSync(temp,data)
     renameSync(temp,target)
   }
-  function textFiles(target,data){
+  // These two files are on the first screen. Spend compression time here
+  // without slowing down incremental builds of all the lesson bundles.
+  function textFiles(target,data,entry=false){
     put(target+'.gz',gzipSync(data,{level:9}))
-    put(target+'.br',brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:6}}))
+    put(target+'.br',brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:entry?10:6}}))
     put(target,data)
   }
   function asset(stem,ext,data){
     const name=stem+'-'+digest(data)+'.'+ext
     const target=join(folder,name)
     const packed=ext==='js'||ext==='json'
-    if(!generated.has(name)&&(!existsSync(target)||packed&&(!existsSync(target+'.gz')||!existsSync(target+'.br')))){
-      if(packed)textFiles(target,data)
+    if(!generated.has(name)&&(stem==='school'||!existsSync(target)||packed&&(!existsSync(target+'.gz')||!existsSync(target+'.br')))){
+      if(packed)textFiles(target,data,stem==='school')
       else put(target,data)
     }
     generated.add(name)
@@ -155,17 +165,11 @@ export function buildWeb(html,dir,out=dir){
       previews[url]?'.avatar{background-image:url('+previews[url]+')}.portrait div,.panorama{background-image:url('+url+')':rule)
   if(!tree)throw Error('Missing tree illustration')
   const small=existsSync(reduced)?asset('tree-mobile','webp',readFileSync(reduced)):tree
+  html=once(html,'<div class="city">','<div class="city" data-later>')
+  html=once(html,'<section class="summit"','<section class="summit" data-later')
   // The tree is in a declarative shadow root. An unconditional src would
   // download it on direct links to lessons and both incident simulators.
   html=once(html,'<img src="'+tree+'"','<img width="1254" height="1254" data-tree="'+tree+'" data-small="'+small+'"')
-  html=once(html,'  document.title = !school',`  if(school&&!lab&&!linux){
-    for(const layer of tree.querySelectorAll('img[data-tree]:not([src])')){
-      layer.srcset=layer.dataset.small+' 720w, '+layer.dataset.tree+' 1254w'
-      layer.sizes='(max-width: 730px) 100vw, 85vw'
-      layer.src=layer.dataset.tree
-    }
-  }
-  document.title = !school`)
   html=once(html,'<body data-school>','<body data-school><script>document.body.toggleAttribute("data-school",!location.hash.startsWith("#/"))</script>')
 
   const module=html.match(/<script type="module" crossorigin>([\s\S]*?)<\/script>/)
@@ -180,6 +184,17 @@ export function buildWeb(html,dir,out=dir){
   }
   if(Object.keys(files).length!==49)throw Error('Expected 49 lessons')
   js=js.slice(0,start)+'ox='+JSON.stringify(index)+',lessonFiles='+JSON.stringify(files)+js.slice(end)
+  // Chapter models use the same immutable URL policy as lesson JSON. A direct
+  // link loads just that chapter, in parallel with the reference material.
+  const workshopFiles={}
+  for(const factory of Object.values(workshops)){
+    const code=factory.toString().replace(/<\/script/gi,'<\\/script')
+    const ids=Object.keys(factory())
+    const url=asset('lesson-'+ids[0],'js','export default '+code)
+    for(const id of ids)workshopFiles[id]='./'+url.slice('assets/'.length)
+    js=once(js,'Object.assign(workshopLessons,('+code+')())','')
+  }
+  js=once(js,'const workshopLessons={}','const workshopLessons={},workshopFiles='+JSON.stringify(workshopFiles))
   js=once(js,'function LinuxRoute({courses}) {',LinuxRoute.toString()+'\nfunction LoadedLesson({courses}) {')
   js=once(js,'function thumb(id){','const previews='+JSON.stringify(previews)+';function thumb(id){')
   js=once(js,"'data-story-thumb':id,src:scene(id).src","'data-story-thumb':id,src:previews[scene(id).src]||scene(id).src")
@@ -201,12 +216,12 @@ export function buildWeb(html,dir,out=dir){
   if(!opening)throw Error('Missing landing script')
   const school=asset('school','js',opening[2])
   html=once(html,opening[0],opening[1]+`<script src="${school}" onerror="const s=document.createElement('script');s.src=this.src+'#again';document.body.append(s)"></script>`)
-  html=once(html,'<div id="root"></div>',`<div id="root"><div class="sp web-opening"><h2 role="status" id="web-note">Открываю курс Linux…</h2><a href="#map" class="sp-text">К дереву курсов →</a></div></div>`)
-  html=once(html,'</head>',`<style>body:not([data-school]){background:var(--fog)}.web-opening{color:var(--ink);--a:var(--trail);font-family:ObargAscent,Arial,sans-serif;padding:9vh 6vw;display:grid;justify-items:start;gap:18px}.web-opening h2{font-family:var(--sign)}.web-opening a{color:inherit}.web-opening>button{color:var(--ink);font-weight:600;cursor:pointer}</style></head>`)
+  html=once(html,'<div id="root"></div>',`<div id="root"><div class="sp web-opening"><div role="status" id="web-note">Открываю курс Linux…</div><a href="#map" class="sp-text">К дереву курсов →</a></div></div>`)
+  html=once(html,'</head>',`<style>body:not([data-school]){background:var(--fog)}.web-opening{color:var(--ink);--a:var(--trail);font-family:ObargAscent,Arial,sans-serif;padding:9vh 6vw;display:grid;justify-items:start;gap:18px}.web-opening h2,#web-note{font-family:var(--sign)}.web-opening a{color:inherit}.web-opening>button{color:var(--ink);font-weight:600;cursor:pointer}</style></head>`)
   html=once(html,'</body>','<script>('+startWeb.toString()+')('+JSON.stringify(course)+')</script></body>')
   const prior=join(base,'.generated.json')
   const previous=existsSync(prior)?JSON.parse(readFileSync(prior,'utf8')):[]
-  textFiles(join(base,'index.html'),html)
+  textFiles(join(base,'index.html'),html,true)
   put(prior,JSON.stringify([...generated]))
   for(const name of previous){
     if(generated.has(name)||!/^[a-z0-9-]+-[a-f0-9]{20}\.(js|json|png|webp|woff2)$/.test(name))continue

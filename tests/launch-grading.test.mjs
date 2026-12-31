@@ -2,7 +2,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {readFileSync,writeFileSync,mkdtempSync,rmSync,mkdirSync,copyFileSync,utimesSync,chmodSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdtempSync,rmSync,mkdirSync,copyFileSync,utimesSync,chmodSync,linkSync,symlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,dirname} from 'node:path'
 import {runInNewContext} from 'node:vm'
@@ -46,6 +46,26 @@ test('19 · CPU должен быть числом, десятая запись 
   copyFileSync(join(cwd,'filemaster/data/raw/metrics.txt'),join(cwd,'filemaster/data/processed/metrics_sorted.txt'))
   assert.ok(!checks().includes('raw'))
   assert.ok(!checks().includes('sort'))
+ }
+})
+
+test('19 · архивные копии не должны зависеть от оригинала',t=>{
+ const {put,probe,cwd}=sandbox(t,19)
+ const accepted=()=>probe(read('scripts/common.sh').match(/^same\(\).*$/m)[0]).includes('archive')
+ const files=['metrics.txt','events.log'].map(name=>{
+  const original='filemaster/data/raw/'+name,copy='filemaster/data/archive/'+name.replace('.','_2024-01-15.')
+  put(original,name)
+  put(copy,name)
+  return [join(cwd,original),join(cwd,copy)]
+ })
+ assert(accepted())
+ for(const [src,dest] of files)for(const link of [linkSync,symlinkSync]){
+  rmSync(dest)
+  link(src,dest)
+  assert(!accepted(),link.name+' '+dest)
+  rmSync(dest)
+  copyFileSync(src,dest)
+  assert(accepted())
  }
 })
 
@@ -245,20 +265,107 @@ perms(){ if [[ $1 == design ]];then echo root:designers:775;fi; }`
  assert(state('yes','yes').includes('mask'))
 })
 
+const direct26='if [ "$#" -ne 3 ] || [ ! -d "$1" ] || [ ! -d "$2" ] || [ ! -d "${3}" ];then exit 1;fi\n'
+const repeat26=direct26.replace('"$2"','"$1"').replace('exit 1','echo "нет $2"; exit 1')
+const printed26=repeat26.replace('нет $2','проверьте [ -d $2 ]')
+
+test('26 · GRADE-05 · оба источника должны быть операндами -d',t=>{
+ const {put,probe}=sandbox(t,26)
+ const run=body=>{
+  put('backup26.sh','[ "$#" -eq 3 ] || exit 1\n'+body+' || exit 1\nout=$3\n')
+  return probe('recent(){ return 1; }')
+ }
+ for(const s of ['test -d "$2" && test -d "${1}"','[[ -d ${1} && -d $2 ]]','[ -d "$1" ] && [ -d "$2" ]'])
+  assert.deepEqual(run(s),['script','args'],s)
+ for(const s of ['[ -d "$2" ] && [ -d "$3" ]','[ -d "$1" ] && [ -d "${20}" ]','test -d "$1" || echo -d "$2"',"[ -d $1 ] && [ -d '$2' ]"])
+  assert.deepEqual(run(s),['script'],s)
+})
+
+test('26 · количество аргументов проверяют условием, сообщение и число в дате не подходят',t=>{
+ const {put,probe}=sandbox(t,26)
+ const accepts=condition=>{
+  put('backup26.sh',condition+'\ntest -d "$1" && test -d "$2" || exit 1\nout=$3\n')
+  return probe('recent(){ return 1; }').includes('args')
+ }
+ for(const s of ['test "$#" -eq 3 || exit 1','if [[ ${#} -ne 3 ]]; then exit 1; fi','(( $# == 3 )) || exit 1','[ 3 = "$#" ] || exit 1'])
+  assert(accepts(s),s)
+ for(const s of ['echo "Путей $# из 3"','printf "%s" "$#" 3','[ "$#" -eq 2 ] || exit 1\necho 3','echo "$#"\nday=3','[ "$#" -le 3 ] || exit 1','test "$#" -eq 30 || exit 1'])
+  assert(!accepts(s),s)
+})
+
 test('26 · $# перед -d не начинает комментарий, аргументы из комментария не считаются',t=>{
  const {put,probe}=sandbox(t,26)
- const actual='if [ "$#" -ne 3 ] || [ ! -d "$1" ] || [ ! -d "$2" ] || [ ! -d "${3}" ];then exit 1;fi\n'
- put('backup26.sh',actual)
- assert.deepEqual(probe(),['script','args'])
+ put('backup26.sh',direct26)
+ assert.deepEqual(probe('recent(){ return 1; }'),['script','args'])
+ for(const example of [repeat26,printed26,
+   repeat26.replace('нет $2','нет;\n[ -d $2 ]'),
+   repeat26.replace('нет $2','нет;\n[ -d $2 ]\nпроверь путь'),
+   repeat26.replace('echo "нет $2"',`printf 'нет\\n\n[ -d "$2" ]\n'`),
+   ...["'EOF'",'"EOF"','\\EOF','EOF2'].map(end=>repeat26+'cat <<'+end+'\n[ -d "$2" ]\n'+end.replace(/["\\']/g,'')+'\n'),
+   repeat26.replace('echo "нет $2"','echo "нет" \\\n  [ -d "$2" ]'),
+   repeat26.replace('нет $2','нет; [ -d $2 ]'),repeat26.replace('нет $2','нет || test -d $2'),
+   repeat26.replace('echo "нет $2"',`printf 'Ошибка && [ -d $2 ]'`)]){
+  put('backup26.sh',example)
+  assert.deepEqual(probe('recent(){ return 1; }'),['script'])
+ }
  put('backup26.sh','echo "$1 $2 $3"\nif [ -d "$1" ];then echo hi;fi\n')
- assert.deepEqual(probe(),['script'])
- put('saad_store_backups/backups/backup_2000-01-01.tar.gz','test')
- const dated=()=>probe(`archive_has(){ return 0; };recent(){ printf "%s\\n" "$12026-01-05.tar.gz"; }`)
- assert(!dated().includes('archive'))
- put('saad_store_backups/backups/backup_2026-01-05.tar.gz','test')
- assert(dated().includes('archive'))
- put('backup26.sh','# '+actual+'echo "$1" # "$2" "$3" -d folder\n')
- assert.deepEqual(probe(),['script'])
+ assert.deepEqual(probe('recent(){ return 1; }'),['script'])
+ put('backup26.sh','# '+direct26+'echo "$1" # "$2" "$3" -d folder\n')
+ assert.deepEqual(probe('recent(){ return 1; }'),['script'])
+})
+
+test('26 · реальный архив с датой машины, двумя актуальными файлами и папкой проектов',t=>{
+ const {put,probe,cwd}=sandbox(t,26)
+ const dir='saad_store_backups'
+ const pack=(date,members=['projects','images'])=>{
+   const name=dir+'/backups/backup_'+date+'.tar.gz'
+   execFileSync('tar',['-czf',name,'-C',dir,...members],{cwd,env:{PATH:process.env.PATH,COPYFILE_DISABLE:'1'}})
+   const stamp=new Date(date+'T12:00:00Z')
+   utimesSync(join(cwd,name),stamp,stamp)
+   return name
+ }
+ // Freeze the guest date across New Year. Adapt only OS tools, keep recent() intact.
+ const helper=read('scripts/common.sh')
+ const clock=`
+ asroot(){ "$@"; }
+ timeout(){ shift; "$@"; }
+ date(){
+   case "$2" in
+     "-0 day") echo 2026-01-02;;
+     "-1 day") echo 2026-01-01;;
+     "-2 day") echo 2025-12-31;;
+     @*) osday "\${2#@}";;
+     *) return 1;;
+   esac
+ }`
+ const platform=process.platform==='darwin'
+  ?'stat(){ command stat -f %m "$3"; }; osday(){ command date -u -r "$1" +%F; }'
+  :'osday(){ command date -u -d "@$1" +%F; }'
+ const accepted=()=>probe([helper,clock,platform].join('\n')).includes('archive')
+ mkdirSync(join(cwd,dir,'projects'),{recursive:true})
+ mkdirSync(join(cwd,dir,'backups'),{recursive:true})
+ put(dir+'/images/image1.jpg','one')
+ put(dir+'/images/image2.png','two')
+ pack('2000-01-01')
+ assert(!accepted(),'старый архив')
+ const yesterday=pack('2026-01-01')
+ assert(accepted(),'сдача после полуночи')
+ rmSync(join(cwd,yesterday))
+ const today=pack('2026-01-02')
+ utimesSync(join(cwd,today),0,0)
+ assert(!accepted(),'дата в имени не совпадает с изменением файла')
+ pack('2026-01-02')
+ assert(accepted(),'полный архив')
+ put(dir+'/images/image1.jpg','new')
+ assert(!accepted(),'старое содержимое')
+ pack('2026-01-02',['images'])
+ assert(!accepted(),'нет папки проектов')
+ pack('2026-01-02',['projects','images/image1.jpg'])
+ assert(!accepted(),'пропущен файл')
+ pack('2026-01-02',['projects','images','images/image1.jpg'])
+ assert(!accepted(),'две записи под одним именем')
+ pack('2026-01-02')
+ assert(accepted(),'перепакованы обе папки')
 })
 
 test('36 и 39 · noauto и конфликтующие записи не подтверждают автозагрузку',t=>{
@@ -373,6 +480,14 @@ test('19 · отсутствие последнего перевода стро�
  assert.deepEqual(probe(),['errors','issues'])
  put('filemaster/data/raw/metrics.txt',metrics('12:50'))
  assert.deepEqual(probe(),['raw','errors','issues'])
+ const log=lines=>put('filemaster/data/raw/events.log',lines.join('\n'))
+ // A severity word inside an informational message is not a severity tag.
+ log(events.map(e=>e.startsWith('[INFO]')?e+' ERROR means failure':e))
+ assert.deepEqual(probe(),['raw','errors','issues'])
+ const warnings=events.map(e=>e.replace('[ERROR]','[INFO]'))
+ log(warnings)
+ put('filemaster/reports/issues.txt',warnings.filter(e=>e.startsWith('[WARNING]')).join('\n'))
+ assert.deepEqual(probe(),['raw'])
 })
 
 test('38 · один путь не может иметь две конфликтующие записи с разным завершающим слешем',t=>{
@@ -511,6 +626,18 @@ const hints=async(n,lines)=>{
  return checkResult(lessons.find(x=>x.n===n),async()=>lines)
 }
 
+test('19 и 26–28 · в подсказке видны причина, сроки сдачи и следующий шаг',async()=>{
+ assert.match((await hints(19,'raw')).details.archive,/Ссылка.*cmp/)
+ assert.match((await hints(26,'script')).details.args,/\$#.*условии/)
+ for(const n of [26,27,28]){
+  const key=n===28?'files':'archive'
+  const note=(await hints(n,'')).details[key]
+  assert.match(note,/два предыдущих дня/)
+  if(n===26)assert.match(note,/image1\.jpg.*image2\.png/)
+  assert.equal((await hints(n,key)).details?.[key],undefined)
+ }
+})
+
 test('16 · listen с адресом 0.0.0.0 и звёздочкой это тот же порт 80, старый конфиг нет',t=>{
  const {put,probe}=sandbox(t,16)
  const ok=(listen,root='/var/www/client/html')=>{
@@ -563,25 +690,102 @@ test('22 · шлюз в сводке можно назвать словом defa
  assert.equal(ok(''),false)
 })
 
-test('25 · прежние 770 засчитаны с советом, 2770 с масками без совета, чужие права нет',async t=>{
- const {probe}=sandbox(t,'25-server')
- const run=(mode,mask,group,inherit='No')=>probe(`sudo(){ shift; case "$*" in
+test('25 · отказ в совместной записи исключает только design из новой попытки',async()=>{
+ const lesson=lessons.find(x=>x.n===25),keys=Object.keys(lesson.checks)
+ assert.equal(lesson.id,7)
+ assert.deepEqual(keys,['smbd','public','design','contracts','tool','guest','credentials','rw1','rw2','rw3','denied'])
+ const result=await hints(25,keys.join('\n')+'\nown-files')
+ assert.deepEqual(result.passed,keys.filter(k=>k!=='design'))
+ assert.match(result.details.design,/designers/)
+ assert.doesNotMatch(result.details.design,/засчитано/i)
+ for(const tags of ['', '\nteam-files\nown-files']){
+  assert.deepEqual((await hints(25,keys.join('\n')+tags)).passed,result.passed)
+ }
+})
+
+test('25 · старая квитанция сохраняется отдельно от нового отказа по design',async()=>{
+ const {id,n,checks}=lessons.find(x=>x.n===25),keys=Object.keys(checks)
+ const task={id,n,count:keys.length},data=new Map()
+ const localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)}
+ const source=readFileSync(new URL('../school/virtualbox/ui.js',import.meta.url),'utf8')
+ const factory=runInNewContext(source.slice(0,source.indexOf('  function useReceipt('))+
+  'return {last,passedAt,record}}\ncreateCourseLab',{localStorage,location:{},Event,window:{dispatchEvent(){}}})
+ const open=()=>factory({},{},[task],[{lesson:id,checks}])
+ const old={passed:keys.length,total:keys.length,example:false,time:10}
+ const {passed}=await hints(25,keys.join('\n')+'\nown-files')
+ const next={...old,time:20,passed:passed.length,failed:keys.filter(k=>!passed.includes(k))}
+ for(const previous of [null,'last','earned']){
+  data.clear()
+  if(previous)data.set('cyborg.linux.vbox.'+previous+'.v1.'+id,JSON.stringify(old))
+  open().record(id,task,next)
+  const saved=open()
+  assert.equal(saved.passedAt(id),previous?old.time:0)
+  assert.deepEqual(structuredClone(saved.last(id)),{...next,review:['design']})
+  const credit=data.get('cyborg.linux.vbox.earned.v1.'+id)
+  assert.deepEqual(credit&&JSON.parse(credit),previous?old:undefined)
+ }
+})
+
+test('25 · проверка прав между загрузкой и удалением по SMB, без второй учётки',async t=>{
+ const {checkResult}=await import('../lab/pilot/grading.mjs')
+ const lesson=lessons.find(x=>x.n===25),keys=Object.keys(lesson.checks)
+ const {probe,put}=sandbox(t,'25-server')
+ for(const role of ['manager','designer1','accountant'])put('.daymayr-smb/'+role,'stub')
+ const good='designer1:designers:-rw-rw----',locked='designer1:designers:-rw-r-----'
+ // No external commands. The client, server and cleanup share only the random name.
+ const stubs=`cat(){ echo mock-uuid; }
+grep(){ read -r line && [[ $line == NT_STATUS_ACCESS_DENIED ]]; }
+smbclient(){
+ case "$*" in
+  *"public -c ls") return 0;;
+  *"designer1 //192.168.56.53/contracts -c ls") echo NT_STATUS_ACCESS_DENIED;;
+  *"design -c del $FILE") [[ $DELETE == yes ]];;
+  *"designer1 //192.168.56.53/design -c put /etc/hostname $FILE;get $FILE /dev/null") [[ $UPLOAD == yes ]] && echo "putting file getting file";;
+  *"public -c put "*";del "*|*"contracts -c put "*";del "*) echo "putting file getting file";;
+  *) return 1;;
+ esac
+}
+systemctl(){ return 0; }
+sudo(){ shift; case "$*" in
   *parameter-name=path*) for a in "$@";do case $a in --section-name=*) echo "/srv/samba/\${a#*=}";; esac;done;;
-  *"create mask"*) echo "$MASK";; *"force create mode"*) echo 0000;; *"force group"*) echo "$GROUP";; *"inherit permissions"*) echo "$INHERIT";;
-  *browseable*) echo No;; "stat -c %a "*) echo "$MODE";;
+  *browseable*) echo No;; "testparm -s") return 0;;
   *stat*design) echo "root:designers:$MODE";; *stat*public) echo root:users:775;; *stat*contracts) echo accountant:accountant:700;;
- esac; }; systemctl(){ return 0; }`,s=>s,{MODE:mode,MASK:mask,GROUP:group,INHERIT:inherit})
- assert.deepEqual(run('770','0744',''),['smbd','public','design','own-files','contracts'])
- assert.deepEqual(run('2770','0744',''),['smbd','public','design','own-files','contracts'])
- assert.deepEqual(run('2770','0660','designers'),['smbd','public','design','contracts'])
- assert.deepEqual(run('770','0660','designers'),['smbd','public','design','contracts'])
- assert.deepEqual(run('2770','0744','','Yes'),['smbd','public','design','contracts'])
- for(const mode of ['777','2777','755','700'])assert.ok(!run(mode,'0660','designers').includes('design'),mode)
- const old=await hints(25,'design\nown-files')
- assert.ok(old.passed.includes('design'))
- assert.match(old.details.design,/^Засчитано.*2770/)
- assert.equal((await hints(25,'design')).details,undefined)
- assert.equal((await hints(25,'own-files')).details,undefined)
+  "stat -c %U:%G:%A /srv/samba/design/$FILE") echo "$RIGHTS";;
+  "test ! -e /srv/samba/design/plan.txt -a ! -L /srv/samba/design/plan.txt") [[ -z $PLAN ]];;
+  "stat -c %U:%G:%A /srv/samba/design/plan.txt") echo "$PLAN";;
+  "runuser -u student -g designers -- test -r "*' -a -w '*) [[ $ACCESS == yes ]];;
+  *) return 1;;
+ esac
+}`
+ const run=async(env={})=>{
+  const calls=[]
+  let name
+  try{
+   return await checkResult(lesson,async(m,body)=>{
+    const file=body.match(/^design_file=(daymayr-test-[a-f0-9]{32}\.txt)$/m)?.[1]
+    assert.ok(file)
+    name??=file
+    assert.equal(file,name)
+    calls.push(m.id)
+    if(m.id==='net-01'&&env.OFFLINE)throw Error('offline')
+    return probe(stubs,()=>body.replace(/^export PATH=.*$/m,'export PATH=/no-external-commands'),
+     {PATH:'/no-external-commands',FILE:name,MODE:'2770',RIGHTS:good,UPLOAD:'yes',DELETE:'yes',ACCESS:'yes',...env}).join('\n')
+   })
+  }finally{assert.deepEqual(calls,['client-01','net-01','client-01'])}
+ }
+ for(const env of [{PLAN:good},{},{MODE:'770'}]){
+  const result=await run(env)
+  assert.deepEqual(result.passed,keys)
+  assert.equal(result.details,undefined)
+ }
+ for(const env of [{RIGHTS:locked},{PLAN:locked},{ACCESS:'no'},{RIGHTS:''},{RIGHTS:'designer1:staff:-rw-rw----'},
+  {RIGHTS:'student:designers:-rw-rw----'},{PLAN:'designer1:designers:lrwxrwxrwx'},
+  {RIGHTS:'designer1:designers:lrwxrwxrwx'},{MODE:'777'},{MODE:'2777'},{MODE:'755'},{MODE:'700'}]){
+  assert.deepEqual((await run(env)).passed,keys.filter(k=>k!=='design'),JSON.stringify(env))
+ }
+ assert.deepEqual((await run({UPLOAD:'no',PLAN:good})).passed,keys.filter(k=>!['design','rw2','denied'].includes(k)))
+ assert.deepEqual((await run({DELETE:'no'})).passed,keys.filter(k=>k!=='rw2'))
+ await assert.rejects(run({OFFLINE:'yes'}),/offline/)
 })
 
 test('26 · скрипт, который только сообщает об ошибке и идёт дальше, не проходит',async t=>{
@@ -591,13 +795,21 @@ test('26 · скрипт, который только сообщает об ош
  const good=['script','args'],bad=['script','no-stop']
  const count='if [ $# -ne 3 ]; then\n  echo "Нужно три пути; порядок ниже"\n  exit 1\nfi\n'
  for(const [body,want] of [
+  [count+'test -d "$1" && test -d "$2" || exit 1\narchive="$3/backup_$(date +%F).tar.gz"\ntar -czf "$archive" "$1" "$2"\n',good],
   [count+'for d in "$1" "$2"; do\n if [ ! -d "$d" ]; then echo "нет $d"; exit 1; fi\ndone'+tar,good],
+  [count+'a="$1"; b=${2}; test -d "$b" && test -d "${a}" || exit 1'+tar,good],
+  [count+'for dir in "$@"; do [[ -d "$dir" ]] || exit 1; done'+tar,good],
+  [count+'a="$1"; b="$1"; test -d "$a" && test -d "$b" || exit 1'+tar,['script']],
+  [count+'for d in "$1" "$2"; do [ -d "$1" ] || exit 1; done'+tar,['script']],
   ['[ $# -eq 3 ] || { echo "порядок"; exit 1; }\n[ -d "$1" ] && [ -d "$2" ] || { echo "нет папки"; exit 2; }'+tar,good],
   ['die(){ echo "$1" >&2; exit 1; }\n[ $# -eq 3 ] || die "порядок"\n[ -d "$1" ] || die a\n[ -d "$2" ] || die b'+tar,good],
   ['if [ $# -ne 3 ]; then\n echo "порядок"\nelif [ ! -d "$1" ] || [ ! -d "$2" ]; then\n echo "нет папки"\nelse\n tar -czvf "$3/b.tar.gz" "$1" "$2"\nfi\n',good],
   [count+'bad=0\nfor d in "$1" "$2"; do [ -d "$d" ] || { echo "нет $d"; bad=1; }; done\n[ $bad = 0 ] || exit 1'+tar,good],
   [count+'OUT="$3"\n[ -d "$1" ] || exit 1\n[ -d "$2" ] || exit 1\nif [ ! -d "$OUT" ]; then echo "создам папку"; fi\nmkdir -p "$OUT"'+tar,good],
   ['if [ $# -ne 3 ]; then\n echo "порядок"\nfi\n[ -d "$1" ] || echo "нет"\n[ -d "$2" ] || echo "нет"'+tar,bad],
+  ...['echo "Для tar нужны три пути"','echo tar нужно три пути','printf "нет каталога && tar не запустится"','echo "Для\ntar нужны три пути"'].map(message=>[
+    'if [ "$#" -ne 3 ]; then '+message+'; fi\ntest -d "$1" && test -d "$2" || exit 1'+tar,bad
+  ]),
   [count+'if [ ! -d "$1" ]; then echo "нет"; exit 1; fi\nif [ ! -d "$2" ]; then echo "нет"; fi'+tar,bad],
   ['usage(){ echo "порядок"; }\nif [ $# -ne 3 ]; then usage; fi\n[ -d "$1" ] || exit 1\n[ -d "$2" ] || exit 1'+tar,bad],
   ['mkdir -p /tmp/backups'+tar,['script']]
@@ -605,14 +817,59 @@ test('26 · скрипт, который только сообщает об ош
  assert.match((await hints(26,'script\nno-stop')).details.args,/exit 1/)
 })
 
-test('32 · библиотеки пользователя засчитаны с советом, у root без совета, без файлов ничего',async t=>{
- const {probe}=sandbox(t,32)
- const run=(owner,elf='DYN')=>probe('readelf(){ echo "$ELF"; }; ldconfig(){ :; }; stat(){ echo "$OWNER"; }',s=>s,{OWNER:owner,ELF:elf})
- assert.deepEqual(run('student'),['libs','loose-libs'])
- assert.deepEqual(run('root'),['libs'])
- assert.ok(!run('root','').includes('libs'))
- assert.match((await hints(32,'libs\nloose-libs')).details.libs,/^Засчитано.*root/)
- assert.equal((await hints(32,'loose-libs')).details,undefined)
+test('32 · каталог принадлежит root, обе библиотеки — обычные файлы root:root 644 типа DYN',()=>{
+ // Сверяем условия по тексту. Скрипт гостевой машины здесь не запускается.
+ const body=read('scripts/check32.sh')
+ assert.match(body,/^dir=\/opt\/missing_libs$/m)
+ const rule=body.match(/if ! find "\$dir" -maxdepth 0 -type d -uid 0 ! -perm \/([0-7]+) -executable -print \| grep -Fxq -- "\$dir"; then\s+echo loose-lib-dir/)
+ assert.ok(rule)
+ const mask=parseInt(rule[1],8)
+ for(let mode=0;mode<=0o777;mode++)assert.equal(Boolean(mode&mask),Boolean(mode&0o022),mode.toString(8))
+ assert.match(body,/for n in 1 2; do\s+file="\$dir\/libmissing\$n\.so\.\$n"/)
+ assert.match(body,/if \[\[ -L \$file \|\| ! -f \$file \]\]; then\s+echo "missing-lib:\$n"/)
+ assert.match(body,/elif \[\[ \$\(stat -c '%u:%g:%a' "\$file"\) != 0:0:644 \]\]; then\s+echo loose-libs/)
+ assert.match(body,/elif ! readelf -h "\$file" \| grep -Eq .*Type:.*DYN.*; then\s+echo "bad-elf:\$n"/)
+ assert.match(body,/else\s+continue\s+fi\s+ready=false\s+done\s+if \[\[ \$ready == true \]\]; then echo libs; fi/)
+ assert.doesNotMatch(body,/\b(?:sudo|asroot|ldd|install|chmod|chown)\b|\.\/report-generator/)
+})
+
+test('32 · ошибки библиотек объясняются без зачёта libs и не влияют на три других пункта',async()=>{
+ const other=['binary','config','cache']
+ for(const [signal,reason] of [
+  ['loose-lib-dir',/\/opt\/missing_libs.*root.*755/],
+  ['loose-libs',/root:root.*644/],
+  ['libs\nloose-libs',/root:root.*644/],
+  ['missing-lib:1',/libmissing1\.so\.1.*обычный файл/],
+  ['bad-elf:2',/libmissing2\.so\.2.*DYN/],
+  ['bad-elf:1\nmissing-lib:2',/libmissing1\.so\.1.*DYN.*libmissing2\.so\.2/]
+ ]){
+  const result=await hints(32,[...other,signal].join('\n'))
+  assert.deepEqual(result.passed,other)
+  assert.match(result.details.libs,reason)
+  assert.doesNotMatch(result.details.libs,/засчитано/i)
+ }
+ assert.match((await hints(32,'loose-libs')).details.libs,/root:root.*644/)
+ assert.deepEqual((await hints(32,'libs')).passed,['libs'])
+ const full=await hints(32,'binary\nlibs\nconfig\ncache')
+ assert.deepEqual(full.passed,['binary','libs','config','cache'])
+ assert.equal(full.details,undefined)
+})
+
+test('32 · в уроке 33 и Lab совпадают требования к каталогу и файлам, сохранены четыре пункта',async()=>{
+ const lesson=lessons.find(x=>x.n===32)
+ assert.deepEqual([lesson.no,lesson.id],[33,40])
+ assert.deepEqual(lesson.checks,{
+  binary:'report-generator исполняемый, обе зависимости указаны в ELF',
+  libs:'Обе библиотеки лежат в /opt/missing_libs',
+  config:'Конфигурация указывает на каталог библиотек',
+  cache:'Загрузчик видит обе библиотеки по правильным путям'
+ })
+ const {backups}=await import('../school/homework/backups.mjs')
+ const step=backups[lesson.id].steps[4]
+ for(const text of [lesson.steps[0],step.filter(s=>typeof s==='string').join(' ')]){
+  assert.match(text.replaceAll('`',''),/\/opt\/missing_libs.*владельцем root.*только root.*root:root.*644/)
+ }
+ assert.ok(step.some(part=>part.code?.includes('install -o root -g root -m 644 ~/libmissing1.so.1 ~/libmissing2.so.2 /opt/missing_libs/')))
 })
 
 test('37 · пункт про обычный режим зеленеет только после ремонта',t=>{
@@ -634,11 +891,12 @@ test('45 · расписание по UTC засчитано, но с подск
  assert.equal(run('default','Europe/Moscow').includes('utc-clock'),false)
 })
 
-test('45 · конец дня 19:59 и 20:00 одинаково верны, другое время получает подсказку',async()=>{
+test('45 · в 19:59 меню открыто, ровно в 20:00 магазин закрыт',async()=>{
  const sql=read('scripts/check45.sh').match(/LOWER\(g\.time\) REGEXP '([^']+)'/)[1]
  const ok=time=>new RegExp(sql).test(time)
  assert.ok(ok('10:00-19:59|mon-sat|*|*'))
- assert.ok(ok('10:00-20:00|mon-sat|*|*'))
+ assert.ok(!ok('10:00-20:00|mon-sat|*|*'))
+ assert.match(lessons.find(x=>x.no===45).steps.join(' '),/20:00 магазин закрыт.*19:59/)
  for(const time of ['10:00-20:59|mon-sat|*|*','09:00-19:59|mon-sat|*|*','10:00-19:59|mon-fri|*|*'])assert.ok(!ok(time),time)
  assert.match((await hints(45,'debian\nivr')).details.hours,/19:59/)
  assert.equal((await hints(45,'debian')).details,undefined)
@@ -656,4 +914,74 @@ asroot(){ case "$*" in *"FROM hosts h"*) echo 1;; *key_=*) echo 5;; *"type=7"*) 
  assert.equal(ok('{11}=0\\t11'+nodata,'log[/var/log/video_converter_errors.log,]'),false)
  for(const e of ['{10}=1and{11}=1','{10}=0and{11}=0','{10}=0','{10}=1and{12}=0'])assert.equal(ok(pair(e)),false,e)
  assert.equal(ok(''),false)
+})
+
+test('39 · конфигурация задаёт UUID активного массива целиком и ровно один раз',t=>{
+ const {put,probe}=sandbox(t,39)
+ const run=text=>{
+  put('mdadm.conf',text+'\n')
+  // Only the real matching rule runs on this fixture. All device queries are mocked.
+  const setup=`dev=fixture
+asroot(){ if [[ $1 == mdadm ]];then echo MD_UUID=aa11:bb22:cc33:dd44;else "$@";fi; }`
+  return probe(setup,s=>s.slice(s.indexOf('( uuid='),s.indexOf('# UUID ext4')).replace('/etc/mdadm/mdadm.conf','mdadm.conf')+'\nexit 0').includes('config')
+ }
+ const row='ARRAY /dev/md0 metadata=1.2 UUID=aa11:bb22:cc33:dd44'
+ assert.ok(run(row))
+ assert.ok(run('  '+row.toUpperCase()+' # '+row))
+ assert.ok(run(row+'\nARRAY /dev/md4 UUID=abab:cccc:1234:1111'))
+ for(const bad of ['# '+row,row+'00',row+'\n'+row,'ARRAY /dev/md0 # '+row,row.replace('UUID=','OLD_UUID='),'not '+row])assert.ok(!run(bad),bad)
+})
+test('47 · реальные условия выбора ряда на фиксированной шкале времени и двух узлах',()=>{
+ // Exercise the query in a disposable, offline SQL database including equal-second values.
+ const text=read('scripts/check47-monitor.sh')
+ const query=needle=>text.split('\n').find(line=>line.includes(needle)).match(/sql "([^"]+)"/)[1]
+ const args=[query('FROM items WHERE'),query('FROM history_uint WHERE')]
+ const program=`
+import sqlite3,sys
+item,history=sys.argv[1:]
+db=sqlite3.connect(':memory:')
+db.create_function("UNIX_TIMESTAMP",0,lambda:3000)
+db.execute("create table items(itemid integer, delay text, hostid integer, key_ text, type integer, status integer, value_type integer)")
+for n,h in [(200,402),(101,401)]:
+ db.execute("insert into items values(?, '15s', ?, 'proc.num[mariadbd]', 0,0,3)",(n,h))
+lookup=item.replace('$h','401').replace('$proc','mariadbd')
+i,delay=db.execute(lookup).fetchone()
+assert (i,delay)==(101,'15s')
+db.execute("create table history_uint(itemid integer,clock integer,ns integer,value integer)")
+for offset,want in [(-181,None),(-180,1),(5,1),(6,None)]:
+ db.execute("delete from history_uint")
+ db.execute('insert into history_uint values(200,3000,0,99)')
+ db.execute('insert into history_uint values(101,?,0,1)',(3000+offset,))
+ r=db.execute(history.replace('$i',str(i))).fetchone()
+ assert (r[0] if r else None)==want
+db.execute("delete from history_uint")
+db.executemany("insert into history_uint values(?,?,?,?)",[(101,2999,100,1),(101,3000,5,1),(101,3000,6,0),(200,3001,1,1)])
+assert db.execute(history.replace('$i',str(i))).fetchone()==(0,)
+`
+ execFileSync('python3',['-c',program,...args],{timeout:5000})
+})
+
+test('48 · шаблон процесса с обычной и экранированной точкой относится к одному конвертеру',()=>{
+ const sql=read('scripts/check48-monitor-01.sh').match(/^p=\$\(item "(.+)"\)/m)[1]
+ // Evaluate the condition with fixture strings only. Same character codes as the guest query.
+ const query=`import json,sqlite3,sys
+db=sqlite3.connect(':memory:')
+db.create_function("CONCAT",-1,lambda *s:"".join(s))
+db.execute("create table items(key_ text)")
+db.executemany("insert into items values (?)",[(s,) for s in json.loads(sys.argv[2])])
+print(json.dumps([r[0] for r in db.execute("select key_ from items where "+sys.argv[1])]))`
+ const good=['proc.num[python3,,,video_converter.py]','proc.num[python3,,,video_converter\\.py]']
+ const bad=['proc.num[python3,,,video_converterXpy]','proc.num[python3,,,image_processor.py]','proc.num[,,,video_converter.py]']
+ const found=execFileSync('python3',['-c',query,sql,JSON.stringify([...good,...bad])],{encoding:'utf8'})
+ assert.deepEqual(JSON.parse(found),good)
+})
+
+test('48 · параметр считает строки в incoming, а не файлы из соседней папки',t=>{
+ const {put,probe}=sandbox(t,'48-web-01')
+ const ok=cmd=>{
+   put('agent.conf','UserParameter=videoarchive.incoming.size,'+cmd+'\n')
+   return probe('asroot(){ "$@"; }',s=>s.split('\n').filter(line=>line.includes('echo parameter')).join('\n').replace('/etc/zabbix','agent.conf')+'\nexit 0').includes('parameter')
+ }
+ for(const cmd of ['ls /var/videoarchive/incoming | wc -l','ls -1 /var/videoarchive/incoming/|wc --lines','find /var/videoarchive/incoming -type f | wc -l'])assert.ok(ok(cmd),cmd)
+ for(const cmd of ['ls /var/videoarchive/incoming-old | wc -l','ls /var/videoarchive/incoming | wc -lc','ls /var/videoarchive/incoming | wc --words'])assert.ok(!ok(cmd),cmd)
 })

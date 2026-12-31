@@ -39,16 +39,18 @@ test('a hint names the target of the failed check',()=>{
 test('the failed criterion selects a relevant recovery prompt',()=>{
   for(const [n,key,question,answer] of [
     [4,'copy',/отдельным файлом/,/-ef/],
-    [12,'files',/участниками/,/review\.txt/],
+    [12,'files',/принадлежать четыре файла/,/app\.py.*dev_boris.*mockup\.psd.*design_vera.*review\.txt.*dev_anna/],
     [12,'mask',/стажёра/,/027/],
     [15,'report',/отчёте/,/uptime/],
     [15,'http',/страницу/,/index\.html/],
     [19,'structure',/структуры/,/config\.env/],
-    [19,'raw',/metrics\.txt/,/cpu, mem и disk/],
+    [19,'raw',/metrics\.txt/,/cpu=30 mem=45 disk=70.*0 до 100.*events\.log/],
     [24,'client',/вход/,/журнале/],
     [24,'admin',/secadmin/,/600/],
     [27,'site',/исходники/,/app\.js/],
     [27,'script',/сценарий/,/bash -n/],
+    [28,'mysql',/отвечает ли MySQL/,/SHOW TABLES FROM saad_store_db/],
+    [28,'dump',/с данными/,/CREATE TABLE.*INSERT/],
     [36,'auto',/недоступен/,/nofail/],
     [47,'trigger',/тревога/,/на тот же элемент/]
   ]){

@@ -98,4 +98,9 @@
   #root .cb-rest .tr-thought:before,#root .cb-rest .tr-thought:after{inset:0 0 auto;height:230px}#root .cb-rest .tr-thought:before{background-position:60% 45%}#root .cb-rest .tr-thought:after{background:linear-gradient(#0b1a2000 45%,var(--night))}
 }
 @media(max-width:380px){#root .cb-point{gap:4px;font-size:14px}#root .cb-point span{padding:5px}}
+@media(max-width:480px){
+  #root div.cb-line,#root .cb-line>summary{flex-wrap:wrap;gap:6px 12px;padding:12px 0}
+  #root .cb-line p{min-width:min(10em,100%)}
+  #root .cb-act,#root div.cb-line>a{max-width:100%}
+}
 @media(forced-colors:active){#root .cb-point[aria-pressed=true]{outline:2px solid}#root .cb-point i{forced-color-adjust:none}}

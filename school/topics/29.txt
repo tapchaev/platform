@@ -94,8 +94,7 @@ $ ls -l /var/www/new-project/uploads
 
 == Два особых файла
 А Может, и это лишнее: в `config.php` лежит пароль от базы. Пусть Халим читает и меняет его, группа только читает, а остальные не видят совсем. Переведи это в три цифры и поставь права.
-? sudo chmod 640 /var/www/new-project/config.php | sudo chmod u=rw,g=r,o= /var/www/new-project/config.php | sudo chmod 0640 /var/www/new-project/config.php
-?? Читать — 4, писать — 2. Сложи числа для владельца, потом для группы, остальным ноль. Начало такое же, как в прошлых командах: `sudo chmod`, в конце полный путь к файлу.
+% sudo chmod 640 /var/www/new-project/config.php
 С Шесть, четыре, ноль.
 А Проверим с двух сторон. Сайт входит в группу: прочитать настройки он должен, а дописать — нет.
 $ sudo -u www-data cat /var/www/new-project/config.php

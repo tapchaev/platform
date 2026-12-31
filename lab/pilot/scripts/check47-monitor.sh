@@ -16,7 +16,7 @@ for proc in mariadbd mysqld; do
    15|15s) signals=(item); score=3 ;;
    *) signals=(wrong-interval) ;;
  esac
- sql "SELECT value FROM history_uint WHERE itemid=$i AND clock BETWEEN UNIX_TIMESTAMP()-180 AND UNIX_TIMESTAMP()+5 ORDER BY clock DESC LIMIT 1" |grep -Eq '^[1-9][0-9]*$' && { signals+=(fresh); score=$((score+2)); }
+ sql "SELECT value FROM history_uint WHERE itemid=$i AND clock BETWEEN UNIX_TIMESTAMP()-180 AND UNIX_TIMESTAMP()+5 ORDER BY clock DESC,ns DESC LIMIT 1" |grep -Eq '^[1-9][0-9]*$' && { signals+=(fresh); score=$((score+2)); }
  sql "SELECT t.expression,f.functionid FROM triggers t JOIN functions f ON t.triggerid=f.triggerid WHERE f.itemid=$i AND t.priority=4 AND t.status=0 AND f.name='last'" |awk '
    {id=$NF; $NF=""; expr=$0; gsub(/[[:space:]()]/,"",expr)
     if(expr=="{"id"}=0"||expr=="{"id"}<1")ok=1}

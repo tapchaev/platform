@@ -23,10 +23,22 @@ export const backups={
     where:'Скрипт на `mysql-01` · `/home/student/backup.sh`',
     steps:[
       ['Подготовь отдельную машину','Установи MySQL на `mysql-01`.',{code:'sudo apt update\nsudo apt install -y mysql-server'},'Создай папку сайта.',5,'Подготовь страницу.',[6,9],'Добавь конфиг, создай базу и папку для копий.',[10,12],'В базе `saad_store_db` нужна хотя бы одна тестовая таблица. Уже завёл свою? Оставь её. Если база пустая, вот пример с одним заказом. Выполни его один раз.',{code:"sudo mysql saad_store_db <<'SQL'\nCREATE TABLE orders (id INT PRIMARY KEY, title VARCHAR(80));\nINSERT INTO orders (id, title) VALUES (1, 'Linux');\nSELECT id, title FROM orders;\nSQL"},'В выводе пример даст строку `1` и `Linux`. Запомни её. Когда восстановишь копию, по этой строке узнаешь, что вернулись и данные.'],
-      ['Настрой два источника','Возьми скрипт из разбора. Сохрани его в `~/backup.sh`. Пусть он собирает файлы из `/var/www/saad_store` и делает дамп базы MySQL `saad_store_db`.'],
-      ['Задай имя и место хранения','Начни имя с `saad_store-backup-`. Добавь текущую дату в порядке год-месяц-день. Пример готового имени — `saad_store-backup-2024-03-11.tar.gz`. Сохраняй архивы в `/var/backups/saad_store`.'],
-      ['Сохрани ротацию','Настрой удаление копий старше семи дней из папки `/var/backups/saad_store`. Проверь, на какую папку указывает скрипт. В команде удаления оставь `-name "saad_store-backup-*.tar.gz"`, иначе она сотрёт и чужие копии.'],
-      ['Прогони скрипт вручную','Проверь папку назначения, загляни в архив и убедись, что ротация отработала.'],
+      ['Настрой два источника','На `mysql-01` вставь заготовку в `~/backup.sh`. Вместо `ПАПКА_САЙТА` укажи `/var/www/saad_store`. В один архив войдут сайт и дамп `saad_store_db` с данными.',
+        {code:`#!/bin/bash
+set -eu
+umask 077
+site=ПАПКА_САЙТА
+dir=ПАПКА_КОПИЙ
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/orders.sql" "$tmp/copy.tar.gz" && rmdir "$tmp"' EXIT
+sudo mysqldump --single-transaction saad_store_db > "$tmp/orders.sql"
+tar -czf "$tmp/copy.tar.gz" -C "$site" . -C "$tmp" orders.sql
+tar -tzf "$tmp/copy.tar.gz"
+sudo mv "$tmp/copy.tar.gz" "$dir/saad_store-backup-$(date +%F).tar.gz"
+sudo find "$dir" -maxdepth 1 -type f -name "saad_store-backup-*.tar.gz" -mtime +7 -print`}],
+      ['Задай имя и место хранения','Вместо `ПАПКА_КОПИЙ` укажи `/var/backups/saad_store`. Сверь шаблон имени. Например, за 11 марта 2024 года получится `saad_store-backup-2024-03-11.tar.gz`.'],
+      ['Сохрани ротацию','Для пробы выполни в терминале строку `dir=/var/backups/saad_store` и последнюю строку с `-print`. В списке допустимы только копии этого сайта старше семи дней. Если всё верно, в скрипте замени `-print` на `-delete`. Сохрани маску `-name "saad_store-backup-*.tar.gz"`.'],
+      ['Прогони скрипт вручную','Выполни `bash ~/backup.sh`. Проверь состав архива и убедись, что ротация отработала.'],
       ['Восстанови копию','Копия, которую ни разу не открывали, ничего не обещает. Распакуй архив во временную папку.',
         {code:'tmp=$(mktemp -d)\nsudo tar -xzf /var/backups/saad_store/saad_store-backup-$(date +%F).tar.gz -C "$tmp"\nsudo find "$tmp" -name "*.sql"'},
         'Загрузи дамп в новую базу. Настоящую не трогай.',
@@ -105,9 +117,9 @@ export const backups={
       ['Воспроизведи сбой','Попробуй запустить `~/report-generator`. Через `ldd` посмотри все зависимости программы. У `libmissing1.so.1` и `libmissing2.so.2` ищи отметку `not found`.'],
       ['Поищи пакет','Подготовь инструмент через `sudo apt install apt-file && sudo apt-file update`. Попробуй `sudo apt-file search libmissing1.so.1`.',
         'Учебной библиотеки в репозиториях нет. Для тренировки поищи реальную через `apt-file search libz.so`. Если нашёл нужный пакет, команда установки — `sudo apt install <найденный_пакет> -y`.'],
-      ['Покажи загрузчику путь','Создай `/opt/missing_libs/` и положи туда обе библиотеки из `/home/student`.',
+      ['Покажи загрузчику путь','Создай каталог `/opt/missing_libs/` с владельцем `root`. Проверь, что `student` может войти в каталог, а писать в него может только `root`. Установи туда обе библиотеки из `/home/student` как обычные файлы.',
         {code:'sudo mkdir -p /opt/missing_libs\nsudo install -o root -g root -m 644 ~/libmissing1.so.1 ~/libmissing2.so.2 /opt/missing_libs/\nrm ~/libmissing1.so.1 ~/libmissing2.so.2'},
-        '`install` копирует файл и сразу задаёт владельца и права. Владельцем должен быть `root`. Кто может подменить библиотеку, тот подменит и код всех программ, которые её загружают. Право на запуск библиотеке не нужно.',
+        '`install` копирует обе библиотеки и сразу задаёт для каждой владельца и группу `root:root` и права `644`. Кто может подменить библиотеку, тот подменит и код всех программ, которые её загружают. Право на запуск библиотеке не нужно.',
         'В `/etc/ld.so.conf.d/missing-libs.conf` запиши строку `/opt/missing_libs`. Используй `echo` и `tee` с `sudo`, как в разборе.'],
       ['Проверь повторный запуск','Обнови кэш через `sudo ldconfig`. Проверь обе библиотеки через `ldconfig -p | grep libmissing`. Повтори `ldd ~/report-generator` и запусти `~/report-generator`.']
     ],

@@ -5,6 +5,8 @@ if (!host.shadowRoot) {
 }
 const root = host.shadowRoot
 const $ = sel => root.querySelector(sel)
+const tabs = $('.tr-tabs')
+new ResizeObserver(() => host.style.setProperty('--tab-room',tabs.offsetHeight+'px')).observe(tabs)
 const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'
 const status = { open:'Доступно', soon:'Скоро' }
 const state = key => '<span class="state ' + key + '">' + status[key] + '</span>'
@@ -13,7 +15,7 @@ const courses = [
     about:'Собери сеть своими руками: провод, свитч, роутер, фаервол. Потом закрепи на шести поломках в магазине DAYMAYR Boutique.',
     lab:true},
   {name:'Linux', id:'terminal', level:'open', at:[73,74],
-    about:'Подготовь сервер магазина мужской одежды DAYMAYR Boutique к запуску коллекции. Дальше освой Bash, Nginx и мониторинг. Все уроки открыты и бесплатны.',
+    about:'Подготовь сервер магазина мужской одежды DAYMAYR Boutique к запуску коллекции. Дальше освой Bash, Nginx и мониторинг. Сейчас все уроки открыты бесплатно.',
     modules:window.linuxPath.chapters.map(({id,title,ids})=>({id,title,lessons:ids.length}))},
   {name:'DevOps', id:'devops', level:'soon', at:[13,48],
     about:'Научись проводить изменение от коммита до работающего сервиса и безопасно откатывать неудачный релиз.',
@@ -25,11 +27,27 @@ const courses = [
 ]
 const desktop = matchMedia('(min-width:1000px)')
 const mobile = matchMedia('(max-width:730px)')
-const spots = [[23,74],[77,74],[16,44],[50,56]]
+const spots = [[23,74],[77,74],[16,40],[50,56]]
 const wideSpots = [[28.6,82.3],[71.4,82.3],[17,52],[50,61.5]]
 const spot = i => desktop.matches ? wideSpots[i] : mobile.matches ? spots[i] : courses[i].at
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const tree = $('.tree')
+// The road, summit and map are several screens below the first exercise.
+if (tree.querySelector('img[data-tree]')) {
+  const scenery = new IntersectionObserver(rows=>{
+    for(const {isIntersecting,target} of rows)if(isIntersecting){
+      scenery.unobserve(target)
+      if(target===tree){
+        for(const img of tree.querySelectorAll('img[data-tree]')){
+          img.sizes='(max-width: 730px) 100vw, 85vw'
+          img.srcset=img.dataset.small+' 720w, '+img.dataset.tree+' 1254w'
+          img.src=img.dataset.tree
+        }
+      }else target.removeAttribute('data-later')
+    }
+  },{rootMargin:'240px'})
+  for(const node of [$('.city'),$('.summit'),tree])scenery.observe(node)
+}
 function windLayers() {
   tree.querySelectorAll('img:not(:first-child)').forEach(layer=>layer.remove())
   if (reduced.matches) return
@@ -171,7 +189,7 @@ function showThought(i,source) {
   $('#exit').focus({preventScroll:true})
 }
 const dialog = $('dialog'), info = $('#info')
-let returnTo, focusPoint
+let returnTo, focusPoint, backToMap
 
 // Keep the branch tip in the space beside the card, or above the mobile sheet.
 // The untransformed map stays in the page so it also gives us the return frame.
@@ -258,14 +276,15 @@ function showCourse(index,source) {
     info.innerHTML = '<h2 id="heading">Все направления</h2>' + courses.map((item,i) =>
       '<button class="row '+item.level+'" data-index="'+i+'">'+icon(item.id)+item.name+state(item.level)+'</button>').join('')
   } else {
-    info.innerHTML = state(c.level)+'<h2 id="heading">'+c.name+'</h2><p>'+c.about+'</p>'+program(c)
+    const about='<p>'+c.about+'</p>'
+    info.innerHTML = state(c.level)+'<h2 id="heading">'+c.name+'</h2>'+(c.modules||c.lab?'':about+program(c))
     if (c.modules) {
       const start = linuxStart()
       info.innerHTML += '<a class="primary" href="'+start.href+'">'+(start.finished?'К программе':start.continue?'Продолжить обучение':'Начать первый урок')+' '+icon('arrow')+'</a>'
-      info.innerHTML += '<a class="lab-link" href="#linux-lab">'+icon('terminal')+'Заявки Амины '+icon('arrow')+'</a>'
+      info.innerHTML += about+'<a class="lab-link" href="#linux-lab">'+icon('terminal')+'Заявки Амины '+icon('arrow')+'</a>'+program(c)
     } else if (c.lab) {
       info.innerHTML += '<a class="primary" href="#/net">'+(netDone().length?'Продолжить курс':'Начать с первого урока')+' '+icon('arrow')+'</a>'
-      info.innerHTML += '<a class="lab-link" href="#networks">К поломкам сети '+icon('arrow')+'</a>'
+      info.innerHTML += about+'<a class="lab-link" href="#networks">К поломкам сети '+icon('arrow')+'</a>'+program(c)
     } else if (c.quiz) {
       const [question,answers,right,yes,no] = c.quiz
       info.innerHTML += '<h3>Пробная задача</h3><p>'+question+'</p>' + answers.map(label=>'<button class="choice" aria-pressed="false">'+label+'</button>').join('') + '<p id="answer" role="status"></p>'
@@ -299,7 +318,10 @@ root.addEventListener('click', event => {
     touched = event.pointerType==='touch' && target.classList.contains('node') ? index : -1
     showCourse(index,target)
   }
-  if (target?.matches('a[href^="#/"]') && dialog.open) dialog.close()
+  if (dialog.open && dialog.contains(target) && target?.matches('a[href^="#"]')) {
+    if(location.hash==='#map') backToMap=returnTo
+    dialog.close()
+  }
   // A repeated click on the same anchor fires no hashchange.
   if (target?.matches('a[href="#map"],a[href="#start"]') && location.hash===target.hash) {
     event.preventDefault()
@@ -315,6 +337,9 @@ dialog.onclose = () => {
   if (dialog.open) return
   releaseBranch()
   document.documentElement.style.overflow=''
+  // A second tab may have lit a chapter while the dialog was open.
+  if(!returnTo?.isConnected&&returnTo?.dataset?.lamp!=null)
+    returnTo=fires.querySelector('[data-lamp="'+returnTo.dataset.lamp+'"]')||$('#nodes [data-index="1"]')
   returnTo?.focus({preventScroll:true})
   // On phones the course panel covers the roots until it is dismissed.
   if (touched>=0 && document.body.hasAttribute('data-school')) flashRoute(touched)
@@ -344,12 +369,12 @@ function updateAccount(){
   const passed=window.linuxPath.mine().text
   // The Lab and a saved file have no accounts, and whoever is in needs no door.
   if($('.tr-in'))try{$('.tr-in').hidden=!!localStorage.getItem('cyborg.account.v1')||location.host==='127.0.0.1:58618'||location.protocol==='file:'}catch{}
-  $('.tr-ava').textContent=Array.from(name||'Я')[0].toUpperCase()
+  $('.tr-ava').dataset.initial=Array.from(name||'Я')[0].toUpperCase()
   $('.tr-who b').textContent=name||'Мой прогресс'
   $('.tr-who small').textContent=passed
-  $('.tr-me').setAttribute('aria-label','Мой прогресс, пройдено '+passed)
+  $('.tr-me').setAttribute('aria-label',(name||'Мой прогресс')+', '+passed+' уроков'+(name?'. Мой прогресс':''))
 }
-window.addEventListener('storage',e=>{if(e.key==='cyborg.linux.display.v1')updateAccount()})
+window.addEventListener('storage',e=>{if(['cyborg.linux.display.v1','cyborg.linux.path.v1'].includes(e.key))updateAccount()})
 // A newcomer types the first command. Someone who has already begun also sees one
 // button that leads to their own next lesson.
 function updateStart() {
@@ -364,18 +389,19 @@ function updateStart() {
   const id = Number(start.href.split('/').at(-1)), own = path.mine()
   $('#start-next').href = start.href
   $('#start-next strong').textContent = start.finished ? 'Открыть весь курс' : (start.begun?'Продолжить урок ':'Начать урок ')+path.label(id)
-  $('#start-next small').textContent = start.finished ? 'Все 49 уроков пройдены. Магазин Амины работает на сервере, который ты понимаешь' :
+  $('#start-next small').textContent = start.finished ? 'Все 49 уроков пройдены. Работы на сервере смотри в разделе «Мой прогресс»' :
     own.dev ? 'Linux для разработчика, пройдено '+own.text :
     'Глава «'+path.chapterOf(id).title+'», '+(own.done?'пройдено '+own.text:start.begun?'урок уже начат':'начни отсюда')
 }
 // Whether the work on a real server will run on this computer.
 const LAB_HERE = {
-  mac:['Всё работает','Уроки в браузере и работы на настоящем сервере. Он живёт внутри твоего Mac, его ставит программа DAYMAYR Lab. Сколько нужно места, написано на странице «Мой сервер».'],
-  linux:['Всё работает, версия пробная','Уроки в браузере, работы на сервере через Lab для Ubuntu и Debian. Мы проверили её меньше, чем версию для Mac.'],
+  mac:['Проверь чип Mac','В меню Apple открой «Об этом Mac». Для DAYMAYR Lab нужен Apple M1 или новее. На Mac с Intel можно проходить уроки в браузере.'],
+  linux:['Для Ubuntu и Debian на x64','Пробная версия Lab рассчитана на Intel или AMD x64. На ARM можно заниматься в браузере.'],
+  unknown:['Уроки доступны в браузере','Для Lab нужен Mac с чипом Apple M1 или новее либо Ubuntu или Debian на Intel/AMD x64. Выбери свою систему, чтобы узнать подробности.'],
   win:['Только уроки в браузере','Уроки, тренажёр, сети и вопросы для собеседования работают целиком. Работы на настоящем сервере пока недоступны, версия для Windows готовится.'],
-  phone:['Уроки можно, сервер нельзя','Уроки и сети удобно проходить с телефона. Для работ на сервере понадобится Mac с M1 или Linux.']
+  phone:['Уроки можно, сервер нельзя','На телефоне можно начать в браузере. Для работ на сервере понадобится Mac с чипом Apple M1 или новее либо Ubuntu или Debian на Intel/AMD x64.']
 }
-const LAB_TRY = ['Проверь сразу','Первые работы на сервере ждут в уроках 3 и 4. Поставь Lab сейчас и убедись, что всё запускается.','#/lab','Открыть «Мой сервер»']
+const LAB_TRY = ['Если компьютер подходит','Первые работы на сервере ждут в уроках 3 и 4. Посмотри требования к памяти и месту на диске.','#/lab','Открыть «Мой сервер»']
 const LAB_LATER = ['Что делать сейчас','Начни с уроков в браузере. К работам на сервере вернёшься, когда появится подходящий компьютер: в «Курсе» видно, что осталось.','#/courses','Открыть курс']
 function pickComputer(pc) {
   for (const b of $('#pick').children) b.setAttribute('aria-pressed',String(b.dataset.pc===pc))
@@ -383,7 +409,7 @@ function pickComputer(pc) {
   $('#works').innerHTML = '<div><h3>'+name+'</h3><p>'+text+'</p></div><div><h3>'+then+'</h3><p>'+how+' <a href="'+href+'">'+go+'</a></p></div>'
 }
 $('#pick').onclick = e => { const b = e.target.closest('button'); if (b) pickComputer(b.dataset.pc) }
-pickComputer(/Android|iPhone|iPad/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform) ? 'phone' : /Win/.test(navigator.platform) ? 'win' : /Linux/.test(navigator.platform) ? 'linux' : 'mac')
+pickComputer(/Android|iPhone|iPad/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform) ? 'phone' : /Win/.test(navigator.platform) ? 'win' : /Linux.*(?:x86_64|amd64|x64)/i.test(navigator.platform) ? 'linux' : /Mac/.test(navigator.platform) ? 'mac' : 'unknown')
 function scrollToSection(hash) {
   const target = {'#map':'#map','#method':'#method','#road':'#road'}[hash]
   if (!target) return window.scrollTo(0,0)
@@ -417,7 +443,13 @@ function route() {
   document.body.toggleAttribute('data-school',school)
   document.title = !school&&window.linuxPath?.screenTitle?window.linuxPath.screenTitle(...location.hash.slice(1).split('?'))+' — Linux':location.hash.startsWith('#/shop')?'DAYMAYR Boutique · Учебный магазин':linux?'Заявки Амины — Linux':lab?'Сети · DAYMAYR Boutique — CyberObarg':found?found.title+' — CyberObarg':school?'CyberObarg — школа инженеров':'CyberObarg Linux'
   if (dialog.open) dialog.close()
-  if (!found) scrollToSection(location.hash)
+  // A deferred landing bundle may finish loading after the course has
+  // restored a lesson, search result or check. Only scroll its own screens.
+  if (school&&!found) scrollToSection(location.hash)
+  if (location.hash==='#map' && backToMap) {
+    backToMap.focus()
+    backToMap=null
+  }
 }
 route()
 // After erasing or signing out the student sees that it worked.

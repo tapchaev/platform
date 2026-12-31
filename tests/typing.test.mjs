@@ -1,47 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
 
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const source=read('school/pilot.js')
-const from=source.indexOf('function sameCommand'),to=source.indexOf('function CommandLine')
+const from=source.indexOf('function sameCommand'),to=source.indexOf('function Pilot(')
 const {sameCommand,commandHint}=new Function(source.slice(from,to)+';return {sameCommand,commandHint}')()
 const html=read('index.html')
 const data=JSON.parse(html.slice(html.indexOf('ox={"1":{"brief":')+3,html.indexOf(',Wn={name:')))
 
-test('lessons 3 and 4 ask for every command, one line at a time',()=>{
-  for(const [id,count] of [[3,23],[4,19]]){
-    const asked=data[id].dialogue.filter(t=>t.type)
-    assert.equal(asked.length,count)
-    for(const turn of asked)for(const line of turn.type){
-      // A skipped step names the task and keeps the command to itself.
-      assert.equal(turn.text.split('\n').includes(line),!turn.gap,id+': '+line)
-      assert.ok(sameCommand(line,line))
-      assert.ok(line.length<60,'too long to type: '+line)
-    }
-  }
+test('lessons 3 and 4 ask for every command',()=>{
+  for(const [id,count] of [[3,23],[4,19]])assert.equal(data[id].dialogue.filter(t=>t.type).length,count)
   assert.doesNotMatch(JSON.stringify(data[3].dialogue),/username/)
 })
-test('every later lesson with a terminal has commands to type',()=>{
+test('every later lesson with a terminal has commands to type, and each one is visible and whole',()=>{
   const typing=Object.keys(data).filter(id=>data[id].dialogue.some(t=>t.type)).map(Number)
   assert.deepEqual(Object.keys(data).map(Number).filter(id=>id>2&&!typing.includes(id)),[9])
+  const lines=new Set()
   for(const id of typing)data[id].dialogue.forEach((turn,i)=>{
     if(!turn.type)return
     assert.equal(turn.role,'teacher',id+'/'+i)
     assert.equal(data[id].dialogue[i+1]?.role,'student',id+'/'+i+': nobody shows the output')
-    for(const line of turn.type)if(!turn.gap)assert.ok(turn.text.includes(line),id+'/'+i+': '+line)
+    for(const line of turn.type){
+      assert.ok(turn.text.includes(line),id+'/'+i+': '+line)
+      assert.ok(sameCommand(line,line))
+      lines.add(line)
+    }
   })
+  assert.ok(lines.size>550,'набирают команд: '+lines.size)
+  const bad=[...lines].filter(line=>spawnSync('bash',['-n'],{input:line+'\n',encoding:'utf8'}).status)
+  assert.deepEqual(bad,[])
 })
-test('a skipped step says what to do, has a hint and never shows the answer',()=>{
-  const gaps=Object.entries(data).flatMap(([id,l])=>l.dialogue.filter(t=>t.gap).map(t=>[Number(id),t]))
-  assert.deepEqual([...new Set(gaps.map(([id])=>id))].sort((a,b)=>a-b),[3,4,11,29,31,35,36,48,49])
-  // In the first two chapters half of the commands come from memory.
-  for(const id of [3,4,11,35,36])assert.ok(gaps.filter(([n])=>n===id).length*3>data[id].dialogue.filter(t=>t.type).length,id+'')
-  for(const [id,turn] of gaps){
-    assert.equal(turn.type.length,1)
-    assert.ok(turn.gap.hint.length>20,id+': no hint')
-    assert.ok(![turn.gap.hint,turn.text].some(t=>t.includes(turn.type[0]+'\n')||t.includes('`'+turn.type[0]+'`')),id+': the answer is visible')
-  }
+test('a command goes to the terminal: no guesses, no button instead of typing',()=>{
+  for(const id in data)for(const turn of data[id].dialogue)assert.ok(!turn.gap&&!turn.guess,id)
+  for(const file of ['pilot.js','reader.js','first-login.js','reader-build.mjs'])
+    assert.doesNotMatch(read('school/'+file),/pilot-type|GuessReply|runLabel|now\?\.guess/,file)
 })
 test('harmless differences pass and real mistakes do not',()=>{
   assert.ok(sameCommand('  mkdir  docs src  assets backups ','mkdir src assets docs backups'))

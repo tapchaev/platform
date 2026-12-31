@@ -1,16 +1,13 @@
 // Play through the simulator in a new browser profile. No OS, network probe or stored test answer is used.
-import {createRequire} from 'node:module'
+import {preview} from './preview.mjs'
 import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-const {chromium}=createRequire(import.meta.url)('playwright')
-const [base='http://127.0.0.1:58618/',out,width='1320',snapshot]=process.argv.slice(2)
-const browser=await chromium.launch({channel:'chrome'})
-const p=await browser.newPage({viewport:{width:+width,height:860},reducedMotion:'reduce'})
-p.setDefaultTimeout(12500)
-p.setDefaultNavigationTimeout(40000)
-await p.route(url=>!!snapshot||!url.href.startsWith(base),r=>!r.request().url().startsWith(base)?r.abort():
-  snapshot&&r.request().url()===base?r.fulfill({path:resolve(snapshot),contentType:'text/html'}):r.continue())
+const [,out,width='1320',snapshot]=process.argv.slice(2)
+await preview(async({open,url:base})=>{
+const p=await open(+width,860)
+p.setDefaultTimeout(5200)
+if(snapshot)await p.route(base,r=>r.fulfill({path:resolve(snapshot),contentType:'text/html'}))
 const data={tickets:[],errors:[],warnings:[]}
 p.on('pageerror',e=>data.errors.push(e.message))
 const answers={
@@ -53,6 +50,13 @@ try{
     const row={type,id:i+1,title:await t('h1'),fixes:[],observations:[]}
     data.tickets.push(row)
     if((await p.evaluate(()=>document.documentElement.scrollWidth))>+width)data.warnings.push([type,i+1,'overflow'])
+    if(!linux){
+      assert.match(await t('#summary'),/видит посетитель/)
+      assert.ok(!await s('#shell').isVisible())
+      await b('#task #visit')
+      await s('#shell').waitFor()
+      row.observations.push('client')
+    }
     await b('#hint')
     await b('dialog details summary')
     row.expandedHint=!!(await t('dialog details p'))
@@ -96,7 +100,7 @@ try{
         await b('#time')
       }
     }
-    if(!first)await observe('client')
+    if(linux&&!first)await observe('client')
     if(!linux){
       if(i<5)await fix(['dns','port','hosts','proxy','cert'][i])
       else{
@@ -135,4 +139,5 @@ try{
  if(!snapshot)assert.deepEqual(data.warnings,[])
  assert.equal(data.tickets.length,12)
  console.log('12/12',data.warnings)
-}finally{save();await browser.close()}
+}finally{save()}
+})

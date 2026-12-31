@@ -11,7 +11,7 @@
 #root .tr-learn{position:relative}
 #root .tr-hero{min-height:max(560px,calc(100dvh - 128px));padding:130px var(--edge) 46px;gap:16px}
 #root .tr-hero:before{background-position:70% 40%}
-#root .tr-hero:after{background:linear-gradient(90deg,#071419eb 0,#071419b8 32%,#07141900 66%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 34%)}
+#root .tr-hero:after{background:linear-gradient(90deg,#071419eb 0,#071419ad 55%,#07141900 82%),linear-gradient(0deg,#0b1a20 0,#0b1a2000 34%)}
 #root .tr-hero h1{font-size:clamp(40px,5.8vw,80px);max-width:min(10.5em,53vw);line-height:1.02;letter-spacing:-.045em}
 #root .tr-goal{font-size:21px}
 #root :is(.vm-help h2,.lp-focus h2,.lp-kinds b){word-spacing:.08em}
@@ -44,10 +44,18 @@
 #root .co-chapter>.co-back:first-child{position:relative;z-index:1;color:#dce9ea;text-shadow:0 1px 10px #071419}
 #root .tr-chapter{position:relative;isolation:isolate;display:block;margin:-88px calc(50% - 50vw) 34px;padding:230px var(--edge) 44px;color:#e4eff0;background:var(--night)}
 #root .tr-chapter i{position:absolute;inset:0;z-index:-1;aspect-ratio:auto;border-radius:0;background-position:50% 42%}
-#root .tr-chapter i:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071419e8 0,#071419b0 36%,#07141900 72%),linear-gradient(0deg,#071419a6,#07141900 60%)}
+#root .tr-chapter i:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071419e8 0,#07141996 56%,#07141900 79%),linear-gradient(0deg,#071419c4,#0714198c 48%,#07141900 72%)}
 #root .tr-chapter h1{color:#fff;font-size:clamp(40px,5.8vw,80px);max-width:11em;line-height:1.02}#root .tr-chapter p{color:#d5e4e5;max-width:34em;font-size:21px}
 #root .tr-thought{border-radius:var(--pane)}#root .tr-learn>.ed-body>.tr-thought{border-radius:0}
 #root .ed-home :is(.tr-inside,.tr-hits,.tr-ask,.tr-card,.sp-pace,.tr-face,.tr-found),#root .ed-home .co-chapter .sp-list{border-radius:var(--pane);border-color:transparent}
+#root .ed-home .co-tools{scroll-margin-top:84px}
+/* Keep a short result list from scrolling the query out of position. */
+#root .co-results{min-height:calc(100svh - 84px - var(--tab-room,0px))}
+#root .co-results .tr-hits:empty{display:none}
+@media(max-height:420px){
+  #root .ed-home .tr-head{position:relative}
+  #root .ed-home .co-tools{scroll-margin-top:12px}
+}
 #root .ed-home .co-tools input[type=search]{border-radius:var(--key)}
 #root .ed-home .co-heading{margin-bottom:34px}
 #root .ed-home .co-heading h1,#root .ed-home.co-profile h1{font-size:clamp(40px,5.8vw,80px);letter-spacing:-.045em}
@@ -187,10 +195,11 @@ body:has(.dm-story-heading){overflow-x:clip}
   #root .tr-hero{min-height:calc(100dvh - 150px);padding:96px var(--edge) 26px}
   #root .tr-hero h1{max-width:none}
   #root .tr-hero:before{background-position:74% 0}
-  #root .tr-hero:after{background:linear-gradient(0deg,#0b1a20 0,#071419db 42%,#07141926 78%)}
+  #root .tr-hero:after{background:linear-gradient(0deg,#0b1a20 0,#071419db 42%,#071419b3 77%,#07141926 98%)}
   #root .tr-steps{padding:30px var(--edge) 14px}
   #root .tr-steps .tr-stops li:not(:last-child):after{border-color:#48636b}
   #root .tr-chapter{padding-top:120px}
+  #root .tr-chapter i:after{background:linear-gradient(0deg,#071419e6,#071419af 72%,#071419a3)}
   #root main.wrap:has(.ed-links) .dm-story-heading:before{height:330px;background:linear-gradient(0deg,var(--fog) 0,#0000 22%),linear-gradient(#071419c7,#071419b8),var(--scene) 60% 30%/cover var(--night)}
   #root main.wrap:has(.ed-links) .dm-story-heading h1{font-size:28px}
   #root main.wrap:has(.ed-links) .bench-body{padding:4px 18px 22px}#root .ssh-route{padding:20px 12px 18px}#root .ssh-route i{height:74px}#root :is(.ssh-how,.ed-home .ssh-how){padding-inline:18px}
@@ -276,6 +285,10 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .ed-home .co-kind select{min-height:56px;max-width:100%;padding:0 14px;border:2px solid var(--soft);border-radius:var(--key);background:var(--snow);color:var(--ink);font:500 18px/1.3 var(--ed-font)}
 #root .ed-home .co-about{max-width:46em;margin:0 0 20px;font-size:18px;line-height:1.55}
 #root .ed-home .co-line{display:flex;align-items:center;gap:8px}#root .ed-home .co-line>a{flex:1 1 auto;min-width:0}
+#root .ed-home .co-line>:is(.co-talk,.co-pending){flex:none;box-sizing:border-box;max-width:45%;padding:6px 12px;font-size:16px;overflow-wrap:anywhere}
+#root .ed-home .co-line>a[data-pass] strong{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+#root .ed-home .co-line>.co-pending{color:var(--wait)}
+#root .cb-course .cb-step+h2{margin-top:32px}
 #root .co-marks{flex:none;display:grid;grid-template-columns:6em 6.4em;gap:4px;font-size:16px}
 #root .co-marks>*{display:flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 8px;color:var(--soft);text-decoration:none;white-space:nowrap}
 #root .co-marks>a{border-radius:12px}#root .co-marks>a:hover{background:var(--hover);color:var(--ink)}
@@ -324,7 +337,8 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .tf-act .tr-go:hover{background:var(--jacket-hi)}
 #root .tf-act .tf-on{display:inline-flex;align-items:center;min-height:44px;color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 #root .tf-two{list-style:none;display:grid;gap:8px;margin:0;padding:0;font-size:18px}#root .tf-two li{display:flex;gap:12px;align-items:flex-start;margin:0;color:#fff}#root .tf-two i{flex:none;width:22px;height:22px;margin-top:3px;box-sizing:border-box;border-radius:50%;border:2px dashed #9fb8bc;display:grid;place-items:center;font:800 14px/1 var(--sign);font-style:normal}#root .tf-two [data-done] i{border:0;background:var(--mint);color:#07251b}
-#root .tf-later{font-size:16px;color:#cfe0e1}#root .tf-more:not(:has(>:not(h2))){display:none}
+#root .tf-later{font-size:16px;color:#cfe0e1}
+#root .tf-later a{color:inherit;text-decoration:underline;text-underline-offset:4px;display:inline-block;line-height:1.75}#root .tf-more:not(:has(>:not(h2))){display:none}
 #root .tf-saved{font-size:16px;color:#b9cfd2}
 #root .tf-note{margin:0;max-width:44em;color:var(--ink);font-size:18px;line-height:1.55}
 #root .tf-thought{border-left:5px solid var(--jacket);padding:4px 0 4px 22px;max-width:44em;color:var(--ink)}
@@ -340,6 +354,10 @@ body:has(.dm-story-heading){overflow-x:clip}
   #root .tf-place:after{background:linear-gradient(0deg,#071419f7 0,#071419d9 56%,#07141933 100%)}
   #root .tf-proof{max-width:none}#root .tf-act,#root .tf-act .tr-go{width:100%}#root .tf-steps li{width:28px}#root .tf-more{padding:20px}
 }
+@media(max-height:460px){
+  #root .tf-place{gap:8px;padding:16px 20px}
+  #root main.wrap:has(.ed-links) .tf-place h1{font-size:clamp(28px,4vw,40px)}
+}
 #root .sp-server{display:grid;gap:0;margin:0!important;justify-items:start}#root .sp-server span{font-size:16px;line-height:1.5;color:var(--soft)}
 #root main.wrap:has(.ed-links) .fl-actions>.fl-main{min-height:56px;padding:12px 28px;border-radius:var(--key);font:680 21px/1.15 var(--sign)}
 #root main.wrap:has(.ed-links) .sp-done .tr-go{display:inline-flex;align-items:center;justify-content:center;justify-self:start;min-height:56px;padding:12px 28px;border-radius:var(--key);background:var(--jacket);color:var(--on-jacket);font:680 21px/1.15 var(--sign);text-decoration:none}
@@ -352,6 +370,7 @@ body:has(.dm-story-heading){overflow-x:clip}
   /* A phone may enlarge the text twice: then the tabs take a second row and the lines wrap. */
   #root .tr-switch{display:grid;grid-template-columns:1fr 1fr}#root .tr-switch a{padding:8px 12px;gap:0 8px;justify-content:center;flex-wrap:wrap}
   #root .ed-home .co-line{flex-wrap:nowrap;padding:0}#root .co-marks{display:grid;grid-template-columns:auto;gap:0;padding-right:8px;text-align:right}#root .co-marks>*{min-height:24px;justify-content:flex-end}#root .co-marks>a{min-height:44px}
+  #root .ed-home .co-line:has(>.co-pending){flex-wrap:wrap;gap:0}#root .ed-home .co-line>.co-pending{width:100%;max-width:none;padding-left:46px}
   #root .ed-home .co-tools .co-kind{flex:1 1 100%}#root .ed-home .co-kind select{flex:1;min-width:0}
   #root .ed-home .srv-card{padding:26px 20px}#root .ed-home .srv-act>a{width:100%;box-sizing:border-box;justify-content:center}
   #root .ed-home .srv-act>.tr-quiet{justify-content:flex-start}
@@ -381,26 +400,11 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root main.wrap:has(.ed-links) .studyDesk .reader-gate>button{margin:18px 0 0 34px;padding:0;min-height:44px;border:0;background:none;color:var(--mint);font:600 16px/1.4 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #root .tr-switch{width:fit-content}
 #root .tr-switch+.tr-chapter{margin-top:0;padding-top:clamp(110px,16vw,190px)}
-#root .pilot-type .pilot-wanted{display:none}
-/* A phone: the command stands over the line, and the line gets the whole width. */
-@media(max-width:760px),(max-height:620px){
-  #root .pilot-type .pilot-wanted{display:block;font:600 16px/1.4 var(--code);color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
-}
 @media(max-width:760px){
   #root .tr-switch{width:100%;box-sizing:border-box}
-  #root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) form.pilot-type{grid-template:"label label" "wanted wanted" "field field" "hint hint" "skip go" / 1fr auto;align-items:center}
-  #root .pilot-type label{grid-area:label}#root .pilot-type .pilot-wanted{grid-area:wanted}#root .pilot-type p{grid-area:hint}#root .pilot-type .pilot-skip{grid-area:skip}
-  #root main.wrap:has(.ed-links) .pilot-type>div{display:contents}
-  #root .pilot-type>div>span{grid-area:field;z-index:1;padding-left:12px;pointer-events:none}
-  #root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type input{grid-area:field;width:100%;height:48px;padding:0 10px 0 32px;border-radius:6px;background:var(--night);font-size:16px}
-  #root main.wrap:has(.ed-links) :is(.fl.pilot,.studyDesk) .pilot-type input:focus{box-shadow:0 0 0 3px var(--jacket)}
-  #root .pilot-type>div button{grid-area:go}
 }
 @media(max-width:850px){
   #root .studyDesk:has(.reader-gate) .mobileCode{display:none}
-  /* The form is never cut: a short talk above it scrolls instead. */
-  #root main.wrap:has(.ed-links) .studyDesk .chat:has(.pilot-command,.guess) .responses{flex:none;max-height:none;overflow:visible}
-  #root main.wrap:has(.ed-links) .studyDesk:not(.expanded):not(:fullscreen) .chat:has(.pilot-command,.guess){height:max(360px,calc(100svh - var(--reading-top,255px) - 60px))}
 }
 
 /* Три курса открываются одинаково: место, одна фраза, одна кнопка. */
@@ -419,7 +423,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 @media(max-width:760px){
   #root .tr-switch{display:flex}#root .tr-switch a{flex:1 1 auto;display:grid;gap:2px;height:auto;min-height:56px;align-content:center;padding:6px;justify-items:center;text-align:center}
   #root .tr-switch b{font-size:18px}#root .tr-switch span{font-size:14px}
-  #root .tr-top i:after{background:linear-gradient(0deg,#071419f2 0,#071419d9 55%,#07141933 100%)}
+  #root .tr-top i:after{background:linear-gradient(0deg,#071419f2 0,#071419d9 55%,#071419a8 89%,#0714198c 100%)}
   #root .tr-top p{font-size:18px}
   #root .dv-facts{grid-template-columns:1fr;gap:18px}
 }
@@ -434,15 +438,8 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root main.wrap:has(.ed-links) .talk-desk .td-log .td-out{color:#a9c0c4}
 #root .talk-desk .td-log p,#root .talk-desk .td-line>p{margin:0;max-width:34em;color:#9db7bc;font:500 18px/1.5 var(--ed-font)}
 #root .talk-desk .td-line{min-height:64px;display:grid;align-items:center;padding:14px 24px;box-sizing:border-box;border-top:1px solid var(--term-line);background:var(--term-2)}
-#root .talk-desk[data-ask=true] .td-line{box-shadow:inset 0 3px 0 var(--jacket)}
-#root main.wrap:has(.ed-links) :is(.studyDesk,.fl.pilot) .talk-desk .pilot-type label,#root .talk-desk .pilot-type p{color:#dfeaea;font-size:16px}
-#root main.wrap:has(.ed-links) .talk-desk .pilot-type>div{background:var(--term);border:1px solid #3b5a62;border-radius:12px}
-#root main.wrap:has(.ed-links) :is(.studyDesk,.fl.pilot) .talk-desk .pilot-type .pilot-skip{color:#b9cfd2}
 #root main.wrap:has(.ed-links) .talk-desk .editorHead .td-skip{flex:none;min-height:44px;padding:0;border:0;background:none;color:#b9cfd2;font:500 16px/1.4 var(--ed-font);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #root main.wrap:has(.ed-links) .talk-desk .editorHead .td-skip:hover{color:#fff}
-#root .td-wait p{display:flex;align-items:center;gap:12px;min-height:52px;margin:0;color:var(--ink);font:600 18px/1.4 var(--ed-font)}
-#root .td-wait svg{flex:none;color:var(--jacket)}
-#root .talk-desk .pilot-type .pilot-wanted{display:none!important}
 /* Уроки 3 и 4 в том же виде: разговор слева, терминал справа. */
 #root main.wrap:has(.ed-links) .fl.pilot.in-chat .fl-instruction{display:none}
 #root main.wrap:has(.ed-links) .pilot .pilot-divider{background:none!important}
@@ -458,7 +455,6 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root main.wrap:has(.ed-links) .pilot-chat-tools .reader-menu>div{max-height:60vh;overflow:auto}
 #root main.wrap:has(.ed-links) .fl.pilot .pilot-read .pilot-chat-tools .reader-menu>div button{display:block;width:100%;min-height:44px;padding:8px 14px;text-align:left;font-size:16px;color:var(--ink)}
 #root .pilot-chat-tools .reader-menu>div button:disabled{opacity:.5}#root .pilot-chat-tools .reader-menu>div [aria-current]{font-weight:700}
-#root main.wrap:has(.ed-links) .pilot-composer.td-wait p{color:var(--ink)}
 
 /* Один левый край: шапка, страницы и уроки. */
 @media(min-width:851px){#root main.wrap:has(.ed-links):is(:has(.studyDesk,.fl,.tr-finish)){width:calc(100vw - 2*var(--edge));max-width:none}}
@@ -479,17 +475,11 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .reader-gate ol{margin:0;padding:26px 24px}
 #root .ed-home .tr-calm.tr-erase{background:none;box-shadow:inset 0 0 0 2px var(--wait);color:var(--wait)}#root .ed-home .tr-calm.tr-erase:hover{background:var(--hover)}
 @media(max-width:850px){
-  /* One quiet way to the other half of the lesson instead of a big switch. */
-  #root main.wrap:has(.ed-links) .vm-modes{background:none;padding:0;border:0;width:auto;margin:0}
-  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=true],#root main.wrap:has(.ed-links) .vm-modes:has(.vm-train[aria-pressed=true]){display:none}
   #root .ed-links{flex-wrap:wrap}
-  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=false]{display:inline;min-height:44px;padding:0;border:0;background:none;color:#dce9ea;font:500 16px/1.4 var(--ed-font);text-align:left;text-decoration:underline;text-underline-offset:4px}
-  #root main.wrap:has(.ed-links) .vm-modes button[aria-pressed=false] small{display:inline;font:inherit;color:inherit;margin-left:.3em}
   #root .studyDesk:has(.reader-gate) .mobileTools{display:none!important}
   #root main.wrap:has(.ed-links) .studyDesk .chatTop>.screenToggle{display:grid;place-items:center;min-width:44px;min-height:44px}
 }
 #root main.wrap:has(.ed-links) .reader-gate .editorHead>b{font-family:var(--ed-font)}
-@media(min-width:851px){#root main.wrap .ed-links a.ed-train{display:none}}
 @media(min-width:761px) and (max-width:1100px){
   #root .tr-top i:after,#root .tr-thought:after{background:linear-gradient(90deg,#071419f5 0,#071419e0 62%,#071419a6 100%)}
 }
@@ -533,3 +523,17 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .tr-free{display:grid;grid-template-columns:1fr 1fr;gap:20px 72px;padding:44px var(--edge) 0}#root .ed-home .tr-free :is(h2,h3){font:650 28px/1.2 var(--sign);letter-spacing:-.02em;margin:0 0 8px}#root .ed-home .tr-free h2{color:var(--trail)}#root .tr-free p{margin:0;color:var(--soft)}#root .tr-free div+div p{display:flex;flex-wrap:wrap;gap:0 24px}#root .tr-free a{color:var(--ink);text-underline-offset:5px;text-decoration-thickness:1px}#root .tr-free div+div a{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:760px){#root .tr-free{grid-template-columns:minmax(0,1fr)}}
 #root :is(.sp-far,.tr-free) a{text-decoration-line:underline}#root .tr-free{padding-bottom:44px}
+/* The line where the learner types: inside the terminal, on a phone under the talk. */
+#root main.wrap:has(.ed-links) form.td-form{display:block;width:100%;margin:12px 0 0;padding:0;border:0;background:none;box-shadow:none;color:#f3fbfa}
+#root .td-log>.td-form:first-child{margin-top:0}
+#root .td-form>div{display:flex;align-items:center;gap:.6em;min-height:44px}
+#root main.wrap:has(.ed-links) .td-form label{flex:none;max-width:60%;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--prompt);font:600 16px/1.65 var(--code);letter-spacing:0}
+#root main.wrap:has(.ed-links) .td-form input{flex:1;min-width:0;width:0;height:44px;margin:0;padding:0;border:0;border-radius:0;outline:0!important;box-shadow:none;background:none;color:#fff;caret-color:var(--jacket);font:500 16px/1.65 var(--code)}
+#root .td-form input::placeholder{color:#8ba5aa;opacity:1}
+#root .td-form>div:focus-within{box-shadow:inset 0 -2px 0 var(--jacket)}
+#root main.wrap:has(.ed-links) .td-form button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:40px;padding:0;border:0;border-radius:6px;background:var(--jacket);color:var(--on-jacket);font:700 18px/1 var(--code);cursor:pointer}
+#root main.wrap:has(.ed-links) .td-form p{margin:8px 0 0;color:#ffc9a3;font:500 16px/1.45 var(--ed-font)}#root .td-form p:empty{display:none}
+#root .td-wait{margin:0;min-height:52px;display:flex;align-items:center;color:var(--ink);font:600 18px/1.4 var(--ed-font)}
+#root main.wrap:has(.ed-links) :is(.responses,.pilot-composer)>.td-form{margin:0;padding:8px 12px 10px 14px;border-radius:12px;background:var(--term);box-sizing:border-box}
+#root main.wrap:has(.ed-links) :is(.studyDesk,.fl.pilot) form.td-form :is(input,input:focus,input:focus-visible){outline:0!important;box-shadow:none!important;border:0!important}
+#root main.wrap:has(.ed-links) :is(.studyDesk,.fl.pilot) form.td-form,#root main.wrap:has(.ed-links) :is(.studyDesk,.fl.pilot) form.td-form:focus-within{outline:0!important;box-shadow:none!important;border:0!important}

@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync as read,readdirSync as ls} from 'node:fs'
+import {readFileSync as read,readdirSync as ls,mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {execFileSync} from 'node:child_process'
 import {brotliDecompressSync,gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {createServer} from 'node:http'
@@ -8,6 +11,12 @@ import {once} from 'node:events'
 import {serveCourse} from '../lab/pilot/web.mjs'
 const folder=new URL('../web/',import.meta.url),file=name=>read(new URL(name,folder))
 const source=file('../index.html').toString()
+test('обе сборки указывают одну и ту же редакцию уроков',()=>{
+ const mark=/<meta name="course-edition" content="([a-f0-9]{10})">/
+ const edition=source.match(mark)?.[1]
+ assert.ok(edition)
+ assert.equal(file('index.html').toString().match(mark)?.[1],edition)
+})
 const content=JSON.parse(source.slice(source.indexOf('ox={"1":{"brief":')+3,source.indexOf(',Wn={name:')))
 test('one offline file and a small web entry with 49 complete, content-addressed lessons',()=>{
  const html=file('index.html').toString()
@@ -34,6 +43,19 @@ test('one offline file and a small web entry with 49 complete, content-addressed
    assert.deepEqual(brotliDecompressSync(file(name+'.br')),file(name))
    assert.deepEqual(gunzipSync(file(name+'.gz')),file(name))
  }
+})
+test('the checked source export reproduces both current builds without writing to the project',t=>{
+ const digest=data=>createHash('sha256').update(data).digest('hex')
+ assert.equal(digest(file('../school/platform.html')),'42a8c0db2f8171cd08237d6fdab5ad3ab4b908700c093361201c42037c7160b7','Проверь происхождение нового исходного экспорта')
+ const out=mkdtempSync(join(tmpdir(),'cyberobarg-rebuild-'))
+ t.after(()=>rmSync(out,{recursive:true,force:true}))
+ execFileSync(process.execPath,['build.mjs'],{cwd:new URL('../',import.meta.url),env:{...process.env,TRIAL:JSON.stringify({out})}})
+ const assets=ls(join(out,'web/assets')).sort()
+ assert.deepEqual(assets,ls(new URL('assets/',folder)).sort(),'Список файлов сборки разошёлся с исходниками')
+ // Deflate differs between Node versions. The preceding test decodes every
+ // gzip and Brotli copy and compares it with its uncompressed counterpart.
+ for(const path of ['index.html','web/index.html','web/.generated.json','web/install','web/latest.json',...assets.filter(f=>!/[.](?:gz|br)$/.test(f)).map(f=>'web/assets/'+f)])
+   assert.equal(digest(read(join(out,path))),digest(file('../'+path)),path+' · запусти node build.mjs')
 })
 test('web assets are immutable, the entry is fresh and private paths stay inaccessible',async()=>{
  const server=createServer(serveCourse)

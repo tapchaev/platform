@@ -77,3 +77,52 @@ test('список уроков стоит на странице «Я пишу �
   const page=readFileSync(new URL('../school/strict/catalog.js',import.meta.url),'utf8')
   assert.match(page,/appUI\.Rows/);assert.doesNotMatch(page,/Скоро /)
 })
+
+test('journalctl указывает на неверно записанный ключ, сохраняя число строк',()=>{
+  for(const [i,n,first,count] of [[0,8,'systemctl status orders',3],[1,8,'systemctl restart orders',4],[2,5,'',1]]){
+    const l=lessons[i]
+    let s=begin(n)
+    if(first)s=run(l,s,first)
+    for(const lines of ['-n '+count,'--lines='+count]){
+      const failure=run(l,s,'journalctl --unitorders '+lines)
+      assert.deepEqual(failure.done,s.done)
+      assert.match(failure.log.at(-1).out,/--unitorders.*пробел.*=/)
+      assert.doesNotMatch(failure.log.at(-1).out,/-n/)
+      const success=run(l,s,'journalctl --unit=orders '+lines)
+      assert.equal(success.done.length,s.done.length+1)
+    }
+    for(const [args,why] of [
+      ['orders -n '+count,/перед именем.*-u/i],
+      ['-n '+count+' --unt=orders',/--unt=orders.*--unit/],
+      ['--unit= --lines='+count,/--unit.*имя/],
+      ['-u orders.service -n',/-n.*число/],
+      ['--lines='+count+' --unit',/--unit.*имя/],
+      ['--lines= --unit=orders',/--lines.*число/],
+      ['-u orders -n nope',/число/],
+      ['-n '+count,/службу.*-u/],
+      ['-u orders '+count,/перед числом.*-n/i],
+      ['-u orders n '+count,/перед числом.*-n/i],
+      ['--unit=orders '+count,/перед числом.*-n/i],
+      ['--unit=orders extra',/лишнее слово.*extra/],
+      ['-u orders -u orders',/дважды/]
+    ]){
+      const fail=run(l,s,'journalctl '+args)
+      assert.deepEqual(fail.done,s.done)
+      assert.match(fail.log.at(-1).out,why)
+    }
+    for(const ok of ['-u orders -n '+count,'--lines='+count+' --unit orders','-n'+count+' -uorders.service']){
+      for(const [extra,why] of [['status',/лишнее слово.*status/],[String(count),/лишнее число/]]){
+        for(const args of [extra+' '+ok,ok+' '+extra]){
+          const bad=run(l,s,'journalctl '+args)
+          assert.deepEqual(bad.done,s.done)
+          assert.match(bad.log.at(-1).out,why)
+          assert.doesNotMatch(bad.log.at(-1).out,/-[nu]\b/)
+          const corrected=run(l,bad,'journalctl '+ok)
+          assert.equal(corrected.done.length,s.done.length+1)
+        }
+      }
+    }
+    const error=run(l,s,'journalctl --lines'+count+' -u orders')
+    assert.match(error.log.at(-1).out,/--lines\d.*пробел/)
+  }
+})

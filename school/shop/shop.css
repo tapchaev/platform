@@ -42,6 +42,7 @@ body:has(.dm) #lesson-banner,#root:has(.dm)>header,#root:has(.dm)>footer{display
 .dm-caption{width:285px;padding-left:9px}
 .dm .dm-nav{min-height:96px;font-size:16px;position:relative;background:var(--paper);z-index:0}
 .dm-links,.dm-icons{gap:28px}
+.dm .dm-icons button{min-width:44px;min-height:44px}
 .dm-icons svg{width:21px;height:21px}
 .dm-logo{text-align:center;font:40px/1 var(--serif);letter-spacing:.1em;padding-left:.1em}
 .dm-logo span{display:block;font:14px/1 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:.5em;margin-top:8px;padding-left:.4em}
@@ -150,15 +151,14 @@ html:has(.dm-drawer[open]){overflow:hidden}
  .dm-bar .dm-track svg{display:none}
  .dm .dm-nav{min-height:76px;font-size:14px}
  .dm .dm-back .dm-link{gap:4px}
- .dm .dm-nav .dm-orders-btn{min-width:28px}
  .dm-nav .dm-links button+button{display:none}
  .dm .dm-logo{font-size:clamp(18px,2vw,28px);letter-spacing:.07em}
  .dm .dm-logo span{font-size:8px;letter-spacing:.38em;margin-top:5px}
- .dm-icons{gap:8px}
+ .dm-icons{gap:4px}
  .dm-icons .dm-link{gap:4px}
  .dm-icons svg{width:18px}
  .dm-hero{min-height:395px;background-position:0,66% center;align-items:flex-end;padding:40px 6vw}
- .dm-hero:before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0e1e17ad,transparent 71%)}
+ .dm-hero:before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0e1e17c2,#0e1e17a8 65%,transparent 93%)}
  .dm-poster{position:relative}
  .dm .dm-poster h1{font-size:clamp(56px,5.8vw,80px);margin:14px 0 22px}
  .dm .dm-kicker{font-size:14px}
