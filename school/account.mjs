@@ -277,11 +277,22 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
         !Object.keys(item.steps).length&&!Object.keys(item.choices).length&&!item.again&&!item.route&&!item.place
       if(local.data.size>Number(!!blank)){
         proposed=content(text)
-        const got=await call('GET','progress').then(json).catch(()=>null)
-        const theirs=got?.progress&&backup.open(got.progress)
-        if(!got||theirs?.error)return state
-        const names={account:normalize(theirs?.name),here:normalize(local.mine)}
-        tell({now:'ask',names,account:theirs?.file||{lessons:0,net:0,app:0,works:0},here:local.here})
+        // Retry only the read. The guest copy must stay unbound until consent.
+        for(let attempt=0;attempt<2;attempt++){
+          const response=await call('GET','progress').catch(()=>null)
+          // A new sign-in in another tab can have the same profile ID. Do
+          // not let json() detach its working copy on an old 401 or 409.
+          if(read()?.profile){restart();return state}
+          const got=response&&await json(response).catch(()=>null)
+          if(state.now!=='off')return state // json handled a lost or replaced session
+          if(read()?.profile){restart();return state}
+          const theirs=got?.progress&&backup.open(got.progress)
+          if(got?.progress!==null&&!theirs?.file)continue
+          const names={account:normalize(theirs?.name),here:normalize(local.mine)}
+          tell({now:'ask',names,account:theirs?.file||{lessons:0,net:0,app:0,works:0},here:local.here})
+          return state
+        }
+        tell({now:'limited',progressUnavailable:true})
         return state
       }
       try{

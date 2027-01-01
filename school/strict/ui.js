@@ -69,7 +69,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       return ()=>size.disconnect()
     },[])
     const {name}=viewSettings.values()
-    const here=parent[section]||section,count='Linux · '+path.mine().text
+    const here=parent[section]||section,count=path.headerText()
     const state=accountUI.use(false),inside=['in','late','limited'].includes(state.now)
     const links=(mobile)=>sections.map(([id,href,text,glyph])=>h('a',{key:id,href,'aria-current':here===id?'page':undefined},
       mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text)))

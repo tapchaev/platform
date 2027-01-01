@@ -69,7 +69,7 @@ function cohort(db){
 // revoked attempts into work for an operator. The student sees task.no.
 function* pending(db,{action:command,attempt}){
   const withProfile=command!=='status'
-  const sql=`SELECT a.attempt,a.lesson,a.n,a.action,a.passed${withProfile?',u.who,u.created':''}
+  const sql=`SELECT a.attempt,a.lesson,a.n,a.action,a.passed,a.submitted${withProfile?',u.who,u.created':''}
     FROM lab_attempts a JOIN users u ON u.id=a.user JOIN tester_grants g ON g.user=a.user
     WHERE a.status='review' AND a.ticket IS NULL AND a.reference IS NULL AND a.confirmed IS NULL
       AND a.submitted>=a.started AND g.campaign=? AND g.revoked IS NULL`
@@ -80,7 +80,7 @@ function* pending(db,{action:command,attempt}){
     if(!task||!uuid.test(row.attempt))continue
     const action=task.restartCheck?(task.n===49?'verify-shop':'verify-restart'):'check'
     if(action!==row.action||JSON.stringify(Object.keys(task.checks))!==row.passed)continue
-    yield {attempt:row.attempt,work:task.no,fullProfile:withProfile?profileKey(row):undefined}
+    yield {attempt:row.attempt,work:task.no,submitted:row.submitted,fullProfile:withProfile?profileKey(row):undefined}
   }
 }
 function inspect(file,command){
@@ -104,7 +104,9 @@ function inspect(file,command){
     }else if(command.action==='pause'||command.action==='resume'){
       ensure(!summary.locked)
     }else if(command.action==='review'){
-      result=Array.from(pending(db,command),({attempt,work,fullProfile})=>({attempt,work,profile:fullProfile.slice(0,5)}))
+      result=Array.from(pending(db,command),({attempt,work,fullProfile,submitted})=>({
+        attempt,work,profile:fullProfile.slice(0,5),submitted:new Date(submitted).toISOString()
+      }))
     }else{
       ensure(!summary.locked)
       const [job]=Array.from(pending(db,command))

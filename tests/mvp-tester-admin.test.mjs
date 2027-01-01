@@ -28,7 +28,7 @@ function processRun(root,file,args){
 function approval({attempt,profile,work},reference='VM-record-012'){
   return ['confirm','--attempt',attempt,'--profile',profile,'--work',String(work),'--reference',reference,'--vm-checked']
 }
-function fixture(t){
+function fixture(t,now){
   const root=temp(t),file=join(root,'artificial accounts #1.db')
   let db=openBase(file)
   const close=()=>{db?.close();db=null}
@@ -36,7 +36,7 @@ function fixture(t){
   const pepper=randomBytes(32).toString('hex'),promo='inert test invitation'
   const settings={campaign:'pilot-2027',invite:inviteDigest(pepper,promo),limit:5}
   const tester=createTesters({db,pepper,settings})
-  const lab=createLabAccount({db,access:tester.active})
+  const lab=createLabAccount({db,access:tester.active,now})
   const privateValues=[pepper,settings.invite,promo]
   function enroll(){
     const {key}=tester.prepare(promo)
@@ -63,7 +63,7 @@ function fixture(t){
       const result=lab.device('result',{key:device,ticket,passed})
       assert.equal(result.status,partial?'partial':'review')
       const row=lab.student(user,'read').works.find(w=>w.no===work)
-      return {attempt:row.attempt,work,profile}
+      return {attempt:row.attempt,work,profile,submitted:new Date(row.submitted).toISOString()}
     }
     return {user,submit,profile}
   }
@@ -171,20 +171,25 @@ test('the live WAL is visible and a closed database is unchanged, including side
   assert.equal(lstatSync(file,{bigint:true}).mtimeNs,stat.mtimeNs)
 })
 
-test('review exposes just the visible work, five-character mark and one attempt ID for each current pending result',t=>{
-  const {call,db,enroll,privateValues}=fixture(t)
+test('review exposes just the work, five-character mark, attempt ID and UTC submission time for each pending result',t=>{
+  let time=Date.parse('2024-12-31T23:59:59.900Z')
+  const {call,db,enroll,privateValues}=fixture(t,()=>time++)
   const pupil=enroll(),other=enroll()
-  const first=pupil.submit(21),second=pupil.submit(21)
+  const first=pupil.submit(21)
+  time=Date.parse('2025-01-01T00:00:00.010Z')
+  const second=pupil.submit(21)
   const partial=pupil.submit(22,true),old=pupil.submit(23),revoked=other.submit(24)
   db.prepare('UPDATE lab_attempts SET passed=? WHERE attempt=?').run('[]',old.attempt)
   db.prepare('UPDATE tester_grants SET revoked=? WHERE user=?').run(Date.now(),other.user)
   assert.equal(call('status').pending,2)
   const queue=call('review')
-  assert.deepEqual(new Set(queue.map(job=>job.attempt)),new Set([first.attempt,second.attempt]))
-  for(const job of queue)assert.deepEqual(job,{attempt:job.attempt,work:21,profile:pupil.profile})
+  assert.notEqual(first.submitted,second.submitted)
+  assert.deepEqual(queue,[first,second])
   for(const secret of privateValues)assert.ok(!JSON.stringify(queue).includes(secret))
   for(const job of [partial,old,revoked])assert.throws(()=>call(...approval(job)))
   assert.equal(db.prepare("SELECT count(*) n FROM lab_attempts WHERE status='confirmed'").get().n,0)
+  assert.equal(call(...approval(queue[1])).confirmed,true)
+  assert.deepEqual(call('review'),[first])
 })
 
 test('confirm needs a precise, manual, independent decision and refuses bulk or mismatched input',t=>{

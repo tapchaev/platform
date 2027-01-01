@@ -540,7 +540,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .ac-links a{display:inline-flex;align-items:center;min-height:44px}
 #root .ac-mail :is(input,button),#root .ac-agree input{scroll-margin-block:88px}
 #root .ac-text p,#root .ac-text li{font-size:18px;line-height:1.6}#root .ac-text h2{font-size:28px;margin:32px 0 8px}#root .ac-text ul{margin:8px 0;padding-left:22px}#root .ac-page .co-back{margin-bottom:18px}
-#root .ac-state{display:flex;gap:12px;align-items:baseline}#root .ac-state:before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--trail)}#root .ac-state[data-now=late]:before{background:var(--wait)}
+#root .ac-state{display:flex;gap:12px;align-items:baseline}#root .ac-state:before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--trail)}#root .ac-state:is([data-now=late],[data-now=limited]):before{background:var(--wait)}
 #root .tf-saved a{color:inherit;text-decoration:underline;text-underline-offset:4px}
 #root .carry-note .tr-quiet{margin-left:14px;color:inherit}
 @media(max-width:760px){#root .ac-yandex{width:100%;justify-content:center}}

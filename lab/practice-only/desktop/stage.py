@@ -44,8 +44,10 @@ def stage(destination, site_port, *, web_port=58618, agent_port=58715):
                  ROOT/'school/path.mjs', ROOT/'school/lesson-titles.mjs', ROOT/'school/ascent/icons.svg']:
         command.append('--allow-fs-read=' + str(path))
     command.extend([str(HERE/'generate.mjs'), str(site_port), str(web_port), str(agent_port)])
-    result = subprocess.run(command, env={'PATH': os.environ['PATH']},
-                            check=True, stdout=subprocess.PIPE, cwd=HERE)
+    env = {'PATH': os.environ['PATH']}
+    if os.name == 'nt':
+        env['SystemRoot'] = os.environ['SystemRoot']
+    result = subprocess.run(command, env=env, check=True, stdout=subprocess.PIPE, cwd=HERE)
     contents = json.loads(result.stdout)
     files = {}
     for name, encoded in contents.items():

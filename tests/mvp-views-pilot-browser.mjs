@@ -27,7 +27,7 @@ let api,browser
 try{
   api=createTesterSite({site,free,full,db,pepper,settings})
   socket.on('request',(req,res)=>api.emit('request',req,res))
-  browser=await launcher.launch(engine==='chromium'?{channel:'chrome',args:['--disable-background-networking']}:{})
+  browser=await launcher.launch(engine==='chromium'?{channel:process.env.CHAT_CHANNEL||'chrome',args:['--disable-background-networking']}:{})
   async function open(){
     const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'})
     const p=await ctx.newPage()

@@ -134,7 +134,7 @@ function cabinet(ids,next,completed=[]){
   const linux=ids.filter(id=>typeof id==='number'),allNet=ids.filter(id=>typeof id==='string'&&id.startsWith('net-'))
   const paidRecord='cyborg.linux.review.v1.case-49',record=JSON.stringify({seen:14,due:99,stage:2})
   storage.setItem(paidRecord,record)
-  Object.assign(scope.schoolPath,{order,chapters,appAfter:()=>null,nextId:()=>next,solved:()=>true,
+  Object.assign(scope.schoolPath,{order,chapters,appAfter:()=>null,nextId:()=>next,solved:()=>true,firstStarted:()=>false,
     completedLessons:()=>new Set(linux),mine:()=>({}),label:id=>String(id),
     chapterOf:id=>chapters.find(c=>c.ids.includes(id))})
   Object.assign(scope.netUI,{passed:id=>allNet.includes('net-'+id),count:()=>allNet.length,total:15})

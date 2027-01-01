@@ -49,3 +49,79 @@ jobs:
           go -C lab/pilot/disk mod verify
           git diff --exit-code HEAD -- lab/pilot/disk/go.mod lab/pilot/disk/go.sum
           TMPDIR="$RUNNER_TEMP" python3 -I -B -S tools/check-lab-archives.py --cache "$RUNNER_TEMP/practice-node" --download
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - name: Keep source and package manifests in LF
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build temporary editions from this checkout
+        run: |
+          $pilot = Join-Path $env:RUNNER_TEMP pilot
+          foreach ($edition in 'free','full') {
+            $out = Join-Path $pilot "app\$edition"
+            New-Item -ItemType Directory -Path $out -Force | Out-Null
+            $env:TESTER_BUILD = @{out=$out;edition=$edition} | ConvertTo-Json -Compress
+            node build.mjs
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          New-Item -ItemType Directory -Path "$pilot\public\web","$pilot\public\deploy" -Force | Out-Null
+          Copy-Item "$pilot\app\free\web\index.html" "$pilot\public\web"
+          Copy-Item deploy\nginx.conf "$pilot\public\deploy"
+      - name: Install pinned browser test dependencies
+        run: npm ci --prefix tools/launch-audit --ignore-scripts --no-audit --no-fund
+      - name: Invitation, first command and return in Microsoft Edge
+        env:
+          CHAT_BROWSER: chromium
+          CHAT_CHANNEL: msedge
+          PILOT_AXE: '1'
+        run: |
+          $env:NODE_PATH = Join-Path $env:GITHUB_WORKSPACE 'tools\launch-audit\node_modules'
+          $env:PILOT_DIR = Join-Path $env:RUNNER_TEMP 'pilot\app'
+          foreach ($suite in 'testers','registration','views-pilot') {
+            node "tests/mvp-$($suite)-browser.mjs"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Set up the Lab compiler from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: lab/pilot/disk/go.mod
+          cache: false
+      - name: Build and verify the Windows x64 tester ZIP locally
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: off
+          GOENV: off
+        run: |
+          $cache = Join-Path $env:RUNNER_TEMP practice-node
+          $out = Join-Path $env:RUNNER_TEMP windows-tester
+          go -C lab/pilot/disk mod download
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go -C lab/pilot/disk mod verify
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git diff --exit-code HEAD -- lab/pilot/disk/go.mod lab/pilot/disk/go.sum
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @'
+          import runpy, sys
+          from pathlib import Path
+          base = runpy.run_path("lab/package-local.py")
+          _, _, archive, _, checksum = base["TARGETS"]["Windows-x64"]
+          cache = Path(sys.argv[1])
+          cache.mkdir()
+          base["cached_runtime"](cache, archive, checksum)
+          '@ | python -I -B -S - "$cache"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -B -S lab/practice-only/desktop-package.py --target windows --tester-site --cache "$cache" --out "$out"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -B -S lab/practice-only/verify-desktop.py "$out" --target windows --tester-site
+      - name: Start the packaged Lab without a VM, check 47 tasks and quit
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP windows-tester
+          $sha = ((Get-Content "$out\SHA256SUMS.txt" -Raw) -split ' ')[0]
+          python -I -B -S tests/windows-lab-smoke.py "$out\DAYMAYR-Practice-Testers-Windows-x64.zip" "$sha"

@@ -1,4 +1,4 @@
-function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes,dev=[],pilot){
+function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes,dev=[],pilot,freeModule=pilot?.free){
   const key='cyborg.linux.path.v1',first='cyborg.linux.first.v1'
   const order=chapters.flatMap(c=>c.ids)
   const open=pilot?.free?chapters[0].ids:order
@@ -193,7 +193,11 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   }
   // Looking at a lesson is not a bookmark. Only an answer, a command or an
   // explicit choice of the starting lesson moves the student's place.
-  const answered=(id,saved)=>!!(saved.choices?.[id]||id<=2&&saved.steps?.[id])
+  // The first action (salam) is a warm-up, before any graded command.
+  function firstStarted(id,book=read(first)){
+    const row=book[id]
+    return [row?.commands,row?.warm].some(list=>Array.isArray(list)&&list.length>0)
+  }
   // These two lessons moved to an earlier place in their chapters. Whoever has
   // already passed that place is offered them before going further.
   const moved=[45,44]
@@ -206,6 +210,15 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function mine(){
     const done=completedLessons(),short=onRoute(),ids=short?dev:order,n=ids.filter(id=>done.has(id)).length
     return {dev:short,ids,done:n,total:ids.length,finished:n===ids.length,text:n+' из '+ids.length}
+  }
+  // Both headers render before the network UI loads. Count the same seven
+  // lessons as the free profile without discarding history from the full course.
+  function headerText(){
+    if(!freeModule)return 'Linux · '+mine().text
+    const done=completedLessons(),ids=chapters[0].ids,net=read('cyborg.linux.net.v1').done
+    const linux=ids.filter(id=>done.has(id)).length
+    const networks=[1,2,3].filter(id=>!Array.isArray(net)&&validTime(net?.[id])).length
+    return 'Пройдено '+(linux+networks)+' из '+(ids.length+3)
   }
   // The shorter road counts its own lessons from one, so nobody looks for the missing ones.
   const label=id=>onRoute()&&dev.includes(id)?dev.indexOf(id)+1:number(id)
@@ -286,17 +299,11 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function start(){
     const part=pilot?pilotStep():appAfter()
     if(part)return part
-    if(profile){
-      const id=nextId()
-      return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,profile),continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
-    }
     // Landing script may run before the deferred React bundle.
-    const book=read(first),saved=read(key)
-    const done=completedLessons()
-    const steps={...saved.steps}
-    for(const i of [1,2])if(book[i]?.commands?.length)steps[i]=steps[i]||1
-    const id=nextFrom(done,saved)
-    return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,{...saved,steps}),continue:!!(done.size||onRoute()||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
+    const book=read(first),saved=profile||read(key)
+    const answered=id=>!!(saved.choices?.[id]||id<=2&&(saved.steps?.[id]||firstStarted(id,book)))
+    const done=completedLessons(),id=nextFrom(done,profile?progress:saved)
+    return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&answered(id),continue:!!(done.size||onRoute()||order.some(answered)),finished:!id}
   }
   function toggle(id){
     if(!order.includes(id))return
@@ -309,6 +316,6 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,appAfter,pilot,pilotStep,setPlace,setRoute,mine,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,appAfter,pilot,pilotStep,setPlace,setRoute,mine,headerText,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,firstStarted,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }

@@ -147,7 +147,7 @@ function createCheckout(React,accountUI,account,path,edition,tickets,config){
       h('p',null,'Для обращения хватит номера заказа. Никому не передавай код входа и данные карты. На локальном стенде сообщения не отправляются.'),
       link(fallback?'#/order?'+fallback:'#/order','К моему заказу'))
     if(state.now==='limited')return page(h('h1',null,'Заказ пока недоступен'),
-      h('p',{role:'alert'},'Вход выполнен, но браузер не даёт сохранить профиль. Разреши хранение данных и обнови страницу или выйди из аккаунта.'),
+      h('p',{role:'alert'},h(accountUI.Saved)),
       link('#/profile','К профилю'),link('#/courses','К бесплатным урокам','tr-quiet'))
     if(state.now==='out')return page(targetLine,h('h1',null,quote.title),
       quote.note&&h('p',{className:'ob-price-change'},quote.note),

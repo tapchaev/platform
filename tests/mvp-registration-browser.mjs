@@ -100,7 +100,7 @@ try{
     }
     api.emit('request',req,res)
   })
-  browser=await require('playwright')[engine].launch(engine==='chromium'?{channel:'chrome'}:{})
+  browser=await require('playwright')[engine].launch(engine==='chromium'?{channel:process.env.CHAT_CHANNEL||'chrome'}:{})
   if(shots)mkdirSync(shots,{recursive:true})
   async function tab(width){
     const context=await browser.newContext({viewport:{width,height:width===320?720:width===375?812:930},reducedMotion:'reduce',serviceWorkers:'block'})
@@ -223,12 +223,44 @@ try{
   async function device(identity,expected,lesson,choice){
     const p=await tab(375)
     if(lesson)await guestLesson(p,lesson)
+    if(lesson===2)await p.evaluate(()=>localStorage.setItem('cyborg.linux.net.v1',
+      JSON.stringify({done:{1:1000,5:1100},last:1})))
     await p.goto(site+'/#/account')
+    let reads=0,writes=0
+    const failures=choice==='Не переносить'?2:1
+    if(choice)await p.route('**/api/progress',route=>{
+      if(route.request().method()==='PUT')writes++
+      if(route.request().method()==='GET'&&++reads<=failures)return route.fulfill({status:503,body:''})
+      return route.continue()
+    })
     await yandex(p,identity)
-    if(choice)await p.getByRole('button',{name:choice,exact:true}).click()
+    if(choice){
+      if(failures===2){
+        const status=p.locator('.ac-state[data-now="limited"]').first()
+        await status.waitFor()
+        assert.match(await status.innerText(),/не удалось загрузить прогресс аккаунта/i)
+        assert.ok(await p.getByRole('button',{name:'Выйти',exact:true}).first().isVisible())
+        assert.equal(reads,2)
+        assert.equal(writes,0)
+        assert.deepEqual(await history(p),[lesson])
+        await inspect(p,'transfer-offline',['.cb-who b','.tr-who b'])
+        await p.reload()
+      }
+      const decision=p.getByRole('button',{name:choice,exact:true})
+      await decision.waitFor()
+      assert.equal(reads,failures+1)
+      assert.equal(writes,0)
+      assert.deepEqual(await history(p),[lesson])
+      await decision.click()
+    }
     const owner=await profile(p)
     await p.locator('.cb-who .ac-state[data-now="in"]').waitFor()
     assert.deepEqual(await history(p),expected)
+    const count=identity==='second'?2:1
+    const menu=p.locator('#root .tr-me').first()
+    assert.equal(await menu.locator('.tr-who small').textContent(),'Пройдено '+count+' из 7')
+    assert.match(await menu.getAttribute('aria-label'),new RegExp('Пройдено '+count+' из 7'))
+    assert.deepEqual(await p.locator('.cb-course progress').first().evaluate(el=>[el.value,el.max]),[count,7])
     if(identity==='second'){
       assert.notEqual(owner,original)
       assert.equal((await p.request.get(site+'/api/progress',{headers:{'X-Profile':original}})).status(),409)

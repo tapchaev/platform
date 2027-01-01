@@ -49,7 +49,9 @@ function createAccountUI(React,account,owner,amount){
     return React.useSyncExternalStore(on?account.listen:()=>()=>{},on?account.get:()=>none)
   }
   const none={now:'off'}
-  const limitedText='Вход выполнен, но прогресс не сохраняется в аккаунте. Разреши хранение данных или освободи место и обнови страницу. На общем компьютере обязательно выйди.'
+  const limitedText=state=>state.progressUnavailable?
+    'Вход выполнен, но не удалось загрузить прогресс аккаунта. Результаты гостя остались в браузере. Проверь связь и обнови страницу «Мой прогресс». На общем компьютере обязательно выйди.':
+    'Вход выполнен, но прогресс не сохраняется в аккаунте. Разреши хранение данных или освободи место и обнови страницу. На общем компьютере обязательно выйди.'
   const when=time=>new Date(time).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})
   // On every page: the first exchange, a short note after signing in, and the question about two people.
   function Door(){
@@ -92,7 +94,7 @@ function createAccountUI(React,account,owner,amount){
   // One quiet line under the result of a lesson.
   function Saved(){
     const state=use(true),here=schoolPath.saved()
-    if(state.now==='limited')return limitedText
+    if(state.now==='limited')return limitedText(state)
     if(state.now==='in')return account.saved()?'Результат сохранён в аккаунте.':'Результат пока в браузере. Сохраняем в аккаунте.'
     if(state.now==='late')return 'Результат пока в браузере. Повторим сохранение автоматически.'
     if(!here)return 'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.'
@@ -120,7 +122,7 @@ function createAccountUI(React,account,owner,amount){
     // «Выйти» of the header leads here, where the same question is asked.
     React.useEffect(()=>{if(/[?&]leave=1\b/.test(search)&&!step)go('ask')},[search])
     const stay=()=>{go('');if(search)location.replace('#/profile')}
-    const text=limited?limitedText:state.full?'Недостаточно места в браузере. Освободи место и обнови страницу.':
+    const text=limited?limitedText(state):state.full?'Недостаточно места в браузере. Освободи место и обнови страницу.':
       state.now==='in'&&!account.saved()?'Прогресс пока в браузере. Сохраняем в аккаунте':
       state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
       state.now==='late'?'Прогресс пока в браузере. Повторим сохранение автоматически':
@@ -379,7 +381,7 @@ function createAccountUI(React,account,owner,amount){
       h('a',{className:'tr-go',href:'#/profile?leave=1'},'Перейти к выходу'),
       h('a',{className:'tr-quiet',href:'#/courses'},'К открытым занятиям'))
     if(state.now==='limited')return h('section',{className:'ac-page'},h('h1',null,'Вход с ограничениями'),
-      h('p',{role:'alert'},limitedText),h('a',{className:'tr-go',href:'#/profile'},'К профилю'))
+      h('p',{role:'alert'},limitedText(state)),h('a',{className:'tr-go',href:'#/profile'},'К профилю'))
     if(!on||state.now==='off'||inside)return h('section',{className:'ac-page'},h('h1',null,inside?'Ты уже в аккаунте':'Вход сейчас недоступен'),
       h('p',{className:'tr-lead'},inside?'Прогресс сохраняется сам.':'Прогресс в этом браузере на месте, учиться можно без входа.'),
       h('a',{className:'tr-go',href:inside&&tester()?'/full/#/courses':providers?'#/courses':'#/'},'Учиться'))

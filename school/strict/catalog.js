@@ -1,7 +1,7 @@
 // One name for one action: every button that opens a lesson says the same words.
 function lessonStarted(id,choices){
   if(choices[id]||Wn.steps[id])return true
-  try{return id<=2&&!!JSON.parse(localStorage.getItem('cyborg.linux.first.v1'))?.[id]?.commands?.length}catch{return false}
+  return id<=2&&schoolPath.firstStarted(id)
 }
 function lessonCall(id,choices){
   if(courseLab.closed?.(id))return 'Проверить доступ к уроку '+schoolPath.label(id)

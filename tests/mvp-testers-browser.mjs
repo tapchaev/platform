@@ -49,7 +49,7 @@ try{
     await check(path,path.startsWith('/full/')?401:404)
   }
   assert.equal((await (await fetch(site+'/api/me')).json()).in,false)
-  browser=await require('playwright')[engine].launch(engine==='chromium'?{channel:'chrome'}:{})
+  browser=await require('playwright')[engine].launch(engine==='chromium'?{channel:process.env.CHAT_CHANNEL||'chrome'}:{})
   async function page(width,height=900){
     const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'})
     await ctx.addInitScript(()=>{
@@ -310,8 +310,8 @@ try{
   await side.getByText('0 из 47',{exact:true}).waitFor()
   console.log(engine,'shared invite to separate profile, second browser, lesson 47, bound Lab and pending task OK')
   for(let i=1;i<5;i++){
-    const user=await page(i===1?390:850)
-    let path=i===1?'/#/order?next=%2Fnet%2F9':'/#/account'
+    const user=await page(i===1?390:i===2?1366:850)
+    let path=i===1?'/#/order?next=%2Fnet%2F9':'/#/order'
     if(i>2){
       await user.goto(site+'/#/lesson/'+i+'?lab=1')
       const task=user.locator('.vm-room')
@@ -334,9 +334,36 @@ try{
       assert.equal(await task.locator('details').count(),1)
       assert.match(await task.innerText(),i===3?/DB_HOST=localhost/:/photo3\.gif/)
     }
-    assert.notEqual(await profile(user),id)
+    const member=await profile(user)
+    assert.ok(member&&member!==id)
     assert.deepEqual(await localIds(user),[])
     assert.ok(token!==k)
+    if(i===2){
+      // Reuse the cookie-recovery account. A fresh browser must resume the
+      // actual exercise from the server without granting a completed lesson.
+      const before=creates()
+      await user.getByRole('link',{name:'Начать урок 1',exact:true}).click()
+      await user.getByRole('img',{name:'Шаг 1 из 7',exact:true}).waitFor()
+      const field=user.getByRole('textbox',{name:'Команда Linux'})
+      await field.fill('salam')
+      await field.press('Enter')
+      await user.getByRole('img',{name:'Шаг 2 из 7',exact:true}).waitFor()
+      await user.goto(site+'/full/#/profile?leave=1')
+      await user.getByRole('group',{name:'Выход'}).getByRole('button',{name:'Выйти',exact:true}).click()
+      await user.waitForURL(u=>u.pathname==='/',{waitUntil:'domcontentloaded'})
+      assert.equal((await user.request.get(site+'/full/',{maxRedirects:0})).status(),401)
+      const back=await page(1366)
+      await login(back,token,'/#/account?login=key')
+      assert.equal(await profile(back),member)
+      assert.equal(creates(),before)
+      await back.getByRole('link',{name:'Продолжить урок 1',exact:true}).click()
+      await back.getByRole('img',{name:'Шаг 2 из 7',exact:true}).waitFor()
+      assert.match(await back.locator('.sc-instruction').innerText(),/Имя сервера/)
+      assert.deepEqual(await localIds(back),[])
+      assert.deepEqual(savedIds(),legacy)
+      await back.context().close()
+      console.log(engine,'lesson 1, first command, sign-out and key login in a fresh browser resumed step 2 OK')
+    }
     await user.context().close()
   }
   assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,5)

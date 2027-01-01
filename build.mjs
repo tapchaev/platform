@@ -1,6 +1,6 @@
 // Build a standalone landing page with the user's preview and its original hash routes.
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
-import {join,resolve} from 'node:path'
+import {isAbsolute,join,resolve} from 'node:path'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {ascentBundle} from './school/ascent/build.mjs'
@@ -43,7 +43,7 @@ const trial=testers?JSON.parse(process.env.TESTER_BUILD):process.env.TRIAL?JSON.
 if(testers&&(!['free','full'].includes(trial?.edition)||Object.keys(trial).some(key=>!['out','edition'].includes(key))))
   throw Error('A tester build requires an explicit edition and a separate output')
 if(!testers&&trial?.owner?.testers)throw Error('Select the tester target')
-if(trial&&!trial.out?.startsWith('/'))throw Error('TRIAL: out must be a full path')
+if(trial&&(typeof trial.out!=='string'||!isAbsolute(trial.out)))throw Error('TRIAL: out must be a full path')
 Object.assign(owner,testers?testerOwner:trial?.owner)
 checkOwner(owner)
 import {netModule} from './school/net/build.mjs'
@@ -122,7 +122,7 @@ const photo = readFileSync(join(dir,'assets/daymayr/collection.webp')).toString(
 const lab = free?'':'<div id="netlab" hidden><template><style>'+file('school/network.css').replace('var(--studio-photo)','url("data:image/webp;base64,'+photo+'")')+file('school/trail/ticket.css')+'</style>'+file('school/network.html')+'</template></div>'+
   '<div id="linuxlab" hidden><template><style>'+file('school/linux-lab.css')+file('school/trail/ticket.css')+'</style>'+file('school/linux-lab.html')+'</template></div>'
 const talk=talkMinutes()
-let landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(chapters.flatMap(c=>c.ids).length,owner.accounts)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
+let landing = file('school/landing.html').replace('TRAIL_HEADER',()=>headerMarkup(free?chapters[0].ids.length+3:chapters.flatMap(c=>c.ids).length,owner.accounts,free)).replace('TREE_SOURCE','data:image/webp;base64,' + art)
   .replace('TRAIL_START',()=>file('school/trail/start.html')).replace('TRAIL_METHOD',()=>file('school/trail/method.html').replace('TALK_HOURS',String(Math.round(Object.values(talk).reduce((a,b)=>a+b)/60))).replace('KEEP_PROGRESS',()=>owner.accounts?'Без входа он хранится в этом браузере. Войди через Яндекс ID, и продолжишь на любом устройстве.':'Прогресс хранится в этом браузере. Чтобы продолжить в Lab, нажми «Открыть в Lab» в уроке и подтверди перенос. Для другого устройства открой «Мой прогресс» → «Перенести или стереть» → «Сохранить в файл». На новом устройстве выбери «Загрузить из файла». Файлы учебного сервера в эту копию не входят.').replace('TRAIL_PROGRAM',()=>program(netLessons.length,appLessons.length,vmLessons.length)))
   .replaceAll('AUTHOR_NAME',author.name).replaceAll('AUTHOR_MAIL',author.email).replaceAll('AUTHOR_INSTAGRAM',author.instagram) + lab + entryMarkup(file)
 let styles = file('school/landing.css') + '\n' + ascent.landingStyle + '\n' + file('school/strict/header.css') + '\n' + personaStyle(file) + file('school/trail/landing.css')
@@ -383,7 +383,7 @@ change('<body><div style="background:#173932;', `<body data-school>
     ${file('school/progress.js')}
     window.linuxPath=createLinuxPath(${JSON.stringify(chapters)},${JSON.stringify(minutes)},{
       getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
-    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)},${JSON.stringify(talk)},${JSON.stringify(developer.flatMap(p=>p.ids))}${testers?','+JSON.stringify({free,net:netLessons.map(l=>l.id)}):''})
+    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)},${JSON.stringify(talk)},${JSON.stringify(developer.flatMap(p=>p.ids))}${testers?','+JSON.stringify({free,net:netLessons.map(l=>l.id)}):free?',undefined,true':''})
   </script>
   <div id="school"><template shadowrootmode="open"><style>${styles}</style>${landing}</template></div>
   <div id="lesson-banner" role="navigation" aria-label="Школа инженеров" style="background:#173932;`)

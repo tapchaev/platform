@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
   <head>
-    <meta charset="UTF-8" /><meta name="course-edition" content="69921a471b">
+    <meta charset="UTF-8" /><meta name="course-edition" content="e3ba0ab426">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CyberObarg — школа инженеров</title><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOSIgZmlsbD0iIzEzMjYyZCIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuNSAyLjUpIHNjYWxlKDEuMDkpIj48cGF0aCBmaWxsPSIjNTI2NjZkIiBkPSJNNy42MDAgMi41MDBRMTYgLjQgMjQuNDAwIDIuNTAwIDI3LjUwMCAzLjQwMCAyNyA3LjUwMEwyNS42MDAgMTRINi40MDBMNSA3LjUwMFE0LjUwMCAzLjQwMCA3LjYwMCAyLjUwMFoiLz48cGF0aCBmaWxsPSIjYjlhN2EyIiBkPSJNNy41MDAgMTNoMTd2OC41MDBRMjQuNTAwIDI4IDE2IDMxIDcuNTAwIDI4IDcuNTAwIDIxLjUwMFoiLz48cGF0aCBmaWxsPSIjMGExMzE3IiBkPSJNNy41MDAgMjEuNTAwcTEuNTAwIDIuNzAwIDQuNzAwIDIuMjAwIDMuODAwLTEuODAwIDcuNjAwIDAgMy4yMDAuNSA0LjcwMC0yLjIwMFEyNC41MDAgMjggMTYgMzEgNy41MDAgMjggNy41MDAgMjEuNTAwWm01LjcwMCA0LjMwMHEyLjgwMCAxLjIwMCA1LjYwMCAwLTIuODAwLTEuNTAwLTUuNjAwIDBaIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTMgMTIuODAwaDI2djYuNDAwSDN6Ii8+PHBhdGggZmlsbD0iIzBhMTMxNyIgZD0iTTUuNTAwIDE0LjMwMGgyLjcwMHYzLjQwMEg1LjUwMHoiLz48L2c+PC9zdmc+Cg=="><meta name="theme-color" content="#050b0b">
     <script type="module" crossorigin>
@@ -2466,7 +2466,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab knows the opposite: which one the student has.
-  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"69921a471b"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
+  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"e3ba0ab426"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
@@ -4732,11 +4732,22 @@ const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(function c
         !Object.keys(item.steps).length&&!Object.keys(item.choices).length&&!item.again&&!item.route&&!item.place
       if(local.data.size>Number(!!blank)){
         proposed=content(text)
-        const got=await call('GET','progress').then(json).catch(()=>null)
-        const theirs=got?.progress&&backup.open(got.progress)
-        if(!got||theirs?.error)return state
-        const names={account:normalize(theirs?.name),here:normalize(local.mine)}
-        tell({now:'ask',names,account:theirs?.file||{lessons:0,net:0,app:0,works:0},here:local.here})
+        // Retry only the read. The guest copy must stay unbound until consent.
+        for(let attempt=0;attempt<2;attempt++){
+          const response=await call('GET','progress').catch(()=>null)
+          // A new sign-in in another tab can have the same profile ID. Do
+          // not let json() detach its working copy on an old 401 or 409.
+          if(read()?.profile){restart();return state}
+          const got=response&&await json(response).catch(()=>null)
+          if(state.now!=='off')return state // json handled a lost or replaced session
+          if(read()?.profile){restart();return state}
+          const theirs=got?.progress&&backup.open(got.progress)
+          if(got?.progress!==null&&!theirs?.file)continue
+          const names={account:normalize(theirs?.name),here:normalize(local.mine)}
+          tell({now:'ask',names,account:theirs?.file||{lessons:0,net:0,app:0,works:0},here:local.here})
+          return state
+        }
+        tell({now:'limited',progressUnavailable:true})
         return state
       }
       try{
@@ -4865,7 +4876,9 @@ function createAccountUI(React,account,owner,amount){
     return React.useSyncExternalStore(on?account.listen:()=>()=>{},on?account.get:()=>none)
   }
   const none={now:'off'}
-  const limitedText='Вход выполнен, но прогресс не сохраняется в аккаунте. Разреши хранение данных или освободи место и обнови страницу. На общем компьютере обязательно выйди.'
+  const limitedText=state=>state.progressUnavailable?
+    'Вход выполнен, но не удалось загрузить прогресс аккаунта. Результаты гостя остались в браузере. Проверь связь и обнови страницу «Мой прогресс». На общем компьютере обязательно выйди.':
+    'Вход выполнен, но прогресс не сохраняется в аккаунте. Разреши хранение данных или освободи место и обнови страницу. На общем компьютере обязательно выйди.'
   const when=time=>new Date(time).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})
   // On every page: the first exchange, a short note after signing in, and the question about two people.
   function Door(){
@@ -4908,7 +4921,7 @@ function createAccountUI(React,account,owner,amount){
   // One quiet line under the result of a lesson.
   function Saved(){
     const state=use(true),here=schoolPath.saved()
-    if(state.now==='limited')return limitedText
+    if(state.now==='limited')return limitedText(state)
     if(state.now==='in')return account.saved()?'Результат сохранён в аккаунте.':'Результат пока в браузере. Сохраняем в аккаунте.'
     if(state.now==='late')return 'Результат пока в браузере. Повторим сохранение автоматически.'
     if(!here)return 'Браузер не даёт сохранить результат. Он пропадёт, когда закроешь страницу.'
@@ -4936,7 +4949,7 @@ function createAccountUI(React,account,owner,amount){
     // «Выйти» of the header leads here, where the same question is asked.
     React.useEffect(()=>{if(/[?&]leave=1\b/.test(search)&&!step)go('ask')},[search])
     const stay=()=>{go('');if(search)location.replace('#/profile')}
-    const text=limited?limitedText:state.full?'Недостаточно места в браузере. Освободи место и обнови страницу.':
+    const text=limited?limitedText(state):state.full?'Недостаточно места в браузере. Освободи место и обнови страницу.':
       state.now==='in'&&!account.saved()?'Прогресс пока в браузере. Сохраняем в аккаунте':
       state.now==='in'?'Прогресс сохранён в аккаунте'+(state.changed?', '+when(state.changed):''):
       state.now==='late'?'Прогресс пока в браузере. Повторим сохранение автоматически':
@@ -5195,7 +5208,7 @@ function createAccountUI(React,account,owner,amount){
       h('a',{className:'tr-go',href:'#/profile?leave=1'},'Перейти к выходу'),
       h('a',{className:'tr-quiet',href:'#/courses'},'К открытым занятиям'))
     if(state.now==='limited')return h('section',{className:'ac-page'},h('h1',null,'Вход с ограничениями'),
-      h('p',{role:'alert'},limitedText),h('a',{className:'tr-go',href:'#/profile'},'К профилю'))
+      h('p',{role:'alert'},limitedText(state)),h('a',{className:'tr-go',href:'#/profile'},'К профилю'))
     if(!on||state.now==='off'||inside)return h('section',{className:'ac-page'},h('h1',null,inside?'Ты уже в аккаунте':'Вход сейчас недоступен'),
       h('p',{className:'tr-lead'},inside?'Прогресс сохраняется сам.':'Прогресс в этом браузере на месте, учиться можно без входа.'),
       h('a',{className:'tr-go',href:inside&&tester()?'/full/#/courses':providers?'#/courses':'#/'},'Учиться'))
@@ -6058,7 +6071,7 @@ function createCourseNavigation(React,path,titles){
 // One name for one action: every button that opens a lesson says the same words.
 function lessonStarted(id,choices){
   if(choices[id]||Wn.steps[id])return true
-  try{return id<=2&&!!JSON.parse(localStorage.getItem('cyborg.linux.first.v1'))?.[id]?.commands?.length}catch{return false}
+  return id<=2&&schoolPath.firstStarted(id)
 }
 function lessonCall(id,choices){
   if(courseLab.closed?.(id))return 'Проверить доступ к уроку '+schoolPath.label(id)
@@ -6618,7 +6631,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       return ()=>size.disconnect()
     },[])
     const {name}=viewSettings.values()
-    const here=parent[section]||section,count='Linux · '+path.mine().text
+    const here=parent[section]||section,count=path.headerText()
     const state=accountUI.use(false),inside=['in','late','limited'].includes(state.now)
     const links=(mobile)=>sections.map(([id,href,text,glyph])=>h('a',{key:id,href,'aria-current':here===id?'page':undefined},
       mobile&&h('svg',{width:21,height:21,viewBox:'0 0 24 24','aria-hidden':true},h('path',{d:glyph})),h('span',null,text)))
@@ -24986,7 +24999,7 @@ body:has(.dm-story-heading){overflow-x:clip}
 #root .ac-links a{display:inline-flex;align-items:center;min-height:44px}
 #root .ac-mail :is(input,button),#root .ac-agree input{scroll-margin-block:88px}
 #root .ac-text p,#root .ac-text li{font-size:18px;line-height:1.6}#root .ac-text h2{font-size:28px;margin:32px 0 8px}#root .ac-text ul{margin:8px 0;padding-left:22px}#root .ac-page .co-back{margin-bottom:18px}
-#root .ac-state{display:flex;gap:12px;align-items:baseline}#root .ac-state:before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--trail)}#root .ac-state[data-now=late]:before{background:var(--wait)}
+#root .ac-state{display:flex;gap:12px;align-items:baseline}#root .ac-state:before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--trail)}#root .ac-state:is([data-now=late],[data-now=limited]):before{background:var(--wait)}
 #root .tf-saved a{color:inherit;text-decoration:underline;text-underline-offset:4px}
 #root .carry-note .tr-quiet{margin-left:14px;color:inherit}
 @media(max-width:760px){#root .ac-yandex{width:100%;justify-content:center}}
@@ -25098,7 +25111,7 @@ function createDisplayPreferences(profile,storage){
     window.studentDisplay=createDisplayPreferences({name:'',hints:true},{
       getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
     })
-    function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes,dev=[],pilot){
+    function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes,dev=[],pilot,freeModule=pilot?.free){
   const key='cyborg.linux.path.v1',first='cyborg.linux.first.v1'
   const order=chapters.flatMap(c=>c.ids)
   const open=pilot?.free?chapters[0].ids:order
@@ -25293,7 +25306,11 @@ function createDisplayPreferences(profile,storage){
   }
   // Looking at a lesson is not a bookmark. Only an answer, a command or an
   // explicit choice of the starting lesson moves the student's place.
-  const answered=(id,saved)=>!!(saved.choices?.[id]||id<=2&&saved.steps?.[id])
+  // The first action (salam) is a warm-up, before any graded command.
+  function firstStarted(id,book=read(first)){
+    const row=book[id]
+    return [row?.commands,row?.warm].some(list=>Array.isArray(list)&&list.length>0)
+  }
   // These two lessons moved to an earlier place in their chapters. Whoever has
   // already passed that place is offered them before going further.
   const moved=[45,44]
@@ -25306,6 +25323,15 @@ function createDisplayPreferences(profile,storage){
   function mine(){
     const done=completedLessons(),short=onRoute(),ids=short?dev:order,n=ids.filter(id=>done.has(id)).length
     return {dev:short,ids,done:n,total:ids.length,finished:n===ids.length,text:n+' из '+ids.length}
+  }
+  // Both headers render before the network UI loads. Count the same seven
+  // lessons as the free profile without discarding history from the full course.
+  function headerText(){
+    if(!freeModule)return 'Linux · '+mine().text
+    const done=completedLessons(),ids=chapters[0].ids,net=read('cyborg.linux.net.v1').done
+    const linux=ids.filter(id=>done.has(id)).length
+    const networks=[1,2,3].filter(id=>!Array.isArray(net)&&validTime(net?.[id])).length
+    return 'Пройдено '+(linux+networks)+' из '+(ids.length+3)
   }
   // The shorter road counts its own lessons from one, so nobody looks for the missing ones.
   const label=id=>onRoute()&&dev.includes(id)?dev.indexOf(id)+1:number(id)
@@ -25386,17 +25412,11 @@ function createDisplayPreferences(profile,storage){
   function start(){
     const part=pilot?pilotStep():appAfter()
     if(part)return part
-    if(profile){
-      const id=nextId()
-      return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,profile),continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
-    }
     // Landing script may run before the deferred React bundle.
-    const book=read(first),saved=read(key)
-    const done=completedLessons()
-    const steps={...saved.steps}
-    for(const i of [1,2])if(book[i]?.commands?.length)steps[i]=steps[i]||1
-    const id=nextFrom(done,saved)
-    return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,{...saved,steps}),continue:!!(done.size||onRoute()||book[1]?.commands?.length||book[2]?.commands?.length||order.some(id=>answered(id,saved))),finished:!id}
+    const book=read(first),saved=profile||read(key)
+    const answered=id=>!!(saved.choices?.[id]||id<=2&&(saved.steps?.[id]||firstStarted(id,book)))
+    const done=completedLessons(),id=nextFrom(done,profile?progress:saved)
+    return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&answered(id),continue:!!(done.size||onRoute()||order.some(answered)),finished:!id}
   }
   function toggle(id){
     if(!order.includes(id))return
@@ -25409,7 +25429,7 @@ function createDisplayPreferences(profile,storage){
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,appAfter,pilot,pilotStep,setPlace,setRoute,mine,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,appAfter,pilot,pilotStep,setPlace,setRoute,mine,headerText,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,firstStarted,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }
 
@@ -29698,7 +29718,7 @@ zahod.hello($('#start-table'),who.firstChild)
 // The same header as in the course: name and progress.
 function updateAccount(){
   const name=window.studentDisplay.values().name
-  const passed='Linux · '+window.linuxPath.mine().text
+  const passed=window.linuxPath.headerText()
   // The Lab and a saved file have no accounts, and whoever is in needs no door.
   if($('.tr-in'))try{$('.tr-in').hidden=!!localStorage.getItem('cyborg.account.v1')||location.host==='127.0.0.1:58618'||location.protocol==='file:'}catch{}
   $('.tr-ava').dataset.initial=Array.from(name||'Я')[0].toUpperCase()

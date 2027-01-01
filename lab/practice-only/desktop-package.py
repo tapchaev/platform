@@ -1,5 +1,6 @@
 """Build the separate, offline-built practice app. Local artifacts only."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
 from http.client import HTTPConnection
@@ -9,7 +10,6 @@ from pathlib import Path
 import plistlib
 import re
 import runpy
-import select
 import shutil
 import stat
 import subprocess
@@ -28,7 +28,7 @@ TESTER_LINUX = 'DAYMAYR-Practice-Testers-Linux-x64.tar.gz'
 TESTER_MAC = 'DAYMAYR-Practice-Testers-Mac-arm64.dmg'
 WINDOWS = 'DAYMAYR-Practice-Windows-x64.zip'
 TESTER_WINDOWS = 'DAYMAYR-Practice-Testers-Windows-x64.zip'
-RELEASE = json.loads((HERE.parent/'pilot/version.json').read_text())
+RELEASE = json.loads((HERE.parent/'pilot/version.json').read_bytes())
 HELPER = 'lab/pilot/bin/lab-tool'
 LICENSES = {'licenses/'+name+'.txt' for name in ('go', 'iso9660@v0.4.0', 'go-qcow2reader@v0.8.0', 'crypto@v0.62.0')}
 MIN_OS = '13.5'
@@ -101,7 +101,7 @@ def stage(root, cache, target, site_port):
     config = dict(edition='practice-only', version=RELEASE['version'], build=RELEASE['build'],
                   site=site_port, web=58618, agent=58715)
     version = 'lab/pilot/version.json'
-    (root/version).write_text(json.dumps(config, sort_keys=True)+'\n', encoding='utf8')
+    (root/version).write_bytes((json.dumps(config, sort_keys=True)+'\n').encode())
     files[version] = BASE['sha'](root/version)
     match(inventory(root), files)
     BASE['runtime'](cache, root/'runtime', archive, checksum, download=False)
@@ -109,8 +109,10 @@ def stage(root, cache, target, site_port):
     additions = WIN_EXTRA if goos == 'windows' else LICENSES | {'runtime/LICENSE', 'runtime/node', HELPER}
     for path in additions:
         files[path] = BASE['sha'](root/path)
-    for path in (WIN_BIN if goos == 'windows' else ('runtime/node', HELPER)):
-        check((root/path).stat().st_mode & stat.S_IXUSR, 'Not executable '+path)
+    # Windows has no POSIX execute bit. verify_windows checks both x64 PE files on every host.
+    if os.name != 'nt' or goos != 'windows':
+        for path in (WIN_BIN if goos == 'windows' else ('runtime/node', HELPER)):
+            check((root/path).stat().st_mode & stat.S_IXUSR, 'Not executable '+path)
     match(inventory(root), files)
     return files
 
@@ -135,14 +137,16 @@ def smoke(node, root):
     for name in ('course.mjs', 'desktop.mjs', 'account-link.mjs'):
         check((root/'lab/pilot'/name).read_bytes() == (HERE/'launcher'/name).read_bytes(),
               'Unexpected launcher')
-    with tempfile.TemporaryDirectory(prefix='daymayr-empty-') as home:
+    # On Windows select() cannot wait for pipes. Stop the child before joining the reader on timeout.
+    with tempfile.TemporaryDirectory(prefix='daymayr-empty-') as home, ThreadPoolExecutor(1) as reader:
         env = dict(PATH=os.environ['PATH'], HOME=home, TMPDIR=home)
+        if os.name == 'nt':
+            env.update(SystemRoot=os.environ['SystemRoot'], USERPROFILE=home, LOCALAPPDATA=home, TEMP=home, TMP=home)
         process = subprocess.Popen([str(node), str(root/'lab/pilot/course.mjs'), '--catalogue-only'],
                                    cwd=home, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
         try:
-            check(select.select([process.stdout], [], [], 10)[0], 'No catalogue response')
             prefix = 'http://127.0.0.1:'
-            address = process.stdout.readline(80).decode('ascii').strip()
+            address = reader.submit(process.stdout.readline, 80).result(timeout=10).decode('ascii').strip()
             check(address.startswith(prefix) and address.endswith('/'), 'Invalid catalogue address')
             number = port(address[len(prefix):-1])
             def read(path, code=200, encoding='identity'):
@@ -420,10 +424,10 @@ def main():
         if opts.target in (key, 'all'):
             with tempfile.TemporaryDirectory(prefix='daymayr-practice-') as tmp:
                 files = builder(Path(tmp).resolve(), opts.cache.resolve(), out, opts.site_port)
-                (out/(name+'.files.json')).write_text(json.dumps(files, indent=2, sort_keys=True)+'\n', encoding='utf8')
+                (out/(name+'.files.json')).write_bytes((json.dumps(files, indent=2, sort_keys=True)+'\n').encode())
                 sums.append(BASE['sha'](out/name)+'  '+name+'\n')
                 print(name, len(files), 'verified', flush=True)
-    (out/'SHA256SUMS.txt').write_text(''.join(sums), encoding='utf8')
+    (out/'SHA256SUMS.txt').write_bytes(''.join(sums).encode())
 
 
 if __name__ == '__main__':

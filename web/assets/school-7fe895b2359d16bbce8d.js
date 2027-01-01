@@ -2782,7 +2782,7 @@ zahod.hello($('#start-table'),who.firstChild)
 // The same header as in the course: name and progress.
 function updateAccount(){
   const name=window.studentDisplay.values().name
-  const passed='Linux · '+window.linuxPath.mine().text
+  const passed=window.linuxPath.headerText()
   // The Lab and a saved file have no accounts, and whoever is in needs no door.
   if($('.tr-in'))try{$('.tr-in').hidden=!!localStorage.getItem('cyborg.account.v1')||location.host==='127.0.0.1:58618'||location.protocol==='file:'}catch{}
   $('.tr-ava').dataset.initial=Array.from(name||'Я')[0].toUpperCase()

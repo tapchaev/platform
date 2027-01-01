@@ -55,6 +55,58 @@ function student({free=false,history=linux,nets=net,appsDone=app,route='all',pla
   return {path,save,home,next,subject}
 }
 
+test('После salam продолжаем первый урок и до загрузки профиля, и после неё, без зачёта',()=>{
+  for(const free of [false,true]){
+    const {path,save}=student({free,history:[],nets:[],appsDone:[]})
+    const label=new Function('schoolPath','Wn','courseLab',
+      file('school/strict/catalog.js')+';return lessonCall')(path,{steps:{}},{})
+    for(const ready of [false,true]){
+      if(ready)path.initialize(structuredClone(courses),{history:[],choices:{},steps:{}})
+      for(const [warm,begun] of [[[],false],[['salam'],true],['ошибка',false],[[],false]]){
+        save('first.v1',{1:{commands:[],warm},last:1})
+        const info=path.start()
+        assert.equal(info.href,'#/lesson/1')
+        assert.equal(info.begun,begun)
+        assert.equal(info.continue,begun)
+        assert.equal(label(1,{}),begun?'Продолжить урок 1':'Начать урок 1')
+        assert.equal(label(2,{}),'Начать урок 2')
+        assert.equal(path.completedLessons().size,0)
+      }
+    }
+  }
+})
+
+test('Открытая шапка считает только семь доступных уроков, включая сети и старую историю',()=>{
+  const {path,save}=student({free:true,history:[1,1,49],nets:[1,4,13],route:'dev'})
+  assert.equal(path.headerText(),'Пройдено 2 из 7')
+  path.initialize(structuredClone(courses),{history:[],choices:{},steps:{}})
+  path.usePractice(id=>id===3?123:0)
+  assert.equal(path.headerText(),'Пройдено 2 из 7')
+  assert.ok(path.completedLessons().has(49))
+  for(const done of [[0,1,2],{1:'3',2:0,3:864e13,'03':3},{'01':1,2:-1}]){
+    save('net.v1',{done})
+    assert.equal(path.headerText(),'Пройдено 1 из 7')
+  }
+  save('net.v1',{done:{1:1,2:2,3:3}})
+  assert.equal(path.headerText(),'Пройдено 4 из 7')
+  assert.equal(student({free:true}).path.headerText(),'Пройдено 7 из 7')
+})
+
+test('В полной программе шапка показывает Linux, а в открытой предзаписи учитывает и сети',()=>{
+  assert.equal(student({history:[1,2,3,4]}).path.headerText(),'Linux · 4 из 49')
+  assert.equal(student({route:'dev',history:[]}).path.headerText(),'Linux · 0 из 18')
+  const store={getItem:k=>k==='cyborg.linux.net.v1'?'{"done":{"1":123,"5":99}}':null}
+  const trial=createPath(chapters,minutes,store,{},[],minutes,dev,undefined,true)
+  assert.equal(trial.headerText(),'Пройдено 1 из 7')
+  assert.equal(trial.pilot,undefined)
+  assert.equal(trial.mine().text,'0 из 49')
+  for(const [total,free,text] of [[7,true,'Пройдено 0 из 7'],[49,false,'Linux · 0 из 49']]){
+    const markup=headerMarkup(total,true,free)
+    assert.ok(markup.includes('<small>'+text+'</small>'))
+    assert.ok(markup.includes('aria-label="Мой прогресс, '+text+' уроков"'))
+  }
+})
+
 test('Старая квитанция Lab не заменяет урок 3 ни до, ни после загрузки курса',()=>{
   for(const free of [false,true]){
     const {path,save}=student({free,history:[1,2],nets:[],appsDone:[]})
