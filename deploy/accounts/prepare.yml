@@ -1,0 +1,124 @@
+---
+- name: Check release and port
+  ansible.builtin.assert:
+    that:
+      - revision is match('^[a-f0-9]{40}$')
+      - accounts_port | int >= 1024 and accounts_port | int <= 65535
+      - not (pilot_release | default(false)) or (pilot_checked | default('') == revision and not accounts_mail)
+- name: Identify the existing owner of the accounts service before changing any files
+  community.docker.docker_container_info:
+    name: daymayr-accounts
+  register: existing_service
+- name: Require a separate migration to change the audience or the database
+  ansible.builtin.assert:
+    that:
+      - existing_service.container.Config.Labels.get('com.daymayr.service') == 'accounts'
+      - existing_service.container.Config.Labels.get('com.daymayr.audience', 'regular') == ('pilot' if pilot_release | default(false) else 'regular')
+  when: existing_service.exists
+- name: Look for the secrets and the backup certificate
+  ansible.builtin.stat:
+    path: "{{ home }}/keys/{{ item }}"
+  loop: [accounts.json, backup.crt]
+  register: keys
+- name: Never start without them
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "Put {{ home }}/keys/{{ item.item }} on the server first, see deploy/accounts/README.md."
+  loop: "{{ keys.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+- name: Prepare directories
+  ansible.builtin.file:
+    path: "{{ home }}/{{ item.name }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {name: releases, owner: root, mode: "0755"}
+    - {name: data, owner: "{{ account_id }}", mode: "0700"}
+    - {name: backups, owner: root, mode: "0700"}
+  loop_control:
+    label: "{{ item.name }}"
+- name: Let only the program read its secrets
+  ansible.builtin.file:
+    path: "{{ home }}/keys/accounts.json"
+    owner: "{{ account_id }}"
+    group: "{{ account_id }}"
+    mode: "0400"
+- name: Check the optional mail directory and short-lived token
+  when: accounts_mail | bool
+  block:
+    - name: Inspect the mail files without reading their content
+      ansible.builtin.stat:
+        path: "{{ home }}/postbox{{ item }}"
+        get_checksum: false
+        get_mime: false
+      loop: ["", "/iam"]
+      register: postbox_files
+    - name: Require a private readable token and directory
+      ansible.builtin.assert:
+        that:
+          - postbox_files.results[0].stat.isdir | default(false)
+          - postbox_files.results[1].stat.isreg | default(false)
+          - postbox_files.results[0].stat.uid == account_id
+          - postbox_files.results[1].stat.uid == account_id
+          - postbox_files.results[0].stat.mode == "0700"
+          - postbox_files.results[1].stat.mode == "0400"
+- name: Create folders for this revision
+  when: not (pilot_release | default(false))
+  ansible.builtin.file:
+    path: "{{ home }}/releases/{{ revision }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [server, school]
+- name: Send the program from the exact Git revision
+  when: not (pilot_release | default(false))
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' show ' ~ revision ~ ':' ~ item, rstrip=false) }}"
+    dest: "{{ home }}/releases/{{ revision }}/{{ item }}"
+    mode: "0644"
+  loop: "{{ program }}"
+- name: Install the nightly encrypted copy
+  ansible.builtin.template:
+    src: accounts/backup.sh.j2
+    dest: "{{ home }}/backup"
+    mode: "0755"
+    validate: /bin/bash -n %s
+- name: Install the way back from a copy
+  when: not (pilot_release | default(false))
+  ansible.builtin.template:
+    src: accounts/restore.sh.j2
+    dest: "{{ home }}/restore"
+    mode: "0755"
+    validate: /bin/bash -n %s
+- name: Install its schedule
+  ansible.builtin.template:
+    src: "accounts/{{ item }}.j2"
+    dest: "/etc/systemd/system/daymayr-accounts-{{ item }}"
+    mode: "0644"
+  loop: [backup.service, backup.timer]
+# A copy is taken before every change of the program, not only at night.
+- name: See whether the program already runs
+  community.docker.docker_container_info:
+    name: daymayr-accounts
+  register: current_account
+- name: Refuse a changed or stopped database service during pilot preparation
+  when: pilot_release | default(false)
+  ansible.builtin.assert:
+    that:
+      - current_account.exists == prior_service.exists
+      - not prior_service.exists or (current_account.container.Id == prior_service.container.Id and current_account.container.State.Running)
+- name: Copy the base before replacing the program
+  ansible.builtin.command: "{{ home }}/backup"
+  when: prior_service.exists if pilot_release | default(false) else (current_account.exists and current_account.container.State.Running)
+  changed_when: true
+- name: Authorize creation of the first pilot database on this host
+  ansible.builtin.copy:
+    content: "pilot-2027\n"
+    dest: "{{ home }}/data/.first-run"
+    owner: "{{ account_id }}"
+    group: "{{ account_id }}"
+    mode: "0400"
+    force: false
+  when: (pilot_release | default(false)) and not prior_service.exists and pilot_recovery is not defined

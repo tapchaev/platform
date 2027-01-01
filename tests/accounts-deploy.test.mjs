@@ -10,7 +10,7 @@ import {createOrders} from '../server/orders.mjs'
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
 test('на сервер уходят все файлы, без которых программа аккаунтов не запустится',()=>{
-  const list=read('deploy/accounts.yml').match(/program: \[([^\]]+)\]/)[1].split(', ')
+  const list=read('deploy/accounts/settings.yml').match(/program: \[([^\]]+)\]/)[1].split(', ')
   for(const name of list)for(const [,to] of read(name).matchAll(/from '(\.[^']+)'/g))
     assert.ok(list.includes(posix.join(posix.dirname(name),to)),name+' → '+to)
 })
@@ -21,7 +21,7 @@ test('cookie получает только программа аккаунтов
   assert.doesNotMatch(api,/proxy\.inc|Cookie/)
   assert.match(api,/X-Real-IP \$remote_addr/)
   assert.ok(Number(api.match(/client_max_body_size (\d+)m/)[1])*1e6>2e6)
-  assert.match(read('deploy/accounts.yml'),/127\.0\.0\.1:\{\{ accounts_port \}\}:8090/)
+  assert.match(read('deploy/accounts/container.yml'),/127\.0\.0\.1:\{\{ accounts_port \}\}:8090/)
 })
 test('копия снимается с работающей базы и не затирает прежнюю',t=>{
   const dir=mkdtempSync(join(tmpdir(),'accounts-copy-'));t.after(()=>rmSync(dir,{recursive:true,force:true}))

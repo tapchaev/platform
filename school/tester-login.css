@@ -1,0 +1,24 @@
+#root .ac-page.tester-login{max-width:570px;margin-inline:auto;overflow-wrap:anywhere;line-height:1.48}
+#root .ac-page.tester-login h1{font-size:clamp(21px,6.6vw,28px);line-height:1.15;text-wrap:balance;margin:0 0 10px}
+#root .tester-login .tester-panel{margin:16px 0 10px;padding:clamp(16px,3vw,30px);border:1px solid var(--rule-2);border-radius:12px;background:var(--snow)}
+#root .tester-login h2{margin:10px 0 12px;font-size:clamp(21px,3vw,28px);line-height:1.16}
+#root .tester-login p{margin:8px 0 14px}
+#root .tester-login small,#root .tester-login .ac-small{display:block;color:var(--soft);font-size:16px;line-height:1.45}
+#root .tester-login .ac-links{display:flex}
+#root .tester-login :is(input,textarea,button,h2,[role=alert]){scroll-margin-block:96px}
+#root .tester-login .tester-panel{scroll-margin-top:76px}
+#root .tester-login form>label:not(.ac-agree){display:block;font-weight:650;margin-top:12px}
+#root .tester-login :is(input[type=password],textarea){display:block;box-sizing:border-box;width:100%;min-width:0;margin:6px 0 0;padding:11px 12px;background:var(--fog);color:var(--ink);border:1px solid var(--soft);border-radius:var(--key);font:500 18px/1.45 var(--mono,monospace)}
+#root .tester-login #tester-promo{max-width:17rem}
+#root .tester-login #tester-key{font-size:clamp(16px,3vw,18px);font-weight:600;resize:vertical;color:var(--trail);overflow-wrap:anywhere}
+#root .tester-login .tester-policy{margin:0 0 10px 40px}
+#root .tester-login [role=timer]{font-variant-numeric:tabular-nums;color:var(--ink)}
+#root .tester-login .ac-agree{font-size:16px;display:flex;align-items:flex-start;gap:12px;line-height:1.4;min-height:44px;box-sizing:border-box}
+#root .tester-login .ac-agree small{margin-top:4px}
+#root .tester-login button{display:flex;align-items:center;width:fit-content;max-width:100%;min-height:46px;height:auto;white-space:normal;box-sizing:border-box}
+#root .tester-login button.tr-go{margin:16px 0 6px;padding:12px 17px;font-size:21px}
+#root .tester-login .tr-quiet{color:var(--trail);text-align:left}
+#root .tester-login [role=alert]{color:var(--wait);font-size:16px;line-height:1.4;font-weight:600}
+#root .tester-login [aria-invalid=true]{scroll-margin-bottom:180px}
+#root .tester-login [aria-invalid=true]+[role=alert]{margin:6px 0 0}
+#root .tester-login button:disabled{color:var(--soft);background:var(--hover);cursor:wait}

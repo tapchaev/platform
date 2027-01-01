@@ -6,7 +6,7 @@ const recallFirst=(()=>{
   const tasks=RECALL_FIRST,done=new Set(),key='cyborg.recall.first'
   // A reload keeps the second assignment open. The mark lives as long as the tab.
   try{for(const id of JSON.parse(sessionStorage.getItem(key))||[])if(tasks[id])done.add(Number(id))}catch{}
-  const schedules=new Set([tasks[10].command,...tasks[10].also])
+  const schedules=new Set(tasks[10]?[tasks[10].command,...tasks[10].also]:[])
   let schedule
   try{if(done.has(10))schedule=sessionStorage.getItem(key+'.schedule')}catch{}
   const absolute='/home/student/project_catalog/winter/coat.jpg'

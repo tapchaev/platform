@@ -24,11 +24,12 @@
     published_ports: ["0.0.0.0:{{ web_port }}:8080"]
     volumes:
       - "{{ release_root }}/{{ version }}/web:/srv/course:ro"
-      - "{{ lab_root }}:/srv/lab:ro"
+      - "{{ (release_root ~ '/' ~ version ~ '/empty-lab') if (restoring_edition | default('pilot' if pilot_release | default(false) else 'regular')) == 'pilot' else lab_root }}:/srv/lab:ro"
       - "{{ release_root }}/{{ version }}/deploy/nginx.conf:/etc/nginx/nginx.conf:ro"
     labels:
       org.opencontainers.image.revision: "{{ version }}"
       com.daymayr.service: "linux-course"
+      com.daymayr.audience: "{{ restoring_edition | default('pilot' if pilot_release | default(false) else 'regular') }}"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/index.html"]
       interval: 20s
@@ -43,4 +44,7 @@
     return_content: true
     status_code: 200
   register: page
-  failed_when: page.status != 200 or 'assets/course-' not in page.content
+  failed_when: >-
+    page.status != 200 or 'assets/course-' not in page.content or
+    ((restoring_edition | default('pilot' if pilot_release | default(false) else 'regular')) == 'pilot' and
+    ('name="course-pilot" content="invite"' not in page.content or 'name="course-access" content="free"' not in page.content))

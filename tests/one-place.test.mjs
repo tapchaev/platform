@@ -82,6 +82,12 @@ test('вторая половина двойного щелчка не нажи�
   assert.equal(click(copy2,3050,{pageY:800}),false)
   copy2.isConnected=false
   assert.equal(click(next,3080,{pageY:1400}),true)
+  const support=button('Поддержка')
+  support.matches=selector=>selector.includes('.ob-order a')
+  assert.equal(click(support,3090),false)
+  assert.equal(click(done,3100),true)
+  assert.equal(click(next,3130,{type:'keydown'}),false)
+  assert.equal(click(done,3140),false)
 })
 test('запрещённое хранилище не мешает открыть курс',()=>{
   const source=read('build.mjs'),from=source.indexOf('const siteStore={'),to=source.indexOf('\n}\n',from)+2

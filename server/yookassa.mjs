@@ -1,9 +1,11 @@
-// Test stores only. The same API contract drives the local SBP fixture.
+// Test stores only. The network sandbox supports cards and YooMoney.
 // https://yookassa.ru/developers/payment-acceptance/testing-and-going-live/testing
 import {createHash} from 'node:crypto'
 
 const origin='https://yoomoney.ru'
 const source='cyberobarg-ext'
+const testMethods=['bank_card','yoo_money']
+const localMethods=[...testMethods,'sbp','sberbank','tinkoff_bank','alfa_pay']
 const validId=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(value)
 function check(ok){
   if(!ok)throw Error('ЮKassa: проверка тестовой операции не пройдена')
@@ -18,8 +20,16 @@ function amount(obj){
   check(Number.isSafeInteger(n))
   return n
 }
+// A timestamp without a zone would use the host's local clock. Date.parse
+// also normalizes e.g. February 29 on a non-leap year to March 1.
+function timestamp(text){
+  if(typeof text!=='string'||!/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(text))return NaN
+  const ymd=text.slice(0,10),day=Date.parse(ymd+'T00:00:00Z')
+  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==ymd)return NaN
+  return Date.parse(text)
+}
 function time(text){
-  const n=Date.parse(text)
+  const n=timestamp(text)
   check(n>0)
   return n
 }
@@ -27,13 +37,19 @@ function validRefund(r,p){
   check(validId(r.id)&&r.payment_id===p.id&&amount(r.amount)===amount(p.amount)&&r.status==='succeeded')
   return {refund:r.id,refundedAt:time(r.created_at),status:'refunded'}
 }
+function matchesOrder(payment,input){
+  return ['id','attempt','product','merchant','amount','currency','capture'].every(key=>payment[key]===input[key])
+}
 
 export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fetch,method='bank_card',shopCreatedAt,now=Date.now}){
-  check(typeof shopId==='string'&&/^\d+$/.test(shopId)&&/^test_[\w-]+$/.test(key))
+  check(typeof shopId==='string'&&/^\d+$/.test(shopId)&&typeof key==='string'&&/^test_[\w-]+$/.test(key))
   const back=new URL(returnUrl)
   check(!back.username&&!back.password&&(back.protocol==='https:'||
     back.protocol==='http:'&&['127.0.0.1','localhost'].includes(back.hostname)))
-  check(method==='bank_card'||method==='sbp'&&send!==globalThis.fetch)
+  const smart=method==='smart',local=send!==globalThis.fetch
+  check(smart||method==='bank_card'||method==='sbp'&&local)
+  const supported=smart?(local?localMethods:testMethods):[method]
+  let methods=smart?null:supported
   const authorization='Basic '+Buffer.from(shopId+':'+key).toString('base64')
   db.exec(`CREATE TABLE IF NOT EXISTS yoo_requests(
     request TEXT PRIMARY KEY, started INTEGER NOT NULL, digest TEXT NOT NULL, remote TEXT
@@ -54,8 +70,12 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
   }
   async function ready(signal=AbortSignal.timeout(8000)){
     const me=await api('me',signal)
-    check(me.test===true&&me.account_id===shopId&&(!me.status||me.status==='enabled'))
-    check(!me.payment_methods||me.payment_methods.includes(method))
+    check(me.test===true&&me.account_id===shopId&&me.status==='enabled')
+    const listed=me.payment_methods===undefined?supported:me.payment_methods
+    check(Array.isArray(listed))
+    const enabled=supported.filter(type=>listed.includes(type))
+    check(enabled.length>0)
+    methods=enabled
   }
   async function list(path,signal){
     const all=[],seen=new Set()
@@ -82,7 +102,11 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
     db.prepare('INSERT OR IGNORE INTO yoo_requests VALUES(?,?,?,NULL)').run(id,now(),digest)
     const row=prior.get(id),age=now()-row.started
     check(row.digest===digest&&age>=0&&age<23*3600000)
-    if(row.remote)return api(path+'/'+row.remote,signal)
+    if(row.remote){
+      const saved=await api(path+'/'+row.remote,signal)
+      check(saved.id===row.remote)
+      return saved
+    }
     const result=await api(path,signal,{key:id,body})
     check(validId(result.id)&&remember.run(result.id,id,result.id).changes===1)
     return result
@@ -95,15 +119,23 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
   }
   async function payment(p,signal){
     const m=p.metadata
-    check(p.test===true&&p.recipient?.account_id===shopId&&p.payment_method?.type===method&&
+    check(p.test===true&&p.recipient?.account_id===shopId&&
       validId(p.id)&&m?.source===source&&validId(m.attempt)&&validId(m.order_id)&&typeof m.product==='string')
     const result={id:m.order_id,attempt:m.attempt,product:m.product,merchant:shopId,amount:amount(p.amount),
       currency:p.amount.currency,payment:p.id,capture:true}
+    if(!methods)await ready(signal)
+    // The hosted page can offer a retry with a different method until capture.
+    if(smart&&p.payment_method===undefined)check(p.status==='pending'||p.status==='canceled')
+    else{
+      check(methods.includes(p.payment_method?.type))
+      result.method=p.payment_method.type
+    }
     if(p.status==='pending'&&p.paid===false){
       const link=p.confirmation?.confirmation_url
       if(link){
+        check(typeof link==='string'&&p.confirmation.type==='redirect')
         const url=new URL(link)
-        check(p.confirmation.type==='redirect'&&url.origin===origin&&!url.username&&!url.password)
+        check(url.protocol==='https:'&&url.origin===origin&&!url.username&&!url.password)
         result.url=url.href
       }
       return {...result,status:'pending'}
@@ -111,6 +143,7 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
     if(p.status==='canceled'&&p.paid===false)return {...result,status:'cancelled'}
     check(p.status==='succeeded'&&p.paid===true)
     result.paidAt=time(p.captured_at)
+    if(p.created_at!==undefined)check(time(p.created_at)<=result.paidAt)
     if(p.refunded_amount&&amount(p.refunded_amount)>0){
       check(amount(p.refunded_amount)===result.amount)
       const refunds=await list('refunds?payment_id='+p.id,signal)
@@ -142,17 +175,19 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
   async function create(input,signal){
     check(input.capture===true&&input.currency==='RUB'&&input.merchant===shopId)
     const p=await post('payments',input.attempt,{
-      amount:money(input.amount),capture:true,payment_method_data:{type:method},
+      amount:money(input.amount),capture:true,payment_method_data:smart?undefined:{type:method},
       confirmation:{type:'redirect',return_url:back.href},
       description:'Тестовый предзаказ CyberObarg '+input.id,
       metadata:{source,order_id:input.id,product:input.product,attempt:input.attempt}
     },signal)
     // An immediate success also requires a fresh authenticated lookup.
-    return payment(p.status==='pending'?p:await getPayment(p.id,signal),signal)
+    const result=await payment(p.status==='pending'?p:await getPayment(p.id,signal),signal)
+    check(matchesOrder(result,input))
+    return result
   }
   async function refund(input,signal){
     const p=await getPayment(input.payment,signal),base=await payment(p,signal)
-    check(base.status==='paid'&&base.attempt===input.attempt&&base.id===input.id&&base.amount===input.amount)
+    check(base.status==='paid'&&matchesOrder(base,input)&&(input.method===undefined||base.method===input.method))
     const r=await post('refunds',input.request,{payment_id:p.id,amount:money(input.amount)},signal)
     if(r.status==='pending')return {status:'pending'}
     const verified=await api('refunds/'+r.id,signal)
@@ -208,7 +243,9 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
       p=await getPayment(obj.id,signal)
       if(event.event!=='payment.'+p.status||obj.status!==p.status)return null
     }
-    return (await payment(p,signal)).attempt
+    // This is the authenticated, current payment, not a notification body.
+    // A second read may fail after this one has already confirmed a refund.
+    return payment(p,signal)
   }
   async function ledger(scope,signal){
     await ready(signal)
@@ -232,7 +269,7 @@ export function createYooKassa({db,shopId,key,returnUrl,fetch:send=globalThis.fe
     }
     // The payments list only covers three years. Absence outside this window
     // must not unlock an old backup. Require a known shop creation date.
-    const since=Date.parse(shopCreatedAt)
+    const since=timestamp(shopCreatedAt)
     const complete=consistent&&since>0&&since<=now()&&now()-since<1095*86400000
     return {...scope,complete,entries}
   }

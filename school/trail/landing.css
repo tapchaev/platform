@@ -37,9 +37,15 @@ main,footer{font-family:var(--body)}
 .start-table form:focus-within{box-shadow:inset 0 0 0 2px var(--jacket)}
 .start-table button,.start-go{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 22px;border-radius:6px;background:var(--jacket);color:var(--on-jacket);font:700 21px/1.15 var(--sign)}
 .start-table button:hover,.start-go:hover{background:var(--jacket-hi);color:var(--on-jacket)}
+@media(max-width:379px){
+  #start .start-table form{gap:4px;padding-inline:8px 6px}
+  #start .start-table label{display:none}
+  #start .start-table button{padding-inline:5px;font-size:16px}
+  #start .start-table input{margin:0;padding:0;letter-spacing:-.02em}
+}
 /* One orange button per screen: whoever has a next lesson sees it there. */
 [data-back] .start-table button{background:var(--hover);color:var(--ink)}
-.start-go{min-height:56px;padding:12px 28px}.acts{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.start-go{min-height:56px;padding:12px 28px;scroll-margin-block:86px}.acts{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
 #start-note{margin:0 0 14px;padding:10px 18px;border-radius:6px;background:var(--trail-bg);color:var(--mint);font-weight:600}
 #zahod{display:block}#zahod[hidden]{display:none}
 :host([data-entry]:not([data-entry=""])) .tr-tabs,:host([in-lab][data-entry=s])>.tr-head{display:none!important}
@@ -163,3 +169,46 @@ dialog .lab-link{border-radius:12px;font-size:18px;color:var(--fg);border-color:
 }
 @media(prefers-reduced-motion:reduce){.bed i{transition:none}}
 .city[data-later],.summit[data-later]{background-image:none}
+
+/* The name and the first task share the same screen, including small phones. */
+.start-in h1{max-width:none;letter-spacing:-.03em;word-spacing:0;font:750 clamp(40px,4.6vw,80px)/1.07 var(--body)}
+.start-in h1 span{display:block;color:var(--mint)}
+.start-lead>span{display:block}
+.start-task code{font-size:18px}
+@media(min-width:861px){
+ .start-lead{font-size:clamp(18px,1.43vw,21px);max-width:28em}
+ .start-lead>span{margin-bottom:14px}
+ .start-other{margin-top:24px}
+}
+@media(min-width:861px) and (max-height:840px){
+ .start-hero{padding-block:18px 34px}
+ .start-who{height:clamp(155px,29vh,235px)}
+ .bed{height:clamp(140px,23vh,186px)}
+ .cap b{font-size:18px}
+ .start-table form{gap:6px;padding-inline:12px 8px}
+ .start-table button{padding-inline:13px;font-size:18px}
+}
+@media(min-width:861px) and (max-width:1020px){
+ .start-hero{column-gap:30px}
+ .start-in h1{font-size:40px}
+ .start-table label span{display:none}
+ .cap{display:block}
+ .cap span{display:block}
+ .start-task{padding-inline:12px}
+}
+@media(max-width:860px){
+ .start-in h1{font-size:clamp(28px,8.2vw,56px);line-height:1.04}
+ .start-lead>span{margin-bottom:8px}
+ .start-in h1 span{display:inline}
+}
+@media(max-width:600px){
+ .start-in h1 span{display:block}
+ .start-lead>span{font-size:16px;line-height:1.35}
+}
+@media(max-width:600px) and (max-height:810px){
+ .start-lead>span{display:none}
+}
+@media(max-width:600px) and (max-height:730px){
+ .start-in h1{font-size:28px}
+ .start-task code{font-size:16px}
+}

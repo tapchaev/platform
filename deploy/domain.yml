@@ -8,6 +8,15 @@
     web_port: 8081
     edge: /etc/daymayr-edge
   tasks:
+    - name: Detect an active tester release before rendering listeners
+      ansible.builtin.stat:
+        path: /opt/daymayr-linux/pilot/keys/accounts.json
+      register: pilot_credentials
+    - name: Do not implicitly drop the tester routes
+      ansible.builtin.assert:
+        that:
+          - not pilot_credentials.stat.exists or (pilot_release | default(false) and not (no_accounts | default(false)))
+          - not pilot_credentials.stat.exists or (course_domain == 'cyberobarg.ru' and accounts_port | default(0) | int == 8090 and web_port | int == 8081)
     - name: Validate names and addresses before rendering system configuration
       ansible.builtin.assert:
         that:

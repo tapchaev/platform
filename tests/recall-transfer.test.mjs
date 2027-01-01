@@ -4,12 +4,50 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {chapters} from '../school/path.mjs'
 import {first} from '../school/recall-first.mjs'
-import {changes,createChecker,practiceResponse} from '../school/recall.mjs'
+import {changes,createChecker,practiceResponse,matchesPractice} from '../school/recall.mjs'
 import {familiar} from '../school/recall-more.mjs'
 
 const order=chapters.flatMap(c=>c.ids)
 const begin=createChecker(Object.fromEntries(Object.entries(first).map(([k,t])=>[1000+Number(k),t])))
 const end=createChecker(changes)
+test('№35 · проверка формата без данных и вывод UUID дают одинаковый результат',()=>{
+  const {command,output}=familiar[32]
+  for(const flag of ['-o ','--output ','--output=']){
+    for(const field of ['MOUNTPOINTS','MOUNTPOINT']){
+      const line='lsblk '+flag+'NAME,FSTYPE,UUID,'+field
+      assert.equal(matchesPractice(32,line,command),true)
+      const shown=practiceResponse(32,line,command,output)
+      assert.deepEqual(shown.match(/[\da-f-]{36}/g),output.match(/[\da-f-]{36}/g))
+      assert.ok(shown.split('\n')[0].endsWith(field))
+      assert.equal(practiceResponse(32,line,command,'NAME FSTYPE'),null)
+      assert.equal(matchesPractice(32,line.replace('FSTYPE,',''),command),false)
+    }
+  }
+})
+test('№46 · при запросе другого имени напомнить о почтовом узле из заявки',()=>{
+  for(const line of ['host daymayr.test','nslookup daymayr.test','host mail.test','dig +short daymayr.test']){
+    const r=end(30,line)
+    assert.ok(!r.ok)
+    assert.match(r.error,/имя.*почтов|почтов.*имя/i)
+    assert.doesNotMatch(r.error,/не выполняется|192\.0\.2\.46/)
+  }
+  assert.ok(end(30,'host mail.daymayr.test').ok)
+})
+test('№49 · одного перечитывания недостаточно, вторая часть зависит от успеха первой',()=>{
+  for(const line of ['sudo systemctl reload nginx','sudo nginx -s reload','sudo service nginx reload']){
+    const r=begin(1049,line)
+    assert.ok(!r.ok)
+    assert.match(r.error,/проверк|проверь/i)
+    assert.doesNotMatch(r.error,/не выполняется|sudo nginx -t/)
+  }
+  for(const sep of [';','||','|']){
+    const r=begin(1049,'sudo nginx -t '+sep+' sudo systemctl reload nginx')
+    assert.ok(!r.ok)
+    assert.match(r.error,/успех|успеш/i)
+  }
+  assert.match(begin(1049,'sudo nginx -t').error,/перечит/i)
+  assert.ok(begin(1049,'sudo nginx -t && sudo systemctl reload nginx').ok)
+})
 // Number on screen, then three nearby mistakes for each half of the self-check.
 const cases=[
 [3,['mkdir fonts','mkdir assets/font','touch assets/fonts'],['ls','ls fonts','ls asset']],

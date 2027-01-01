@@ -1,0 +1,18 @@
+---
+accounts_port: 8090
+accounts_mail: false
+accounts_volumes:
+  - "{{ home }}/releases/{{ accounts_revision | default(revision) }}:/app:ro"
+  - "{{ home }}/data:/data"
+  - "{{ home }}/keys/accounts.json:/run/secrets/accounts.json:ro"
+# Optional dedicated directory. Rotation uses atomic file replacement.
+mail_volumes:
+  - "{{ home }}/postbox:/run/postbox:ro"
+accounts_image: node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f  # 24-alpine
+site_url: https://cyberobarg.ru
+home: "{{ '/opt/daymayr-linux/pilot' if pilot_release | default(false) else '/opt/daymayr-linux/accounts' }}"
+# Fixed owner of the base inside and outside the container.
+account_id: 10017
+project: "{{ playbook_dir | dirname }}"
+revision: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' rev-parse --verify HEAD') }}"
+program: [server/accounts.mjs, server/mail.mjs, server/main.mjs, server/copy.mjs, school/backup.mjs, school/path.mjs]

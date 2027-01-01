@@ -1,0 +1,67 @@
+---
+- name: Verify the account service is ready before changing routing
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8090/api/readyz
+    use_proxy: false
+    status_code: 200
+- name: Verify the full course refuses guests on the application port
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8090/full/
+    headers:
+      Host: "{{ course_domain }}"
+    use_proxy: false
+    method: HEAD
+    status_code: 401
+- name: Check the local public HTML matches the release manifest
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8081/
+    headers:
+      Accept-Encoding: identity
+    return_content: true
+    use_proxy: false
+    status_code: 200
+  register: published_home
+- ansible.builtin.assert:
+    that: published_home.content | hash('sha256') == pilot_manifest.editions.free.sha256
+- name: Enable the API and protected lessons without changing firewall, DNS or other domains
+  ansible.builtin.template:
+    src: domain/edge.conf.j2
+    dest: /etc/daymayr-edge/https.conf
+    backup: true
+    mode: "0644"
+  register: route_template
+- name: Validate and activate with the existing atomic fallback
+  ansible.builtin.include_tasks: https.yml
+  when: route_template.changed or active_edge.results[1].stat.checksum != (lookup('ansible.builtin.template', 'domain/edge.conf.j2') | hash('sha256'))
+- name: Verify guest boundaries through the public origin without creating profiles
+  ansible.builtin.uri:
+    url: "https://{{ course_domain }}/{{ item.path }}"
+    method: "{{ item.method | default('GET') }}"
+    use_proxy: false
+    follow_redirects: none
+    status_code: "{{ item.status }}"
+    timeout: 15
+  delegate_to: localhost
+  become: false
+  loop:
+    - {path: healthz, status: 200}
+    - {path: api/readyz, status: 200}
+    - {path: api/me, status: 200}
+    - {path: full/, status: 401, method: HEAD}
+    - {path: api/login, status: 404}
+    - {path: api/order, status: 404}
+    - {path: install, status: 404}
+- name: Match the public landing page to the guest build
+  ansible.builtin.uri:
+    url: "https://{{ course_domain }}/"
+    headers:
+      Accept-Encoding: identity
+    return_content: true
+    use_proxy: false
+    follow_redirects: none
+    status_code: 200
+  delegate_to: localhost
+  become: false
+  register: public_home
+- ansible.builtin.assert:
+    that: public_home.content | hash('sha256') == pilot_manifest.editions.free.sha256

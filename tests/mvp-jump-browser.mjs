@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict'
+import {preview,go,lessonAt,models,act,title,fit} from './preview.mjs'
+
+await preview(async({open,url})=>{
+  for(const [w,h] of [[320,568],[1366,768]]){
+    const p=await open(w,h),deep=lessonAt(28)
+    const link=p.locator('.sc .sp-far a')
+    await go(p,url,deep)
+    assert.equal(await link.count(),1,'Прямая ссылка на урок №28 должна вернуть новичка к началу')
+    assert.equal(await link.getAttribute('href'),'#/lesson/1')
+    assert.match(await link.innerText(),/урока 1$/)
+    await p.evaluate(()=>document.fonts.ready)
+    await fit(p)
+    const rect=await link.boundingBox()
+    assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=h,'Переход к своему уроку скрыт на ширине '+w)
+    if(w<=600)assert.ok(rect.height>=44&&await link.evaluate(e=>e.getClientRects().length===1))
+    await link.press('Enter')
+    await p.locator('.sc[data-lesson="1"]').waitFor()
+    await go(p,url,lessonAt(4))
+    assert.equal(await link.count(),0)
+    await go(p,url,lessonAt(5))
+    assert.equal(await link.count(),1)
+    await go(p,url,deep)
+    const [first,second]=models[deep].steps
+    await act(p,first)
+    await title(p,second.name)
+    assert.equal(await link.count(),0,'После начала занятия подсказка лишняя')
+    await p.reload()
+    await title(p,second.name)
+    assert.equal(await link.count(),0)
+    await p.context().close()
+    const dev=await open(w,h)
+    await dev.addInitScript(()=>localStorage.setItem('cyborg.linux.path.v1',JSON.stringify({route:'dev'})))
+    await go(dev,url,deep)
+    assert.match(await dev.locator('.sc-nav').innerText(),/Я пишу код/)
+    assert.equal(await dev.locator('.sc .sp-far').count(),0)
+    await dev.context().close()
+    console.log(w,'№28 → 1, граница 4 шага, сохранённый ответ, путь разработчика')
+  }
+})

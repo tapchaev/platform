@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {createAccounts,openBase} from './accounts.mjs'
 import {createOrders} from './orders.mjs'
+import {createLabAccount} from './lab-account.mjs'
+import {pastLessons} from './past-lessons.mjs'
 import {createYooKassa} from './yookassa.mjs'
 import {createFixture} from './account-fixture.mjs'
 
@@ -56,6 +58,7 @@ export async function startPreview({port=4173,config={},course}={}){
   const {yandex,shop,consent=demoConsent,policy,offer}=config
   const external=!!(yandex||shop)
   if(course&&external)throw Error('Local course uses simulated accounts and orders only')
+  if(course&&!course.offer)throw Error('Local course needs its own offer')
   if(external&&(!config.consent||!policy?.trim()||!config.pepper||shop&&!config.database))
     throw Error('Укажите consent, policy, pepper и путь к отдельной database для тестового контура')
   if(yandex&&(!yandex.client||!yandex.secret))throw Error('Нужны настройки тестового приложения Яндекса')
@@ -96,27 +99,29 @@ export async function startPreview({port=4173,config={},course}={}){
   await new Promise((resolve,reject)=>server.once('error',reject).listen(port,host,resolve))
   try{
     site='http://'+host+':'+server.address().port
-    const fake=shop?null:createFixture()
+    const fake=shop?null:createFixture(course?.now)
     identity=yandex?{client:yandex.client,secret:yandex.secret}:localIdentity(site)
     db=openBase(shop?config.database:':memory:')
     const shopId=shop?shop.shopId:'100500'
     const provider=createYooKassa({db,shopId,key:shop?shop.key:'test_fixture',returnUrl:site+'/?return=1',
-      method:shop?'bank_card':'sbp',fetch:fake?.fetch,shopCreatedAt:shop?.createdAt})
+      method:course||shop?'smart':'sbp',fetch:fake?.fetch,shopCreatedAt:shop?.createdAt,now:course?.now})
     await provider.ready()
     const terms=course?.offer||(shop?offer:{...demoOffer,opens:Date.now()+86400000})
-    const orders=createOrders({db,merchant:shopId,offer:terms,provider,requireAcceptance:true,now:course?.now})
+    const orders=createOrders({db,merchant:shopId,offer:terms,change:course?.change,provider,requireAcceptance:true,allowRepeat:!!course,now:course?.now})
     if(fake)orders.simulate=async(user,body)=>{
       const row=db.prepare("SELECT payment FROM orders WHERE user=? AND id=? AND status='pending'").get(user,body?.id||'')
-      if(!row||!fake.decide(row.payment,body?.success))throw Object.assign(Error('decision'),{status:409})
+      if(!row||!fake.decide(row.payment,body?.success,body?.method))throw Object.assign(Error('decision'),{status:409})
       // Solely a bank simulation. A normal authenticated lookup verifies the result.
       return {ok:true}
     }
     settings={localLogin:!yandex,localBank:!!fake,policy:policy||
       'Вместо имени и почты используется синтетический профиль. В памяти стенда остаются отметка согласия, сессия и тестовый заказ. Они удаляются при остановке. Аналитики и рекламы нет.'}
-    api=createAccounts({db,site,...identity,pepper:config.pepper||random(),consent:course?.consent||consent,orders,
-      demoMail:!!course,serveCourse:course?.serve,
+    const past=course&&pastLessons({db,now:course.now,privateMailOnly:true})
+    const lab=course&&createLabAccount({db,now:course.now,access:user=>orders.access(user,terms.product)==='open'})
+    api=createAccounts({db,site,...identity,pepper:config.pepper||random(),consent:course?.consent||consent,orders,past:past?.read,lab,
+      demoMail:!!course,serveCourse:course?.serve,now:course?.now,
       sessionChoice:true,cookieScope:'ext'+server.address().port+'-'})
-    return {site,close:async()=>{
+    return {site,pastOperator:past?.operator,close:async()=>{
       await new Promise(resolve=>server.close(resolve))
       api.close()
       db.close()

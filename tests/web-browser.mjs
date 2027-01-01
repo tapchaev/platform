@@ -62,7 +62,7 @@ await preview(async({open,url:base})=>{
  assert.match(await h.innerText(),/Финальный проект/)
  const chapter=await tab(1360)
  let moduleFails=0
- await chapter.route('**/assets/lesson-28-*.js',r=>moduleFails++===0?r.abort('failed'):r.continue())
+ await chapter.route('**/assets/lesson-28-*.js*',r=>moduleFails++===0?r.abort('failed'):r.continue())
  await chapter.goto(base+'#/lesson/29')
  await chapter.getByRole('button',{name:'Попробовать ещё раз'}).click()
  await chapter.locator('#sc-in').waitFor()

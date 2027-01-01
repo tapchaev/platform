@@ -175,6 +175,8 @@ await preview(async({open,url})=>{
     await labels('profile','.cb-who h1','.cb-who h1,.cb-two li,.cb-line summary')
     assert.equal(await tab.locator('.cb-who h1').innerText(),name)
     assert.equal(await tab.locator('.cb-two b').first().innerText(),'49 из 49')
+    assert.equal(await tab.locator('.cb-two progress').count(),5)
+    assert.equal(await tab.locator('.cb-two progress[aria-label="Своё приложение"]').getAttribute('max'),'3')
     for(const c of chapters){
       await labels('courses/'+c.id,'.tr-chapter h1','.tr-chapter h1,.co-chapter .sp-row')
       assert.equal(await tab.locator('.tr-chapter h1').innerText(),c.title)
@@ -182,6 +184,6 @@ await preview(async({open,url})=>{
     for(const id of ids.slice(2))
       await labels('lab?lesson='+id,'.srv-for a[href="#/lesson/'+id+'?lab=1"]','.srv-card>.srv-for,.srv-card>h2,.srv-card>p')
     await tab.context().close()
-    console.log(zoom*100+'% · эмуляция, 32 буквы, 4 показателя, 15 глав и 47 описаний машин')
+    console.log(zoom*100+'% · эмуляция, 32 буквы, 5 показателей, 15 глав и 47 описаний машин')
   }
 })

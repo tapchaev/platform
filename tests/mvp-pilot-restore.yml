@@ -1,0 +1,21 @@
+---
+# The synthetic fixture supplies every path. No operational inventory, remote
+# connection, service manager, web server, container or real key is used.
+- name: Test the recovery file transfer on a disposable directory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    pilot_release: true
+    prior_service: {exists: false}
+    cohort_db: {stat: {exists: false}}
+  tasks:
+    - ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'localhost'
+          - ansible_connection == 'local'
+          - home == (lookup('ansible.builtin.env', 'HOME') ~ '/fresh-stand')
+          - private_config == (lookup('ansible.builtin.env', 'HOME') ~ '/owner')
+          - (home | dirname | basename) is match('^pilot-owner-')
+    - ansible.builtin.include_tasks: ../deploy/pilot/restore.yml

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="@@CSP@@">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="course-edition" content="@@EDITION@@">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0e0e'/%3E%3Cpath d='M9 8l8 8-8 8M18 24h7' fill='none' stroke='%23ff8b54' stroke-width='3'/%3E%3C/svg%3E">
+<title>Практика Linux · DAYMAYR Lab</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header>
+  <div class="brand"><strong>DAYMAYR <span>Lab</span></strong><span>@@DESTINATION@@</span></div>
+  <nav class="lab-nav" aria-label="Аккаунт и программа">
+    <button id="link-toggle" type="button" aria-controls="link-box" aria-expanded="false" hidden>Аккаунт Lab</button>
+    <a href="@@WEBSITE@@/courses" target="_blank" rel="noopener noreferrer">К программе курса <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+<section id="link-box" class="link-box" aria-labelledby="link-title" hidden>
+  <div>
+    <h2 tabindex="-1" id="link-title" aria-describedby="link-symbol link-instruction link-expires">Связать Lab с аккаунтом</h2>
+    <strong id="link-symbol" hidden><span id="link-first"></span><span id="link-rest"></span></strong>
+    <p id="link-instruction"></p>
+    <p id="link-expires" class="scope" hidden></p>
+    <p id="link-latest" hidden></p>
+    <p id="link-alert" role="status" aria-atomic="true"></p>
+  </div>
+  <div class="link-options">
+    <button id="link-main" class="primary" type="button">Получить код</button>
+    <button id="link-unlink" type="button" hidden>Отменить</button>
+    <a id="link-profile" href="@@WEBSITE@@/profile" target="_blank" rel="noopener noreferrer">Мой прогресс на сайте <span aria-hidden="true">↗</span></a>
+    <button type="button" id="link-close" class="back">Свернуть</button>
+  </div>
+</section>
+<section id="catalog" aria-labelledby="heading">
+  <div class="intro">
+    <div><h1 id="heading">Практика Linux</h1>
+    <p>Первые два урока проходят в браузере. Чтобы начать практику на учебном сервере, выбери название работы.</p></div>
+    <div class="filter"><label for="query">Найти работу</label>
+      <input id="query" type="search" autocapitalize="off" autocomplete="off" placeholder="Номер урока, тема или сервер">
+      <span id="matches" role="status">47 работ</span>
+    </div>
+  </div>
+  <p class="scope">По ссылке «Урок» откроются условия и подсказки. Оценки в списке хранятся в этом браузере.<span id="link-tip" hidden> Для зачёта открой «Аккаунт Lab» до проверки работы.</span></p>
+  <noscript>Для выбора работы включи JavaScript. Ссылки на уроки открываются и без него.</noscript>
+  <div id="none" hidden><p>Проверь номер урока или попробуй другое слово.</p><button id="clear" type="button">Показать все работы</button></div>
+  @@ROWS@@
+</section>
+<section id="workspace" aria-labelledby="work-title" hidden>
+  <div class="topline">
+    <button class="back" type="button" id="back">← Все работы</button>
+    <a id="lesson" target="_blank" rel="noopener noreferrer">Открыть задание на сайте <span aria-hidden="true">↗</span></a>
+  </div>
+  <p id="number"></p><h1 tabindex="-1" id="work-title"></h1>
+  <p id="targets"></p>
+  <div class="local" id="local">
+    <p>Для запуска нужен отдельный учебный стенд, на котором тебе разрешено работать.</p>
+    <button class="primary" type="button" id="connect">Подключить стенд</button>
+  </div>
+  <p id="message" role="status"></p>
+  <details id="support" hidden>
+    <summary>Сведения для поддержки</summary>
+    <p class="scope">Проверь сводку перед копированием. Lab не отправляет её в поддержку.</p>
+    <pre id="summary"></pre>
+    <button type="button" id="copy">Скопировать сводку</button>
+    <p id="copy-state" role="status"></p>
+  </details>
+  <div id="panel"></div>
+  <p id="result" role="status"></p>
+  <a id="criteria" target="_blank" rel="noopener noreferrer" hidden>Сверить критерии на сайте <span aria-hidden="true">↗</span></a>
+  <div id="delivery" class="delivery" hidden>
+    <div role="status" aria-atomic="true">
+      <strong id="delivery-title"></strong>
+      <p id="delivery-text"></p>
+    </div>
+    <button type="button" id="delivery-open" aria-controls="link-box">Открыть привязку</button>
+    <a id="delivery-profile" href="@@WEBSITE@@/profile" target="_blank" rel="noopener noreferrer">Мой прогресс на сайте <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="tools">
+    <button type="button" hidden id="servers" aria-controls="cabinet" aria-expanded="false">Управление серверами</button>
+    <button type="button" hidden id="disconnect">Закрыть терминал</button>
+  </div>
+  <div id="cabinet"></div>
+  <div id="console"></div>
+  <p class="scope">В Lab виден результат на этом компьютере. Зачёт появится в «Моём прогрессе» после подтверждения работы на виртуальной машине.</p>
+</section>
+</main>
+<script>@@SCRIPT@@</script>
+</body>
+</html>

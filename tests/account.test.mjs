@@ -44,11 +44,77 @@ function device(c,lessons=[],name){
     setInterval(fn,ms){me.tick=fn;me.interval=ms;return 1},clearInterval(){me.tick=null},
     fetch:async(url,o)=>{me.calls++;return c.reply(me,url,o)}}
   me.session=win.sessionStorage
+  me.block=()=>{for(const key of ['localStorage','sessionStorage'])Object.defineProperty(win,key,{get(){throw new DOMException('disabled','SecurityError')}})}
   me.load=()=>{me.account=createAccount(win,createBackup(store,order),{normalize:n=>typeof n==='string'?n.trim():'',erase:()=>{map.clear();session.clear()},apply:()=>{me.applied++},restart:()=>{me.restarts++}})}
   me.load();me.login=()=>{c.open.add(me);me.load();return me.account.open(true)}
   return me
 }
 
+test('запрет обоих хранилищ оставляет выход, без переноса, выгрузки и доступа к заказам',async()=>{
+  const c=cloud(),me=device(c,[3])
+  me.block()
+  assert.equal((await me.login()).now,'limited')
+  assert.equal(me.account.profile(),'')
+  assert.equal(await me.account.exchange(true),false)
+  assert.equal(await me.account.exportProgress(),'')
+  assert.equal(await me.account.forget(),false)
+  me.load()
+  assert.equal((await me.account.open()).now,'limited')
+  c.down=true
+  assert.equal(await me.account.leave(),false)
+  assert.equal(me.account.get().now,'limited')
+  c.down=false
+  assert.equal(await me.account.leave(),true)
+  assert.equal(c.open.size,0)
+  assert.equal(c.puts,0)
+  assert.equal(me.account.get().now,'out')
+  assert.deepEqual(me.done(),[3])
+})
+test('при отказе записи в хранилище можно завершить все сеансы без повторной записи',async()=>{
+  const c=cloud(),me=device(c),other=device(c)
+  await other.login()
+  const before=c.puts
+  me.store.setItem=()=>{throw new DOMException('full','QuotaExceededError')}
+  assert.equal((await me.login()).now,'limited')
+  assert.equal(await me.account.leave(false,true),true)
+  assert.equal(c.open.size,0)
+  assert.equal(c.puts,before)
+})
+
+test('В файл профиля попадает подтверждённая история обоих устройств без отложенной истории гостя',async()=>{
+  const c=cloud(),a=device(c,[1,2]),b=device(c,[11,12])
+  await a.login()
+  await a.account.settle(true)
+  await b.login()
+  await b.account.settle(false)
+  b.load()
+  assert.equal((await b.account.open()).now,'in')
+  b.learn(3)
+  await b.account.exchange()
+  a.learn(4)
+  const result=await a.account.exportProgress()
+  assert.deepEqual(JSON.parse(result).data[path].history.map(h=>h.id).sort(),[1,2,3,4])
+  assert.doesNotMatch(result,/account\.paused|X-Profile/)
+  const other=await b.account.exportProgress()
+  assert.deepEqual(JSON.parse(other).data[path].history.map(h=>h.id).sort(),[1,2,3,4])
+  await b.account.leave()
+  assert.equal(await b.account.exportProgress(),'')
+})
+test('Экспорт прекращается при смене владельца, потере связи или отзыве сеанса',async()=>{
+  for(const kind of ['local','changed','offline','expired','tab']){
+    const c=cloud(),a=device(c)
+    await a.login()
+    a.learn(1)
+    await a.account.exchange()
+    if(kind==='local')a.store.removeItem('cyborg.account.v1')
+    if(kind==='changed')c.profile='another'
+    if(kind==='offline')c.down=true
+    if(kind==='expired')c.open.clear()
+    const saved=a.account.exportProgress()
+    if(kind==='tab')a.store.setItem('cyborg.account.v1',JSON.stringify({profile:'another'}))
+    assert.equal(await saved,'',kind)
+  }
+})
 test('без аккаунта сайт не делает ни одного запроса',async()=>{
   const c=cloud(),me=device(c,[1,2]);await me.account.open()
   assert.deepEqual([me.calls,me.account.get().now],[0,'off'])

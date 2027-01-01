@@ -69,6 +69,17 @@ test('web assets are immutable, the entry is fresh and private paths stay inacce
    }
    const asset=ls(new URL('assets/',folder)).find(x=>x.startsWith('lesson-49-')&&x.endsWith('.json'))
    const get=(path,enc,method='GET')=>fetch(url+path,{method,headers:{'accept-encoding':enc}})
+   const chapter=ls(new URL('assets/',folder)).find(x=>x.startsWith('lesson-28-')&&x.endsWith('.js'))
+   assert.ok(chapter)
+   const script='/assets/'+chapter
+   for(const method of ['GET','HEAD']){
+     const retry=await get(script+'?retry=1','br',method)
+     assert.equal(retry.status,200)
+     assert.equal(retry.headers.get('content-type'),'text/javascript; charset=utf-8')
+     assert.equal(await retry.text(),method==='HEAD'?'':file('assets/'+chapter).toString())
+   }
+   for(const path of [script+'?retry=0',script+'?retry=1&x=2',script+'?retry=1000000',script+'?other=1','/assets/'+asset+'?retry=1','/?retry=1'])
+     assert.equal((await get(path,'gzip')).status,404,path)
    for(const [enc,code] of [['br, gzip','br'],['gzip','gzip'],['br;q=0, gzip','gzip'],['identity',null]]){
     const res=await get('/',enc)
     assert.equal(res.headers.get('content-encoding'),code)

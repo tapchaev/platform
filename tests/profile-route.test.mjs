@@ -31,7 +31,7 @@ const groups=Object.keys(label).map(kind=>({kind,title:label[kind],tasks:work.fi
 const kind=id=>work.find(t=>t.id===id)?.kind
 const href=id=>'#/lesson/'+id+'?lab=1'
 
-function model(history=[],receipts=[],route='all',workHref=href){
+function model(history=[],receipts=[],route='all',workHref=href,apps=0){
   const saved=JSON.stringify({history:history.map((id,i)=>({id,time:i+1})),route})
   const store={getItem:key=>key==='cyborg.linux.path.v1'?saved:null,setItem:()=>assert.fail('write to progress')}
   const path=createPath(chapters,minutes,store,{},[],minutes,developer.flatMap(p=>p.ids))
@@ -48,7 +48,8 @@ function model(history=[],receipts=[],route='all',workHref=href){
       href:workHref,info:id=>kind(id)&&{label:label[kind(id)],success:success[kind(id)]},
       matches:(id,q)=>courseTitles[id].toLowerCase().includes(q),total:list=>list.filter(t=>credited(t.id)).length,useReceipt(){}},
     courseNavigation:{params:()=>params,program:()=>'#/courses',useRoute(){}},yn:()=>({search:String(params)}),
-    netUI:{passed:()=>false,count:()=>0,total:3},strictUI:{title:id=>courseTitles[id],goal:()=>''},
+    netUI:{passed:()=>false,count:()=>0,total:3},appUI:{count:()=>apps,total:3},
+    strictUI:{title:id=>courseTitles[id],goal:()=>''},
     shopUI:{useRefresh(){}},reviewUI:{useRefresh(){},plan:()=>({unlocked:[]}),exam:()=>null},
     accountUI:{},viewSettings:{values:()=>({})}
   }
@@ -100,6 +101,13 @@ test('После уроков 1–4 обе работы доступны пря�
   assert.match(text(row(list,11)),/Тренировка на сервере/)
 })
 
+test('Начало с приложения тоже открывает его счётчик без прежней истории Linux',()=>{
+  const page=model([],[],'all',href,1).profile()
+  assert.match(text(page),/Весь курс/)
+  const app=nodes(page).find(x=>x.type==='progress'&&x.props['aria-label']==='Своё приложение')
+  assert.deepEqual([app?.props.value,app?.props.max],[1,3])
+})
+
 test('Обычный каталог, глава и поиск сохраняют разбор, серверные фильтры открывают работу',()=>{
   const direct=id=>'#/lesson/'+id+'?lab=1&from=model'
   const {catalog,profile}=model([1,2,3,4],[],'all',direct)
@@ -127,9 +135,12 @@ test('Сдача убирает ссылку из оставшихся рабо�
 test('Полный профиль сохраняет порядок, номер урока и исходный ID при неполной сдаче',()=>{
   const remaining=[45,6,49],passed=work.map(t=>t.id).filter(id=>!remaining.includes(id))
   for(const route of ['all','dev']){
-    const {catalog,profile}=model(order,passed,route)
+    const {catalog,profile}=model(order,passed,route,href,2)
     const page=profile(),list=catalog('kind=left')
     assert.match(text(page),/Весь курс/)
+    const app=nodes(page).find(x=>x.type==='progress'&&x.props['aria-label']==='Своё приложение')
+    assert.deepEqual([app?.props.value,app?.props.max],[2,3])
+    assert.ok(links(page).some(a=>a.props.href==='#/dev'&&text(a)==='Своё приложение'))
     assert.deepEqual([meter(page).value,meter(page).max],[passed.length,work.length])
     assert.deepEqual(rows(list).map(r=>r.props['data-id']),remaining)
     assert.match(text(links(page).find(a=>a.props.href===href(45))),/Урок 21\. Диагностируем сеть/)

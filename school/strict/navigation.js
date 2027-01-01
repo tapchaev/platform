@@ -5,6 +5,8 @@ function createCourseNavigation(React,path,titles){
   const positions=new Map(),origins=new Map()
   const section=hash=>hash.slice(1).split('?')[0]
   const lesson=hash=>Number(section(hash).match(/^\/lesson\/(\d+)$/)?.[1])
+  pages['/order']=typeof accountUI!=='undefined'&&accountUI.testers?'Доступ к курсу':'Мой заказ'
+  pages['/locked']='Полный курс'
   const params=()=>new URLSearchParams(location.hash.split('?')[1])
   function screenTitle(route,search){
     const id=lesson('#'+route),c=path.chapters.find(c=>route==='/courses/'+c.id)
@@ -12,7 +14,10 @@ function createCourseNavigation(React,path,titles){
     if(c)return 'Глава '+c.id+' · '+c.title
     if(route==='/review'&&new URLSearchParams(search).get('mode')==='lpic1')return 'LPIC-1'
     const net=route.match(/^\/net\/(\d+)$/)
-    if(net)return 'Сети руками. Урок '+net[1]
+    if(net){
+      const position=typeof netLessons==='undefined'?-1:netLessons.findIndex(l=>l.id===Number(net[1]))
+      return position<0?pages['/net']:'Сети руками. Урок '+(position+1)
+    }
     return pages[route]||'CyberObarg'
   }
   path.screenTitle=screenTitle
@@ -42,11 +47,15 @@ function createCourseNavigation(React,path,titles){
   let last={}
   function settle(event){
     // A keyboard click can have detail=1 in Firefox. It has no pointing device.
-    if(!event.detail||event.pointerId===-1||event.type==='input'){last={};return}
+    if(event.type==='keydown'||event.type==='input'||!event.detail||event.pointerId===-1){last={};return}
     const el=event.target.closest?.('a,button'),before=last
     last={el,text:el?.textContent,x:event.clientX,y:event.clientY,page:event.pageY,time:event.timeStamp}
     if(!el||!before.el||event.timeStamp-before.time>450||Math.hypot(event.clientX-before.x,event.clientY-before.y)>12)return
     if(before.el===el&&before.text===el.textContent)return
+    // Order links only navigate. The mobile help link and the way back,
+    // or a locked lesson and sign-in, can share the same screen position.
+    // Keep the guard for every payment and refund button.
+    if(el.matches?.('.ob-order a,.ob-locked a'))return
     // After scrolling, two existing commands can occupy the same screen pixel.
     // Keep protecting controls that have just replaced the previous one.
     if(before.el!==el&&before.el.isConnected&&Math.abs(event.pageY-before.page)>12)return
@@ -87,10 +96,14 @@ function createCourseNavigation(React,path,titles){
     const previous=React.useRef('')
     React.useEffect(()=>{
       document.addEventListener('input',settle,true)
+      // Escape dismisses a dialogue without producing a click. A subsequent
+      // tap on the restored screen is a new action even at the same position.
+      document.addEventListener('keydown',settle,true)
       document.addEventListener('click',settle,true)
       document.addEventListener('click',capture,true)
       return ()=>{
         document.removeEventListener('input',settle,true)
+        document.removeEventListener('keydown',settle,true)
         document.removeEventListener('click',settle,true)
         document.removeEventListener('click',capture,true)
       }

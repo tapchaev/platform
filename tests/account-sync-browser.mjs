@@ -89,6 +89,19 @@ try{
   await Promise.all([status(a,'in'),status(b,'in')])
   assert.deepEqual(await progress(a),[1,2,3])
 
+  // Export only the signed-in profile. The parked guest stays in this browser.
+  await a.getByText('Получить копию',{exact:true}).click()
+  const downloaded=a.waitForEvent('download')
+  await click(a,'Сохранить в файл')
+  const file=await downloaded
+  try{
+    const text=readFileSync(await file.path(),'utf8')
+    assert.match(file.suggestedFilename(),/^cyberobarg-\d{4}-\d{2}-\d{2}\.json$/)
+    assert.deepEqual(JSON.parse(text).data[path].history.map(h=>h.id),[1,2,3])
+    assert.doesNotMatch(text,/Сосед|Гость|cyborg\.account|X-Profile/)
+    assert.equal(await a.locator('input[type=file]').count(),0)
+  }finally{await file.delete()}
+
   // Hold the final POST, then let a neighbouring tab write one more lesson.
   const release=Promise.withResolvers()
   await a.route('**/api/logout',async route=>{await release.promise;await route.continue()},{times:1})

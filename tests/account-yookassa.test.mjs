@@ -31,6 +31,34 @@ function stand(t){
 const buy=orders=>orders.run(1,'buy',{version:offer.version})
 const event=object=>({raw:Buffer.from(JSON.stringify({type:'notification',event:'payment.succeeded',object})),headers:{}})
 
+test('ЮKassa · время подтверждения требует существующей даты и явного часового пояса',async t=>{
+  const {start,fixture,row,control}=stand(t),orders=start()
+  const {order}=await buy(orders)
+  assert.ok(fixture.decide(row().payment,true))
+  const verify=()=>orders.run(1,'check',{id:order.id})
+  let date,created
+  control.intercept=async(req,send)=>{
+    const response=await send()
+    if(!req.path.startsWith('/v3/payments/'))return response
+    return Response.json({...await response.json(),captured_at:date,created_at:created})
+  }
+  for(date of ['2027-02-29T04:05:06.007Z','2027-01-31T04:05:06','2028-02-29T24:00:00Z',
+    '2028-02-29T12:15:00+09:60','2027-03-01','02/19/2027',123456789]){
+    const status=await verify()
+    assert.equal(status.unavailable,true,String(date))
+    assert.equal(status.order.status,'pending')
+    assert.equal(status.order.receipts.length,0)
+  }
+  date='2028-02-29T04:05:06.007+03:00'
+  created='2028-02-29T01:05:06.008Z'
+  assert.equal((await verify()).unavailable,true)
+  assert.equal(row().status,'pending')
+  created='2028-02-29T01:05:06.007Z'
+  assert.equal((await verify()).order.paidAt,Date.parse('2028-02-29T01:05:06.007Z'))
+  date='2028-02-29T01:05:06.007Z'
+  assert.equal((await verify()).unavailable,undefined)
+})
+
 test('ЮKassa · две вкладки, СБП с немедленным списанием, сверка уведомления и полный возврат',async t=>{
   const {db,start,fixture,requests,posts,row}=stand(t),orders=start()
   const [a,b]=await Promise.all([buy(orders),buy(orders)])
@@ -464,4 +492,33 @@ test('тестовый магазин с картой — только пров�
   Object.assign(response,{status:'succeeded',paid:true,captured_at:new Date().toISOString()})
   assert.equal((await orders.run(1,'check',{id:order.id})).order.status,'paid')
   assert.equal(created,1)
+})
+
+test('Если ответ банка недоступен, статус сохраняется, а повтор проверки снимает предупреждение',async t=>{
+  const {start,fixture,row,control,posts}=stand(t),orders=start()
+  const {id}=(await buy(orders)).order
+  fixture.decide(row().payment,true)
+  control.intercept=()=>{throw Error('offline')}
+  const check=()=>orders.run(1,'check',{id})
+  const pending=await check()
+  assert.equal(pending.unavailable,true)
+  assert.equal(pending.order.status,'pending')
+  assert.equal(pending.order.url,undefined)
+  assert.equal(pending.order.retry,undefined)
+  assert.equal(posts().length,1)
+  control.intercept=null
+  const paid=await check()
+  assert.equal(paid.order.status,'paid')
+  assert.equal(paid.unavailable,undefined)
+  control.intercept=()=>{throw Error('offline')}
+  const refund=await orders.run(1,'refund',{id})
+  assert.equal(refund.unavailable,true)
+  assert.equal(refund.order.status,'refunding')
+  assert.equal((await check()).unavailable,true)
+  assert.equal(posts().length,1)
+  control.intercept=null
+  const done=await check()
+  assert.equal(done.order.status,'refunded')
+  assert.equal(done.unavailable,undefined)
+  assert.deepEqual(fixture.counts,{created:1,captured:1,refunded:1})
 })

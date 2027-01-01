@@ -61,7 +61,7 @@ test('Две сборки. Гость, два покупателя, ожидан
   time=release
   for(const path of files){
     const response=await a.request(path)
-    assert.equal(response.headers.get('vary'),'Cookie')
+    assert.equal(response.headers.get('vary'),'Cookie, Accept-Encoding')
     assert.equal(await response.text(),'owned')
     await b.request(path,null,403)
   }

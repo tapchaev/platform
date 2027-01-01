@@ -1,0 +1,182 @@
+---
+- name: Require the exact main revision and an absolute package path
+  ansible.builtin.assert:
+    that:
+      - revision is match('^[a-f0-9]{40}$')
+      - pilot_bundle is defined and pilot_bundle is match('^/')
+      - not ansible_check_mode
+      - (accounts_port | int) == 8090 and (web_port | int) == 8081
+      - not (accounts_mail | bool) and (secure | bool)
+      - home == '/opt/daymayr-linux/pilot'
+      - not (no_accounts | default(false))
+      - course_domain == 'cyberobarg.ru'
+      - revision == lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' rev-parse --verify HEAD')
+      - revision == lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' rev-parse --verify origin/main')
+- name: Save expected digests from the checked bundle
+  ansible.builtin.set_fact:
+    pilot_manifest: "{{ lookup('ansible.builtin.file', pilot_bundle ~ '/manifest.json') | from_json }}"
+- name: Measure the two local archives
+  ansible.builtin.stat:
+    path: "{{ pilot_bundle }}/{{ item }}.tar.gz"
+    checksum_algorithm: sha256
+  loop: [site, accounts]
+  register: archives
+  delegate_to: localhost
+  become: false
+- name: Refuse partial, mixed or modified builds
+  ansible.builtin.assert:
+    that:
+      - pilot_manifest.revision == revision
+      - pilot_manifest.editions.free.edition != pilot_manifest.editions.full.edition
+      - pilot_manifest.trees[item.item] is match('^[a-f0-9]{64}$')
+      - item.stat.isreg and item.stat.checksum == pilot_manifest.packages[item.item]
+  loop: "{{ archives.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+- name: Read Docker API level before initializing any data
+  ansible.builtin.command:
+    argv: [docker, version, --format, json]
+  register: engine_report
+  changed_when: false
+- name: Both health checks need support for start_interval
+  ansible.builtin.assert:
+    that: (engine_report.stdout | from_json).Server.ApiVersion is version('1.44', '>=')
+- name: Identify immutable release directories already present for this revision
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+    get_checksum: false
+  loop:
+    - {path: "{{ release_root }}/{{ revision }}", package: site}
+    - {path: "{{ home }}/releases/{{ revision }}", package: accounts}
+  register: existing_pair
+- name: Refuse unrelated or inconsistent release contents before provisioning
+  ansible.builtin.include_tasks: verify.yml
+  vars:
+    verify_dir: "{{ existing.item.path }}"
+    package_name: "{{ existing.item.package }}"
+  loop: "{{ existing_pair.results }}"
+  loop_control:
+    loop_var: existing
+    label: "{{ existing.item.package }}"
+  when: existing.stat.exists
+- name: Validate the running HTTPS configuration without reloading it
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  no_log: true
+- name: Confirm the previous static container can be rolled back
+  ansible.builtin.stat:
+    path: "{{ release_root }}/{{ previous }}/web/index.html"
+    get_checksum: false
+  register: previous_site
+- ansible.builtin.assert:
+    that:
+      - previous_site.stat.isreg
+      - current.container.Mounts | selectattr('Destination','equalto','/srv/course') | map(attribute='Source') | list == [release_root ~ '/' ~ previous ~ '/web']
+- name: Read current HTTPS routing and compare with known templates
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    checksum_algorithm: sha256
+  loop: [/etc/daymayr-edge/https.conf, /etc/nginx/conf.d/daymayr-edge.conf]
+  register: active_edge
+- name: Store known previous configuration digest
+  vars:
+    pilot_release: false
+  ansible.builtin.set_fact:
+    no_account_template: "{{ lookup('ansible.builtin.template', 'domain/edge.conf.j2', template_vars={'accounts_port': none, 'no_accounts': true}) | hash('sha256') }}"
+- name: Only update the site's own unmodified HTTPS listener
+  ansible.builtin.assert:
+    that:
+      - item.stat.isreg
+      - item.stat.checksum in [no_account_template, lookup('ansible.builtin.template', 'domain/edge.conf.j2') | hash('sha256')]
+  loop: "{{ active_edge.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+- name: Match the activated certificate listener and the static proxy
+  ansible.builtin.stat:
+    path: /etc/daymayr-edge/proxy.inc
+    checksum_algorithm: sha256
+  register: pilot_proxy
+- ansible.builtin.assert:
+    that:
+      - active_edge.results[0].stat.checksum == active_edge.results[1].stat.checksum
+      - pilot_proxy.stat.isreg
+      - pilot_proxy.stat.checksum == (lookup('ansible.builtin.template', 'domain/proxy.inc.j2') | hash('sha256'))
+      - current.exists and current.container.State.Running
+      - previous is match('^[a-f0-9]{40}$')
+      - active_edge.results[0].stat.checksum == no_account_template or current.container.Config.Labels.get('com.daymayr.audience') == 'pilot'
+- name: Confirm availability of the supported container service
+  community.docker.docker_container_info:
+    name: daymayr-accounts
+  register: prior_service
+- name: Check that the existing installation belongs to this pilot
+  ansible.builtin.assert:
+    that:
+      - prior_service.container.Config.Labels.get('com.daymayr.audience') == 'pilot'
+      - prior_service.container.State.Running
+      - prior_service.container.Config.Labels.get('org.opencontainers.image.revision', '') is match('^[a-f0-9]{40}$')
+      - prior_service.container.Config.Labels.get('com.daymayr.service') == 'accounts'
+  when: prior_service.exists
+- name: Check the owner configuration and public backup certificate
+  ansible.builtin.stat:
+    path: "{{ private_config }}/{{ item }}"
+    checksum_algorithm: sha256
+  loop: [accounts.json, backup.crt]
+  register: local_config
+  delegate_to: localhost
+  become: false
+  no_log: true
+- name: Keep the existing pilot credentials intact
+  ansible.builtin.stat:
+    path: "{{ home }}/keys/{{ item }}"
+    checksum_algorithm: sha256
+  loop: [accounts.json, backup.crt]
+  register: installed_config
+  no_log: true
+- name: Check for profile data before initialization
+  ansible.builtin.stat:
+    path: "{{ home }}/data/accounts.db"
+    get_checksum: false
+  register: cohort_db
+- name: A missing, empty or unowned database is an incident, not a new enrollment
+  ansible.builtin.assert:
+    that:
+      - not prior_service.exists or (cohort_db.stat.isreg | default(false) and cohort_db.stat.size > 0)
+      - prior_service.exists or not cohort_db.stat.exists
+      - prior_service.exists or current.container.Config.Labels.get('com.daymayr.audience', 'regular') != 'pilot'
+      - prior_service.exists or not (installed_config.results[0].stat.exists or installed_config.results[1].stat.exists)
+- name: Store the previous application revision for the same database
+  ansible.builtin.set_fact:
+    prior_account_sha: "{{ prior_service.container.Config.Labels['org.opencontainers.image.revision'] if prior_service.exists else '' }}"
+- name: Only accept a separately verified recovery on a fresh stand
+  ansible.builtin.include_tasks: restore-check.yml
+  when: pilot_recovery is defined
+- name: Verify the previous read-only program and its dedicated data mount
+  when: prior_service.exists
+  block:
+    - ansible.builtin.stat:
+        path: "{{ home }}/releases/{{ prior_account_sha }}/server/tester-main.mjs"
+        get_checksum: false
+      register: previous_program
+    - ansible.builtin.assert:
+        that:
+          - previous_program.stat.isreg
+          - prior_service.container.Mounts | selectattr('Destination','equalto','/data') | map(attribute='Source') | list == [home ~ '/data']
+          - prior_service.container.Mounts | selectattr('Destination','equalto','/app') | map(attribute='Source') | list == [home ~ '/releases/' ~ prior_account_sha]
+- name: Require an existing installation to be ready for the encrypted snapshot
+  when: prior_service.exists
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8090/api/readyz
+    use_proxy: false
+    status_code: 200
+- name: Do not silently rotate credentials or initialize an existing database
+  ansible.builtin.assert:
+    that:
+      - local_config.results[item].stat.isreg
+      - local_config.results[item].stat.mode == '0600'
+      - installed_config.results[item].stat.exists or (not prior_service.exists and not cohort_db.stat.exists)
+      - not installed_config.results[item].stat.exists or installed_config.results[item].stat.checksum == local_config.results[item].stat.checksum
+  loop: [0, 1]
+  no_log: true
+- name: Record a completed preflight
+  ansible.builtin.set_fact:
+    pilot_checked: "{{ revision }}"

@@ -12,6 +12,7 @@
 button, a, input { color: inherit; font: inherit; -webkit-tap-highlight-color: transparent }
 button, a { border: 0; background: none; padding: 0; display: inline-flex; align-items: center; gap: 10px; text-decoration: none; cursor: pointer; transition: color .18s, background-color .18s, border-color .18s, box-shadow .2s, transform .2s }
 button:active, .primary:active { scale: .98 }
+.landing-reload { display: block; position: relative; z-index: 20; width: min(90%, 32em); margin: 16px auto; padding: 14px; background: var(--mint); color: var(--bg); font-weight: 700 }
 h1,h2,h3,p { margin: 0 }
 svg { display: block; width: 21px; height: 21px; stroke-width: 1.75; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; flex: none }
 .defs { width: 0; height: 0; position: absolute }

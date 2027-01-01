@@ -13,7 +13,7 @@ const read=f=>readFileSync(new URL('../school/'+f,import.meta.url),'utf8')
 const play=read('play.js')
 const {createNetUI,retainNetworkCheck}=new Function('netTraining','P','BE','PlayFace','$x','strictUI','reviewUI','requestAnimationFrame',
   play.slice(play.indexOf('function PlayCommand'),play.indexOf('function PlayFolders'))+
-  '\n'+read('net/scenes.js')+'\n'+read('net/ui.js')+'\nreturn {createNetUI,retainNetworkCheck}')(netTraining,react(),x=>x,()=>null,()=>({id:screen}),{Frame:({children})=>children},{AtFinish:()=>null},fn=>{frame=fn})
+  '\n'+read('net/scenes.js')+'\n'+read('net/ui.js')+'\nreturn {createNetUI,retainNetworkCheck}')(netTraining,react(),x=>x,()=>null,()=>({id:screen}),{Frame:({children})=>children,scene:id=>'scene'+id,Top:({href,go})=>react().createElement('a',{href},go)},{AtFinish:()=>null},fn=>{frame=fn})
 let screen,frame
 function react(){
   let id=0

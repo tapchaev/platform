@@ -1,0 +1,41 @@
+---
+- name: Start the program
+  community.docker.docker_container:
+    name: daymayr-accounts
+    image: "{{ accounts_image }}"
+    pull: missing
+    state: healthy
+    healthy_wait_timeout: 45
+    restart_policy: unless-stopped
+    command: ["node", "{{ 'server/tester-main.mjs' if pilot_release | default(false) else 'server/main.mjs' }}"]
+    working_dir: /app
+    user: "{{ account_id }}:{{ account_id }}"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opts: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777"]
+    memory: 192M
+    pids_limit: 64
+    log_driver: json-file
+    log_options:
+      max-size: 5m
+      max-file: "3"
+    env:
+      SITE: "{{ site_url }}"
+      PORT: "8090"
+      BASE: /data/accounts.db
+      SECRETS: /run/secrets/accounts.json
+    # Only the web server of this host may talk to it.
+    published_ports: ["127.0.0.1:{{ accounts_port }}:8090"]
+    volumes: "{{ accounts_volumes + (mail_volumes if accounts_mail | bool else []) }}"
+    labels:
+      org.opencontainers.image.revision: "{{ accounts_revision | default(revision) }}"
+      com.daymayr.service: accounts
+      com.daymayr.audience: "{{ 'pilot' if pilot_release | default(false) else 'regular' }}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/api/healthz"]
+      interval: 20s
+      timeout: 4s
+      start_period: 8s
+      start_interval: 2s
+      retries: 3

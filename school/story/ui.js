@@ -1,11 +1,13 @@
 // The album reads the course sequence. Browsing it never visits a lesson or writes progress.
 function createBoutiqueStory(React,path,art){
-  const h=React.createElement,{order,pad,number,chapterOf}=path
+  const h=React.createElement,{pad,number,chapterOf}=path
   const scene=id=>art.lessons[id]
+  const order=path.order.filter(id=>scene(id))
   const chapterName=c=>'Глава '+pad(c.id)+' · '+c.title
   const zoom=h('svg',{viewBox:'0 0 24 24',width:15,height:15,fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round','aria-hidden':true},
     h('path',{d:'M14 4h6v6M13 11l7-7M10 20H4v-6m7-1-7 7'}))
   function thumb(id){
+    if(!scene(id))return null
     return h('img',{className:'dm-story-thumb','data-story-thumb':id,src:scene(id).src,alt:'',width:58,height:58,loading:'lazy'})
   }
   function Frame({close,children,label,style,keys}){
@@ -35,7 +37,7 @@ function createBoutiqueStory(React,path,art){
       h('div',{className:'dm-album-page'},
         h('div',{className:'dm-masthead'},'DAYMAYR',h('i',null,' Boutique')),
         h('select',{'aria-label':'Глава истории',value:c.id,onChange:e=>select(order.indexOf(path.chapters[Number(e.target.value)-1].ids[0]))},
-          ...path.chapters.map(item=>h('option',{key:item.id,value:item.id},chapterName(item)))),
+          ...path.chapters.filter(item=>scene(item.ids[0])).map(item=>h('option',{key:item.id,value:item.id},chapterName(item)))),
         h('div',{'aria-live':'polite','aria-atomic':true,className:'dm-subject'},
           h('div',{className:'dm-edition'},'Урок '+pad(at+1)+' / '+order.length),
           h('h2',null,artwork.name),h('p',null,artwork.copy)),
@@ -45,6 +47,7 @@ function createBoutiqueStory(React,path,art){
             h('a',{href:'#/lesson/'+id,onClick:close},'Открыть урок '+(at+1)))))
   }
   function Open({id,variant='lesson'}){
+    if(!scene(id))id=order[0]
     const initial=variant==='index'?Number(new URLSearchParams(location.hash.split('?')[1]).get('story')):0
     const [opened,setOpen]=React.useState(()=>order[initial-1]||null)
     React.useEffect(()=>{setOpen(order[initial-1]||null)},[initial,id])
@@ -64,7 +67,7 @@ function createBoutiqueStory(React,path,art){
   function Heading({id,title,intro=false}){
     return h('div',{className:'dm-story-heading',style:{'--scene':'var(--ridge-'+(['','trailhead','bridge'][chapterOf(id).id]||'chapter-'+chapterOf(id).id)+')'}},
       h(Open,{id}),h('div',null,
-        intro?h('div',{className:'fl-label'},'Глава '+chapterOf(id).id+' · Урок '+number(id)+' из '+order.length):
+        intro?h('div',{className:'fl-label'},'Глава '+chapterOf(id).id+' · Урок '+number(id)+' из '+path.order.length):
           h('div',{className:'dm-story-caption'},'DAYMAYR',h('span',null,' / ',scene(id).name)),
         h('h1',null,strictUI.title(id,title))))
   }

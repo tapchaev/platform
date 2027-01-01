@@ -356,7 +356,11 @@ export function practiceResponse(id,line,expected,output=''){
     if(disk)return output.split('\n').filter((s,i)=>i===0||s.includes('vdb'+disk[1])).join('\n').replace('└─vdb1',disk[1]?'vdb1  ':'└─vdb1')
     if(/^(?:sudo )?lsblk (?:-f|--fs)$/.test(command))return output
     if(/^(?:sudo )?lsblk (?:-o |--output[ =])NAME,FSTYPE,UUID,MOUNTPOINTS?$/.test(command)){
+      // matchesPractice validates the command before the simulator supplies
+      // a disk listing. Only the rendering pass has UUIDs to format.
+      if(!output)return ''
       const uuid=output.match(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/g)
+      if(uuid?.length!==2)return null
       return 'NAME   FSTYPE UUID                                 '+command.split(',').at(-1)+'\nvda\n└─vda1 ext4   '+uuid[0]+' /\nvdb\n└─vdb1 ext4   '+uuid[1]
     }
     const columns=command.match(/^(?:sudo )?lsblk (?:-o |--output[ =])NAME,(?:(SIZE,TYPE,))?FSTYPE(,MOUNTPOINTS?)?( \/dev\/vdb)?$/)
@@ -442,6 +446,8 @@ export function terminalReply(id,line,ex){
     if(inside&&cmd.startsWith('mkdir '))return /^sudo\s/.test(text)?'Здесь хватает твоих прав. Попробуй без `sudo`.':'Ты уже в assets. Проверь имя новой папки. Писать перед ним assets/ не нужно.'
     if(/^mkdir (?:-p )?(?:\.\/)?fonts\/?$/.test(cmd))return 'Так папка появится рядом с assets, а нужна внутри. Напиши путь: сначала assets, потом косая черта и имя.'
   }
+  if(id===1004&&cmd.startsWith('cp ')&&cmd.includes('photo3.gif'))
+    return 'Копирование оставит исходный файл на месте. Здесь его нужно переместить. Файлы пока не изменились.'
   if(cmd.split(' ')[0]===ex.command.replace(/^sudo /,'').split(' ')[0])return 'Начало знакомое. Сверь параметры с заданием и попробуй ещё раз.'
   // The prompt describes a specific desk. Never infer a path from how the
   // author chose to phrase the question, or guess it on a second machine.
@@ -848,6 +854,14 @@ export function createChecker(exercises){
     }
     if(id===23&&/\b(?:dig|host|nslookup)\b/.test(cmd)&&cmd.includes('git.office.local')&&!cmd.includes('10.0.1.10'))return 'Здесь нужен ответ именно от учебного DNS. Укажи адрес сервера из задания в самой команде.'
     if(id===30&&/^dig\s+mail\.daymayr\.test\s*$/i.test(cmd))return 'Так ты получишь полный ответ DNS. Попробуй запросить у dig только адрес. Если не помнишь короткий вариант, открой подсказку.'
+    if(id===30&&/^(?:nslookup|host|dig)\b/.test(cmd)&&!/(?:^|\s)mail\.daymayr\.test\.?(?:\s|$)/i.test(cmd))
+      return 'Сверь полное имя почтового узла в заявке. Для самого домена и для почты DNS может вернуть разные адреса.'
+    if(id===1049&&/^(?:nginx|systemctl|service)\b/.test(cmd)){
+      if(!/\bnginx\s+.*-t\b/.test(cmd))return 'Сначала проверь исправленные настройки. Запрос на перечитывание должен уйти только после успешной проверки.'
+      if(!/\breload\b/.test(cmd))return 'Проверка покажет ошибку в настройках, но сама служба их не перечитает. Добавь второе действие в ту же строку.'
+      if(!cmd.includes('&&'))return 'Здесь перечитывание должно начаться только после успеха проверки. Выбери связку, которая остановится при ошибке.'
+      return 'Сверь имя службы, порядок действий и права на каждую команду. Сначала проверка, затем перечитывание той же службой.'
+    }
     if(id===12){
       if(/^systemctl\s+status\b/.test(cmd))return 'Близко! В общем статусе тоже видно автозапуск. А помнишь, как спросить именно о нём?'
       if(/\bis-active\b/.test(cmd))return 'Так ты узнаешь, запущена ли служба сейчас. А что будет после перезагрузки?'

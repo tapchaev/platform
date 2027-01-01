@@ -2,6 +2,7 @@
 #root .co-profile .ed-content{display:block}
 #root .cb-room{display:grid;grid-template-columns:minmax(0,1fr) 520px;grid-template-areas:"who map" "steps map" "course map" "topic map";grid-template-rows:auto auto auto 1fr;column-gap:72px;margin-bottom:56px}
 #root .cb-who{grid-area:who;margin-bottom:36px}
+#root .cb-room>.web-opening{grid-area:steps}
 #root .cb-who h1{margin:0;overflow-wrap:anywhere}
 #root .cb-who p{margin:8px 0 0;color:var(--soft);font-size:18px}#root .cb-who p:empty{display:none}
 #root .cb-two{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:0 32px;max-width:560px;margin:20px 0 0;padding:0}#root .cb-two li{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:baseline;margin:0}
@@ -21,7 +22,7 @@
 #root .cb-step.first small{color:inherit;font-size:18px}
 #root .cb-map{grid-area:map}
 #root .cb-paint{position:relative;aspect-ratio:941/1672;border-radius:10px;overflow:hidden;background:#10252a var(--ridge-map) center/100% 100%;container-type:inline-size}
-#root .cb-paint:after{content:"";position:absolute;inset:auto 0 0;height:15%;background:linear-gradient(#0b1a2000,#0b1a20e6);pointer-events:none}
+#root .cb-paint:after{content:"";position:absolute;inset:auto 0 0;height:max(15%,112px);background:linear-gradient(#0b1a2000,#0b1a20cc 65%,#0b1a20e6);pointer-events:none}
 #root .cb-paint h2{position:absolute;z-index:2;left:22px;bottom:16px;margin:0;color:#fff;font:500 16px/1.4 var(--ed-font);letter-spacing:0}
 /* The points are close on a phone: the height follows the painting, so that taps never overlap. */
 #root .cb-point{position:absolute;z-index:1;display:flex;align-items:center;gap:7px;height:clamp(27px,8.4cqw,44px);min-height:0;margin:0 0 0 -13px;padding:0;border:0;background:none;color:#dfeaea;font:600 16px/1 var(--ed-font);letter-spacing:0;white-space:nowrap;cursor:pointer;transform:translateY(-50%)}
@@ -88,6 +89,9 @@
   #root .cb-map{align-self:center;width:100%;max-width:520px}#root .cb-topic{margin-top:32px}
 }
 @media(max-width:700px){
+  #root .cb-room .cb-who{grid-template-columns:minmax(0,1fr);gap:10px}
+  #root .cb-room .cb-who>.tr-calm{width:100%;box-sizing:border-box;justify-content:center}
+  #root .cb-room .cb-who p.ac-state{font-size:16px}
   #root .cb-map{align-self:auto;width:auto;max-width:none;margin:0 calc(-1*var(--edge))}
   #root .cb-view{height:min(440px,62vh);overflow:hidden}#root .cb-map.whole .cb-view{height:auto}#root .cb-whole{display:inline-flex;margin:6px var(--edge) 0}
   #root .cb-tasks{grid-template-columns:1fr}#root .cb-line>summary>p>span{display:block;margin:2px 0 0;font-size:16px}#root :is(div.cb-line,.cb-line>summary){min-height:68px}

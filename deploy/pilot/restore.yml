@@ -1,0 +1,83 @@
+---
+# The decryption key, independent evidence and encrypted snapshot never
+# leave the owner's computer. Copy only a reconciled, session-free file.
+- name: Guard recovery against any change since preflight
+  ansible.builtin.include_tasks: restore-check.yml
+- name: Prepare and transfer the reconciled database
+  no_log: true
+  block:
+    - name: Allocate private scratch space next to the owner's configuration
+      ansible.builtin.tempfile:
+        path: "{{ private_config }}"
+        state: directory
+        prefix: .rehearsal-
+      register: restore_staging
+      delegate_to: localhost
+      become: false
+    - name: Reconcile this snapshot with the independently verified reference
+      ansible.builtin.command:
+        argv:
+          - node
+          - "{{ project }}/tools/pilot-recover.mjs"
+          - --cms
+          - "{{ pilot_recovery.cms }}"
+          - --latest
+          - "{{ pilot_recovery.latest }}"
+          - --owner
+          - "{{ private_config }}"
+          - --out
+          - "{{ restore_staging.path }}/ready"
+          - --verified-latest
+      delegate_to: localhost
+      become: false
+      changed_when: false
+    - name: Measure the validated file before transfer
+      ansible.builtin.stat:
+        path: "{{ restore_staging.path }}/ready/accounts.db"
+        checksum_algorithm: sha256
+      register: restore_source
+      delegate_to: localhost
+      become: false
+    - ansible.builtin.assert:
+        that:
+          - restore_source.stat.isreg
+          - restore_source.stat.mode == '0600'
+          - restore_source.stat.size > 0
+    - name: Claim an entirely new data directory without replacing anything
+      ansible.builtin.command:
+        argv: [mkdir, -m, "0700", "{{ home }}/data"]
+      changed_when: true
+    - name: Transfer the clean file without replacing an existing database
+      ansible.builtin.copy:
+        src: "{{ restore_staging.path }}/ready/accounts.db"
+        dest: "{{ home }}/data/accounts.db"
+        owner: "{{ account_id }}"
+        group: "{{ restore_group }}"
+        mode: "0600"
+        force: false
+      diff: false
+      register: restored
+    - name: Check contents and permissions before enabling the service
+      ansible.builtin.stat:
+        path: "{{ home }}/data/accounts.db"
+        checksum_algorithm: sha256
+      register: restore_copy
+    - ansible.builtin.assert:
+        that:
+          - restored.changed
+          - restore_copy.stat.isreg
+          - restore_copy.stat.uid == account_id | int
+          - restore_copy.stat.gid == restore_group | int
+          - restore_copy.stat.mode == '0600'
+          - restore_copy.stat.checksum == restore_source.stat.checksum
+  always:
+    - name: Remove only this run's private staging area
+      ansible.builtin.file:
+        path: "{{ restore_staging.path }}"
+        state: absent
+      when:
+        - restore_staging.path is defined
+        - restore_staging.path | dirname == private_config
+        - restore_staging.path | basename is match('^[.]rehearsal-')
+      delegate_to: localhost
+      become: false

@@ -6,7 +6,7 @@ import {createOrders} from '../server/orders.mjs'
 // Synthetic amounts, clock and URLs exist only inside this test.
 const offer={version:'fixture',title:'Тест',description:'Материалы',terms:'Тестовые условия',
   product:'course',amount:12345,currency:'RUB',opens:5000,support:'https://example.invalid/help'}
-function fixture(t){
+function fixture(t,overrides={}){
   const db=openBase(':memory:')
   t.after(()=>db.close())
   db.exec("INSERT INTO users VALUES(1,'first',1,1),(2,'second',1,1)")
@@ -28,11 +28,87 @@ function fixture(t){
       return p
     }
   }
-  const options={db,provider,offer,merchant:'test',now:()=>3000}
+  const options={db,provider,offer,merchant:'test',now:()=>3000,...overrides}
   const orders=createOrders(options)
   const buy=()=>orders.run(1,'buy',{version:offer.version})
   return {db,provider,options,orders,buy}
 }
+test('после отмены нужен отдельный заказ с новым согласием, две вкладки создают только один',async t=>{
+  const {db,orders,provider,options}=fixture(t,{allowRepeat:true,requireAcceptance:true})
+  const firstTerms={version:offer.version,accepted:(await orders.run(1,'read')).approval}
+  const {order:first}=await orders.run(1,'buy',firstTerms)
+  const repeated={...firstTerms,replaces:first.id}
+  await assert.rejects(orders.run(1,'buy',repeated),{status:409})
+  await assert.rejects(orders.run(2,'buy',repeated),{status:409})
+  const old=await provider.find(db.prepare('SELECT attempt FROM orders').get().attempt)
+  old.status='cancelled'
+  const cancelled=await orders.run(1,'check',{id:first.id})
+  assert.equal(cancelled.order.status,'cancelled')
+  assert.equal((await orders.run(1,'buy',firstTerms)).order.id,first.id)
+  const changed=createOrders({...options,offer:{...offer,amount:900}})
+  const info=await changed.run(1,'read')
+  assert.equal(info.order.offer.amount,12345)
+  assert.equal(info.offer.amount,900)
+  assert.notEqual(info.reorder.approval,firstTerms.accepted)
+  await assert.rejects(changed.run(1,'buy',repeated),{status:409})
+  assert.equal(provider.creates,1)
+  const request={...repeated,accepted:info.reorder.approval}
+  const [a,b]=await Promise.all([changed.run(1,'buy',request),changed.run(1,'buy',request)])
+  assert.equal(a.order.id,b.order.id)
+  assert.notEqual(a.order.id,first.id)
+  assert.equal(a.order.replaces,first.id)
+  assert.equal(a.order.offer.amount,900)
+  assert.equal(a.history[0].id,first.id)
+  assert.equal(a.reorder,undefined)
+  assert.equal(provider.creates,2)
+  await assert.rejects(changed.run(1,'buy',firstTerms),{status:409})
+  await assert.rejects(changed.run(1,'check',{id:first.id}),{status:404})
+  assert.equal((await changed.run(2,'read')).history,undefined)
+  assert.equal(db.prepare('SELECT count(*) n FROM order_acceptances').get().n,2)
+  provider.verify=async()=>old.attempt
+  await changed.notify({})
+  assert.equal((await changed.run(1,'read')).order.id,a.order.id)
+  assert.equal(provider.creates,2)
+})
+test('возврат хранит два подтверждения, новая оплата даёт отдельное право и не меняет старое',async t=>{
+  const {db,orders,provider}=fixture(t,{allowRepeat:true,requireAcceptance:true,now:()=>7000})
+  const terms={version:offer.version,accepted:(await orders.run(1,'read')).approval}
+  const {order:first}=await orders.run(1,'buy',terms)
+  const payment=provider.capture()
+  Object.assign(payment,{status:'refunded',refund:'old-refund',refundedAt:4000})
+  provider.verify=async()=>payment
+  await orders.notify({})
+  const refunded=await orders.run(1,'read')
+  assert.equal(refunded.order.status,'refunded')
+  assert.ok(refunded.reorder)
+  assert.equal(refunded.access,'closed')
+  db.exec('INSERT INTO recovery_lock VALUES(1)')
+  assert.equal((await orders.run(1,'read')).reorder,undefined)
+  const request={...terms,replaces:first.id}
+  await assert.rejects(orders.run(1,'buy',request),{status:503})
+  db.exec('DELETE FROM recovery_lock')
+  const next=await orders.run(1,'buy',request)
+  const second=await provider.find(db.prepare('SELECT attempt FROM orders WHERE id=?').get(next.order.id).attempt)
+  assert.equal(next.access,'closed')
+  assert.equal(next.history.length,1)
+  assert.deepEqual(next.history[0].receipts,refunded.order.receipts)
+  assert.equal(next.history[0].receipts.length,2)
+  Object.assign(second,{status:'paid',paidAt:7000})
+  await orders.run(1,'check',{id:next.order.id})
+  await orders.notify({})
+  assert.equal(orders.access(1,offer.product),'open')
+  assert.equal(orders.access(2,offer.product),'closed')
+  assert.equal((await orders.run(1,'read')).order.status,'paid')
+  await assert.rejects(orders.run(1,'refund',{id:first.id}),{status:404})
+  assert.equal(provider.creates,2)
+})
+test('смена схемы заказов без миграции запрещена в обоих направлениях',t=>{
+  const {options}=fixture(t)
+  assert.throws(()=>createOrders({...options,allowRepeat:true,requireAcceptance:true}))
+  const second=fixture(t,{allowRepeat:true,requireAcceptance:true})
+  assert.throws(()=>createOrders({...second.options,allowRepeat:false}))
+  assert.throws(()=>createOrders({...second.options,requireAcceptance:false}))
+})
 test('две вкладки и потерянный ответ дают одну попытку с немедленным списанием',async t=>{
   const {buy,provider,orders,db}=fixture(t)
   provider.break=true
@@ -105,7 +181,7 @@ test('сверка потерянного события, повтор, поря
   }
   assert.equal((await orders.run(1,'refund',{id})).order.status,'refunding')
   refund.amount++
-  await orders.notify(event)
+  await assert.rejects(orders.notify(event),{status:503})
   assert.equal((await orders.run(1,'read')).order.status,'refunding')
   refund.amount--
   const restart=createOrders(options)
@@ -135,7 +211,7 @@ test('внешний возврат после оплаты виден при с
   Object.assign(p,{status:'refunded',refund:'external',refundedAt:4000})
   provider.verify=async()=>p.attempt
   p.amount++
-  await orders.notify({})
+  await assert.rejects(orders.notify({}),{status:503})
   assert.equal((await orders.run(1,'read')).order.status,'paid')
   p.amount--
   await orders.sweep()
@@ -143,6 +219,57 @@ test('внешний возврат после оплаты виден при с
   const answer=await orders.run(1,'check',{id})
   assert.equal(answer.order.status,'refunded')
   assert.equal(answer.order.receipts.length,2)
+})
+test('фоновая сверка чередует заказы, не пропускает ожидающих и сохраняет полный режим',async t=>{
+  const {db,provider,orders}=fixture(t)
+  const calls=[]
+  const find=provider.find.bind(provider)
+  provider.find=async attempt=>{calls.push((await find(attempt))?.id);return find(attempt)}
+  const pending=new Set(),paid=new Set()
+  for(let user=1;user<=400;user++){
+    if(user>2)db.prepare('INSERT INTO users VALUES(?,?,1,1)').run(user,'test-'+user)
+    const {order}=await orders.run(user,'buy',{version:offer.version})
+    const entry=await find(db.prepare('SELECT attempt FROM orders WHERE id=?').get(order.id).attempt)
+    if(user<=379){
+      Object.assign(entry,{status:'paid',paidAt:2000})
+      await orders.run(user,'check',{id:order.id})
+      paid.add(order.id)
+    }else pending.add(order.id)
+  }
+  const seen=new Set()
+  for(let tick=0;tick<24;tick++){
+    calls.length=0
+    await orders.sweep({background:true})
+    assert.equal(calls.length,32)
+    assert.equal(new Set(calls).size,32)
+    assert.ok(pending.has(calls[0]))
+    assert.equal(calls.filter(id=>paid.has(id)).length,16)
+    for(const id of calls)seen.add(id)
+    if(tick===1)assert.ok([...pending].every(id=>seen.has(id)))
+  }
+  assert.equal(seen.size,400)
+  calls.length=0
+  await orders.sweep()
+  assert.equal(calls.length,400)
+  assert.equal(provider.creates,400)
+  assert.equal(orders.reconciliation().lastSuccessfulAt,3000)
+})
+test('без ответа магазина сохраняется время последней успешной фоновой сверки',async t=>{
+  let time=9000
+  const {orders,provider,buy}=fixture(t,{now:()=>time})
+  const {order}=await buy()
+  const find=provider.find
+  await orders.sweep({background:true})
+  assert.equal(orders.reconciliation().lastSuccessfulAt,9000)
+  time+=60000
+  provider.find=async()=>{throw Error('offline')}
+  await assert.rejects(orders.sweep({background:true}),/reconciliation incomplete/)
+  assert.deepEqual(orders.reconciliation(),{lastSuccessfulAt:9000,lastAttemptAt:69000,checked:1})
+  assert.equal((await orders.run(1,'read')).order.id,order.id)
+  provider.find=find
+  time+=60000
+  await orders.sweep({background:true})
+  assert.equal(orders.reconciliation().lastSuccessfulAt,129000)
 })
 test('сбой записи одного заказа не мешает сверке следующего',async t=>{
   const {db,buy,orders,provider}=fixture(t)

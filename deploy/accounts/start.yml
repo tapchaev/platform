@@ -1,0 +1,17 @@
+---
+- ansible.builtin.import_tasks: container.yml
+- name: Turn on the nightly copy
+  ansible.builtin.systemd_service:
+    name: daymayr-accounts-backup.timer
+    daemon_reload: true
+    state: started
+    enabled: true
+- name: Require a writable cohort with no outstanding restore lock
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ accounts_port }}/api/readyz"
+    use_proxy: false
+    status_code: 200
+  when: pilot_release | default(false)
+- name: Make a copy now, so a broken setup is seen today
+  ansible.builtin.command: "{{ home }}/backup"
+  changed_when: true

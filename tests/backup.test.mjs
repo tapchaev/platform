@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs'
 import {createBackup} from '../school/backup.mjs'
 import {lessons} from '../lab/pilot/lessons.mjs'
 import {chapters} from '../school/path.mjs'
+import {lessons as networks} from '../school/net/lessons.mjs'
+import {lessons as apps} from '../school/app/lessons.mjs'
 import {createLpicPractice,fullLpicBank} from '../school/review/lpic.mjs'
 
 function memory(entries={}){
@@ -12,6 +14,22 @@ function memory(entries={}){
 }
 const order=chapters.flatMap(c=>c.ids),path='cyborg.linux.path.v1',net='cyborg.linux.net.v1',cases='cyborg.linux.investigations.v1'
 const file=(data,extra)=>JSON.stringify({app:'cyborg-obarg-progress',version:1,saved:5000,data,...extra})
+
+test('В сводке, импорте и копии остаются только постоянные ID своего курса',()=>{
+  const app='cyborg.linux.app.v1',store=memory(),backup=createBackup(store,order)
+  const noisy={steps:{'00':1,'01':1,99:2,18:3,4:2},done:{'01':1,0:4,99:7,9:5,3:8},last:9}
+  const read=backup.open(file({[app]:noisy,[net]:noisy}))
+  assert.deepEqual(read.file,{lessons:0,net:2,app:1,works:0})
+  assert.equal(backup.add(read),true)
+  const saved=JSON.parse(backup.save()).data
+  assert.deepEqual(saved[app],{steps:{},done:{3:8},last:0})
+  assert.deepEqual(saved[net],{steps:{4:2},done:{3:8,9:5},last:9})
+  for(const [key,catalog] of [[net,networks],[app,apps]]){
+    const done=Object.fromEntries(Array.from({length:99},(_,i)=>[i+1,1000]))
+    const raw=backup.open(file({[key]:{done}})).data.get(key)
+    assert.deepEqual(Object.keys(raw.done).map(Number),catalog.map(l=>l.id).sort((a,b)=>a-b))
+  }
+})
 
 test('a new browser receives the whole progress',()=>{
   const old=memory({[path]:{steps:{1:4},choices:{3:'nnn'},last:3,history:[{id:1,time:10},{id:2,time:20}]},[net]:{done:{1:30},steps:{2:3},last:2},

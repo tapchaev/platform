@@ -323,7 +323,7 @@ function createStudio(React,path){
   function Far({id}){
     const next=path.nextId(),{choices}=Ea(e0)
     if(!next||next===id||path.completedLessons().has(id)||lessonStarted(id,choices)||path.order.indexOf(id)-path.order.indexOf(next)<4||path.mine().dev&&path.dev.includes(id))return null
-    return h('p',{className:'sp-far'},'Этот урок не для начала, в нём нужны команды из прошлых глав. ',h('a',{href:lesson(next)},(next===path.order[0]?'Начни с урока ':'Твоё место сейчас — урок ')+path.label(next)))
+    return h('p',{className:'sp-far'},'Здесь пригодятся команды из прошлых уроков. ',h('a',{href:lesson(next)},(next===path.order[0]?'Начни с урока ':'Твоё место сейчас — урок ')+path.label(next)))
   }
   // Every lesson ends the same way: one button for the next step, the other way on is quiet.
   function Next({id,skip,quiet,className='tr-go'}){
@@ -375,5 +375,5 @@ function createStudio(React,path){
       ready&&link('#/shop','Открыть собранную витрину →','sp-text'),
       ready&&box('sp-photo',small('DAYMAYR   /   BOUTIQUE'),title(2,'Новая коллекция'),h('span',null,'✓ Амина видит обложку')))
   }
-  return {Next,OnServer,Done,Ticket,related,More,Board,Pace,Lab,Practice,Preparation,Archive,LessonHeader,Brief,Talk,Reply,showPractice}
+  return {Far,Next,OnServer,Done,Ticket,related,More,Board,Pace,Lab,Practice,Preparation,Archive,LessonHeader,Brief,Talk,Reply,showPractice}
 }

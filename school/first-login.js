@@ -332,7 +332,7 @@ function createChapter(React,useAction,profile){
       proof:id===1?['hostname → daymayr']:['mkdir images','cd images','pwd → '+project+'/images'],note:notes[id]}))
     const example=s.cwd===project+'/images'||(s.step===3&&s.cwd===project)?'pwd':s.step===4&&s.dirs.includes(project+'/images')?'cd images':step[2]
     const shown=hint===2?(now?.type||example):now?!secret&&now.type:s.step<3&&!step[6]?.own&&!s.feedback&&step[2]
-    const parts={hostname:[['hostname','имя сервера']],whoami:[['who am I','под каким именем я работаю']],pwd:[['print working directory','полный путь к текущей папке']],ls:[['list','список файлов и папок']],
+    const parts={hostname:[['hostname','имя сервера']],whoami:[['whoami','под каким именем я работаю (who am I)']],pwd:[['pwd','полный путь к текущей папке (print working directory)']],ls:[['ls','список файлов и папок (от английского list)']],
       'cd Sites':[['cd','перейти в папку'],['Sites','имя из сообщения Амины']],'cd ..':[['cd','сменить папку'],['..','на один уровень выше']],'mkdir catalog':[['mkdir','создать папку'],['catalog','имя новой папки']]}
     const tip=now?.hint||(s.feedback?(example==='pwd'?'Вспомни три буквы от print working directory.':'Переход в папку начинается с `cd`.'):step[3])
     const past=unit.steps.slice(0,s.step).map(([name,text,cmd])=>[name+'.',text+' `'+cmd+'`'])

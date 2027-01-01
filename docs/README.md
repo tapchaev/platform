@@ -1,5 +1,7 @@
 # Карта проекта CyberObarg
 
+[Локальная приёмка после redesign-1](audit/2026-12-31/README.md) · [Остаток по 53 ID](audit/2026-12-31/plan.md) · [Сверка плана от начала до конца](audit/2026-12-31/original.md) · [Ревью EXT](audit/2026-12-31/ext.md) · [Допуск к продаже](audit/2026-12-31/readiness.md)
+
 [Продолжить работу команды курса в другом чате](../PRODOLZHENIE.md)
 
 [Первый большой релиз — редизайн](releases/redesign-1.md) · [Передача аккаунта и платного предзаказа](handoff/README.md) · [Промт](handoff/PROMPT.md) · [Проверяющие](handoff/REVIEW.md) · [Журнал исполнителя](handoff/WORKLOG.md)

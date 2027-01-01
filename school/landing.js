@@ -380,7 +380,7 @@ window.addEventListener('storage',e=>{if(['cyborg.linux.display.v1','cyborg.linu
 function updateStart() {
   lightLamps()
   const start = linuxStart(), path = window.linuxPath
-  const back = start.continue || start.finished
+  const back = !!(start.continue || start.finished)
   $('#start').toggleAttribute('data-back',back)
   $('#start-other').hidden = back
   $('#start-next').hidden = !back
@@ -456,7 +456,7 @@ function route() {
 route()
 // After erasing or signing out the student sees that it worked.
 try {
-  const note = {erased:'Готово. Имя и прогресс стёрты из этого браузера.',left:'Готово. Прогресс сохранён в аккаунте, в этом браузере его больше нет.'}[sessionStorage.getItem('cyborg.note')]
+  const note = {erased:'Готово. Имя и прогресс стёрты из этого браузера.',left:'Ты вышел из аккаунта.'}[sessionStorage.getItem('cyborg.note')]
   if (note) {
     sessionStorage.removeItem('cyborg.note')
     $('#start-note').textContent = note

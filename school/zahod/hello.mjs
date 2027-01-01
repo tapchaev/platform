@@ -4,7 +4,8 @@ import {esc,plural,pile,heap,month,lost} from './tools.mjs'
 // Человек набирает её сам, видит, что она сделала, и попадает к бесплатным урокам.
 export function hello(root,pz,free='#/courses'){
   const $=q=>root.querySelector(q),input=$('input'),task=$('.start-task'),want='mv IMG_202607* 07'
-  const table=pile($('.bed'),12,left=>{$('.cap b').textContent=heap(left)})
+  const caption=$('.cap b'),title=caption.textContent
+  const table=pile($('.bed'),12,(left,total)=>{caption.textContent=left===total?title:heap(left)})
   // A tap on an example puts the cursor in the prompt, even after a retry.
   task.onclick=e=>{if(e.target.closest('code'))input.focus()}
   const instruction=task.innerHTML
@@ -20,10 +21,11 @@ export function hello(root,pz,free='#/courses'){
     if(!m)return miss(lost(line,want,['mv']))
     if(m[1]!==m[2])return miss(`Так снимки за ${m[1]} уедут в папку ${m[2]}. Компьютер бы послушался. Проверь числа.`,'точно?')
     if(m[1]!=='07')return miss('Месяц и папка совпали. Теперь разложи июль. У него номер <code>07</code>.','почти')
-    const n=table.fly(p=>month(p.m)===m[1],14),from=location.hash
+    const n=table.fly(p=>month(p.m)===m[1],14)
     say(pz,'ok',String(n));$('form').hidden=true
-    task.innerHTML=`<b>${n} ${plural(n,'снимок','снимка','снимков')} по местам. Это твоя первая команда.</b> Дальше семь бесплатных уроков, без регистрации. Открываю их. <a class="start-go" href="${free}">К бесплатным урокам</a>`
-    $('.start-go').focus({preventScroll:true})
-    setTimeout(()=>{if(location.hash===from)location.hash=free},3200)
+    task.innerHTML=`<b>${n} ${plural(n,'снимок','снимка','снимков')} теперь в папке 07.</b> Остальные файлы на месте. <a class="start-go" href="${free}">К бесплатным урокам</a>`
+    const next=$('.start-go')
+    next.focus({preventScroll:true})
+    next.scrollIntoView({block:'nearest',behavior:'instant'})
   }
 }

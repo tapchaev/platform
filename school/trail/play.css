@@ -1,8 +1,13 @@
 /* Уроки Linux: чёрный экран, белый текст. Оранжевый только там, где что-то не так или идёт текущий шаг. */
 html:has(.sc),body:has(.sc),body:has(.sc) #root,body:has(.sc) #root>*{background:#000}
-#root main.wrap:has(.sc){width:calc(100vw - 2*var(--edge));max-width:none;padding-top:0}
+#root main.wrap:has(.sc,.web-opening){width:calc(100vw - 2*var(--edge));max-width:none;padding-top:0}
+#root main.wrap:has(.web-opening) .ed-links{display:none}
 #root .sc{--line:#2b2b2b;--gray:#a3a3a3;--white:#f2f2f2;--bad:#ff9a5c;color:var(--white);font:500 18px/1.55 var(--ed-font)}
 #root .sc-nav{display:flex;align-items:center;gap:18px;min-height:60px}
+@media(max-width:600px){
+  #root .sc .sp-far{padding-block:10px 4px}
+  #root .sc .sp-far a{display:flex;align-items:center;min-height:44px;width:fit-content}
+}
 #root main.wrap .sc .sc-nav>:is(a,span){color:var(--gray)!important;font-size:16px}#root main.wrap .sc-nav>a:first-child{margin-left:0;padding-left:0}#root main.wrap .sc .sc-nav>a:hover{color:var(--white)!important}#root main.wrap .sc .sc-nav>:last-child:not(span){background:none}#root main.wrap .sc .sc-nav :is([aria-current],[aria-pressed=true],[aria-selected=true],[data-active=true]):not(:has([aria-pressed])),#root main.wrap .sc .sc-nav :is([aria-current],[aria-pressed=true],[aria-selected=true],[data-active=true]) :is(*,small){background:#262626;color:#fff!important}#root .sc-nav>:last-child:not(span){margin-left:auto}
 #root .sc-play{display:grid;grid-template-columns:minmax(0,clamp(332px,28vw,400px)) minmax(0,1fr);gap:0 clamp(28px,3vw,48px);align-items:start;padding:14px 0 20px}
 #root .sc-face{width:112px;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#161616}#root .sc-face .pz{width:78%;margin:9% auto 0}
@@ -71,7 +76,7 @@ html:has(.sc),body:has(.sc),body:has(.sc) #root,body:has(.sc) #root>*{background
 @media(prefers-reduced-motion:reduce){#root .sc *{animation:none!important}}
 
 /* Состояние учебного сервера, панели настроек и проверка по памяти. */
-#root main.wrap:has(.vm-room:not([hidden])) :is(.sc-play,.sc-reference){display:none}
+#root main.wrap:has(.vm-room:not([hidden])) :is(.sc-play,.sc-reference,.sc>.sp-far){display:none}
 #root .sc-status{display:grid;align-content:start;margin:0;padding:4px 18px 12px}
 #root .sc-status>div{padding:10px 0;border-bottom:1px solid var(--line)}
 #root .sc-status>div:last-child{border:0}

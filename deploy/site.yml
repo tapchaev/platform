@@ -3,7 +3,13 @@
   hosts: all
   gather_facts: false
   serial: 1
+  vars_files: [accounts/settings.yml]
   vars:
+    pilot_release: "{{ pilot_bundle is defined }}"
+    pilot_audit_only: false
+    course_domain: cyberobarg.ru
+    secure: true
+    private_config: "{{ lookup('ansible.builtin.env', 'HOME') }}/cyberobarg-keys/pilot-2027"
     web_port: 8081
     web_image: nginx@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     release_root: /opt/daymayr-linux/releases
@@ -23,6 +29,13 @@
       community.docker.docker_container_info:
         name: daymayr-linux
       register: current
+    - name: Prevent an implicit return to an open course
+      ansible.builtin.assert:
+        that:
+          - (pilot_release | bool) == (pilot_bundle is defined)
+          - (pilot_release | bool) or not (pilot_audit_only | bool)
+          - pilot_recovery is not defined or (pilot_release | bool)
+          - not current.exists or current.container.Config.Labels.get('com.daymayr.audience', 'regular') != 'pilot' or pilot_release | default(false)
     - name: Do not replace an unrelated container
       ansible.builtin.assert:
         that: "current.container.Config.Labels.get('com.daymayr.service') == 'linux-course'"
@@ -30,12 +43,29 @@
     - name: Save previously deployed version for recovery
       ansible.builtin.set_fact:
         previous: "{{ current.container.Config.Labels['org.opencontainers.image.revision'] if current.exists else '' }}"
+    - name: Check both editions and the existing pilot without changing services
+      ansible.builtin.include_tasks: pilot/check.yml
+      when: pilot_release | bool
+    - name: End read-only preflight before any write
+      ansible.builtin.meta: end_host
+      when: pilot_audit_only | bool
     - name: Check whether this release has already been unpacked
       ansible.builtin.stat:
         path: "{{ release_root }}/{{ revision }}/.ready"
       register: prepared
+    - name: Ensure the root for static releases exists
+      ansible.builtin.file:
+        path: "{{ release_root }}"
+        state: directory
+      when: pilot_release | bool
+    - name: Install the public tester package
+      when: pilot_release | bool
+      ansible.builtin.include_tasks: pilot/archive.yml
+      vars:
+        package_root: "{{ release_root }}/{{ revision }}"
+        package_name: site
     - name: Install only files from the exact Git revision
-      when: not prepared.stat.exists
+      when: not prepared.stat.exists and not (pilot_release | bool)
       block:
         - name: Prepare release directory
           ansible.builtin.file:
@@ -75,6 +105,7 @@
             dest: "{{ release_root }}/{{ revision }}"
             owner: root
             group: root
+            mode: "u+rwX,go+rX,go-w"
         - name: Mark release ready
           ansible.builtin.copy:
             dest: "{{ release_root }}/{{ revision }}/.ready"
@@ -88,56 +119,72 @@
           when: archive.path is defined
           delegate_to: localhost
           become: false
-    # The archives are too large for Git. Every published version stays on the server.
-    - name: See which Lab archives are already published
+    - name: Detect the edition in an existing or fresh release
       ansible.builtin.stat:
-        path: "{{ lab_root }}/{{ lab.version }}/{{ item.name }}"
-        checksum_algorithm: sha256
-      loop: "{{ lab.files.values() | list }}"
-      loop_control:
-        label: "{{ item.name }}"
-      register: published
-    - name: Never change a published Lab version
-      ansible.builtin.assert:
-        that: not item.stat.exists or item.stat.checksum == item.item.sha256
-        fail_msg: Raise the version in lab/pilot/version.json and run lab/release.py again.
-      loop: "{{ published.results }}"
-      loop_control:
-        label: "{{ item.item.name }}"
-    - name: Check local Lab archives against the committed checksums
-      ansible.builtin.stat:
-        path: "{{ lab_files }}/{{ item.item.name }}"
-        checksum_algorithm: sha256
-      delegate_to: localhost
-      become: false
-      loop: "{{ published.results | rejectattr('stat.exists') | list }}"
-      loop_control:
-        label: "{{ item.item.name }}"
-      register: built
-      failed_when: not built.stat.exists or built.stat.checksum != item.item.sha256
-    - name: Prepare the Lab download directory
-      ansible.builtin.file:
-        path: "{{ lab_root }}/{{ lab.version }}"
-        state: directory
-        mode: "0755"
-    - name: Send the Lab archives
-      ansible.builtin.copy:
-        src: "{{ lab_files }}/{{ item.item.name }}"
-        dest: "{{ lab_root }}/{{ lab.version }}/{{ item.item.name }}"
-        mode: "0644"
-      loop: "{{ published.results | rejectattr('stat.exists') | list }}"
-      loop_control:
-        label: "{{ item.item.name }}"
+        path: "{{ release_root }}/{{ revision }}/.revision"
+      register: audience_marker
+    - ansible.builtin.assert:
+        that: audience_marker.stat.exists == (pilot_release | default(false))
+    - name: Publish standalone Lab downloads only with the open course
+      when: not (pilot_release | bool)
+      block:
+        # The archives are too large for Git. Every published version stays on the server.
+        - name: See which Lab archives are already published
+          ansible.builtin.stat:
+            path: "{{ lab_root }}/{{ lab.version }}/{{ item.name }}"
+            checksum_algorithm: sha256
+          loop: "{{ lab.files.values() | list }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: published
+        - name: Never change a published Lab version
+          ansible.builtin.assert:
+            that: not item.stat.exists or item.stat.checksum == item.item.sha256
+            fail_msg: Raise the version in lab/pilot/version.json and run lab/release.py again.
+          loop: "{{ published.results }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+        - name: Check local Lab archives against the committed checksums
+          ansible.builtin.stat:
+            path: "{{ lab_files }}/{{ item.item.name }}"
+            checksum_algorithm: sha256
+          delegate_to: localhost
+          become: false
+          loop: "{{ published.results | rejectattr('stat.exists') | list }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          register: built
+          failed_when: not built.stat.exists or built.stat.checksum != item.item.sha256
+        - name: Prepare the Lab download directory
+          ansible.builtin.file:
+            path: "{{ lab_root }}/{{ lab.version }}"
+            state: directory
+            mode: "0755"
+        - name: Send the Lab archives
+          ansible.builtin.copy:
+            src: "{{ lab_files }}/{{ item.item.name }}"
+            dest: "{{ lab_root }}/{{ lab.version }}/{{ item.item.name }}"
+            mode: "0644"
+          loop: "{{ published.results | rejectattr('stat.exists') | list }}"
+          loop_control:
+            label: "{{ item.item.name }}"
     - name: Isolate the course from other Docker services
       community.docker.docker_network:
         name: daymayr-linux
         state: present
+    - name: Install account files and snapshot the running service
+      ansible.builtin.include_tasks: pilot/provision.yml
+      when: pilot_release | bool
     - name: Deploy and check the new version
       block:
+        - name: Make the protected service ready before switching the static site
+          ansible.builtin.include_tasks: accounts/start.yml
+          when: pilot_release | bool
         - ansible.builtin.include_tasks: container.yml
           vars:
             version: "{{ revision }}"
         - name: Check the install script and both downloads
+          when: not (pilot_release | bool)
           ansible.builtin.uri:
             url: "http://127.0.0.1:{{ web_port }}/{{ item }}"
             method: HEAD
@@ -150,11 +197,32 @@
             - files/technosfera_db
             - "lab/{{ lab.version }}/{{ lab.files.mac.name }}"
             - "lab/{{ lab.version }}/{{ lab.files.linux.name }}"
+        - name: Exclude previously distributed installers and direct full access from the pilot web server
+          when: pilot_release | default(false)
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ web_port }}/{{ item }}"
+            method: HEAD
+            use_proxy: false
+            status_code: 404
+          loop:
+            - install
+            - lab/latest.json
+            - "lab/{{ lab.version }}/{{ lab.files.mac.name }}"
+            - "lab/{{ lab.version }}/{{ lab.files.linux.name }}"
+            - full/
+            - course-price.json
+        - name: Validate the pair end to end through HTTPS
+          ansible.builtin.include_tasks: pilot/activate.yml
+          when: pilot_release | bool
       rescue:
+        - name: Return to the previous listener and application when applicable
+          when: pilot_release | bool
+          ansible.builtin.include_tasks: pilot/rollback.yml
         - name: Restore previously running version
           ansible.builtin.include_tasks: container.yml
           vars:
             version: "{{ previous }}"
-          when: previous is match('^[a-f0-9]{40}$') and previous != revision
+            restoring_edition: "{{ current.container.Config.Labels.get('com.daymayr.audience', 'regular') }}"
+          when: previous is match('^[a-f0-9]{40}$') and previous != revision and not (pilot_release | bool)
         - ansible.builtin.fail:
             msg: "Course deployment failed. Check the container health and the published port."

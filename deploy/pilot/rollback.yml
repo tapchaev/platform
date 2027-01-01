@@ -1,0 +1,32 @@
+---
+# First restore the listener. If this is the first install, the new private
+# service remains reachable only on loopback. Keep the database and backups.
+- name: Restore listener files and validate them with the same activation helper
+  block:
+    - ansible.builtin.copy:
+        remote_src: true
+        src: "{{ route_template.backup_file }}"
+        dest: /etc/daymayr-edge/https.conf
+        mode: "0644"
+      when: route_template.backup_file is defined
+    - ansible.builtin.include_tasks: https.yml
+      when: route_template.backup_file is defined
+  always:
+    - name: Restore both previously serving containers
+      block:
+        - ansible.builtin.include_tasks: "{{ playbook_dir }}/accounts/container.yml"
+          vars:
+            accounts_revision: "{{ prior_account_sha }}"
+          when: prior_service.exists and prior_account_sha != revision
+        - name: Verify the previous account service can still serve the same cohort
+          ansible.builtin.uri:
+            url: http://127.0.0.1:8090/api/readyz
+            use_proxy: false
+            status_code: 200
+          when: prior_service.exists
+      always:
+        - ansible.builtin.include_tasks: "{{ playbook_dir }}/container.yml"
+          vars:
+            version: "{{ previous }}"
+            restoring_edition: "{{ current.container.Config.Labels.get('com.daymayr.audience', 'regular') }}"
+          when: current.exists and previous != revision

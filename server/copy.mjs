@@ -23,7 +23,10 @@ try{
     copy.exec(`PRAGMA secure_delete=ON; BEGIN IMMEDIATE;
       CREATE TABLE IF NOT EXISTS recovery_lock(id INTEGER PRIMARY KEY CHECK(id=1)) STRICT;
       INSERT OR IGNORE INTO recovery_lock VALUES(1);
-      DELETE FROM sessions; DELETE FROM logins; COMMIT;`)
+      DELETE FROM sessions; DELETE FROM logins;`)
+    if(copy.prepare("SELECT 1 FROM sqlite_schema WHERE name='lab_stations'").get())
+      copy.exec("DELETE FROM lab_stations; DELETE FROM lab_attempts WHERE status='checking'")
+    copy.exec('COMMIT')
     count=copy.prepare('SELECT count(*) n FROM users').get().n
   }finally{copy.close()}
   // Atomic publication without replacing another backup, even during a race.

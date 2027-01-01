@@ -11,13 +11,14 @@ function PlayScreen({id,title,step,count,name,hint,stage='lesson',busy=false,moo
   P.useLayoutEffect(()=>{
     const heading=guide.current,screen=heading.closest('.sc-play')
     const entry=screen.querySelector('.sc-desk :is(input,textarea)')
-    if(!entry||!screen.clientHeight)return
+    if(!entry||!screen.clientHeight||screen.previousElementSibling?.classList.contains('sp-far'))return
     const action=entry.closest('.sc-config')?.querySelector('button')||entry
     if(heading.getBoundingClientRect().top<0||action.getBoundingClientRect().bottom>innerHeight-8)
       heading.scrollIntoView({block:'start'})
   },[step,name,hint,busy])
   return h('section',{className:'sc','data-lesson':id},
     h('nav',{className:'sc-nav'},h(courseNavigation.Back),h('span',null,schoolPath.place(id),id<3?' · Тренажёр':''),h(courseLab.Launch,{id,stage})),
+    stage==='lesson'&&step===0&&h(studioUI.Far,{id}),
     h('div',{className:'sc-play sc-lesson'},
       h('div',{className:'sc-guide'},
         h('div',{className:'sc-head'},h(PlayFace,{mood,word}),
@@ -516,7 +517,8 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
         shown&&!example.recovery&&step.insertions&&h('div',{className:'sc-insert',role:'group','aria-label':'Вставить в строку команды'},
           h('p',null,'Вставить на место курсора'),
           step.insertions.map(([label,text])=>h('button',{key:label,type:'button',className:'sc-hint','aria-label':'Вставить '+label.toLowerCase(),title:text,onClick:()=>insert(text)},label))),
-        id===3&&n===0&&h('p',{className:'sc-alone sc-later'},courseLab.canInstall?
+        id===3&&n===0&&h('p',{className:'sc-alone sc-later'},courseLab.preview?
+          'Сейчас ты в тренажёре. После самопроверки можно посмотреть задание для сервера или перейти к следующему уроку.':courseLab.canInstall?
           'Сейчас всё в браузере. После самопроверки будет отдельное задание в программе DAYMAYR Lab. Она поможет установить VirtualBox и запустит учебный сервер с Linux.':
           'Сейчас всё в браузере. После самопроверки задание в программе DAYMAYR Lab можно отложить. На подходящем компьютере Lab запустит через VirtualBox учебный сервер с Linux.'),
         id===3&&example.cmd==='cp ~/notes.txt docs/project_brief.txt'&&shown&&h('p',{className:'sc-alone'},'Одна команда. Нажми Enter только в конце, даже если путь перенёсся на новую строку.'),

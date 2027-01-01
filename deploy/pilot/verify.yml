@@ -1,0 +1,44 @@
+---
+- name: Only verify a real release directory
+  ansible.builtin.stat:
+    path: "{{ verify_dir }}"
+    get_checksum: false
+  register: package_root_stat
+- ansible.builtin.assert:
+    that: package_root_stat.stat.isdir | default(false)
+- ansible.builtin.stat:
+    path: "{{ verify_dir }}/files.sha256"
+    checksum_algorithm: sha256
+  register: installed_tree
+- ansible.builtin.assert:
+    that: installed_tree.stat.isreg and installed_tree.stat.checksum == pilot_manifest.trees[package_name]
+- ansible.builtin.command:
+    chdir: "{{ verify_dir }}"
+    argv: [sha256sum, --strict, --quiet, --check, files.sha256]
+  changed_when: false
+- name: Reject additional files, symlinks, special entries and nonempty download mounts
+  ansible.builtin.command:
+    chdir: "{{ verify_dir }}"
+    argv:
+      - python3
+      - -c
+      - |
+        from pathlib import Path
+        import sys
+        expected = {Path(r.split('  ', 1)[1]) for r in Path('files.sha256').read_text().splitlines()}
+        expected.add(Path('files.sha256'))
+        directories = {d for f in expected for d in f.parents if d != Path('.')}
+        if sys.argv[1] == 'site':
+            directories.add(Path('empty-lab'))
+            if any(Path('empty-lab').iterdir()):
+                sys.exit('download mount is not empty')
+        for path in Path('.').rglob('*'):
+            if path.is_symlink() or not (path.is_dir() and path in directories or path.is_file() and path in expected):
+                sys.exit('unexpected packaged entry')
+      - "{{ package_name }}"
+  changed_when: false
+- ansible.builtin.slurp:
+    src: "{{ verify_dir }}/.revision"
+  register: installed_sha
+- ansible.builtin.assert:
+    that: installed_sha.content | b64decode | trim == revision

@@ -82,27 +82,36 @@ function StudentSettings(){
       h('p',null,kept())),
     h(Tempo),
     courseLab.canInstall&&h(Row,{name:'DAYMAYR Lab',value:courseLab.labNews(),act:'Обновить'},h(courseLab.Update)),
-    h('div',{className:'cb-line'},h('p',null,h('b',null,'Застрял или нашёл ошибку')),h('a',{href:'mailto:'+accountUI.mail},'Написать автору')),
+    accountUI.checkout?
+      h('div',{className:'cb-line'},h('p',null,h('b',null,'Учебная оплата')),h('a',{href:'/#/order?help=1'},'Помощь с заказом')):
+      h('div',{className:'cb-line'},h('p',null,h('b',null,'Застрял или нашёл ошибку')),h('a',{href:'mailto:'+accountUI.mail},'Написать автору')),
     h(accountUI.Settings,null,
       h(Row,{name:'Прогресс в этом браузере',act:'Перенести или стереть',open:movedHere},
         h(MoveProgress),h(Forget),h('p',null,'Файлы учебных серверов хранятся отдельно, в VirtualBox.'))))
 }
-// For a shared computer. Other open tabs reload too, or they would write everything back.
+// guardLessonTab reloads other tabs on a shared computer.
 const forgotten='cyborg.forgotten'
-window.addEventListener('storage',e=>{if(e.key===forgotten&&e.newValue)location.reload()})
 function eraseRecords(){
-  for(const store of [localStorage,sessionStorage])
-    for(const key of Object.keys(store))if(/^(?:cyborg|daymayr)[.:]/.test(key))store.removeItem(key)
+  function clearCourse(store){
+    for(const key of Object.keys(store))if(/^(?:(?:cyborg|daymayr)[.:]|borz-code-\d{1,2}$)/.test(key))store.removeItem(key)
+  }
+  clearCourse(localStorage)
+  try{clearCourse(sessionStorage)}catch{}
   localStorage.setItem(forgotten,String(Date.now()))
 }
 // The front page opens from its top and says what has just happened.
 function startAgain(note){
+  const toGuest=location.pathname==='/full/'&&typeof accountUI!=='undefined'&&(accountUI.checkout||accountUI.testers)&&!account?.profile()
   if(note){
     try{sessionStorage.setItem('cyborg.note',note)}catch{}
-    location.hash='#start'
+    if(!toGuest)location.hash='#start'
   }
   history.scrollRestoration='manual'
   window.scrollTo({top:0,behavior:'instant'})
+  if(toGuest){
+    location.replace('/#start')
+    return
+  }
   location.reload()
 }
 function forgetEverything(){eraseRecords();startAgain('erased')}
@@ -119,8 +128,8 @@ function Forget(){
       h('button',{type:'button',className:'tr-quiet',onClick:()=>ask(false)},'Отмена')),
     h('p',{role:'status',className:'tr-move-note'},note))
 }
-function downloadProgress(){
-  const url=URL.createObjectURL(new Blob([progressFile.save()],{type:'application/json'}))
+function downloadProgress(text=progressFile.save()){
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'}))
   const link=document.createElement('a')
   link.href=url
   link.download='cyberobarg-'+new Date().toLocaleDateString('sv')+'.json'

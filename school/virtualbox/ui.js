@@ -9,7 +9,7 @@ function createCourseLab(React,path,work,labCards){
   const normalized=s=>s.trim().toLowerCase().replaceAll('ё','е')
   function match(t,query,extra=[]){
     const value=normalized(query)
-    const numeric=value.match(/^(?:урок\s*|№\s*)?0*(\d{1,2})$/)
+    const numeric=value.match(/^(?:урок\s*)?(?:№\s*)?0*(\d{1,2})$/)
     if(numeric)return t?.no===Number(numeric[1])
     const text=normalized([t?.title,t?.workTitle,t?.topics,...t?.ids||[],...extra].join(' '))
     return value.split(/\s+/).every(word=>text.includes(word))

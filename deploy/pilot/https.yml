@@ -1,0 +1,12 @@
+---
+# The older cert activation helper also supports a plaintext bootstrap.
+# Existing student sites must never request that fallback.
+- name: Require HTTPS, activate and compare the actual listener
+  ansible.builtin.shell: |
+    set -eu
+    test -s /etc/letsencrypt/live/{{ course_domain | quote }}/fullchain.pem
+    test -s /etc/letsencrypt/live/{{ course_domain | quote }}/privkey.pem
+    variant=$(/etc/daymayr-edge/activate)
+    test "$variant" = 'Activated https'
+    cmp -s /etc/daymayr-edge/https.conf /etc/nginx/conf.d/daymayr-edge.conf
+  changed_when: true

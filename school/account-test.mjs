@@ -42,7 +42,7 @@ async function start(){
     $('signin').elements.consent.value=policy.version
     $('signin').elements.digest.value=policy.digest
     $('mode').textContent=(settings.localLogin?'Один тестовый профиль для всех окон и браузеров этого стенда. Пароль не нужен. Заказ исчезнет при остановке стенда. ':'Откроется Яндекс ID. ')+
-      (settings.localBank?'СБП работает в имитаторе. Реальные деньги не спишутся.':'Тестовый магазин ЮKassa. Используй только тестовую карту.')
+      (settings.localBank?'СБП работает в имитаторе. Реальные деньги не спишутся.':'Тестовый магазин ЮKassa. Используй только тестовую карту или тестовый кошелёк ЮMoney.')
     if(returned)notice('Войди повторно, чтобы проверить статус заказа. Не плати второй раз.')
     return
   }
@@ -81,7 +81,7 @@ async function start(){
   $('session').textContent=me.temporary?'Вход до закрытия браузера, максимум на 12 часов.':'Вход запомнен на 90 дней с продлением.'
   const unmount=mountOrder($('order'),{
     request:orderRequest(me.profile),redirect,afterReturn:returned,
-    method:settings.localBank?'ЮKassa · СБП · Локальная имитация без списания':'ЮKassa · Тестовая карта · Без реального списания',
+    method:settings.localBank?'ЮKassa · СБП · Локальная имитация без списания':'ЮKassa · Тестовая карта или ЮMoney · Без реального списания',
     helpUrl:settings.localBank?'#support':undefined
   })
   const channel=new BroadcastChannel('preview-session')

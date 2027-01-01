@@ -494,15 +494,16 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
   }
   function Course(){
     const b=book.read(),next=book.next(b),count=Object.keys(b.done).length,started=count||Object.keys(b.steps).length
-    return h(React.Fragment,null,
-      h('header',{className:'nx-course'},
-        h('h1',null,'Сети руками'),
-        h('p',null,'От кассы DAYMAYR до страницы заказа. Вместе с Асланом соберёшь сеть и поможешь Амине найти поломки.'),
-        h('div',null,h('a',{className:'tr-go',href:next?'#/net/'+next:'#networks'},next?(started?'Продолжить урок ':'Начать урок ')+place(next):'Поломки сети'),
-          h('span',null,count?'Пройдено '+count+' из '+lessons.length:lessons.length+' уроков, около '+hours+' часов'))),
+    const limited=lessons.some(l=>l.locked),locked=lessons.find(l=>l.id===next)?.locked
+    const action=locked?'Доступ к уроку ':started?'Продолжить урок ':'Начать урок '
+    const note=limited?'Первые 3 урока из 15 бесплатно':count?'Пройдено '+count+' из '+lessons.length:lessons.length+' уроков, около '+hours+' часов'
+    return div('tr-path nx-course',
+      h(strictUI.Top,{at:'net',scene:strictUI.scene(6),name:'Сети руками',
+        text:'Проведи заказ от кассы DAYMAYR до сервера. Найди, где теряется связь.',
+        href:next?'#/net/'+next:'#networks',go:next?action+place(next):'Поломки сети',note}),
       h(Rows,{b,next}),
       div('tr-more nt-more',
-        h('a',{href:'#networks'},h('b',null,'Поломки сети'),h('span',null,'Шесть сбоев магазина. Причину ищешь без подсказки, какая команда нужна.')),
+        h('a',{href:'#networks'},h('b',null,'Поломки сети'),h('span',null,limited?'Шесть сбоев магазина входят в полный курс.':'Шесть сбоев магазина. Причину ищешь без подсказки, какая команда нужна.')),
         h('a',{href:'#/courses'},h('b',null,'Курс Linux'),h('span',null,'49 уроков, от первой команды до работающего магазина.'))))
   }
   function Page(){

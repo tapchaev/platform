@@ -2,6 +2,7 @@
 // by heart, one way on. Everything else is a quiet offer below the painting.
 function walkthroughDone(id){
   if(id<=2)return true
+  if(!ox[id])return false
   const required=ox[id].turns??pilotChoices(id).length
   return (Wn.choices[id]||'').length>=required
 }
@@ -38,7 +39,9 @@ function createFinish(React,path,{plural,scene,outcome,thoughts,title}){
         duty&&h('ul',{className:'tf-two','aria-label':'Две части урока'},
           h('li',{'data-done':true},h('i',{'aria-hidden':true},'✓'),short?'Самопроверка сдана':'Разбор пройден'),
           h('li',null,h('i',{'aria-hidden':true}),duty.label+': '+duty.title)),
-        duty?.can&&id===3&&h('p',{className:'tf-later'},'Теперь соберём склад на linux-01. Это отдельный компьютер с Linux внутри твоего. DAYMAYR Lab включит его через VirtualBox и подключит терминал урока. Папки из тренажёра остаются в браузере.'),
+        duty?.can&&id===3&&h('p',{className:'tf-later'},courseLab.preview?
+          'Теперь посмотри, как устроена работа на linux-01. Здесь можно прочитать задание. Запуск сервера и зачёт на этом стенде выключены.':
+          'Теперь соберём склад на linux-01. Это отдельный компьютер с Linux внутри твоего. DAYMAYR Lab включит его через VirtualBox и подключит терминал урока. Папки из тренажёра остаются в браузере.'),
         duty?.can?div('tf-act',h('a',{className:'tr-go',href:courseLab.href(id)},duty.go),h(studioUI.Next,{id,quiet:true,className:'tf-on'})):
           div('tf-act',h(studioUI.Next,{id}),onward),
         (duty||!!pending)&&h('p',{className:'tf-later'},

@@ -1,0 +1,12 @@
+---
+# Also supported directly via deploy/site.yml -e pilot_bundle=... -e revision=...
+- name: Require a tester bundle even when an operator omits the option
+  hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.assert:
+        that: pilot_bundle is defined and pilot_bundle is match('^/')
+- name: Deploy both editions and the tester service from one verified commit
+  ansible.builtin.import_playbook: site.yml
+  vars:
+    pilot_release: true

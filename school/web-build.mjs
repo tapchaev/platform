@@ -1,6 +1,9 @@
 // Produce an HTTP edition from exactly the same document as the offline edition.
 // The exporter is pinned by stable markers, so an upstream change fails at build time.
 import {createHash} from 'node:crypto'
+import {splitLanding} from './web-landing.mjs'
+import {splitAssessment} from './web-assessment.mjs'
+import {splitNetworks} from './net/web.mjs'
 import {existsSync,mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs'
 import {join} from 'node:path'
 import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
@@ -23,17 +26,21 @@ function LinuxRoute({courses}){
   P.useEffect(()=>{
     if(loaded||!url)return
     let live=true
-    const controller=new AbortController()
+    const early=window.firstLesson?.url===url?window.firstLesson:null
+    delete window.firstLesson
+    const controller=early?.controller||new AbortController()
     const timer=setTimeout(()=>{
       if(live){live=false;set({id,attempt,failed:true})}
       controller.abort()
     },30000)
     const chapter=workshopFiles[id]
-    const loadedChapter=chapter&&!workshopLessons[id]?import(attempt?chapter+'#retry-'+attempt:chapter).then(mod=>{
+    const loadedChapter=chapter&&!workshopLessons[id]?(early?.model||import(attempt?chapter+'?retry='+attempt:chapter)).then(mod=>{
+      if(!live)return
       Object.assign(workshopLessons,mod.default())
       if(!workshopLessons[id])throw Error('Missing workshop')
     }):null
-    Promise.all([loadedChapter,fetch(url,{signal:controller.signal}).then(response=>{
+    const request=early?.request||fetch(url,{signal:controller.signal})
+    Promise.all([loadedChapter,request.then(response=>{
       if(!response.ok)throw response
       return response.json()
     })]).then(([,data])=>{
@@ -46,10 +53,11 @@ function LinuxRoute({courses}){
     }).finally(()=>clearTimeout(timer))
     return ()=>{live=false;clearTimeout(timer);controller.abort()}
   },[url,id,attempt,loaded])
-  if(!url)return p.jsx(ch,{})
+  if(!url)return typeof TrialLesson==='function'?p.jsx(TrialLesson,{id}):p.jsx(ch,{})
   if(loaded)return p.jsx(LoadedLesson,{courses},id)
   const failed=state?.id===id&&state.attempt===attempt&&state.failed
-  const stale=failed&&state.stale
+  // A missing dynamic module raises TypeError without the HTTP status.
+  const stale=failed&&(state.stale||attempt>0)
   const h=P.createElement
   return h('section',{className:'sp web-opening','aria-busy':!failed},
     h('h2',null,h('span',{role:'status'},failed?'Не получилось загрузить урок':'Открываю урок '+schoolPath.number(id)+'…')),
@@ -58,32 +66,97 @@ function LinuxRoute({courses}){
     h('a',{href:'#/courses',className:'sp-text'},'Все главы →'))
 }
 
-function startWeb(course){
+// Runs only in the free preview, before the landing page and course router.
+// Never turn a URL fragment into a redirect. The order page validates the
+// selected ID against the actual course before offering a way back.
+export function resumePreview(page){
+  const {location,history}=page
+  if(!['?resume=login','?resume=order'].includes(location.search))return
+  const target='checkout.return.path',route=location.hash.slice(1)
+  const known=/^(?:\/(?:lesson\/[1-9]\d?(?:\?lab=1)?|(?:net|app)\/[1-9]\d?|dev|courses|net|shop|project|lab|review(?:\?(?:mode=lpic1|topic=[a-z0-9-]+))?)|(?:linux-lab|networks)(?:\/[1-6])?)$/
+  const valid=route.length<=64&&known.test(route)
+  let order='/order'
+  try{
+    if(valid)page.sessionStorage.setItem(target,route)
+    else page.sessionStorage.removeItem(target)
+  }catch{if(valid)order+='?next='+encodeURIComponent(route)}
+  const dest=location.search==='?resume=login'?'/account?next='+(order==='/order'?order:encodeURIComponent(order)):order
+  history.replaceState(null,'','/#'+dest)
+}
+
+function startWeb(course,direct){
   let started=false,failures=0
+  function failed(){
+    const note=document.getElementById('web-note')
+    if(!note||document.getElementById('web-retry'))return
+    note.textContent='Не удалось открыть курс. Проверь соединение.'
+    const button=document.createElement('button')
+    button.textContent='Загрузить ещё раз'
+    button.id='web-retry'
+    button.onclick=()=>location.reload()
+    note.after(button)
+  }
+  function cancelFirst(){
+    window.removeEventListener('hashchange',cancelFirst)
+    window.firstLesson?.controller.abort()
+    delete window.firstLesson
+  }
   const open=()=>{
     if(started||!location.hash.startsWith('#/'))return
     started=true
+    // Overlap one requested lesson with the first course download, on a
+    // bookmark as well as a first jump from the landing page. These are
+    // build-time URLs from this edition only. Locked lessons have no entry.
+    const id=Number(location.hash.match(/^#\/lesson\/([1-9]\d?)(?:\?|$)/)?.[1])
+    if(direct[id]){
+      const [url,chapter]=direct[id]
+      const controller=new AbortController()
+      const request=fetch(url,{signal:controller.signal})
+      const model=chapter&&import('./'+chapter)
+      // Observe early rejections. LinuxRoute uses the original promises
+      // for its usual error message and fresh retry, even without HTTP cache.
+      request.catch(()=>{})
+      model?.catch(()=>{})
+      window.firstLesson={url,controller,request,model}
+      window.addEventListener('hashchange',cancelFirst,{once:true})
+    }
     const script=document.createElement('script')
     script.type='module'
     // WebKit can cache a failed module request for the life of this page.
-    script.src=failures?course+"#retry-"+failures:course
+    script.src=failures?course+"?retry="+failures:course
+    // A pending module cannot be aborted safely. Offer a full reload without
+    // ever mounting a second router if the original response arrives late.
+    const timer=setTimeout(failed,30000)
+    script.onload=()=>clearTimeout(timer)
     script.onerror=()=>{
+      clearTimeout(timer)
+      cancelFirst()
       failures++
       started=false
       script.remove()
-      const note=document.getElementById('web-note')
-      if(!note||document.getElementById('web-retry'))return
-      note.textContent='Не удалось открыть курс. Проверь соединение.'
-      const button=document.createElement('button')
-      button.textContent='Загрузить ещё раз'
-      button.id='web-retry'
-      button.onclick=()=>location.reload()
-      note.after(button)
+      failed()
     }
     document.head.appendChild(script)
   }
-  window.addEventListener('hashchange',open)
-  open()
+  function ready(){
+    window.addEventListener('hashchange',open)
+    open()
+  }
+  // Only a failed parser-blocking script changes the normal load order.
+  // The retry is asynchronous. Wait for the shared drawing tools before
+  // starting any direct lesson, including a changed hash during the retry.
+  if(!window.schoolRecovery)return ready()
+  const unavailable=()=>{
+    document.body.removeAttribute('data-school')
+    document.querySelector('.web-opening a')?.remove()
+    failed()
+  }
+  const timer=setTimeout(unavailable,30000)
+  window.schoolRecovery.then(ok=>{
+    clearTimeout(timer)
+    if(ok)ready()
+    else unavailable()
+  })
 }
 
 // Top-level CSS rules, with comments, strings and nested blocks respected.
@@ -108,7 +181,7 @@ export function cssRules(css){
 // styles React screens and travels with their script.
 const shared=/^(?:@font-face|:root(?:\[[^\]]*\])?\s*\{|(?:html|body)(?:\[data-school\]|:not\(\[data-school\]\) #school|\s*\{))/
 
-export function buildWeb(html,dir,out=dir,workshops={}){
+export function buildWeb(html,dir,out=dir,workshops={},expected=Array.from({length:49},(_,i)=>i+1)){
   const base=join(out,'web'),folder=join(base,'assets'),generated=new Set()
   mkdirSync(folder,{recursive:true})
   const put=(target,data)=>{
@@ -116,19 +189,20 @@ export function buildWeb(html,dir,out=dir,workshops={}){
     writeFileSync(temp,data)
     renameSync(temp,target)
   }
-  // These two files are on the first screen. Spend compression time here
+  // The shell and both main scripts are on the first screen. Spend compression time here
   // without slowing down incremental builds of all the lesson bundles.
   function textFiles(target,data,entry=false){
     put(target+'.gz',gzipSync(data,{level:9}))
-    put(target+'.br',brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:entry?10:6}}))
+    put(target+'.br',brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:entry?11:6}}))
     put(target,data)
   }
   function asset(stem,ext,data){
     const name=stem+'-'+digest(data)+'.'+ext
     const target=join(folder,name)
     const packed=ext==='js'||ext==='json'
-    if(!generated.has(name)&&(stem==='school'||!existsSync(target)||packed&&(!existsSync(target+'.gz')||!existsSync(target+'.br')))){
-      if(packed)textFiles(target,data,stem==='school')
+    const entry=stem==='school'||stem==='course'||stem==='network'||stem==='landing'||stem==='assessment'
+    if(!generated.has(name)&&(entry||!existsSync(target)||packed&&(!existsSync(target+'.gz')||!existsSync(target+'.br')))){
+      if(packed)textFiles(target,data,entry)
       else put(target,data)
     }
     generated.add(name)
@@ -185,7 +259,7 @@ export function buildWeb(html,dir,out=dir,workshops={}){
     index[id]={project:data.project,turns}
     files[id]=asset('lesson-'+id,'json',JSON.stringify(data))
   }
-  if(Object.keys(files).length!==49)throw Error('Expected 49 lessons')
+  if(Object.keys(files).length!==expected.length||expected.some(id=>!files[id]))throw Error('Unexpected lesson set')
   js=js.slice(0,start)+'ox='+JSON.stringify(index)+',lessonFiles='+JSON.stringify(files)+js.slice(end)
   // Chapter models use the same immutable URL policy as lesson JSON. A direct
   // link loads just that chapter, in parallel with the reference material.
@@ -206,22 +280,63 @@ export function buildWeb(html,dir,out=dir,workshops={}){
   const rules=cssRules(sheet[1])
   js='document.getElementById("course-tokens").insertAdjacentHTML("afterend","<style>"+'+JSON.stringify(rules.filter(x=>!shared.test(x)).join('\n'))+'+"</style>");\n'+js
   html=html.replace(sheet[0],()=>'<style id="course-tokens">'+rules.filter(x=>shared.test(x)).join('\n')+'</style>')
+  const free=html.includes('<meta name="course-access" content="free">')
+  const full=html.includes('<meta name="course-access" content="full">')
+  let preload=''
+  if(full)({js,preload}=splitNetworks(js,asset))
+  if(free||full){
+    const parts=splitAssessment(js,asset,free)
+    js=parts.js
+    preload+=parts.preload
+  }
   const course=asset('course','js',js)
-  html=once(html,module[0],`<script>if(location.hash.startsWith('#/')){
+  const resume=free?'('+resumePreview.toString()+')(window);':''
+  html=once(html,module[0],`<script>${resume}
+  window.addEventListener('error',function retrySchool(event){
+    if(event.target!==document.getElementById('school-opening'))return
+    window.removeEventListener('error',retrySchool,true)
+    window.schoolRecovery=new Promise(resolve=>{
+      const retry=document.createElement('script')
+      retry.onload=()=>resolve(!!window.cyberObarg?.draw)
+      retry.onerror=()=>resolve(false)
+      retry.src=event.target.src+'?retry=1'
+      document.body.append(retry)
+    })
+  },true)
+  if(location.hash.startsWith('#/')){
     const link=document.createElement('link')
     link.rel='modulepreload'
     link.href='${course}'
     document.head.appendChild(link)
-  }</script>`)
+  }${preload}</script>`)
   // The first screen's text is readable before its script arrives, and a returning
   // visitor takes the script from the cache. A lost request gets one more try.
   const opening=html.match(/(<div id="root"><\/div>\s*)<script>(\(\(\)=>\{[\s\S]*?\}\)\(\))<\/script>/)
   if(!opening)throw Error('Missing landing script')
-  const school=asset('school','js',opening[2])
-  html=once(html,opening[0],opening[1]+`<script src="${school}" onerror="const s=document.createElement('script');s.src=this.src+'#again';document.body.append(s)"></script>`)
+  let early=opening[2]
+  if(free||full){
+    const parts=splitLanding(early,asset,free&&!html.includes('<meta name="course-pilot" content="invite">'))
+    early=parts.early
+    // In a slow connection the declarative shadow tree is visible before
+    // school.js. Prevent implicit GET submissions until a handler is installed.
+    html=once(html,'enterkeyhint="go"><button>Выполнить</button>','enterkeyhint="go"><button disabled>Выполнить</button>')
+    html=once(html,'</head>',`<script>if(!location.hash.startsWith('#/')){
+      const link=document.createElement('link')
+      link.rel='modulepreload'
+      link.href='${parts.link}'
+      document.head.appendChild(link)
+    }</script></head>`)
+  }
+  const school=asset('school','js',early)
+  html=once(html,opening[0],opening[1]+`<script src="${school}" id="school-opening"></script>`)
   html=once(html,'<div id="root"></div>',`<div id="root"><div class="sp web-opening"><div role="status" id="web-note">Открываю курс Linux…</div><a href="#map" class="sp-text">К дереву курсов →</a></div></div>`)
   html=once(html,'</head>',`<style>body:not([data-school]){background:var(--fog)}.web-opening{color:var(--ink);--a:var(--trail);font-family:ObargAscent,Arial,sans-serif;padding:9vh 6vw;display:grid;justify-items:start;gap:18px}.web-opening h2,#web-note{font-family:var(--sign)}.web-opening a{color:inherit}.web-opening>button{color:var(--ink);font-weight:600;cursor:pointer}</style></head>`)
-  html=once(html,'</body>','<script>('+startWeb.toString()+')('+JSON.stringify(course)+')</script></body>')
+  const direct={}
+  for(const [id,url] of Object.entries(files)){
+    direct[id]=[url]
+    if(workshopFiles[id])direct[id].push('assets/'+workshopFiles[id].slice(2))
+  }
+  html=once(html,'</body>','<script>('+startWeb.toString()+')('+JSON.stringify(course)+','+JSON.stringify(direct)+')</script></body>')
   const prior=join(base,'.generated.json')
   const previous=existsSync(prior)?JSON.parse(readFileSync(prior,'utf8')):[]
   textFiles(join(base,'index.html'),html,true)

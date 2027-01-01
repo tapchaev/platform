@@ -81,8 +81,12 @@ export function createBackup(store,order){
         ...(order.includes(v.last)?{last:v.last}:{}),...(order.includes(v.place)?{place:v.place}:{}),...(['all','dev'].includes(v.route)?{route:v.route}:{})}
     }
     if(key===net||key===own){
-      const v=plain(value),pick=(o,ok)=>Object.fromEntries(Object.entries(plain(o)).filter(([id,n])=>/^\d{1,2}$/.test(id)&&ok(n)))
-      return {steps:pick(v.steps,n=>Number.isInteger(n)&&n>0&&n<100),done:pick(v.done,time),last:Number.isInteger(v.last)?v.last:0}
+      // These are permanent IDs, not the current order on the screen. Keep
+      // the full catalogue in a backup even on the guest edition.
+      const valid=id=>Number.isInteger(id)&&id>=1&&id<=(key===net?15:3)
+      const v=plain(value),pick=(o,ok)=>Object.fromEntries(Object.entries(plain(o)).filter(
+        ([id,n])=>String(+id)===id&&valid(+id)&&ok(n)))
+      return {steps:pick(v.steps,n=>Number.isInteger(n)&&n>0&&n<100),done:pick(v.done,time),last:valid(v.last)?v.last:0}
     }
     if(key===first){
       const v=plain(value),out={}
@@ -107,9 +111,9 @@ export function createBackup(store,order){
     for(const id of [1,2])if(book[id]?.passed)done.add(id)
     return done.size
   }
-  const passed=value=>Object.keys(clean(net,value).done).length
+  const passed=(key,get)=>Object.keys(clean(key,get(key)).done).length
   const display='cyborg.linux.display.v1'
-  const describe=(get,all)=>({lessons:finished(get),net:passed(get(net)),app:passed(get(own)),
+  const describe=(get,all)=>({lessons:finished(get),net:passed(net,get),app:passed(own,get),
     works:workIds(all).filter(id=>credit(id,get(earned(id)),get(last(id)))).length})
   function save(now=Date.now()){
     const data={}

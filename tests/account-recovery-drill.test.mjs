@@ -12,12 +12,43 @@ import {createOrders} from '../server/orders.mjs'
 import {createYooKassa} from '../server/yookassa.mjs'
 import {createFixture} from '../server/account-fixture.mjs'
 import {coursePreview} from '../server/course-preview.mjs'
+import {restoreAccounts} from '../server/restore-accounts.mjs'
+import {createBackup} from '../school/backup.mjs'
+import {chapters} from '../school/path.mjs'
+import {createReviewBook} from '../school/review/book.mjs'
+import {cards} from '../school/review/cards.mjs'
 
 const site='http://127.0.0.1:8123',asset='/full/assets/lesson.json'
 const progress=JSON.stringify({app:'cyborg-obarg-progress',version:1,saved:1,
   data:{'cyborg.linux.path.v1':{history:[{id:3,time:2000}],steps:{},choices:{},last:3}}})
 const copyScript=fileURLToPath(new URL('../server/copy.mjs',import.meta.url))
 const copy=(from,to,...options)=>execFileSync(process.execPath,[copyScript,from,to,...options],{env:{},stdio:'pipe'})
+
+// Two independent attempts, only the first one passed. Use the same portable
+// records as the course, including a due question and one due later.
+const path='cyborg.linux.path.v1',earned='cyborg.linux.vbox.earned.v1.3',last='cyborg.linux.vbox.last.v1.3'
+const trial={
+  [path]:{history:[{id:3,time:2000},{id:4,time:3000}],checked:[3],steps:{11:2},choices:{11:'nn'},last:11},
+  'cyborg.linux.display.v1':{name:'Учебный профиль',hints:false},
+  [earned]:{total:6,passed:6,example:false,time:4000,failed:[]},
+  [last]:{total:6,passed:5,example:false,time:5000,failed:['logs'],review:['logs']},
+  'cyborg.linux.review.v1.cmd-3':{seen:6000,due:6000,stage:0},
+  'cyborg.linux.review.v1.cmd-4':{seen:7000,due:7000+3*864e5,stage:1},
+  'cyborg.linux.lpic1.v1.101.2':{at:8000,ok:false}
+}
+const updated=JSON.stringify({app:'cyborg-obarg-progress',version:1,saved:9000,data:trial})
+function checkReopened(text){
+  const entries=new Map()
+  const store={get length(){return entries.size},key:i=>[...entries.keys()][i],getItem:k=>entries.get(k),setItem:(k,v)=>entries.set(k,v)}
+  const file=createBackup(store,chapters.flatMap(c=>c.ids)),opened=file.open(text)
+  assert.deepEqual(opened.file,{lessons:2,net:0,app:0,works:1})
+  assert.equal(file.add(opened),true)
+  assert.deepEqual(JSON.parse(file.save()).data,trial)
+  const history=JSON.parse(store.getItem(path)).history,review=createReviewBook(cards,store)
+  assert.deepEqual(review.plan(history,9000).missed.map(c=>c.id),['cmd-3'])
+  assert.deepEqual(review.plan(history,9000).waiting.map(c=>c.id),['cmd-3'])
+  assert.deepEqual(review.plan(history,7000+3*864e5).waiting.map(c=>c.id),['cmd-3','cmd-4'])
+}
 
 // Keep the cookies across replacement of the application process.
 function device(server,jar=new Map()){
@@ -68,6 +99,7 @@ function rehearsal(t){
   const free=file('free'),full=file('full')
   for(const path of [free,full]){
     mkdirSync(join(path,'assets'),{recursive:true})
+    writeFileSync(join(path,'index.html'),path===free?'guest':'course')
     writeFileSync(join(path,'.generated.json'),path===free?'[]':'["lesson.json"]')
   }
   writeFileSync(join(full,'assets','lesson.json'),'{"lesson":5}')
@@ -95,7 +127,11 @@ function rehearsal(t){
     copy(file(from),file(name),'--restore')
     return start(name)
   }
-  return {file,start,restore,bank,posts:()=>posts,disconnect:value=>{offline=value}}
+  async function recover({db,orders}){
+    const latest=new DatabaseSync(file('source'),{readOnly:true})
+    try{await restoreAccounts({db,latest,orders})}finally{latest.close()}
+  }
+  return {file,start,restore,recover,bank,posts:()=>posts,disconnect:value=>{offline=value}}
 }
 
 async function purchase(app,buyer,bank,profile){
@@ -116,6 +152,90 @@ function records(db){
     '* FROM order_acceptances','id,user,product,snapshot,merchant,attempt,payment,paidAt FROM orders']
     .map(query=>db.prepare('SELECT '+query).all())
 }
+
+test('DATA-01 · отставшая копия блокируется, после свежей копии возвращаются попытка, зачёт, очередь и доступ',async t=>{
+  const drill=rehearsal(t),source=drill.start('source'),buyer=source.device()
+  const profile=await buyer.yandex()
+  assert.equal(await buyer.email(profile),profile)
+  const {id}=await purchase(source,buyer,drill.bank,profile)
+  const first=await buyer.call('/api/progress',{progress},200,profile)
+  copy(drill.file('source'),drill.file('snapshot'))
+  const saved=await buyer.call('/api/progress',{progress:updated,baseVersion:first.version},200,profile)
+  assert.equal(saved.version,2)
+  checkReopened(saved.progress)
+  copy(drill.file('source'),drill.file('fresh'))
+  source.stop()
+  const stale=drill.restore('stale')
+  await assert.rejects(drill.recover(stale),/progress differ/)
+  assert.equal(stale.db.prepare('SELECT version FROM progress').get().version,1)
+  assert.equal(stale.db.prepare('SELECT id FROM recovery_lock').get().id,1)
+  const rejected=stale.device()
+  assert.equal(await rejected.yandex(),profile)
+  await rejected.call(asset,null,403)
+  stale.stop()
+  const fresh=drill.restore('restored','fresh')
+  drill.disconnect(true)
+  await assert.rejects(drill.recover(fresh),/offline/)
+  assert.equal(fresh.db.prepare('SELECT id FROM recovery_lock').get().id,1)
+  drill.disconnect(false)
+  await drill.recover(fresh)
+  await fresh.device(buyer.jar).call(asset,null,401)
+  for(const method of ['email','yandex']){
+    const user=fresh.device()
+    assert.equal(await user[method](),profile)
+    const result=await user.call('/api/progress')
+    assert.deepEqual(result,saved)
+    checkReopened(result.progress)
+    assert.equal((await user.call('/api/order',null,200,profile)).order.id,id)
+    assert.equal(await user.call(asset),'{"lesson":5}')
+  }
+  assert.deepEqual(drill.bank.counts,{created:1,captured:1,refunded:0})
+  assert.equal(drill.posts(),1)
+})
+
+test('DATA-01 · снимок до удаления профиля Яндекса без почты не проходит сверку',async t=>{
+  const drill=rehearsal(t),source=drill.start('source'),user=source.device()
+  const profile=await user.yandex()
+  await user.call('/api/progress',{progress},200,profile)
+  copy(drill.file('source'),drill.file('snapshot'))
+  await user.call('/api/forget',{confirm:true},200,profile)
+  assert.equal(source.db.prepare('SELECT count(*) n FROM users').get().n,0)
+  copy(drill.file('source'),drill.file('empty'))
+  source.stop()
+  const stale=drill.restore('stale')
+  assert.equal(stale.db.prepare('SELECT count(*) n FROM email_links').get().n,0)
+  await assert.rejects(drill.recover(stale),/users differ/)
+  assert.equal(stale.db.prepare('SELECT id FROM recovery_lock').get().id,1)
+  stale.stop()
+  const empty=drill.restore('empty-restored','empty')
+  await drill.recover(empty)
+  for(const name of ['users','consents','progress','sessions'])
+    assert.equal(empty.db.prepare('SELECT count(*) n FROM '+name).get().n,0)
+  assert.equal((await empty.device(user.jar).call('/api/me')).in,false)
+  assert.equal(drill.posts(),0)
+})
+
+test('DATA-01 · возврат после снимка сверяется отдельно от неизменяемых данных заказа',async t=>{
+  const drill=rehearsal(t),source=drill.start('source'),buyer=source.device()
+  const profile=await buyer.yandex()
+  const saved=await buyer.call('/api/progress',{progress:updated},200,profile)
+  const {id}=await purchase(source,buyer,drill.bank,profile)
+  copy(drill.file('source'),drill.file('snapshot'))
+  const refunded=await buyer.call('/api/order/refund',{id},200,profile)
+  const request=source.db.prepare('SELECT * FROM refunds WHERE sale=?').get(id)
+  source.stop()
+  const restored=drill.restore('later-refund')
+  assert.equal(restored.db.prepare('SELECT status FROM orders').get().status,'paid')
+  await drill.recover(restored)
+  assert.deepEqual(restored.db.prepare('SELECT * FROM refunds WHERE sale=?').get(id),request)
+  const same=restored.device()
+  assert.equal(await same.yandex(),profile)
+  assert.deepEqual(await same.call('/api/progress'),saved)
+  assert.deepEqual(await same.call('/api/order',null,200,profile),refunded)
+  await same.call(asset,null,403)
+  assert.deepEqual(drill.bank.counts,{created:1,captured:1,refunded:1})
+  assert.equal(drill.posts(),2)
+})
 
 test('EXT-07/08 · оплаченный снимок, обрыв сверки, возврат после копии и повторный откат',async t=>{
   const drill=rehearsal(t),source=drill.start('source'),buyer=source.device()
@@ -227,6 +347,9 @@ test('EXT-08 · реестр не восстанавливает привязк�
   source.stop()
   // An old copy can pass the money checks while missing a later alias.
   const stale=drill.restore('stale')
+  await assert.rejects(drill.recover(stale),/account links differ/)
+  assert.equal(stale.db.prepare('SELECT id FROM recovery_lock').get().id,1)
+  // Deliberately reproduce the original low-level failure on this disposable copy.
   await stale.orders.resumeAfterRestore()
   const visitor=stale.device(),other=await visitor.email()
   assert.notEqual(other,profile)
@@ -238,10 +361,94 @@ test('EXT-08 · реестр не восстанавливает привязк�
   stale.stop()
   // Discard the rehearsal and recover the new copy instead of buying again.
   const recent=drill.restore('recent','linked')
-  await recent.orders.resumeAfterRestore()
+  await drill.recover(recent)
   const found=recent.device()
   assert.equal(await found.email(),profile)
   assert.equal((await found.call('/api/order',null,200,profile)).order.id,id)
   assert.equal(await found.call(asset),'{"lesson":5}')
   assert.equal(drill.posts(),1)
+})
+
+test('EXT-08 · потерянный запрос на возврат до связи с банком удерживает блокировку',async t=>{
+  const drill=rehearsal(t),source=drill.start('source'),buyer=source.device()
+  const profile=await buyer.yandex()
+  const {id}=await purchase(source,buyer,drill.bank,profile)
+  copy(drill.file('source'),drill.file('snapshot'))
+  drill.disconnect(true)
+  const pending=await buyer.call('/api/order/refund',{id},200,profile)
+  assert.equal(pending.order.status,'refunding')
+  assert.equal(drill.posts(),1)
+  const request=source.db.prepare('SELECT request,requested FROM refunds WHERE sale=?').get(id)
+  copy(drill.file('source'),drill.file('fresh'))
+  source.stop()
+  drill.disconnect(false)
+  for(const [name,mutation] of [['old'],['key',"request='other'"],['time','requested=requested+1']]){
+    const stale=drill.restore(name,mutation?'fresh':'snapshot')
+    if(mutation)stale.db.exec('UPDATE refunds SET '+mutation)
+    await assert.rejects(drill.recover(stale),/refund requests differ/)
+    const read=await stale.orders.run(1,'read')
+    assert.equal(read.recovering,true)
+    assert.equal(read.access,'closed')
+    assert.equal(drill.posts(),1)
+  }
+  const fresh=drill.restore('current','fresh')
+  await drill.recover(fresh)
+  assert.equal(drill.posts(),1)
+  await fresh.orders.sweep()
+  await fresh.orders.sweep()
+  assert.equal((await fresh.orders.run(1,'read')).order.status,'refunded')
+  assert.deepEqual(fresh.db.prepare('SELECT request,requested FROM refunds WHERE sale=?').get(id),request)
+  assert.deepEqual(drill.bank.counts,{created:1,captured:1,refunded:1})
+})
+
+test('EXT-07/08 · подтверждения в копии должны точно совпасть со сверенными датами операций',async t=>{
+  const drill=rehearsal(t),source=drill.start('source'),buyer=source.device()
+  const profile=await buyer.yandex()
+  const {id}=await purchase(source,buyer,drill.bank,profile)
+  const {order}=await buyer.call('/api/order/refund',{id},200,profile)
+  assert.equal(order.receipts.length,2)
+  copy(drill.file('source'),drill.file('snapshot'))
+  source.stop()
+  for(const [name,mutation,error=/receipts differ/] of [
+    ['missing-date',"UPDATE orders SET paidAt=NULL; DELETE FROM receipts WHERE kind='paid'",{status:409}],
+    ['zero-date',"UPDATE orders SET paidAt=0; UPDATE receipts SET created=0 WHERE kind='paid'",{status:409}],
+    ['lost',"DELETE FROM receipts WHERE kind='refunded'"],
+    ['wrong',"UPDATE receipts SET created=999 WHERE kind='paid'"],
+    ['extra',"INSERT INTO receipts SELECT id,'extra',34 FROM orders"]
+  ]){
+    const stale=drill.restore(name)
+    stale.db.exec(mutation)
+    await assert.rejects(drill.recover(stale),error)
+    assert.equal((await stale.orders.run(1,'read')).recovering,true)
+    assert.equal(drill.posts(),2)
+  }
+  const fresh=drill.restore('fresh')
+  await drill.recover(fresh)
+  assert.deepEqual((await fresh.orders.run(1,'read')).order.receipts.map(x=>({...x})),order.receipts)
+  assert.deepEqual(drill.bank.counts,{created:1,captured:1,refunded:1})
+})
+
+test('DATA-01 · до сверки не очищается старый прогресс и API сообщает о блокировке',async t=>{
+  const drill=rehearsal(t),source=drill.start('source'),inactive=source.device()
+  const profile=await inactive.yandex()
+  await inactive.call('/api/progress',{progress:updated},200,profile)
+  const saved=source.db.prepare('SELECT data FROM progress').get().data
+  source.db.exec('UPDATE users SET created=1,seen=1')
+  copy(drill.file('source'),drill.file('snapshot'))
+  source.stop()
+  const restored=drill.restore('unexpired'),guest=restored.device()
+  function kept(){
+    assert.equal(restored.db.prepare('SELECT count(*) n FROM users').get().n,1)
+    assert.equal(restored.db.prepare('SELECT data FROM progress').get().data,saved)
+  }
+  kept()
+  assert.deepEqual(await guest.call('/api/healthz'),{ok:true})
+  assert.deepEqual(await guest.call('/api/readyz',null,503),{ok:false})
+  kept()
+  await drill.recover(restored)
+  assert.deepEqual(await guest.call('/api/readyz'),{ok:true})
+  kept()
+  restored.stop()
+  const next=drill.start('unexpired')
+  assert.equal(next.db.prepare('SELECT count(*) n FROM users').get().n,0)
 })

@@ -1,0 +1,42 @@
+---
+# Disaster recovery is separate from the normal in-place image rollback.
+- name: Require independent verification and the original local inputs
+  ansible.builtin.assert:
+    that:
+      - pilot_release | bool
+      - not prior_service.exists
+      - not cohort_db.stat.exists
+      - pilot_recovery is mapping
+      - pilot_recovery.keys() | list | sort == ['cms', 'latest', 'verified_latest']
+      - pilot_recovery.verified_latest is sameas true
+      - pilot_recovery.cms is string and pilot_recovery.cms is match('^/')
+      - pilot_recovery.latest is string and pilot_recovery.latest is match('^/')
+      - pilot_recovery.cms != pilot_recovery.latest
+  no_log: true
+- name: Check that the inputs are distinct regular local files
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+    get_mime: false
+  loop: ["{{ pilot_recovery.cms }}", "{{ pilot_recovery.latest }}"]
+  delegate_to: localhost
+  become: false
+  no_log: true
+  register: recovery_files
+- ansible.builtin.assert:
+    that:
+      - recovery_files.results[0].stat.isreg | default(false)
+      - recovery_files.results[1].stat.isreg | default(false)
+      - recovery_files.results[0].stat.nlink == 1
+      - recovery_files.results[1].stat.nlink == 1
+      - recovery_files.results[0].stat.size > 0
+      - recovery_files.results[1].stat.size > 0
+  no_log: true
+- name: Refuse to restore over an existing directory, even if the database is missing
+  ansible.builtin.stat:
+    path: "{{ home }}/data"
+    get_checksum: false
+    get_mime: false
+  register: restore_target
+- ansible.builtin.assert:
+    that: not restore_target.stat.exists

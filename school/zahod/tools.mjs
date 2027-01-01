@@ -107,7 +107,7 @@ export function play(root,id,create,again=false){
     <div class="desk"><div class="view"></div><div class="t term" role="region" aria-label="Учебный терминал">
     <div class="out" tabindex="0" role="log" aria-label="Ответы терминала"></div>
     <form><label class="ps" for="${id}-command"></label><input id="${id}-command" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="240" enterkeyhint="go" aria-describedby="goal"></form>
-    </div><p class="foot">Тренажёр в браузере · Enter отправляет строку · ↑ возвращает команду</p></div>
+    </div><p class="foot">Тренажёр в браузере</p></div>
     </div><section class="fin" tabindex="-1" hidden></section>`
   const $=q=>root.querySelector(q),form=$('form'),input=$('input'),out=$('.out'),terminal=$('.term'),face=$('.pz')
   let previous,currentSpeech
@@ -136,6 +136,7 @@ export function play(root,id,create,again=false){
     }else if(previous!==last)out.innerHTML=book.rows.map(row).join('')
     previous=last
     form.hidden=!task||!!task.delay
+    $('.foot').textContent='Тренажёр в браузере'+(form.hidden?'':' · Enter отправляет строку'+(task.prompt?'':' · ↑ возвращает команду'))
     if(!form.hidden){
       form.querySelector('label').textContent=task.prompt||mission.prompt()+'$'
       input.placeholder=task.placeholder||(!book.rows.length?'Введи строку и нажми Enter':'')
@@ -204,19 +205,20 @@ export function pile(bed,tile,caption){
   const photo=(m,c)=>({m,in:false,c}),all=N.flatMap((n,m)=>Array.from({length:n},()=>photo(m,`hsl(${hue[m][0]+rnd()*24-12} ${hue[m][1]}% ${46+rnd()*26}%)`)))
   for(let i=all.length-1;i;i--){const j=Math.floor(rnd()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
   const slots=N.map((_,m)=>{const d=document.createElement('div');d.className='slot';d.style.setProperty('--m',m);d.textContent=month(m);bed.append(d);return d})
-  const rows=Math.ceil(Math.max(...N)/4)
   const lay=(delay=()=>0)=>{
     const W=bed.clientWidth,H=bed.clientHeight,col=W/12,cnt=Array(12).fill(0)
-    if(!W||!H){caption(left());return}
+    if(!W||!H){caption(left(),all.length);return}
     // Оставляем между общей кучей и самой высокой стопкой просвет даже на низком экране.
-    let t=Math.max(1,Math.min(tile,Math.floor(col/4)-1)),k=0
-    const across=()=>Math.max(1,Math.floor(W/(t+3)))
-    while(t>1&&Math.ceil(all.length/across())*(t+3)+rows*(t+1)+38>H)t--
+    const columns=H<=145?5:4,rows=Math.ceil(Math.max(...N)/columns)
+    let t=Math.max(1,Math.min(tile,Math.floor(col/columns)-1)),k=0
+    const gap=H<=145?1:3
+    const across=()=>Math.max(1,Math.floor(W/(t+gap)))
+    while(t>1&&Math.ceil(all.length/across())*(t+gap)+rows*(t+1)+34>H)t--
     const per=across()
     all.forEach((p,i)=>{if(!els[i]){els[i]=document.createElement('i');els[i].style.background=p.c;bed.append(els[i])}
-      let x,y;if(p.in){const n=cnt[p.m]++;x=p.m*col+(col-4*(t+1))/2+n%4*(t+1);y=H-30-(Math.floor(n/4)+1)*(t+1)}else{x=(k%per)*(t+3);y=Math.floor(k/per)*(t+3);k++}
+      let x,y;if(p.in){const n=cnt[p.m]++;x=p.m*col+(col-columns*(t+1))/2+n%columns*(t+1);y=H-30-(Math.floor(n/columns)+1)*(t+1)}else{x=(k%per)*(t+gap);y=Math.floor(k/per)*(t+gap);k++}
       const e=els[i].style;e.width=e.height=t+'px';e.transition=calm?'none':'';e.transitionDelay=calm?'0ms':delay(p)+'ms';e.transform=`translate(${x}px,${y}px)`})
-    slots.forEach((d,m)=>d.classList.toggle('on',made.has(m)));caption(left())}
+    slots.forEach((d,m)=>d.classList.toggle('on',made.has(m)));caption(left(),all.length)}
   const left=()=>all.filter(p=>!p.in).length
   const still=()=>{calm=true;lay()}
   requestAnimationFrame(()=>lay())

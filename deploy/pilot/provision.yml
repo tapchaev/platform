@@ -1,0 +1,39 @@
+---
+- name: Ensure the pinned runtime images are available before creating the cohort
+  community.docker.docker_image_pull:
+    name: "{{ item }}"
+    pull: not_present
+  loop: ["{{ web_image }}", "{{ accounts_image }}"]
+- name: Prepare the release root before provisioning secrets
+  ansible.builtin.file:
+    path: "{{ home }}/releases"
+    state: directory
+    mode: "0755"
+- name: Install the verified application outside the public directory
+  when: pilot_release | default(false)
+  ansible.builtin.include_tasks: "archive.yml"
+  vars:
+    package_name: accounts
+    package_root: "{{ home }}/releases/{{ revision }}"
+- name: Install an independently reconciled database only on a fresh stand
+  ansible.builtin.include_tasks: restore.yml
+  vars:
+    restore_group: "{{ account_id }}"
+  when: pilot_recovery is defined
+- name: Prepare restricted application configuration
+  ansible.builtin.file:
+    path: "{{ home }}/keys"
+    owner: root
+    group: root
+    mode: "0700"
+    state: directory
+- name: Install only missing service credentials without revealing their content
+  ansible.builtin.copy:
+    src: "{{ private_config }}/{{ item }}"
+    dest: "{{ home }}/keys/{{ item }}"
+    force: false
+    mode: "0400"
+  loop: [accounts.json, backup.crt]
+  no_log: true
+
+- ansible.builtin.import_tasks: ../accounts/prepare.yml

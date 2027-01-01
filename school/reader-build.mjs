@@ -8,8 +8,9 @@ const stages={...exported,...Object.fromEntries(Object.entries(topics).map(([id,
 
 // Adapt only the presentation of the exported React lesson. Each replacement
 // must match once, so a changed source export fails the build explicitly.
-export function addReader(change,file,changeBetween){
-  change('function zE({lesson:o','const readerStages='+JSON.stringify(stages)+';\n'+file('school/chat.js')+'\n'+file('school/talk-desk.js')+'\n'+file('school/reader.js')+'\nfunction zE({lesson:o')
+export function addReader(change,file,changeBetween,active){
+  const selected=active?Object.fromEntries(Object.entries(stages).filter(([id])=>active.has(+id))):stages
+  change('function zE({lesson:o','const readerStages='+JSON.stringify(selected)+';\n'+file('school/chat.js')+'\n'+file('school/talk-desk.js')+'\n'+file('school/reader.js')+'\nfunction zE({lesson:o')
   change('const{messages:k,reply:E}=Cv(l,c),H=P.useRef(null),','const H=P.useRef(null),')
   change('P.useLayoutEffect(()=>{const B=H.current,re=B.querySelector(".turn.learner:last-of-type")??B.lastElementChild;B.scrollTop=c?Math.min(B.scrollHeight-B.clientHeight,Math.max(0,re.offsetTop-90)):0},[c,j]);',
     'const reader=useLessonReader(l,c,H,i,o.id),{messages:k,reply:E}=reader;'+

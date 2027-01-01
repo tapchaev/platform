@@ -74,7 +74,7 @@ function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
   // The free start until the student goes further, then everything there is.
   function Course({done}){
     const free=chapters[0].ids,nets=[1,2,3].filter(netUI.passed).length,started=free.filter(id=>done.has(id)).length
-    const whole=done.size>started||netUI.count()>nets||started+nets===free.length+3
+    const whole=courseLab.preview||done.size>started||netUI.count()>nets||appUI.count()>0||started+nets===free.length+3
     // Keep one shortcut per kind in course order. The meter links to the entire list.
     const pending=[]
     for(const id of whole?order:free){
@@ -83,35 +83,46 @@ function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
     }
     const served=ids=>[ids.filter(courseLab.supports).filter(courseLab.finished).length,ids.filter(courseLab.supports).length]
     const rows=whole?[['Уроки Linux',done.size,order.length,'#/courses'],['Работы на сервере',courseLab.served(),order.filter(courseLab.supports).length,'#/courses?kind=left'],
-        ['Сети руками',netUI.count(),netUI.total,'#/net'],['Заявки Амины',chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,chapters.filter(c=>c.ticket).length,'#linux-lab']]:
+        ['Сети руками',netUI.count(),netUI.total,'#/net'],['Своё приложение',appUI.count(),appUI.total,'#/dev'],
+        ['Заявки Амины',chapters.filter(c=>c.ticket&&path.solved(c.ticket)).length,chapters.filter(c=>c.ticket).length,'#linux-lab']]:
       [['Уроки',started+nets,free.length+3,'#/courses'],['Работы на сервере',...served(free),'#/courses?kind=left']]
     return h('section',{className:'cb-course','aria-labelledby':'cb-course'},h('h2',{id:'cb-course'},whole?'Весь курс':'Бесплатный модуль'),
       !whole&&h('p',null,'4 урока Linux и 3 урока по сетям'),
-      h('ul',{className:'cb-two'},...rows.map(([name,value,max,href])=>h(Meter,{key:name,name,value,max,href}))),
+      whole&&h('p',null,'В программе 67 занятий. Заявки Амины помогают повторить пройденное и считаются отдельно.'),
+      h('ul',{className:'cb-two'},...rows.filter(([, , ,href])=>!courseLab.preview||href!=='#/courses?kind=left').map(([name,value,max,href])=>h(Meter,{key:name,name,value,max,href}))),
+      courseLab.preview&&h('p',null,h('a',{className:'tr-quiet',href:'#/lab'},'Задания на сервере'),' · Только просмотр'),
       ...pending.map(id=>h('a',{key:id,className:'cb-step',href:courseLab.href(id)},
-        h('span',null,h('strong',null,pendingWorkLabel(id)),h('small',null,'Урок '+number(id)+'. '+courseTitles[id]+' · Открыть на сервере')))),
+        h('span',null,h('strong',null,courseLab.preview?'Посмотреть задание':pendingWorkLabel(id)),h('small',null,'Урок '+number(id)+'. '+courseTitles[id]+(courseLab.preview?'':' · Открыть на сервере'))))),
       h('h2',null,'Задания на пять минут'),
       h('p',{className:'cb-tasks'},...freeTasks.map(([id,name])=>link('#'+id,'',name))))
+  }
+  function Progress({done,next}){
+    const [picked,choose]=React.useState(null)
+    const {choices}=Ea(e0),plan=reviewUI.plan()
+    const all=topicMap.read(done,next,plan),topics=all.filter(t=>t.x)
+    const chosen=topics.find(t=>t.id===picked)||topics.find(t=>t.is==='weak')||topics.find(t=>t.is==='here')||topics.at(-1)
+    return h(React.Fragment,null,
+      h(Steps,{next,choices,topics:all,unlocked:plan.unlocked.length,exam:next?null:reviewUI.exam()}),
+      h(Course,{done}),
+      h(Map,{topics,chosen,choose}),
+      h(Topic,{topic:chosen,done}))
   }
   function Cabinet({children}){
     shopUI.useRefresh()
     courseLab.useReceipt()
     reviewUI.useRefresh()
-    const [picked,choose]=React.useState(null)
-    const {name}=viewSettings.values(),done=path.completedLessons(),{choices}=Ea(e0)
-    const next=path.nextId(),own=path.mine(),plan=reviewUI.plan()
-    const all=topicMap.read(done,next,plan),topics=all.filter(t=>t.x)
-    const chosen=topics.find(t=>t.id===picked)||topics.find(t=>t.is==='weak')||topics.find(t=>t.is==='here')||topics.at(-1)
+    const {name}=viewSettings.values(),done=path.completedLessons()
+    const next=path.nextId(),own=path.mine()
     const rest=chapters.filter(c=>c.ids.every(id=>done.has(id))).at(-1)
     return h(React.Fragment,null,
       div('cb-room',
         div('cb-who',h('h1',null,name||'Мой прогресс'),h(accountUI.Status),own.dev&&h('p',null,'Маршрут разработчика: '+own.text)),
-        h(Steps,{next,choices,topics:all,unlocked:plan.unlocked.length,exam:next?null:reviewUI.exam()}),
-        h(Course,{done}),
-        h(Map,{topics,chosen,choose}),
-        h(Topic,{topic:chosen,done})),
+        h(Cabinet.Progress,{done,next})),
       rest&&div('cb-rest',h(Thought,{c:rest})),
       children)
   }
+  // Only the learning map needs the question bank. Keep the account, logout
+  // confirmation and export mounted even while that download is pending.
+  Cabinet.Progress=Progress
   return {Cabinet,Row}
 }

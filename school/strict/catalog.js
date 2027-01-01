@@ -4,6 +4,7 @@ function lessonStarted(id,choices){
   try{return id<=2&&!!JSON.parse(localStorage.getItem('cyborg.linux.first.v1'))?.[id]?.commands?.length}catch{return false}
 }
 function lessonCall(id,choices){
+  if(courseLab.closed?.(id))return 'Проверить доступ к уроку '+schoolPath.label(id)
   return (!schoolPath.completedLessons().has(id)&&lessonStarted(id,choices)?'Продолжить урок ':'Начать урок ')+schoolPath.label(id)
 }
 function pendingWorkLabel(id){
@@ -26,11 +27,13 @@ function createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,f
         div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),
           h('small',null,credit?info.success:pending||info.label+' на сервере'))),
       h('a',{className:'tr-quiet co-talk',href:lesson(id),'aria-label':'Разбор урока '+number(id)},'Разбор'))
-    const begun=!passed&&lessonStarted(id,choices)
+    const closed=courseLab.closed?.(id),begun=!passed&&lessonStarted(id,choices)
     return h('div',{className:'co-line','data-current':current,'data-done':passed,'data-id':id},
       h('a',{className:hit?'sp-hit':'sp-row',href:lesson(id),onClick:step?()=>path.setRoute('dev'):undefined,'aria-current':current?'step':undefined},
         h('span',{className:'co-number'},passed?'✓':step||number(id)),
-        div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),(current||begun||step)&&h('small',null,[current?'Ты здесь':begun?'Начат':'',step?'В полном курсе урок '+number(id):''].filter(Boolean).join('. ')))),
+        div('co-topic',h('strong',null,hit&&'Урок '+number(id)+'. ',name),
+          closed&&h('small',{className:'ob-access'},'Входит в полный курс'),
+          (current||begun||step)&&h('small',null,[current?'Ты здесь':begun?'Начат':'',step?(closed?'Linux, урок ':'В полном курсе урок ')+number(id):''].filter(Boolean).join('. ')))),
       pending?h('a',{className:'tr-quiet co-pending',href:courseLab.href(id),'data-pass':false,
         'aria-label':pending+'. Урок '+number(id)+', открыть на сервере'},pending):
       div('co-marks',h('span',null,passed?'Пройден':format(talk[id])),
@@ -49,14 +52,19 @@ function createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,f
     const params=courseNavigation.params(),kind=params.get('kind')
     const shown=courseLab.groups.find(g=>g.kind===kind),left=kind==='left',server=mode!=='chapter'&&(!!shown||left)
     const query=params.get('q')||''
+    const searching=!!query.trim()
+    const brief=!server&&params.get('view')==='chapters'
     const field=React.useRef(null)
     function set(value){courseNavigation.save('q',value)}
     // Above the return of a chapter: the course and a chapter share this component,
     // and React stops the whole page when the number of hooks changes between them.
     React.useLayoutEffect(()=>{
       // «Этапы проекта» and the other lists open on the list itself.
-      if(server)requestAnimationFrame(()=>field.current?.closest('.co-tools')?.scrollIntoView({block:'start'}))
-    },[server,kind])
+      if(server||searching||field.current?.matches?.(':focus')){
+        const frame=requestAnimationFrame(()=>field.current?.closest('.co-tools')?.scrollIntoView({block:'start',behavior:'instant'}))
+        return ()=>cancelAnimationFrame(frame)
+      }
+    },[server,kind,searching])
     const row=(item,hit=false)=>h(Row,{key:'lesson-'+item.id,item,choices,done,current:item.id===heroId&&!done(item.id),hit,server})
     const group=item=>h(Group,{key:'chapter-'+item.id,item,done,active})
     if(mode==='chapter'){
@@ -66,9 +74,9 @@ function createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,f
         div('tr-chapter',h('i',{style:{backgroundImage:scene(c.id)},'aria-hidden':true}),div('',h('p',null,'Глава ',c.id),h('h1',null,c.title),h('p',null,full?outcome(c):c.request))),
         div('sp-list',...courses[c.id-1].lessons.map(item=>row(item))),
         c.ticket&&h('a',{href:'#linux-lab/'+c.ticket,className:'sp-case'},icon('folder'),div('co-topic',
-          h('strong',null,'Заявка Амины. ',tasks[c.ticket-1]),h('small',null,path.solved(c.ticket)?'Решена':'Сбой чинишь прямо в браузере')),icon('right')),
+          h('strong',null,'Заявка Амины. ',tasks[c.ticket-1]),h('small',null,courseLab.closed?.(5)?'Входит в полный курс':path.solved(c.ticket)?'Решена':'Сбой чинишь прямо в браузере')),icon('right')),
         h('details',{className:'co-notes'},h('summary',null,'Задача главы'),h('p',null,c.request),h('strong',null,'Как проверить результат'),h('p',null,c.result)),
-        full&&h(Thought,{c}),
+        full&&!courseLab.closed?.(c.ids[0])&&h(Thought,{c}),
         full&&next&&h('a',{className:'co-back',href:chapter(next.id)},'Дальше · '+next.title+' →'))
     }
     const wanted=id=>shown?courseLab.kind(id)===shown.kind:!left||courseLab.supports(id)&&!courseLab.finished(id)
@@ -97,16 +105,21 @@ function createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,f
     // The first chapter, three lessons on networks and four short tasks are what a beginner starts with.
     const chapterList=show=>server?rows(show):h(React.Fragment,null,
       h('h2',{className:'ch-part free'},'Бесплатный модуль'),rows(show.slice(0,1)),h(Free),
-      h('h2',{className:'ch-part'},'Дальше в курсе'),rows(show.slice(1)))
+      h('h2',{className:'ch-part'},courseLab.closed?.(order[4])?'Полный курс':'Дальше в курсе'),rows(show.slice(1)))
     // The shorter road has its own place. Here is the place in the whole course.
     if(path.mine().dev&&!finished){heroId=order.find(id=>!done(id));active=path.chapterOf(heroId)}
     return div('tr-path',
-      h(strictUI.Top,{at:'linux',scene:scene(active.id),name:finished?'Все '+order.length+' уроков позади':strictUI.title(heroId),
+      searching?h(React.Fragment,null,h(strictUI.Courses,{at:'linux'}),h('h1',{className:'ed-sr'},'Поиск по курсу')):
+        h(strictUI.Top,{at:'linux',scene:scene(active.id),name:finished?'Все '+order.length+' уроков позади':strictUI.title(heroId),
         text:finished?'Любой можно открыть снова.':'Урок '+number(heroId)+'. '+strictUI.goal(heroId),
         href:finished?'#/project':lesson(heroId),onClick:()=>path.setRoute('all'),go:finished?'К магазину Амины':lessonCall(heroId,choices),note:finished?'':format(talk[heroId])+' в браузере'}),
       div('co-results',
         div('co-tools',h('input',{type:'search',name:'q',autoComplete:'off',spellCheck:false,ref:field,
           'aria-label':'Найти урок или главу',placeholder:'Найти: chmod, урок 12',value:query,onChange:e=>set(e.target.value)}),
+          !server&&!query&&h('button',{type:'button',className:'tr-quiet ch-toggle',onClick:e=>{
+            courseNavigation.save('view',brief?'':'chapters')
+            e.currentTarget.closest('.co-tools')?.scrollIntoView({block:'start',behavior:'instant'})
+          }},brief?'Показать уроки':'Все '+chapters.length+' глав'),
           server&&kindFilter,
           query&&h('button',{type:'button',onClick:()=>{set('');field.current.focus()}},'Сбросить')),
         !search&&left&&all.length>0&&h('p',{className:'co-about'},h('b',null,'Работы на сервере. '),'Нажми на название, чтобы открыть работу.'),
@@ -115,22 +128,34 @@ function createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,f
         search&&server&&!count&&h('button',{type:'button',className:'tr-quiet',onClick:()=>chooseKind('')},'Искать по всему курсу'),
         search?div('tr-hits',...places.map(([name,,href,text])=>h('a',{key:href,className:'sp-row',href},h('span',{className:'co-number','aria-hidden':true},icon('go',16)),div('co-topic',h('strong',null,name),h('small',null,text)))),
           ...hits.map(l=>row(l,true)),...groups.map(group)):
-        show.length?chapterList(show):h('p',{role:'status'},'На сервере сделано всё.'),
+        brief?h(Overview,{active,done}):show.length?chapterList(show):h('p',{role:'status'},'На сервере сделано всё.'),
         !search&&h('details',{className:'co-notes tr-long',open:server||undefined},h('summary',null,'Сколько это займёт и что делать на сервере'),
-          h('p',null,server?'Ссылка «Разбор» ведёт в тренажёр. ':'Знак «+ сервер» ведёт к работе урока на настоящем Linux. Разбор объясняет, а руки учатся на сервере, поэтому лучше делать и то и другое. ','На разборы заложи примерно '+Math.round(path.talkTime(order)/60)+' ч. С сетями и работой на сервере вместе выйдет около 90 часов.'),
+          h('p',null,courseLab.preview?'На этом стенде терминал имитирует Linux. В заданиях можно прочесть условия и критерии. Подключение к серверу и новая проверка выключены. ':
+            server?'Ссылка «Разбор» ведёт в тренажёр. ':'Знак «+ сервер» ведёт к работе урока на настоящем Linux. Разбор объясняет, а руки учатся на сервере, поэтому лучше делать и то и другое. ',
+            'На разборы заложи примерно '+Math.round(path.talkTime(order)/60)+' ч. С сетями и работой на сервере вместе выйдет около 90 часов.'),
           !server&&kindFilter)),
       courseNavigation.params().has('story')&&h(boutiqueStory.Open,{id:heroId,variant:'index'}))
   }
   // What developers type into the search, by lesson.
-  const alsoIn={36:'deploy деплой git',48:'journalctl',44:'journalctl 502 service',13:'journalctl',24:'502 504 ошибка nginx',49:'502 https tls деплой deploy',12:'service unit служба демон',6:'mysql база данных php',17:'502 ошибка 500 логи'}
+  function Overview({active,done}){
+    return h('section',{className:'ch-overview','aria-label':'Оглавление Linux'},
+      courseLab.closed?.(order[4])&&h('p',null,'Первая глава бесплатна. Главы 2–15 входят в полный курс.'),
+      h('ol',{role:'list'},...chapters.map(c=>
+        h('li',{key:c.id},h('a',{href:chapter(c.id),'aria-current':active===c?'step':undefined},
+          h('span',null,h('span',{className:'ed-sr'},'Глава '),pad(c.id)),
+          h('strong',null,c.topic),
+          c.ids.every(done)?h('span',{'aria-label':'Глава пройдена',role:'img'},'✓'):icon('right',16))))))
+  }
+  // Public topic keywords remain searchable when the lesson itself is locked.
+  const alsoIn={29:'chmod права доступа к файлу файлам папке каталогу',36:'deploy деплой git',48:'journalctl',44:'journalctl 502 service',13:'journalctl',24:'502 504 ошибка nginx',49:'502 https tls деплой deploy',12:'service unit служба демон',6:'mysql база данных php',17:'502 ошибка 500 логи'}
   /* Linux для разработчика: a road of its own, with its own count. */
   function Dev({courses}){
     const chosen=path.mine(),done=path.completedLessons(),n=path.dev.filter(id=>done.has(id)).length,all=n===path.dev.length,own=appUI.next()
     const at=path.dev.find(id=>!done.has(id)),here=chosen.dev&&!all?path.nextId():at
     const items=new Map(courses.flatMap(c=>c.lessons).map(l=>[l.id,l])),{choices}=Ea(courses)
     return h(strictUI.Frame,{section:'courses'},div('tr-path tr-dev',
-      h(strictUI.Top,{at:'dev',scene:scene(4),name:'Linux для разработчика',text:'Ты пишешь код, а сервер настраивает кто-то другой. Здесь '+path.dev.length+' уроков о том, как самому развернуть приложение и разобраться со сбоями.',
-        href:!all?lesson(here):own?'#/app/'+own:'#/courses',onClick:()=>path.setRoute(all&&!own?'all':'dev'),go:!all?(lessonStarted(here,choices)?'Продолжить урок ':'Начать урок ')+(path.dev.indexOf(here)+1):own?'Запустить своё приложение':'Открыть полный курс',
+      h(strictUI.Top,{at:'dev',scene:scene(4),name:'Linux для разработчика',text:courseLab.closed?.(here)?'В этом маршруте '+path.dev.length+' уроков о том, как развернуть приложение и разобраться со сбоями.':'Ты пишешь код, а сервер настраивает кто-то другой. Здесь '+path.dev.length+' уроков о том, как самому развернуть приложение и разобраться со сбоями.',
+        href:!all?lesson(here):own?'#/app/'+own:'#/courses',onClick:()=>path.setRoute(all&&!own?'all':'dev'),go:!all?courseLab.closed?.(here)?'Проверить доступ':(lessonStarted(here,choices)?'Продолжить урок ':'Начать урок ')+(path.dev.indexOf(here)+1):own?'Запустить своё приложение':'Открыть полный курс',
         note:n?'Пройдено '+n+' из '+path.dev.length:path.dev.length+' уроков, '+format(time(path.dev))+' в браузере'}),
         h('ul',{className:'dv-facts'},
           h('li',null,h('b',null,'Для начала нужны '),h('code',null,'cd'),', ',h('code',null,'ls'),', ',h('code',null,'mkdir'),'. ',h('a',{href:lesson(2)},'Урок 2 курса «С нуля»')),
@@ -144,15 +169,19 @@ function createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,f
       chosen.dev&&!all&&h('p',{className:'dv-back'},'Хочешь пройти всё по порядку? ',h('a',{className:'tr-quiet',href:'#/',onClick:()=>path.setRoute('all')},'Вернуться к полному курсу'))))
   }
   // What a student may look for here although it is not a lesson: name, words, address, text.
+  const trial=typeof checkoutUI!=='undefined'
+  const full=text=>trial&&courseLab.closed?.(29)?'Полный курс · '+text:text
   const elsewhere=[
     ['Сети руками','сети сеть сетевой роутер свитч фаервол osi провод','#/net','Второй курс, с нуля и прямо в браузере'],
     ['Linux для разработчика','разработчик разработчика код программист python пайтон javascript приложение деплой deploy devops','#/dev','Короткий маршрут из '+path.dev.length+' уроков'],
-    ['Своё приложение на сервере','приложение systemd служба service unit секрет секреты env environment переменные окружения python node nginx proxy_pass прокси 502 деплой','#/dev','Три урока: служба, секреты, Nginx впереди'],
+    ['Своё приложение на сервере','приложение systemd служба service unit секрет секреты env environment переменные окружения python node nginx proxy_pass прокси 502 деплой','#/dev',full('Три урока про службу, секреты и Nginx')],
     ['Собеседование с Асланом','подготовка собеседование собес интервью вопросы карточки повторение работа','#/review','Вопросы по пройденным урокам'],
-    ['Вопросы LPIC-1','lpic lpic-1 lpi лпик сертификат экзамен вопросы','#/review?mode=lpic1','Вопросы по темам экзамена'],
-    ['Заявки Амины','заявки заявка амина амины сбой сбои поломка инцидент','#linux-lab','Шесть сбоев магазина чинишь в браузере'],
-    ['Мой сервер','мой сервер лаборатория виртуальная машина вм virtualbox lab daymayr','#/lab','Настоящий Linux внутри твоего компьютера'],
-    ['Магазин DAYMAYR','магазин витрина проект boutique','#/project','Что уже работает благодаря тебе']
+    ['Вопросы LPIC-1','lpic lpic-1 lpi лпик сертификат экзамен вопросы','#/review?mode=lpic1',full('Вопросы по темам экзамена')],
+    ['Заявки Амины','заявки заявка амина амины сбой сбои поломка инцидент','#linux-lab',full('Шесть сбоев магазина чинишь в браузере')],
+    ['Мой сервер','мой сервер лаборатория виртуальная машина вм virtualbox lab daymayr','#/lab',trial?'Критерии и условия работ. Проверка на сервере здесь недоступна.':'Настоящий Linux внутри твоего компьютера'],
+    ['Магазин DAYMAYR','магазин витрина проект boutique','#/project',full('Что уже работает благодаря тебе')],
+    ...trial&&checkoutUI.testers?[['Доступ к курсу','полный курс промокод тестирование войти личный ключ регистрация приглашение','#/order','Профиль участника тестирования']]:
+    trial?[['Заказ и доступ','предзаказ предзапись заказ покупка купить оплачивать оплатить оплата платеж цена стоимость карта картой сбп sberpay t-pay юмани alfa pay возврат деньги вернуть доступ','#/order','Учебная оплата, статус заказа и возврата']]:[]
   ]
   // Three lessons on networks and the four tasks that open without an account.
   function Free(){
@@ -177,7 +206,7 @@ function createCatalog(React,path,icon,{plural,scene,outcome,Thought,developer,f
         !force&&h(netUI.Before,{chapter:x.id}),
         ...lessons.map(item=>h(Row,{key:item.id,item,choices,done,current:item.id===heroId&&!done(item.id),marks:false,server:force})),
         x.ticket&&!force&&h('a',{href:'#linux-lab/'+x.ticket,className:'sp-case'},h('span',{className:'co-number'},path.solved(x.ticket)?'✓':'!'),div('co-topic',
-          h('strong',null,'Заявка Амины. ',tasks[x.ticket-1]),h('small',null,path.solved(x.ticket)?'Решена':'Сбой чинишь прямо в браузере, свой сервер не нужен')),icon('right')),
+          h('strong',null,'Заявка Амины. ',tasks[x.ticket-1]),h('small',null,courseLab.closed?.(5)?'Входит в полный курс':path.solved(x.ticket)?'Решена':'Сбой чинишь прямо в браузере, свой сервер не нужен')),icon('right')),
         !force&&h('p',{className:'ch-work'},work.length>0&&(work.length===1?'В уроке '+work[0]:'В уроках '+(several?work[0]+'–'+work.at(-1):work.join(', ').replace(/, (\d+)$/,' и $1')))+' есть работа на своём сервере. ',
           h('a',{href:chapter(x.id)},'Вся глава и её проверка'))))
   }

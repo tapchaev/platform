@@ -1,17 +1,61 @@
 /* The course provides typography, focus colour, borders and button sizes. */
+#root .ac-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#root :is(.ac-entry,.ob-order,.ob-locked){margin-inline:auto}
+#root .ac-page.ac-entry{max-width:560px}
+#root .ac-page.ac-entry h1{font-size:clamp(28px,4vw,40px);line-height:1.13;text-wrap:balance}
+#root .ac-entry :is(.ac-policy,.ac-small){line-height:1.45;margin:10px 0}
+#root .ac-entry :is(.ac-yandex,.ac-mail){width:100%;max-width:none;justify-content:center}
+#root .ac-entry .ac-yandex{margin:10px 0}
+#root .ac-entry .ac-agree{font-size:16px;min-height:44px;box-sizing:border-box}
+#root .ac-entry .ac-agree input{width:26px;height:26px}
+#root .ac-entry .ac-mail{margin:12px 0 20px;gap:10px}
+#root .ac-entry :is(input,button,a),#root .ob-order :is(input,button,a){scroll-margin-block:86px}
+#root .ac-entry .ac-mail button[type=submit]{height:48px;width:100%;justify-content:center;background:var(--jacket);color:#160e06}
+#root .ac-entry .ac-mail #ac-code{max-width:none}
+#root .ac-entry .ac-mail #ac-email{scroll-margin-bottom:min(240px,36vh)}
+#root .ac-entry .ac-mail button[type=submit]:disabled{background:var(--surface,#142a30);color:var(--soft)}
+#root .ac-entry .ac-mail label{font-size:18px}
+#root .ac-entry .ac-mail p{overflow-wrap:anywhere}
+#root .ac-entry #ac-link-info{margin-top:4px}
+#root .ac-entry #ac-miss{font-weight:650;color:var(--ink)}
+#root .vm-room .sp-practice .sp-cta{font:650 18px/1.35 var(--ed-font);min-height:48px}
+#root .ac-entry .ac-small button.ac-skip{display:inline-flex;align-items:center;min-height:44px;color:var(--trail);font-size:16px}
+#root .ac-entry form.ac-mail button.tr-calm{font:650 18px/1.35 var(--ed-font);min-height:48px;height:auto}
+#root .ob-order p.ob-identity,#root .cb-who p.ob-identity{font-size:16px;line-height:1.35;color:var(--soft);margin:0 0 6px}
 #root .ob-order,#root .ob-locked{max-width:680px;overflow-wrap:anywhere;line-height:1.55}
 #root .ob-order :is(h1,h2,h3),#root .ob-locked h1{text-wrap:balance;line-height:1.13}
 #root .ob-order h2,.ob-bank h2{font-size:clamp(21px,3vw,28px);margin:18px 0 8px}
 #root .ob-order h3{margin:28px 0 10px;font-size:21px}
 #root .ob-order p,#root .ob-locked p{font-size:clamp(16px,1.5vw,18px);margin:0 0 14px}
+#root .ob-order p.ob-target{font-weight:550;line-height:1.35;color:var(--soft)}
+#root .ob-order :is(.ob-date,.ob-waiting,.ob-term){text-wrap:balance}
 #root .ob-order strong,.ob-bank strong{display:block;font:800 clamp(28px,4vw,40px)/1.2 var(--ed-font);font-variant-numeric:tabular-nums;margin:6px 0 12px}
-#root .ob-sheet [role=status]{font-weight:650}
+#root .cb-who .ob-account-link{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;min-height:44px}
+#root .cb-who .ob-account-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+#root .cb-who .ob-account-actions button.tr-calm{width:auto;min-height:44px;border:1px solid var(--rule-2);background:var(--hover);color:var(--ink);font:600 16px/1.35 var(--ed-font)}
+#root .cb-who .ob-account-actions button.tr-calm:hover{border-color:var(--soft)}
+#root .ob-sheet>p[role=status]{inline-size:fit-content;max-inline-size:100%;font-size:18px;font-weight:650;color:var(--ink)}
+#root .ob-order .ob-sheet h1:has(+p[tabindex]:focus){margin-bottom:15px}
+#root .ob-sheet details[open] summary{margin-bottom:12px}
+#root .co-line .co-topic .ob-access{display:block;color:var(--soft);font-size:14px;line-height:1.45}
+#root .ob-sheet .ob-number{border-top:1px solid var(--rule-2);margin:14px 0 0;padding-top:18px;font-size:16px}
+#root .ob-sheet button.ob-copy{border:none;text-decoration:underline;text-underline-offset:4px;padding-inline:0;color:var(--trail);font-size:16px;justify-content:start}
+#root .ob-sheet button.ob-copy+span{font-size:16px}
+#root .ob-sheet .ob-demo{margin:-8px 0 10px;font-size:16px;color:var(--soft)}
+#root .ob-sheet #ob-accept-error{color:var(--ink);font-weight:650}
+#root .ob-sheet details{margin:8px 0 16px}
+#root .ob-sheet :is(.ob-receipts,.ob-previous-receipts) ul{display:grid;gap:12px;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+#root .ob-history article{border-top:1px solid var(--rule-2);margin:16px 0 24px;max-height:none;overflow:visible;padding:0;white-space:normal;overflow-wrap:anywhere}
+#root .ob-order .ob-history article h3{margin:18px 0 12px;font:650 18px/1.4 var(--ed-font,Arial,sans-serif);letter-spacing:normal}
+#root .ob-order .ob-history article p{font-size:16px;line-height:1.55}
+#root .ob-order :is(.ob-history,.ob-receipts) :is(summary,a){scroll-margin-block:88px}
+#root .ob-sheet summary{min-height:44px;padding-block:10px;font-weight:650;color:var(--trail);box-sizing:border-box;cursor:pointer}
 #root .ob-sheet form{margin:20px 0}
 #root .ob-sheet label{display:flex;align-items:flex-start;gap:12px;min-height:44px;cursor:pointer;margin-bottom:12px}
 #root .ob-sheet input{width:24px;height:24px;flex-shrink:0;accent-color:var(--trail)}
 #root .ob-order a,#root .ob-locked a{display:inline-flex;align-items:center;min-height:44px;margin:6px 12px 6px 0}
 #root .ob-sheet button,.ob-bank button{display:inline-flex;justify-content:center;align-items:center;min-height:48px;box-sizing:border-box;font:650 18px/1.35 var(--ed-font,sans-serif);max-width:100%;margin:0 12px 12px 0;padding:10px 18px;white-space:normal;color:inherit;background:transparent;border:1px solid currentColor;border-radius:var(--key,6px);cursor:pointer}
-#root .ob-sheet form button,#root .ob-sheet div>button:first-of-type{background:var(--trail);color:var(--trail-ink,#071815);border-color:transparent}
+#root .ob-sheet form button,#root .ob-sheet .ob-primary{background:var(--jacket);color:#160e06;border-color:transparent}
 #root .ob-sheet button:hover,.ob-bank button:hover{box-shadow:inset 0 0 0 1px currentColor}
 .ob-bank{position:fixed;inset:0;box-sizing:border-box;max-width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 40px);margin:auto;padding:clamp(16px,4vw,28px);background:#101618;color:#f8f8f8;border:1px solid #6f7776;border-radius:10px;overflow:auto;line-height:1.5;font-family:var(--ed-font,sans-serif)}
 .ob-bank::backdrop{background:rgba(0,0,0,.78)}
@@ -22,6 +66,107 @@
 .ob-bank button:first-of-type{background:#75deb7;color:#091512;border-color:transparent}
 .ob-bank :focus-visible,#root .ob-sheet :focus-visible:not(h1){outline:3px solid currentColor;outline-offset:3px}
 @media(max-width:600px){
+  #root .ed-home .ed-content>.ac-page:is(.ac-entry,.ob-order,.ob-locked){padding-top:0}
   #root .ob-sheet button,#root .ob-order a,#root .ob-locked a{width:100%;margin-right:0}
   #root .ob-sheet button,#root .ob-order label{scroll-margin-bottom:90px}
+}
+@media(max-width:600px) and (max-height:680px){
+  #root .ed-home.co-frame .ed-content:has(>.ob-order){padding-top:16px}
+  #root :is(.ob-order,.ob-locked)>p{line-height:1.32;margin-bottom:8px}
+  #root .ed-home.co-frame .ed-content:has(>.ob-locked){padding-top:16px}
+  #root :is(.ob-order,.ob-locked)>h1{font-size:28px;margin-block:0 8px}
+  #root .ob-order .ob-sheet h2{margin-top:10px}
+  #root .ob-order .ob-sheet strong{margin:4px 0 8px}
+  #root .ob-order .ob-sheet p{line-height:1.35;margin-bottom:10px}
+  #root .ob-order .ob-sheet p.ob-demo{margin-top:0}
+  #root .ob-order .ob-sheet h1{margin-bottom:8px}
+  #root .ob-order .ob-sheet button{margin-bottom:10px}
+  #root .ob-order .ob-sheet:has(.ob-term){display:flex;flex-wrap:wrap;column-gap:16px;align-items:baseline;justify-content:space-between}
+  #root .ob-order .ob-sheet:has(.ob-term)>div{flex:1 0 100%;min-width:0}
+  #root .ob-order .ob-sheet:has(.ob-term)>p[role=status]{color:var(--mint)}
+  #root .ob-order .ob-sheet:has(.ob-term)>p[role=status]:focus{margin-inline-end:6px}
+  #root .ob-order .ob-sheet:has(.ob-term) h2{margin-bottom:4px}
+}
+@media(max-height:460px){
+  html:has(#root .ac-mail){scroll-padding-bottom:0}
+  #root:has(.ac-mail) :is(.tr-head,.tr-tabs){position:static}
+  #root .ac-entry form.ac-mail{gap:6px}
+  #root .ac-entry form.ac-mail :is(input,button){scroll-margin-block:8px}
+  #root .ac-entry form.ac-mail #ac-code{scroll-margin-top:24px}
+  #root .ac-entry .ac-mail :is(p,label){line-height:1.25}
+}
+
+#root .ob-order .ob-price-change,#root .ob-locked .ob-cost{font-weight:650;color:var(--mint)}
+#root :is(.ob-order,.ob-locked) p.ob-preview{color:var(--soft);font-size:16px}
+#root .ob-order .ob-help{margin-top:20px}
+#root .ob-order:has(.ob-quote){max-width:970px}
+#root .ob-quote{margin:24px 0 16px}
+#root .ob-quote h2{margin:0 0 14px}
+#root .ob-order .ob-quote h3{margin:20px 0 8px;font:650 16px/1.35 var(--ed-font,system-ui,sans-serif);letter-spacing:normal}
+#root .ob-quote :is(.ob-conditions,.ob-reminder){font-size:16px;line-height:1.5;color:var(--soft)}
+#root .ob-quote .ob-date{color:var(--mint);font-weight:650}
+#root .ob-quote>div+div{border-top:1px solid var(--rule-2);padding-top:18px}
+#root .ob-quote strong{margin:0 0 10px}
+#root .ob-quote form{margin:18px 0 0}
+#root .ob-quote form button{width:100%;margin-right:0}
+#root .ob-quote label{align-items:flex-start;font-size:18px;line-height:1.45}
+#root .ob-quote input[type=checkbox]{margin:0;accent-color:var(--jacket)}
+#root .ob-quote .ob-ways{font-size:18px}
+@media(min-width:900px){
+  #root .ob-quote{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(26px,4vw,60px);padding:30px 0 24px;border-block:1px solid var(--rule-2)}
+  #root .ob-quote>div+div{border-top:0;border-left:1px solid var(--rule-2);padding:0 0 0 clamp(26px,4vw,60px)}
+  #root .ob-quote .ob-conditions{margin:0}
+}
+.ob-bank:has(fieldset){width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:#0d2229;border-color:#416069;color:#ebf6f7}
+.ob-bank:has(fieldset) h2{font-size:21px;margin:0 0 8px}
+.ob-bank:has(fieldset) strong{font:750 clamp(28px,4vw,40px)/1.15 var(--ed-font,sans-serif);margin:0}
+.ob-bank:has(fieldset) p{font-size:16px;line-height:1.35;color:#bfd0d4;margin:8px 0 18px}
+.ob-bank fieldset{margin:0 0 16px;padding:0;border:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.ob-bank legend{padding:0 0 8px;font-size:16px;font-weight:650}
+.ob-bank label{display:flex;align-items:center;gap:9px;border:1px solid #6f8991;min-height:48px;padding:6px 10px;border-radius:6px;font-size:16px;cursor:pointer;line-height:1.25}
+.ob-bank label:has(:checked){background:#173f3b;border-color:#75deb7}
+.ob-bank input[type=radio]{box-sizing:border-box;accent-color:#75deb7;width:19px;height:19px;flex-shrink:0;margin:0}
+.ob-bank label:has(:focus-visible){outline:3px solid #ff8c56;outline-offset:1px}
+.ob-bank label input:focus-visible{outline:0}
+.ob-bank:has(fieldset) button:first-of-type{background:#ff7430;color:#160e06}
+.ob-bank button:last-of-type{margin-bottom:0}
+@media(max-width:370px),(max-height:630px){
+  .ob-bank:has(fieldset){padding:14px}
+  .ob-bank fieldset{gap:7px;margin-bottom:12px}
+  .ob-bank label{padding:4px 8px;min-height:44px;gap:7px}
+  .ob-bank:has(fieldset) p{margin:6px 0 10px}
+  .ob-bank:has(fieldset) button{font-size:16px;padding:8px 6px}
+}
+
+/* Review of one independently confirmed lesson from the original edition. */
+#root .cb-past .cb-in{max-width:740px;min-width:0;line-height:1.55;overflow-wrap:anywhere}
+#root .cb-past ol{margin:0;padding:0;list-style:none}
+#root .cb-past article{max-height:none;overflow:visible;padding:0;white-space:normal;overflow-wrap:anywhere}
+#root .cb-past :is(button,summary,select){scroll-margin-block:94px}
+#root .cb-past ol button{width:100%;text-align:left;padding-block:10px}
+#root .cb-past :is(p,h3,h4){margin:12px 0;white-space:pre-line}
+#root .cb-past :is(h3,h4){font-weight:680;line-height:1.22}
+#root .cb-past h3{font-size:clamp(21px,3vw,28px)}
+#root .cb-past h4{font-size:21px;margin-top:24px;scroll-margin-block:100px}
+#root .cb-past .cb-past-note{color:var(--soft);font-size:16px}
+#root .cb-past select{display:block;width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+#root .cb-past article details{border-block-start:1px solid var(--rule-2);margin:0}
+#root .cb-past article summary{display:list-item;cursor:pointer;padding:12px 0;color:var(--mint);font-size:18px}
+#root .cb-past :is(pre,code){font:500 16px/1.55 var(--mono,monospace);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-variant-ligatures:none}
+#root .cb-past pre{min-height:0;max-height:none;overflow:visible;height:auto;background:#070e11;color:#fafdfb;border:1px solid #536163;padding:14px 12px;border-radius:6px;margin:0 0 14px}
+#root .cb-past-steps{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:16px}
+#root .cb-past .cb-wrap{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:16px}
+#root .cb-past .cb-wrap input{width:20px;height:20px;margin:0;accent-color:var(--mint)}
+#root .cb-past .cb-wrap:has(input:not(:checked))::after{content:"↔" / "";margin-left:auto;font-size:21px;color:var(--mint)}
+#root .cb-past pre.cb-literal{overflow:auto;white-space:pre;overflow-wrap:normal;word-break:normal;scroll-margin-block:96px}
+#root .cb-past pre.cb-lines{white-space:pre;counter-reset:source-line;padding-inline:6px 9px}
+#root .cb-past .cb-code-row{display:inline-grid;width:100%;grid-template-columns:3ch fit-content(28%) minmax(0,1fr);vertical-align:top;counter-increment:source-line}
+#root .cb-past .cb-code-row::before{content:counter(source-line) / "";color:#9baaad;font-size:.92em;line-height:1.68;text-align:right;padding-right:.8ch;user-select:none}
+#root .cb-past .cb-code-indent{white-space:pre;tab-size:4;min-width:0;overflow:hidden}
+#root .cb-past .cb-code-text{white-space:pre-wrap;overflow-wrap:anywhere}
+#root .cb-past pre.cb-explanation{font-family:var(--ed-font,system-ui,sans-serif);text-wrap:pretty}
+#root .cb-past pre:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+@media(max-width:370px){
+  #root .cb-past :is(pre:not(.cb-explanation),code){font-size:14px}
+  #root .cb-past pre{padding-inline:10px}
 }

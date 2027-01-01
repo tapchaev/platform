@@ -1,0 +1,40 @@
+---
+# Bundle integrity is checked locally in check.yml, then again after transfer.
+# Never unpack over an existing directory, particularly a running /app.
+- name: Inspect immutable release
+  ansible.builtin.stat:
+    path: "{{ package_root }}"
+  register: revision_dir
+- name: Unpack into a private staging directory on the same filesystem
+  when: not revision_dir.stat.exists
+  block:
+    - ansible.builtin.tempfile:
+        state: directory
+        path: "{{ package_root | dirname }}"
+        prefix: .staging-
+      register: staging
+    - ansible.builtin.unarchive:
+        src: "{{ pilot_bundle }}/{{ package_name }}.tar.gz"
+        dest: "{{ staging.path }}"
+        owner: root
+        group: root
+        mode: "u+rwX,go+rX,go-w"
+    - ansible.builtin.file:
+        path: "{{ staging.path }}"
+        mode: "0755"
+        state: directory
+    - ansible.builtin.include_tasks: verify.yml
+      vars:
+        verify_dir: "{{ staging.path }}"
+    - ansible.builtin.command:
+        argv: [mv, -T, --no-clobber, "{{ staging.path }}", "{{ package_root }}"]
+      changed_when: true
+  always:
+    - ansible.builtin.file:
+        path: "{{ staging.path }}"
+        state: absent
+      when: staging.path is defined
+- name: Match the installed files to the manifest even for a repeated rollout
+  ansible.builtin.include_tasks: verify.yml
+  vars:
+    verify_dir: "{{ package_root }}"

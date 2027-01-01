@@ -1,12 +1,55 @@
+// A tab keeps sessionStorage while other tabs replace the local working copy.
+// Check the owner before the recall model reconstructs a partially solved task.
+export function guardLessonTab(win){
+  const mark='cyborg.account.v1',erased='cyborg.forgotten',stamp='cyborg.tab.owner.v1'
+  function owner(){
+    let profile=''
+    try{profile=JSON.parse(win.localStorage.getItem(mark))?.profile||''}catch{}
+    try{return JSON.stringify([profile,win.localStorage.getItem(erased)])}catch{return null}
+  }
+  function bind(){
+    try{const current=owner();if(current)win.sessionStorage.setItem(stamp,current)}catch{}
+  }
+  function changed(){
+    try{
+      const tab=win.sessionStorage,current=owner()
+      if(current&&tab.getItem(stamp)===current)return false
+      // Keep anonymous sign-in intent and parked work. A destination selected
+      // by the previous signed-in owner must not follow the next profile.
+      let was
+      try{was=JSON.parse(tab.getItem(stamp))?.[0]}catch{}
+      if(was&&(!current||was!==JSON.parse(current)[0]))tab.removeItem('checkout.return.path')
+      for(let i=tab.length-1;i>=0;i--){
+        const key=tab.key(i)
+        if(/^cyborg\.(?:recall\.|linux\.|carried$|moved$)/.test(key))tab.removeItem(key)
+      }
+      if(current)tab.setItem(stamp,current)
+      else tab.removeItem(stamp)
+      return true
+    }catch{return false}
+  }
+  changed()
+  win.addEventListener('storage',e=>{
+    if((e.key===mark||e.key===erased||e.key===null)&&changed())win.location.reload()
+  })
+  win.addEventListener('pageshow',e=>{if(e.persisted&&changed())win.location.reload()})
+  return bind
+}
+
 // The browser stays the working copy. A local marker binds that copy to the
 // account that opted in. It grants no access: the server checks the cookie.
-export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},every=5000}){
+export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},every=5000,bindTab=()=>{}}){
   const mark='cyborg.account.v1',parked='cyborg.account.paused.v1'
   const path='cyborg.linux.path.v1',display='cyborg.linux.display.v1',topics='cyborg.linux.topics.v1'
   let state={now:'off'},known=0,sent='',running=null,opening=null,timer=0,profile='',proposed=''
   const heard=new Set()
+  let trialProfile=''
   const tell=next=>{state=next;for(const f of heard)f()}
-  const read=()=>{try{return JSON.parse(win.localStorage.getItem(mark))}catch{return null}}
+  function read(){
+    let value
+    try{value=win.localStorage.getItem(mark)}catch{return {blocked:true}}
+    try{return JSON.parse(value)}catch{return null}
+  }
   const same=()=>profile&&read()?.profile===profile
   const content=text=>JSON.stringify(JSON.parse(text).data)
   const saved=()=>same()&&content(backup.save())===sent
@@ -28,6 +71,9 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
   // and keeps only medals for investigations.
   const draft=/^(?:borz-code-\d{1,2}|cyborg\.(?:recall\.v1\.\d{1,2}|linux\.(?:play\.v3(?:\.\d+)?|app\.v1\.resume\.\d+\.\d+|net\.v1\.practice\.2\.\d+|zahod\.v1\.[\w-]+|practice\.step\.v1\.\d+|investigations\.v1)|network\.investigations\.v2|daymayr\.shop\.v1))$/
   const short=['foto','sait','avariya','sluzhba'].map(id=>'cyborg.linux.zahod.v1.'+id)
+  function clearDestination(){
+    try{win.sessionStorage.removeItem('checkout.return.path')}catch{}
+  }
   function switchCopy(from,to){
     const store=win.localStorage
     let tabCopy
@@ -57,6 +103,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     // twice their space. Only a fresh login for this profile can import them.
     const pending=JSON.stringify([...copies])
     if(entering&&(from||local.length))store.setItem(parked,pending)
+    if(restoring||read()?.profile)clearDestination()
     if(from||restoring||read()?.profile){
       erase()
       if(revision!==null)store.setItem(topics,revision)
@@ -98,6 +145,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
       restore()
       store.setItem(mark,JSON.stringify({profile:to}))
     }
+    bindTab()
     if(next&&!from&&!restoring)refresh()
     return local.length>0
   }
@@ -202,7 +250,11 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
       return state
     }
     profile=me.profile
+    trialProfile=me.trialProfile||''
     state={now:'off',changed:me.changed}
+    // A cookie can be active even if the course cannot bind a working copy.
+    // Preserve the server-side way out without uploading guest progress.
+    if(read()?.blocked){tell({now:'limited'});return state}
     if(!same()){
       const text=backup.save(),local=backup.open(text)
       if(local.error)return state
@@ -212,7 +264,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
         !Object.keys(item.steps).length&&!Object.keys(item.choices).length&&!item.again&&!item.route&&!item.place
       if(local.data.size>Number(!!blank)){
         proposed=content(text)
-        const got=await json(await call('GET','progress')).catch(()=>null)
+        const got=await call('GET','progress').then(json).catch(()=>null)
         const theirs=got?.progress&&backup.open(got.progress)
         if(!got||theirs?.error)return state
         const names={account:normalize(theirs?.name),here:normalize(local.mine)}
@@ -221,7 +273,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
       }
       try{
         if(switchCopy(null,profile))restart()
-      }catch{tell({now:'out',full:true});return state}
+      }catch{tell({now:'limited'});return state}
     }
     await begin()
     return state
@@ -243,15 +295,29 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     await begin()
     if(reload)restart()
   }
+  // The download is the account's portable server record. Revalidate the
+  // owner even if the cached copy looks current or another tab just wrote.
+  async function exportProgress(){
+    const owner=profile
+    const active=()=>state.now==='in'&&profile===owner&&same()
+    try{
+      if(!active()||!await exchange()||!active()||!saved())return ''
+      const {progress}=await json(await call('GET','progress'))
+      if(!active()||!saved()||backup.open(progress).error)return ''
+      return progress
+    }catch{return ''}
+  }
   async function leave(anyway=false,everywhere=false){
-    if(!await exchange(true)&&!anyway)return false
-    const leaving=content(backup.save())
-    if(!same()||!anyway&&leaving!==sent)return false
+    const unbound=state.now==='limited'||state.now==='ask'
+    if(!unbound&&!await exchange(true)&&!anyway)return false
+    const leaving=unbound?null:content(backup.save())
+    if(!unbound&&(!same()||!anyway&&leaving!==sent))return false
     try{
       if((await json(await call('POST',everywhere?'logout-everywhere':'logout')))?.ok!==true)return false
     }catch{return false}
     stop()
-    if(same())switchCopy(content(backup.save())===leaving?null:profile,'guest')
+    if(unbound)clearDestination()
+    if(!unbound&&same())switchCopy(content(backup.save())===leaving?null:profile,'guest')
     tell({now:'out'})
     restart('left')
     return true
@@ -271,6 +337,6 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     tell({now:'out'})
     return true
   }
-  return {open,settle,leave,forget,exchange,look,saved,href:(next='/profile')=>'/api/login?next='+encodeURIComponent(next),
+  return {open,settle,leave,forget,exchange,look,saved,exportProgress,trial:()=>same()?trialProfile:'',href:(next='/profile')=>'/api/login?next='+encodeURIComponent(next),
     get:()=>state,profile:()=>same()?profile:'',listen:f=>{heard.add(f);return ()=>heard.delete(f)}}
 }
