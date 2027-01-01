@@ -28,6 +28,22 @@ test('политика гостевого сайта сохраняет Origin �
   const nginx=readFileSync(app?join(app,'../public/deploy/nginx.conf'):config,'utf8')
   const policies=[...nginx.matchAll(/^\s*add_header Referrer-Policy ([\w-]+) always;/gm)]
   assert.deepEqual(policies.map(m=>m[1]),['same-origin'])
+  assert.match(nginx,/^\s*add_header X-Robots-Tag noindex always;/m)
+})
+
+if(app)test('описание ссылки на пилот есть только в открытой версии и совпадает с программой',()=>{
+  const head=file=>readFileSync(file,'utf8').split('</head>')[0]
+  const guest=head(join(app,'../public/web/index.html'))
+  assert.equal(guest,head(join(app,'free/web/index.html')))
+  assert.match(guest,/<title>CyberObarg — школа инженеров<\/title>/)
+  const descriptions=[...guest.matchAll(/<meta name="description" content="([^"]*)">/g)]
+  assert.equal(descriptions.length,1)
+  const text=descriptions[0][1]
+  assert.match(text,/четыре урока Linux и три по сетям/i)
+  assert.match(text,/без регистрации/i)
+  assert.match(text,/магазин Амины/)
+  assert.doesNotMatch(text,/промокод|тестер|@|https?:|₽|пароль/i)
+  assert.ok(!head(join(app,'full/web/index.html')).includes(text))
 })
 
 if(app)test('состав архивов пилота соответствует ревизии и совпадает при повторной сборке',t=>{

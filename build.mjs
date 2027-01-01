@@ -337,7 +337,11 @@ change('className:"between heading",children:[p.jsx("h1",{children:f.title})',
   'className:"between heading",children:[p.jsx(boutiqueStory.Heading,{id:l,title:f.title})')
 change('p.jsx(boutiqueStory.Heading,{id:l,title:f.title}),u(l)?','p.jsx(boutiqueStory.Heading,{id:l,title:f.title}),u(l)&&!C?')
 const favicon=readFileSync(join(dir,'assets/mark.svg')).toString('base64')
-change('<title>CyberObarg</title>', '<title>CyberObarg — школа инженеров</title><link rel="icon" href="data:image/svg+xml;base64,'+favicon+'"><meta name="theme-color" content="#050b0b">')
+const description=testers&&free
+  ? '<meta name="description" content="Без регистрации доступны четыре урока Linux и три по сетям. Вводи команды в браузере и подготовь магазин Амины к открытию.">'
+  : ''
+change('<title>CyberObarg</title>', '<title>CyberObarg — школа инженеров</title>'+description+
+  '<link rel="icon" href="data:image/svg+xml;base64,'+favicon+'"><meta name="theme-color" content="#050b0b">')
 change('location.hash||(location.hash="/lesson/1");','')
 change('  </head>\n  <body>', `<style>
   body[data-school] {margin:0;background:#050b0b}
