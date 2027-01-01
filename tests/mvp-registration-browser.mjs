@@ -40,7 +40,9 @@ try{
   const nginx=readFileSync(join(root,'../public/deploy/nginx.conf'),'utf8')
   const referrer=nginx.match(/^\s*add_header Referrer-Policy ([\w-]+) always;/m)?.[1]
   assert.ok(referrer,'Missing policy for the real guest form')
-  api=createTesterSite({site,free:join(root,'free/web'),full:join(root,'full/web'),db,pepper,settings,students,now:()=>time})
+  const start=providers=>createTesterSite({site,free:join(root,'free/web'),full:join(root,'full/web'),
+    db,pepper,settings,students:providers,now:()=>time})
+  api=start({...students,sendCode:undefined})
   socket.on('request',(req,res)=>{
     const path=req.url.split('?')[0]
     // A real navigation away from the course. The identity service has a
@@ -76,6 +78,8 @@ try{
           const url=new URL(headers.Location)
           if(url.origin!==site){
             assert.equal(url.href.split('?')[0],'https://oauth.yandex.ru/authorize')
+            assert.deepEqual(url.searchParams.getAll('scope'),['login:info'])
+            assert.equal(url.searchParams.has('optional_scope'),false)
             assert.equal(url.searchParams.get('redirect_uri'),site+'/api/login/done')
             assert.equal(url.searchParams.get('code_challenge_method'),'S256')
             headers.Location=provider+url.pathname+url.search
@@ -149,6 +153,36 @@ try{
     assert.equal(seen.length,count)
     assert.deepEqual(seen.filter(([,visible])=>!visible),[],place+' sign-in control behind the navigation')
   }
+  // The first provider can go live while the email domain is still being verified.
+  const first=await tab(375)
+  await first.goto(site+'/#/account')
+  await first.locator('.ac-yandex').waitFor()
+  await checkConsent(first.locator('.ac-student'))
+  await first.getByRole('checkbox',{name:/Мне 14 лет или больше/}).waitFor()
+  assert.equal(await first.locator('#ac-email,#tester-promo').count(),0)
+  assert.equal(await first.getByRole('link',{name:'Вход для тестеров'}).count(),1)
+  await inspect(first,'yandex-only')
+  await first.getByRole('link',{name:'Условия',exact:true}).click()
+  const policy=first.getByRole('dialog')
+  await policy.getByText(/логин, имя, фамилию и пол/).waitFor()
+  assert.doesNotMatch(await policy.innerText(),/одноразового кода/)
+  await first.keyboard.press('Escape')
+  await policy.waitFor({state:'hidden'})
+  assert.equal(await agree(first).isChecked(),false)
+  await agree(first).check()
+  await first.locator('.ac-yandex').click()
+  await first.getByRole('link',{name:'Вернуться на сайт'}).click()
+  const original=await profile(first)
+  const student=students.db.prepare('SELECT id FROM users').get().id
+  const confirmations=()=>calls.filter(r=>r==='GET /api/login/confirm').length
+  assert.equal(count(),0)
+  assert.equal(redirects,1)
+  assert.equal(confirmations(),1)
+  assert.equal(calls.some(r=>r.includes('/api/email/')),false)
+  await first.context().close()
+  api.close()
+  api=start(students)
+  console.log(engine,'Yandex only, basic profile scope, no email requests or tester seats used')
   for(const width of [320,375,1440]){
     const p=await tab(width)
     await p.goto(site+'/')
@@ -175,6 +209,10 @@ try{
     await p.locator('#tester-promo').waitFor()
     await checkConsent(p.locator('.tester-login'))
     await inspect(p,'promo')
+    if(width===320){
+      await block(p).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+      await checkVisible(block(p),1,'compact invitation after scroll')
+    }
     if(width>=375)await checkVisible(block(p),1,width+' promo')
     await p.getByRole('link',{name:'Обычный вход и регистрация'}).click()
     const address='learner'+width+'@example.test'
@@ -206,6 +244,8 @@ try{
     await p.context().close()
     console.log(engine,width,'email, consent, retry, reload, access separation OK')
   }
+  const progress=()=>students.db.prepare('SELECT data FROM progress WHERE user=?').get(student)?.data
+  const beforeTransfer=progress()
   const y=await tab(375)
   const saved='cyborg.linux.path.v1'
   await y.goto(site+'/')
@@ -213,18 +253,22 @@ try{
   await y.goto(site+'/#/account')
   await y.locator('.ac-yandex').click()
   await y.locator('#ac-miss').waitFor()
-  assert.equal(redirects,0)
+  assert.equal(redirects,1)
   await agree(y).check()
   await y.locator('.ac-yandex').click()
   await y.waitForURL(u=>u.origin===provider&&u.pathname==='/authorize')
   await y.getByRole('link',{name:'Вернуться на сайт'}).click()
   const carry=y.getByRole('button',{name:'Перенести в аккаунт',exact:true})
   await carry.waitFor()
-  assert.equal(students.db.prepare('SELECT count(*) n FROM progress').get().n,3)
+  assert.equal(progress(),beforeTransfer,'No change to the saved lessons until the learner confirms')
+  const transfer=y.waitForResponse(r=>r.url()===site+'/api/progress'&&r.request().method()==='PUT')
   await carry.click()
+  assert.equal((await transfer).status(),200)
   const linked=await profile(y)
-  assert.equal(redirects,1)
-  assert.ok(calls.includes('GET /api/login/confirm'))
+  assert.equal(linked,original)
+  assert.deepEqual(JSON.parse(progress()).data[saved].history.map(row=>row.id),[1])
+  assert.equal(redirects,2)
+  assert.equal(confirmations(),2)
   assert.equal(count(),0)
   await y.locator('summary').filter({hasText:'Вход по почте'}).click()
   await y.locator('.ac-mail-consent').check()

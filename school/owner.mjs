@@ -7,8 +7,8 @@ export const owner={accounts:false,name:'',email:author.email,since:''}
 export const testerOwner=Object.freeze({accounts:true,testers:true,name:author.name,email:author.email,since:'1 января 2027'})
 export const testerConsent=Object.freeze({version:'pilot-1',
   text:'Согласен, чтобы CyberObarg сохранял мой тестовый профиль, учебный прогресс и результаты Lab для продолжения занятий на моих устройствах.'})
-export const studentConsent=Object.freeze({version:'student-1',
-  text:'Мне есть 14 лет. Разрешаю CyberObarg обрабатывать данные для входа и сохранения прогресса.'})
+export const studentConsent=Object.freeze({version:'student-2',
+  text:'Мне 14 лет или больше. Разрешаю CyberObarg обрабатывать данные для входа и сохранения прогресса.'})
 export function checkOwner({accounts,name,email,since,testers}){
   if(!accounts)return
   if(testers?name!==testerOwner.name:name.trim().split(/\s+/).length<2)throw Error('owner.mjs: full name of the operator is missing')

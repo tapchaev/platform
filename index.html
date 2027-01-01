@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
   <head>
-    <meta charset="UTF-8" /><meta name="course-edition" content="664d7bd61c">
+    <meta charset="UTF-8" /><meta name="course-edition" content="28d526cd67">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CyberObarg — школа инженеров</title><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiByeD0iOSIgZmlsbD0iIzEzMjYyZCIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuNSAyLjUpIHNjYWxlKDEuMDkpIj48cGF0aCBmaWxsPSIjNTI2NjZkIiBkPSJNNy42MDAgMi41MDBRMTYgLjQgMjQuNDAwIDIuNTAwIDI3LjUwMCAzLjQwMCAyNyA3LjUwMEwyNS42MDAgMTRINi40MDBMNSA3LjUwMFE0LjUwMCAzLjQwMCA3LjYwMCAyLjUwMFoiLz48cGF0aCBmaWxsPSIjYjlhN2EyIiBkPSJNNy41MDAgMTNoMTd2OC41MDBRMjQuNTAwIDI4IDE2IDMxIDcuNTAwIDI4IDcuNTAwIDIxLjUwMFoiLz48cGF0aCBmaWxsPSIjMGExMzE3IiBkPSJNNy41MDAgMjEuNTAwcTEuNTAwIDIuNzAwIDQuNzAwIDIuMjAwIDMuODAwLTEuODAwIDcuNjAwIDAgMy4yMDAuNSA0LjcwMC0yLjIwMFEyNC41MDAgMjggMTYgMzEgNy41MDAgMjggNy41MDAgMjEuNTAwWm01LjcwMCA0LjMwMHEyLjgwMCAxLjIwMCA1LjYwMCAwLTIuODAwLTEuNTAwLTUuNjAwIDBaIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTMgMTIuODAwaDI2djYuNDAwSDN6Ii8+PHBhdGggZmlsbD0iIzBhMTMxNyIgZD0iTTUuNTAwIDE0LjMwMGgyLjcwMHYzLjQwMEg1LjUwMHoiLz48L2c+PC9zdmc+Cg=="><meta name="theme-color" content="#050b0b">
     <script type="module" crossorigin>
@@ -2466,7 +2466,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab knows the opposite: which one the student has.
-  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"664d7bd61c"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
+  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"28d526cd67"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
@@ -5303,7 +5303,7 @@ function createAccountUI(React,account,owner,amount){
         'С твоего согласия сохраняем выбранное имя, настройки, ответы на задания, время и результаты занятий, чтобы ты мог продолжить на другом устройстве.',
         '# Как устроен вход',
         ...(email?['Для отправки одноразового кода передаём адрес почтовой службе. Код действует 5 минут. В базе аккаунтов хранится только отпечаток адреса.']:[]),
-        ...(yandex?['При входе через Яндекс ID сохраняем отпечаток идентификатора. Пароль, телефон и почту из профиля Яндекса не получаем. Временная запись для входа действует 10 минут.']:[]),
+        ...(yandex?['Для входа через Яндекс ID нужно разрешить доступ к профилю. Вместе с идентификатором Яндекс может передать логин, имя, фамилию и пол. Эти данные мы не сохраняем. Для повторного входа храним отпечаток идентификатора. Пароль, почту, телефон, фото и дату рождения у Яндекса не запрашиваем. Временная запись для входа действует 10 минут.']:[]),
         'На сервере хранятся дата и версия согласия, отпечаток сеанса и срок его действия. Файл cookie сохраняет вход до закрытия браузера, максимум на 12 часов. Если выбрать «Запомнить вход», срок составит 90 дней с продлением.',
         '# Как управлять данными',
         'Аккаунт и прогресс хранятся до удаления или трёх лет без входа. Защищённые резервные копии хранятся до 14 дней.',

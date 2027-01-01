@@ -10,6 +10,7 @@ import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
 import {observePilot} from '../tools/pilot-observe.mjs'
+import {studentConsent,testerConsent} from '../school/owner.mjs'
 import {contents} from '../tools/tester-package.mjs'
 
 const cli=fileURLToPath(new URL('../tools/pilot-observe.mjs',import.meta.url))
@@ -21,8 +22,8 @@ const open='/assets/lesson-3-'+hash(shared).slice(0,20)+'.json'
 const closed='/assets/lesson-47-'+hash(privateBytes).slice(0,20)+'.json'
 const marker='must-never-be-printed'
 const student='/api/consent?student=1'
-function policy(version){
-  const data={version,text:marker}
+function policy(version,text=version==='pilot-1'?testerConsent.text:studentConsent.text){
+  const data={version,text}
   return {...data,digest:hash(JSON.stringify(data),'base64url')}
 }
 
@@ -58,7 +59,7 @@ async function stand(t,registration,overrides={}){
     '/':[200,guest,'text/html'],[open]:[200,shared],'/full/':[401],['/full'+closed]:[401],[closed]:[404],
     '/healthz':[200,'ok\n','text/plain'],'/api/readyz':[200,{ok:true}],
     '/api/me':[200,registration?{in:false,registration,tester:false}:{in:false}],
-    '/api/consent':[200,policy('pilot-1')],[student]:registration?[200,policy('student-1')]:[404],
+    '/api/consent':[200,policy('pilot-1')],[student]:registration?[200,policy('student-2')]:[404],
     '/api/login':registration?.yandex?[403,{error:'consent'}]:[404],'/api/order':[404],'/install':[404],
     ...overrides
   }
@@ -87,7 +88,7 @@ test('one guest pass, exact invitation or provider mode, no credentials or write
     assert.equal(report.ok,true)
     assert.equal(report.local,true)
     assert.equal(report.registration,mode)
-    assert.ok(!JSON.stringify(report).includes(marker))
+    for(const text of [marker,testerConsent.text,studentConsent.text])assert.ok(!JSON.stringify(report).includes(text))
     assert.deepEqual(requests.map(r=>r.method+' '+r.url),['GET /','GET '+open,'HEAD /full/','HEAD /full'+closed,
       'HEAD '+closed,'GET /healthz','GET /api/readyz','GET /api/me','GET /api/consent','GET '+student,
       'GET /api/login','GET /api/order','HEAD /install'])
@@ -112,6 +113,13 @@ test('provider loss, unexpected registration and stale or mixed policy are failu
   assert.deepEqual(failures(await observePilot(bundle,'both',off)),
     [['profile','invalid'],['student-consent','http-404'],['login','http-404']])
   const one=await stand(t,{email:false,yandex:true})
+  const stale=await stand(t,{email:false,yandex:true},{[student]:[200,policy('student-1')]})
+  assert.deepEqual(failures(await observePilot(bundle,'yandex',stale)),[['student-consent','invalid']])
+  const changed=await stand(t,{email:false,yandex:true},{
+    '/api/consent':[200,policy('pilot-1',marker)],[student]:[200,policy('student-2',marker)]})
+  const mismatched=await observePilot(bundle,'yandex',changed)
+  assert.deepEqual(failures(mismatched),[['pilot-consent','invalid'],['student-consent','invalid']])
+  assert.ok(!JSON.stringify(mismatched).includes(marker))
   assert.deepEqual(failures(await observePilot(bundle,'both',one)),[['profile','invalid']])
   assert.deepEqual(failures(await observePilot(bundle,'off',one)),
     [['profile','invalid'],['student-consent','http-200'],['login','http-403']])

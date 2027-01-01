@@ -18,9 +18,11 @@
 ## Подготовить провайдеров
 
 1. Уточнить оператора данных и сверить [согласия](../../school/owner.mjs) и [политику](../../school/account-ui.js) с принятой редакцией. При изменении условий обновить версию текста. Это отдельное решение от включения продаж.
-2. Создать [веб-приложение Яндекс ID](https://yandex.ru/dev/id/doc/ru/register-auth) с Redirect URI `https://cyberobarg.ru/api/login/done`. Приложение использует [код авторизации с PKCE S256](https://yandex.ru/dev/id/doc/ru/codes/code-url) и [поля client_id и psuid](https://yandex.ru/dev/id/doc/ru/user-information). Проверить список разрешений приложения. Без параметров `scope` и `optional_scope` Яндекс выдаёт выбранные при регистрации права. Не включать доступ к телефону, почте, дате рождения и портрету. Сохранить выданные Client ID и Client secret в хранилище владельца.
+2. Владелец создаёт [веб-приложение Яндекс ID](https://yandex.ru/dev/id/doc/ru/register-auth) с единственным Redirect URI `https://cyberobarg.ru/api/login/done`. Выбрать только `login:info` («Доступ к логину, имени и фамилии, полу»). Виджет подсказки на сайте не используется. Получить Client ID и Client secret вручную по [условиям сервиса, п. 2.2](https://yandex.ru/legal/authid_api/). Сохранить их в закрытом хранилище владельца. Пароль от учётной записи Яндекса для этого не нужен.
 3. [Добавить адрес в Postbox](https://yandex.cloud/ru/docs/postbox/operations/create-address), пройти проверку владения доменом отправителя и DKIM. Для этой сборки выделить адрес на cyberobarg.ru либо его поддомене. При [простой настройке DKIM](https://yandex.cloud/ru/docs/postbox/operations/check-domain) разместить обе выданные записи CNAME, дождаться статуса `Success` и оставить обе записи в DNS для смены ключей. Проверить тариф и лимиты облака. Использовать отдельный каталог проекта для [адреса и сервисного аккаунта](https://yandex.cloud/ru/docs/postbox/operations/send-email). Выдать этому аккаунту роль [postbox.sender на каталог](https://yandex.cloud/ru/docs/postbox/security/index). В [списке разрешённых отправителей](https://yandex.cloud/ru/docs/postbox/operations/restrict-senders) указать имя до `@`, сохранив ранее согласованные имена, если они уже есть. Локальной команде настройки передавать полный адрес. Создать [авторизованный ключ](https://yandex.cloud/ru/docs/iam/operations/authentication/manage-authorized-keys) в формате JSON. Файл содержит закрытый ключ и не должен попадать в проект, скриншоты или сообщения.
 4. [Транспорт](../../server/postbox.mjs) получает [IAM-токен](https://yandex.cloud/ru/docs/iam/operations/iam-token/create-for-sa) по мере необходимости, обновляет его перед истечением срока и не реже, чем раз в час при активной работе. При отклонении токена письмо автоматически не дублирует. [Лимиты Postbox](https://yandex.cloud/ru/docs/postbox/concepts/limits) дополнены ограничителем на один процесс. Счётчики попыток и коды в памяти сбрасываются после перезапуска, провайдер сохраняет собственную квоту. Следить за фактической доставкой. Идентификатор принятого письма не доказывает его получение.
+
+[Сервер](../../server/accounts.mjs) явно запрашивает `scope=login:info`, без `optional_scope`. В запросе [кода авторизации](https://yandex.ru/dev/id/doc/ru/codes/code-url) используется PKCE S256. В [ответе Яндекса](https://yandex.ru/dev/id/doc/ru/user-information) проверяется `client_id`. Ученик определяется по отпечатку `psuid` с ключом курса. Логин, имя, фамилию и пол из ответа не записываем. Имя в самом курсе ученик по желанию вводит отдельно. Условия обычного аккаунта имеют версию `student-2`, вход тестера сохраняет `pilot-1`.
 
 ## Записать настройки вне репозитория
 
@@ -35,11 +37,19 @@ node deploy/accounts/student-keys.mjs init "$settings"
 
 ```sh
 node deploy/accounts/student-keys.mjs yandex "$settings"
+node deploy/accounts/student-keys.mjs check "$settings"
+```
+
+Для добавления почты после проверки адреса отправителя выполнить отдельно.
+
+```sh
 node deploy/accounts/student-keys.mjs postbox "$settings" login@cyberobarg.ru < "$HOME/cyberobarg-keys/postbox-authorized.json"
 node deploy/accounts/student-keys.mjs check "$settings"
 ```
 
 Команда проверки читает локальные данные и возвращает два флага. Она не отправляет письма и не проверяет права во внешних сервисах. Для полного варианта нужны оба флага `true`. Неполные параметры подключаемого способа блокируют выпуск. Сохранять независимую защищённую копию `registration.json`, закрытого ключа расшифровки и его пароля. Потеря постоянного ключа идентификации исключает сопоставление прежних профилей. Для повторной установки брать прежнюю конфигурацию.
+
+**Первое подключение только Яндекс ID.** В этом случае до запуска Ansible проверка должна вернуть `{"email":false,"yandex":true}`. Опция `pilot_students` подключает все способы из подготовленного файла. Параметр `--registration` только проверяет результат выпуска. При добавлении почты нужно сохранить существующие ключи, проверить оба флага и указать `both` вместо `yandex` в последней команде.
 
 ## Развернуть поверх действующего пилота
 
@@ -58,8 +68,10 @@ PILOT_DIR="$out/app" node tests/mvp-registration-browser.mjs
 node tests/mvp-students-drill.mjs
 ansible-playbook -i "$inventory" --limit course deploy/site.yml -e "revision=$rev" -e "pilot_bundle=$out" -e '{"pilot_students":true,"pilot_audit_only":true}'
 ansible-playbook -i "$inventory" --limit course deploy/site.yml -e "revision=$rev" -e "pilot_bundle=$out" -e '{"pilot_students":true}'
-node tools/pilot-observe.mjs "$out" --registration both
+node tools/pilot-observe.mjs "$out" --registration yandex
 ```
+
+Проверку запускать из той же ревизии, что и пакет. Она сверяет версию, текст и контрольную сумму каждого доступного согласия с [эталоном сборки](../../school/owner.mjs). Выражение `--registration off` соответствует режиму только с приглашениями. Реальная авторизация и доставка письма требуют отдельной проверки.
 
 При обновлении с обычными аккаунтами сначала запрашиваются прежние способы входа без сеанса. Старый файл, в котором отсутствует уже действующий способ, останавливает выпуск. Для плановой замены файла нужен явный `pilot_students=true` в JSON. Замена постоянного ключа или уже привязанного Client ID не поддерживается. Для отката действуют прежние тома и файл конфигурации.
 

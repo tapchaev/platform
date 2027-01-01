@@ -183,7 +183,9 @@ function accountRoutes({db,site,client,secret,pepper,consent,orders,past,lab,tes
     const state=token(),browser=(temporary?'short.':'')+token(),verifier=token(),next=place(url.searchParams.get('next'))
     q.begin.run(authKey(state),binding(browser),verifier,next,now()+10*minute)
     const to=new URL('/authorize',oauth)
-    to.search=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:back,state,code_challenge:hash(verifier),code_challenge_method:'S256'})
+    // Never inherit extra permissions if the provider settings change.
+    to.search=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:back,scope:'login:info',
+      state,code_challenge:hash(verifier),code_challenge_method:'S256'})
     move(res,to.href,[cookie('login',browser,600)])
   }
   async function identify(code,verifier){

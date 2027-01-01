@@ -5,6 +5,7 @@ import {lstatSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {isDeepStrictEqual} from 'node:util'
+import {studentConsent,testerConsent} from '../school/owner.mjs'
 
 const usage='node tools/pilot-observe.mjs BUNDLE --registration off|email|yandex|both [--local-port PORT]'
 const help=[usage,
@@ -109,10 +110,8 @@ export async function observePilot(bundle,registration,{port,timeout=5000}={}){
   }
   const json=(name,path,verify,status=200)=>check(name,path,status,{type:'application/json',verify:bytes=>verify(JSON.parse(bytes))})
   const head=(name,path,status)=>check(name,path,status,{method:'HEAD'})
-  function policy(value,version){
-    const text=value?.text
-    return value?.version===version&&typeof text==='string'&&text.trim().length>0&&
-      value.digest===hash(JSON.stringify({version,text}),'base64url')
+  function policy(value,{version,text}){
+    return isDeepStrictEqual(value,{version,text,digest:hash(JSON.stringify({version,text}),'base64url')})
   }
 
   await check('site','/',200,{type:'text/html',verify:bytes=>hash(bytes)===index})
@@ -126,10 +125,10 @@ export async function observePilot(bundle,registration,{port,timeout=5000}={}){
   let pilot
   await json('pilot-consent','/api/consent',value=>{
     pilot=value
-    return policy(value,'pilot-1')
+    return policy(value,testerConsent)
   })
   const student='/api/consent?student=1'
-  if(enabled)await json('student-consent',student,value=>policy(value,'student-1'))
+  if(enabled)await json('student-consent',student,value=>policy(value,studentConsent))
   else if(revision===legacy)await json('student-consent',student,value=>isDeepStrictEqual(value,pilot))
   else await check('student-consent',student,404)
   if(yandex)await json('login','/api/login',value=>value?.error==='consent',403)

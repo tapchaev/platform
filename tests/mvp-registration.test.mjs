@@ -5,11 +5,13 @@ import {randomBytes} from 'node:crypto'
 import {createAccounts,openBase} from '../server/accounts.mjs'
 import {createLabAccount} from '../server/lab-account.mjs'
 import {createTesters,inviteDigest} from '../server/testers.mjs'
+import {studentConsent as consent} from '../school/owner.mjs'
 
 const site='http://127.0.0.1:8081'
 const random=()=>randomBytes(32).toString('hex')
 const cohort={version:'pilot-1',text:'Проверка по приглашению'}
-const consent={version:'student-1',text:'Регистрация на курсе'}
+const yandexProfile={psuid:'user-001',login:'private-login',first_name:'private-given',
+  last_name:'private-family',display_name:'private-display',sex:'private-gender'}
 async function school(t,change={}){
   const db=openBase(':memory:'),regular=openBase(':memory:'),messages=[]
   const pepper=random(),promo=random()
@@ -27,7 +29,7 @@ async function school(t,change={}){
       }
       assert.equal(url.host,'login.yandex.ru')
       assert.equal(options.headers.Authorization,'OAuth token')
-      return Response.json({client_id:'school',psuid:'user-001'})
+      return Response.json({client_id:'school',...yandexProfile})
     },...change}
   const lab=createLabAccount({db,access:tester.active})
   const server=createAccounts({db,site,pepper,tester,students,lab,sessionChoice:true,consent:cohort,
@@ -127,19 +129,26 @@ test('Регистрация по почте сохраняет отдельны
 })
 
 test('Яндекс ID не даёт прав тестера. Привязанная почта открывает тот же обычный профиль',async t=>{
-  const {student,pilot,browser,messages,mail,count,tick}=await school(t)
+  const {student,pilot,browser,messages,mail,count,tick,regular}=await school(t)
   const b=browser()
   await b('login',new URLSearchParams(pilot),403)
+  await b('login',new URLSearchParams({...student,consent:'student-1'}),403)
   const auth=await b('login?next=/lesson/3',new URLSearchParams(student),303)
   assert.equal(auth.origin,'https://oauth.yandex.ru')
+  assert.deepEqual(auth.searchParams.getAll('scope'),['login:info'])
+  assert.equal(auth.searchParams.has('optional_scope'),false)
   assert.equal(auth.searchParams.get('redirect_uri'),site+'/api/login/done')
   assert.equal(auth.searchParams.get('code_challenge_method'),'S256')
   const callback='login/done?code=ok&state='+auth.searchParams.get('state')
   const confirm=await b(callback,undefined,303)
   assert.equal(confirm.pathname,'/api/login/confirm')
   assert.equal((await b(confirm.pathname+confirm.search,undefined,303)).hash,'#/lesson/3?account=in')
-  const {profile,tester,emailLinked}=await b('me')
+  const me=await b('me')
+  const {profile,tester,emailLinked}=me
   assert.ok(profile&&!tester&&!emailLinked)
+  const kept=[me,...['users','consents','sessions','logins','progress','email_links'].map(
+    name=>regular.prepare('SELECT * FROM '+name).all())]
+  for(const field of Object.values(yandexProfile))assert.ok(!JSON.stringify(kept).includes(field))
   await b('/full/',undefined,401)
   const headers={'X-Profile':profile}
   await b('email/start',{...student,link:true,email:'a@example.test'},200,headers)

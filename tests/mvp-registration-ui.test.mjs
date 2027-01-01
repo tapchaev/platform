@@ -258,5 +258,13 @@ test('Раздельные документы ведут к исходной ф�
     const tester=await page(guest,'#/'+name.toLowerCase()+'?login=key').render(name)
     assert.match(tester.text,/Согласие участника/)
     assert.ok(tester.links.includes('#/order?login=key'))
+    assert.doesNotMatch(tester.text,/Яндекс ID|фамилию/)
+    for(const [email,yandex] of [[false,true],[true,false],[true,true]]){
+      const {text}=await page({...guest,registration:{email,yandex}},'#/'+name.toLowerCase()).render(name)
+      assert.equal(text.includes('логин, имя, фамилию и пол'),yandex)
+      assert.equal(text.includes('Эти данные мы не сохраняем'),yandex)
+      assert.equal(text.includes('отпечаток идентификатора'),yandex)
+      assert.equal(text.includes('одноразового кода'),email)
+    }
   }
 })
