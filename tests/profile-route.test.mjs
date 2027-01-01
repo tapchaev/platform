@@ -51,7 +51,7 @@ function model(history=[],receipts=[],route='all',workHref=href,apps=0){
     netUI:{passed:()=>false,count:()=>0,total:3},appUI:{count:()=>apps,total:3},
     strictUI:{title:id=>courseTitles[id],goal:()=>''},
     shopUI:{useRefresh(){}},reviewUI:{useRefresh(){},plan:()=>({unlocked:[]}),exam:()=>null},
-    accountUI:{},viewSettings:{values:()=>({})}
+    accountUI:{use:()=>({})},viewSettings:{values:()=>({})}
   }
   const {createCatalog,createCabinet}=Function(...Object.keys(env),ui+'\nreturn {createCatalog,createCabinet}')(...Object.values(env))
   const options={scene:()=>'',plural:(_,one)=>one,freeTasks:[],outcome:c=>c.result,developer}

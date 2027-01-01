@@ -139,7 +139,7 @@ function cabinet(ids,next,completed=[]){
     chapterOf:id=>chapters.find(c=>c.ids.includes(id))})
   Object.assign(scope.netUI,{passed:id=>allNet.includes('net-'+id),count:()=>allNet.length,total:15})
   Object.assign(scope,{e0:[],Ea:()=>({choices:{}}),Wn:{steps:{}},courseTitles:{1:'Вход',4:'Урок',11:'Пятый'},
-    accountUI:{Status:()=>null},viewSettings:{values:()=>({})},shopUI:{useRefresh:()=>{}},
+    accountUI:{Status:()=>null,use:()=>({})},viewSettings:{values:()=>({})},shopUI:{useRefresh:()=>{}},
     courseLab:{useReceipt:()=>{},supports:id=>id>=3,finished:id=>completed.includes(id),kind:id=>id===3?'train':'exam',
       href:id=>'#/lab?lesson='+id,served:()=>completed.length},plural:(n,s)=>s})
   const root=runInNewContext(free.cabinet+'\n'+free.catalog+

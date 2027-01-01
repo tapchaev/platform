@@ -108,6 +108,9 @@ function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
       h(Topic,{topic:chosen,done}))
   }
   function Cabinet({children}){
+    // The map can load after sign-in. Read the same account snapshot as
+    // the menu even when the storage event predates our passive effects.
+    accountUI.use(false)
     shopUI.useRefresh()
     courseLab.useReceipt()
     reviewUI.useRefresh()

@@ -226,7 +226,7 @@ try{
     if(lesson===2)await p.evaluate(()=>localStorage.setItem('cyborg.linux.net.v1',
       JSON.stringify({done:{1:1000,5:1100},last:1})))
     await p.goto(site+'/#/account')
-    let reads=0,writes=0
+    let reads=0,writes=0,releaseTopics
     const failures=choice==='Не переносить'?2:1
     if(choice)await p.route('**/api/progress',route=>{
       if(route.request().method()==='PUT')writes++
@@ -251,10 +251,23 @@ try{
       assert.equal(reads,failures+1)
       assert.equal(writes,0)
       assert.deepEqual(await history(p),[lesson])
+      if(failures===2){
+        // The account and exit controls must work while the progress map
+        // is still loading. Its first render must use the restored history.
+        const topics=new Promise(resolve=>{releaseTopics=resolve})
+        await p.route('**/assets/assessment-*.js',async route=>{
+          await topics
+          await route.continue()
+        })
+      }
       await decision.click()
     }
     const owner=await profile(p)
     await p.locator('.cb-who .ac-state[data-now="in"]').waitFor()
+    if(releaseTopics){
+      assert.equal(await p.locator('.cb-course progress').count(),0)
+      releaseTopics()
+    }
     assert.deepEqual(await history(p),expected)
     const count=identity==='second'?2:1
     const menu=p.locator('#root .tr-me').first()

@@ -18,7 +18,7 @@ def check(ok, message):
 
 
 def extract(archive, digest, folder):
-    # The independent build job checked the binaries and manifest. Run exactly those bytes.
+        # The offline verifier checked the binaries and manifest. Run exactly those bytes.
     with archive.open('rb') as source:
         check(hashlib.sha256(source.read()).hexdigest() == digest.lower(), 'Unexpected ZIP digest')
         with zipfile.ZipFile(source) as package:
@@ -85,8 +85,10 @@ def smoke(root, home):
             check(json.loads(get(58715, '/health')) == dict(app=protocol), 'Wrong agent')
             check(json.loads(get(58618, '/lab-status')) ==
                   dict(agent=True, protocol=protocol, virtualbox=False, diagnosis='virtualbox'), 'Wrong diagnosis')
-            app.communicate(b'quit\n', timeout=10)
-            check(app.returncode == 0, 'Lab did not exit cleanly')
+            # EOF also closes an idle Lab. Keep stdin open to verify the quit command itself.
+            app.stdin.write(b'quit\n')
+            app.stdin.flush()
+            check(app.wait(timeout=10) == 0, 'Lab did not exit on quit')
         finally:
             if app.poll() is None:
                 app.kill()

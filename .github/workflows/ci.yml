@@ -51,7 +51,11 @@ jobs:
           TMPDIR="$RUNNER_TEMP" python3 -I -B -S tools/check-lab-archives.py --cache "$RUNNER_TEMP/practice-node" --download
   windows:
     runs-on: windows-2025
-    timeout-minutes: 18
+    timeout-minutes: 12
+    env:
+      CHAT_BROWSER: chromium
+      CHAT_CHANNEL: msedge
+      PILOT_AXE: '1'
     steps:
       - name: Keep source and package manifests in LF
         run: git config --global core.autocrlf false
@@ -76,18 +80,28 @@ jobs:
           Copy-Item deploy\nginx.conf "$pilot\public\deploy"
       - name: Install pinned browser test dependencies
         run: npm ci --prefix tools/launch-audit --ignore-scripts --no-audit --no-fund
-      - name: Invitation, first command and return in Microsoft Edge
-        env:
-          CHAT_BROWSER: chromium
-          CHAT_CHANNEL: msedge
-          PILOT_AXE: '1'
+      - name: Configure Edge on the temporary pilot
         run: |
-          $env:NODE_PATH = Join-Path $env:GITHUB_WORKSPACE 'tools\launch-audit\node_modules'
-          $env:PILOT_DIR = Join-Path $env:RUNNER_TEMP 'pilot\app'
-          foreach ($suite in 'testers','registration','views-pilot') {
-            node "tests/mvp-$($suite)-browser.mjs"
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          }
+          "NODE_PATH=$(Join-Path $env:GITHUB_WORKSPACE 'tools\launch-audit\node_modules')" >> $env:GITHUB_ENV
+          "PILOT_DIR=$(Join-Path $env:RUNNER_TEMP 'pilot\app')" >> $env:GITHUB_ENV
+      - name: Invitation, first command and return in Microsoft Edge
+        run: node tests/mvp-testers-browser.mjs
+      - name: Registration, transfer decisions and profile sync in Microsoft Edge
+        run: node tests/mvp-registration-browser.mjs
+      - name: Recover from interrupted loading in Microsoft Edge
+        run: node tests/mvp-views-pilot-browser.mjs
+  windows-lab:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Keep source and package manifests in LF
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Set up the Lab compiler from go.mod
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

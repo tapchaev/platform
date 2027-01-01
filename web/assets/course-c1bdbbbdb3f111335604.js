@@ -2461,7 +2461,7 @@ function createPracticePlan(React,path,work,{credited,last,href,useReceipt,local
   }
   // The site cannot see which Lab the student has, so it names the newest one and shows where to compare.
   // A page packed inside Lab knows the opposite: which one the student has.
-  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"e3ba0ab426"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
+  const newest={"version":"0.4.0","build":"20","notes":["После разбора и самопроверки можно перейти на свой сервер и вернуться к уроку","Если задание не зачтено, подсказка объяснит, что проверить и как исправить ошибку"],"edition":"1f74c0a3a8"},labNews=()=>carry.inLab?'у тебя '+newest.version:'на сайте '+newest.version+', твоя видна в окне Lab'
   function Update(){
     const [pressed,press]=React.useState(false)
     const byCommand=h(Fragment,null,
@@ -6492,6 +6492,9 @@ function createCabinet(React,path,topicMap,{plural,Thought,freeTasks}){
       h(Topic,{topic:chosen,done}))
   }
   function Cabinet({children}){
+    // The map can load after sign-in. Read the same account snapshot as
+    // the menu even when the storage event predates our passive effects.
+    accountUI.use(false)
     shopUI.useRefresh()
     courseLab.useReceipt()
     reviewUI.useRefresh()
