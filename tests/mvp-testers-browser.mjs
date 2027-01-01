@@ -103,6 +103,7 @@ try{
   const readIds=record=>record?.history?.map(step=>step.id)||[]
   const savedIds=()=>readIds(JSON.parse(db.prepare('SELECT data FROM progress ORDER BY user LIMIT 1').get()?.data||'{}').data?.[historyKey])
   const localIds=async p=>readIds(await p.evaluate(name=>JSON.parse(localStorage.getItem(name)),historyKey))
+  const creates=()=>reports.filter(([method,url])=>method==='POST'&&url==='/api/tester/create').length
   const create=async(p,where='/#/account',loseCookie=false)=>{
     await p.goto(site+where)
     await p.locator('#tester-promo').waitFor()
@@ -120,10 +121,13 @@ try{
         const copy=panel.querySelector('.tr-quiet').getBoundingClientRect()
         const top=panel.getBoundingClientRect().top
         const bottom=document.querySelector('#root .tr-tabs').getBoundingClientRect().top
-        return {panelVisible:top>=58,actionVisible:copy.bottom<=bottom-8,
-          next:panel.querySelector('form p').textContent.includes('отметь ниже')}
+        return {panelVisible:top>=58,actionVisible:copy.bottom<=bottom-8}
       })
-      assert.deepEqual(firstStep,{panelVisible:true,actionVisible:true,next:true})
+      assert.deepEqual(firstStep,{panelVisible:true,actionVisible:true})
+      assert.match(await p.locator('.tester-panel form p').first().innerText(),/Без ключа после выхода восстановить профиль не получится/)
+      const saved=p.getByRole('checkbox',{name:'Я сохранил личный ключ',exact:true})
+      assert.equal(await saved.isChecked(),false)
+      assert.equal(await saved.evaluate(el=>el.required),true)
       await layout(p,'save')
       const copy=p.getByRole('button',{name:'Скопировать ключ',exact:true})
       await copy.press('Enter')
@@ -131,6 +135,14 @@ try{
       await copy.press('Enter')
       await p.getByText('Скопируй ключ вручную',{exact:false}).waitFor()
       assert.equal(await p.locator('#tester-key').evaluate(el=>el.selectionEnd-el.selectionStart===el.value.length),true)
+      // Copying the key does not confirm that the participant kept it.
+      assert.equal(creates(),0)
+      await p.locator('.tester-login button[type=submit]').click()
+      await p.locator('#tester-error').waitFor()
+      assert.equal(await saved.evaluate(el=>el===document.activeElement&&el.getAttribute('aria-invalid')==='true'),true)
+      assert.equal(await saved.getAttribute('aria-describedby'),'tester-error')
+      assert.equal(creates(),0)
+      assert.equal(await p.locator('#tester-key').inputValue()===secret,true)
     }
     if(loseCookie){
       await p.route(site+'/api/tester/create',async route=>{
@@ -146,8 +158,18 @@ try{
     if(p===first){
       const transfer=p.getByRole('button',{name:'Перенести в аккаунт',exact:true})
       await transfer.waitFor()
+      assert.equal(creates(),1)
       assert.deepEqual(savedIds(),[])
-      await transfer.click()
+      // The guest transfers its history, then the full edition synchronizes
+      // independently. Finish that request before leaving the catalogue.
+      const [sync]=await Promise.all([
+        p.waitForResponse(r=>r.url()===site+'/api/progress'&&r.request().method()==='PUT'&&
+          r.frame().url().startsWith(site+'/full/')),
+        transfer.click()
+      ])
+      assert.equal(sync.status(),200)
+      assert.equal(await sync.finished(),null)
+      assert.deepEqual(savedIds(),legacy)
     }
     if(loseCookie){
       await p.locator('#tester-login-key').waitFor()

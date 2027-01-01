@@ -43,10 +43,12 @@ out="$(mktemp -d)/bundle"
 node tools/tester-package.mjs "$out" "$revision"
 PILOT_DIR="$out/app" node tests/mvp-testers-parallel.mjs
 node tests/mvp-testers-drill.mjs
+node tests/mvp-students-drill.mjs
 PILOT_RESTORE_DRILL=1 node tests/mvp-pilot-recovery.test.mjs
 for engine in chromium webkit firefox
 do
   PILOT_DIR="$out/app" PILOT_AXE=1 CHAT_BROWSER="$engine" node tests/mvp-testers-browser.mjs
+  PILOT_DIR="$out/app" CHAT_BROWSER="$engine" node tests/mvp-registration-browser.mjs
 done
 ```
 
