@@ -34,3 +34,18 @@ jobs:
           PILOT_DIR="$RUNNER_TEMP/pilot/app" node --test --test-concurrency=1 \
             tests/mvp-ci-release.test.mjs tests/mvp-testers-parallel.mjs tests/mvp-testers-drill.mjs \
             tests/mvp-students-drill.mjs
+      - name: Set up the Lab compiler from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: lab/pilot/disk/go.mod
+          cache: false
+      - name: Check both editions of the Linux and Windows practice packages
+        env:
+          GOTOOLCHAIN: local
+          GOWORK: off
+          GOENV: off
+        run: |
+          go -C lab/pilot/disk mod download
+          go -C lab/pilot/disk mod verify
+          git diff --exit-code HEAD -- lab/pilot/disk/go.mod lab/pilot/disk/go.sum
+          TMPDIR="$RUNNER_TEMP" python3 -I -B -S tools/check-lab-archives.py --cache "$RUNNER_TEMP/practice-node" --download

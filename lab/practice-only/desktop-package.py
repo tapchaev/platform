@@ -34,7 +34,8 @@ LICENSES = {'licenses/'+name+'.txt' for name in ('go', 'iso9660@v0.4.0', 'go-qco
 MIN_OS = '13.5'
 WIN_BIN = {'runtime/node.exe', HELPER+'.exe'}
 WIN_EXTRA = LICENSES | WIN_BIN | {'runtime/LICENSE', 'licenses/sys@v0.51.0.txt'}
-# From the pinned Node.js v24.24.0 win-x64.zip in lab/package-local.py.
+# Digests of the binaries inside the pinned Node.js archives in lab/package-local.py.
+LINUX_NODE_SHA256 = '33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f'
 WIN_NODE_SHA256 = '48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e'
 
 
@@ -103,7 +104,7 @@ def stage(root, cache, target, site_port):
     (root/version).write_text(json.dumps(config, sort_keys=True)+'\n', encoding='utf8')
     files[version] = BASE['sha'](root/version)
     match(inventory(root), files)
-    BASE['runtime'](cache, root/'runtime', archive, checksum)
+    BASE['runtime'](cache, root/'runtime', archive, checksum, download=False)
     BASE['tool'](root, goos, arch)
     additions = WIN_EXTRA if goos == 'windows' else LICENSES | {'runtime/LICENSE', 'runtime/node', HELPER}
     for path in additions:
@@ -331,6 +332,17 @@ def verify_mac(app, expected):
     match(inventory(app), expected)
 
 
+def app_plist(site):
+    title = app_name(site)
+    info = dict(CFBundleName=title, CFBundleDisplayName=title, CFBundleExecutable='Daymayr',
+                CFBundleIdentifier=app_id(site), CFBundleShortVersionString=RELEASE['version'],
+                CFBundleVersion=str(RELEASE['build']), CFBundleInfoDictionaryVersion='6.0',
+                CFBundleIconFile='Lab.icns', CFBundlePackageType='APPL', CFBundleDevelopmentRegion='ru',
+                LSMultipleInstancesProhibited=True, LSMinimumSystemVersion=MIN_OS,
+                NSHighResolutionCapable=True, NSPrincipalClass='NSApplication')
+    return plistlib.dumps(info)
+
+
 def mac(temp, cache, out, site):
     folder = temp/'image'
     mac_name = archive_names(site)[1]
@@ -349,13 +361,7 @@ def mac(temp, cache, out, site):
     helper.symlink_to(os.path.relpath(helpers/'lab-tool', helper.parent))
     files[HELPER] = 'link '+os.readlink(helper)
     node_hash = files.pop('runtime/node')
-    info = dict(CFBundleName=title, CFBundleDisplayName=title, CFBundleExecutable=binary.name,
-                CFBundleIdentifier=app_id(site), CFBundleShortVersionString=RELEASE['version'],
-                CFBundleVersion=str(RELEASE['build']), CFBundleInfoDictionaryVersion='6.0',
-                CFBundleIconFile='Lab.icns', CFBundlePackageType='APPL', CFBundleDevelopmentRegion='ru',
-                LSMultipleInstancesProhibited=True, LSMinimumSystemVersion=MIN_OS,
-                NSHighResolutionCapable=True, NSPrincipalClass='NSApplication')
-    (contents/'Info.plist').write_bytes(plistlib.dumps(info))
+    (contents/'Info.plist').write_bytes(app_plist(site))
     call('xcrun', 'swiftc', '-swift-version', '6', '-target', 'arm64-apple-macos'+MIN_OS,
          '-O', '-parse-as-library', '-warnings-as-errors', HERE/'launcher/Practice.swift', '-o', binary)
     for executable in (binary, helpers/'lab-tool', helpers/'node'):
@@ -403,7 +409,9 @@ def main():
     parser.add_argument('--target', choices=('linux','mac','windows','all'), default='all')
     parser.add_argument('--out', type=Path, required=True, help='new output folder')
     opts = parser.parse_args()
-    os.environ.update(GOTOOLCHAIN='local', GOPROXY='off', GOWORK='off')
+    # Match the offline verifier even on machines tuned for their local CPU.
+    os.environ.update(GOTOOLCHAIN='local', GOWORK='off', GOPROXY='off', GONOPROXY='none',
+                      GOVCS='*:off', GOENV='off', GOFLAGS='', GOAMD64='v1')
     out = opts.out.expanduser().absolute()
     out.mkdir(parents=True, exist_ok=False)
     sums = []

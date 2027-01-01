@@ -50,8 +50,19 @@ class Testers(unittest.TestCase):
         self.assertEqual(TESTING, ('DAYMAYR-Practice-Testers-Linux-x64.tar.gz','DAYMAYR-Practice-Testers-Mac-arm64.dmg','DAYMAYR-Practice-Testers-Windows-x64.zip'))
         for site, other in [('tester', 4173), (4173,'tester')]:
             name = BUILD['app_name'](site)
-            info = dict(CFBundleName=name, CFBundleDisplayName=name, CFBundleIdentifier=BUILD['app_id'](site))
+            info = plistlib.loads(BUILD['app_plist'](site))
+            self.assertEqual(info['CFBundleName'], name)
+            self.assertEqual(info['CFBundleDisplayName'], name)
+            self.assertEqual(info['CFBundleIdentifier'], BUILD['app_id'](site))
+            self.assertEqual(info['CFBundleExecutable'], 'Daymayr')
+            self.assertEqual(info['CFBundleVersion'], str(BUILD['RELEASE']['build']))
+            self.assertEqual(info['CFBundleShortVersionString'], BUILD['RELEASE']['version'])
+            self.assertEqual(info['LSMinimumSystemVersion'], BUILD['MIN_OS'])
             VERIFY['check_app_info'](plistlib.dumps(info), site)
+            for key, wrong in [('CFBundleVersion', '0'), ('CFBundleExecutable', 'other'),
+                               ('CFBundleShortVersionString', '0.0.0'), ('LSMinimumSystemVersion', '10.6')]:
+                with self.subTest(site=site, key=key), self.assertRaises(ValueError):
+                    VERIFY['check_app_info'](plistlib.dumps({**info, key: wrong}), site)
             with self.assertRaises(ValueError):
                 VERIFY['check_app_info'](plistlib.dumps(info), other)
             info['CFBundleIdentifier'] = BUILD['app_id'](other)
@@ -98,15 +109,16 @@ class Testers(unittest.TestCase):
             local = VERIFY['sources'](4173)
             testing = VERIFY['sources']('tester')
         self.assertNotEqual(local['lab/pilot/version.json'],testing['lab/pilot/version.json'])
-        linux = {**testing, **{n: SHA for n in BUILD['LICENSES']}, 'runtime/LICENSE': SHA, 'runtime/node': SHA,
+        linux = {**testing, **{n: SHA for n in BUILD['LICENSES']}, 'runtime/LICENSE': SHA,
+                 'runtime/node': BUILD['LINUX_NODE_SHA256'],
                  BUILD['HELPER']: SHA, 'start.sh': VERIFY['sha'](VERIFY['HERE']/'launcher/start.sh'),
                  'README.txt': hashlib.sha256(BUILD['instructions']('tester').encode()).hexdigest()}
         res = VERIFY['RES']
         mac = {res+key: digest for key,digest in linux.items() if key not in ('runtime/node','README.txt','start.sh')}
         mac[res+BUILD['HELPER']] = 'link ../../../../Helpers/lab-tool'
-        mac.update({p: SHA for p in VERIFY['EXECUTABLES'] | {'Contents/Info.plist',
-                    'Contents/_CodeSignature/CodeResources', res+'Lab.icns'}})
-        with tempfile.TemporaryDirectory() as tmp:
+        mac.update({p: SHA for p in VERIFY['EXECUTABLES'] | {'Contents/_CodeSignature/CodeResources', res+'Lab.icns'}})
+        mac['Contents/Info.plist'] = hashlib.sha256(BUILD['app_plist']('tester')).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(VERIFY['manifest'].__globals__, helper_digest=lambda target: SHA):
             root = Path(tmp)
             for name, files, count in [(TESTING[0],linux,127),(TESTING[1],mac,130)]:
                 path = root/(name+'.files.json')
