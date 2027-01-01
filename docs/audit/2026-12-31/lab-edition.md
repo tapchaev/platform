@@ -72,9 +72,12 @@ python3 -I -B -S lab/practice-only/package.py --port 4173
 python3 -I -B -S lab/practice-only/desktop-package.py --site-port 4173 --out ../practice-output
 python3 -I -B -S lab/practice-only/verify-desktop.py ../practice-output --site-port 4173
 node tests/mvp-lab-desktop-archive.mjs ../practice-output
+# Для отдельно собранного варианта с --tester-site
+python3 -I -B -S lab/practice-only/verify-desktop.py ../practice-testers --tester-site
+node tests/mvp-lab-desktop-archive.mjs ../practice-testers --tester-site
 ```
 
-Сборка требует локальных зависимостей, чистого каталога вывода и Mac для DMG. [Полная проверка MVP](operations.md) принимает путь к готовому комплекту. Ссылки на уроки открываются на том же компьютере при запущенном учебном сайте на порту 4173. Программы и архивы нельзя распространять как публичный выпуск.
+Сборка требует локальных зависимостей, чистого каталога вывода и Mac для DMG. [Полная проверка MVP](operations.md) принимает два отдельных каталога. В локальном комплекте ссылки открывают адрес на порту 4173 этого компьютера. У тестеров они ведут на `https://cyberobarg.ru/full/`. Во время проверки браузер подставляет макет по обоим адресам. Программы и архивы нельзя распространять как публичный выпуск.
 
 ## Перед поставкой приложения
 

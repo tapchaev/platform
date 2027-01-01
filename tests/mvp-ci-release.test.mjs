@@ -6,32 +6,35 @@ import {createHash} from 'node:crypto'
 import {cpSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync,unlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {brotliDecompressSync,gunzipSync} from 'node:zlib'
-import {contents} from '../tools/tester-package.mjs'
+import {contents,packageTesters} from '../tools/tester-package.mjs'
 
+const project=fileURLToPath(new URL('../',import.meta.url))
+const web=join(project,'web'),config=join(project,'deploy/nginx.conf')
 const app=process.env.PILOT_DIR
 const sha=data=>createHash('sha256').update(data).digest('hex')
 
 if(app)test('сжатые копии после чистой сборки совпадают с несжатыми файлами',()=>{
-  for(const name of readdirSync('web',{recursive:true})){
+  for(const name of readdirSync(web,{recursive:true})){
     if(!/\.(gz|br)$/.test(name))continue
-    const path=join('web',name)
+    const path=join(web,name)
     const unpack=name.endsWith('.gz')?gunzipSync:brotliDecompressSync
     assert.ok(unpack(readFileSync(path)).equals(readFileSync(path.slice(0,-3))),path)
   }
 })
 
 test('политика гостевого сайта сохраняет Origin формы входа и скрывает адрес от внешних сайтов',()=>{
-  const nginx=readFileSync(app?join(app,'../public/deploy/nginx.conf'):'deploy/nginx.conf','utf8')
+  const nginx=readFileSync(app?join(app,'../public/deploy/nginx.conf'):config,'utf8')
   const policies=[...nginx.matchAll(/^\s*add_header Referrer-Policy ([\w-]+) always;/gm)]
   assert.deepEqual(policies.map(m=>m[1]),['same-origin'])
 })
 
-if(app)test('архивы пилота совпадают с ревизией и суммами, публичный архив содержит только разрешённые файлы',t=>{
+if(app)test('состав архивов пилота соответствует ревизии и совпадает при повторной сборке',t=>{
   const root=dirname(app),tmp=mkdtempSync(join(tmpdir(),'pilot-archives-'))
   t.after(()=>rmSync(tmp,{recursive:true,force:true}))
   const manifest=JSON.parse(readFileSync(join(root,'manifest.json')))
-  const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
+  const revision=execFileSync('git',['rev-parse','--verify','HEAD'],{cwd:project,encoding:'utf8'}).trim()
   assert.equal(manifest.revision,revision)
   assert.notEqual(manifest.editions.free.edition,manifest.editions.full.edition)
   for(const [name,folder] of [['site','public'],['accounts','app']]){
@@ -55,9 +58,16 @@ if(app)test('архивы пилота совпадают с ревизией и
   // Reconstruct the public allowlist independently, including static downloads.
   const expected=join(tmp,'expected')
   cpSync(join(tmp,'accounts/free/web'),join(expected,'web'),{recursive:true})
-  cpSync('web/files',join(expected,'web/files'),{recursive:true})
-  cpSync('deploy/nginx.conf',join(expected,'deploy/nginx.conf'))
+  cpSync(join(web,'files'),join(expected,'web/files'),{recursive:true})
+  cpSync(config,join(expected,'deploy/nginx.conf'))
   writeFileSync(join(expected,'.revision'),revision+'\n')
   assert.deepEqual(readdirSync(join(tmp,'site/empty-lab')),[])
   assert.equal(sha(contents(expected)),manifest.trees.site,'unexpected public files')
+
+  // A fresh git archive pins both editions to the same commit. Tar timestamps
+  // can differ, so compare the inventories of file names and SHA-256 digests.
+  const rebuilt=packageTesters(join(tmp,'rebuilt'),revision)
+  assert.equal(rebuilt.revision,revision)
+  assert.deepEqual(rebuilt.editions,manifest.editions,'pilot editions differ on rebuild')
+  assert.deepEqual(rebuilt.trees,manifest.trees,'pilot files differ on rebuild')
 })

@@ -12,7 +12,7 @@ node --test tests/mvp-lab-desktop-stage.test.mjs tests/mvp-archive-practice.test
 
 ## Проверка готового комплекта
 
-Вместо `../practice-output` укажи отдельный каталог сборщика. В нём должны лежать только архивы, их списки `.files.json` и `SHA256SUMS.txt`. Сохраняй отчёты за пределами каталога. Для двух архивов на Mac выполни одну команду.
+Вместо `../practice-output` укажи отдельный каталог сборщика. В нём должны лежать только архивы, их списки `.files.json` и `SHA256SUMS.txt`. Сохраняй отчёты за пределами каталога. Для проверки всех трёх архивов на Mac выполни одну команду.
 
 ```sh
 python3 -I -B -S lab/practice-only/verify-desktop.py ../practice-output --site-port 4173
@@ -46,9 +46,10 @@ node --test tests/mvp-lab-account-link.test.mjs tests/mvp-lab-desktop-link.test.
 ```sh
 python3 -I -B -S lab/practice-only/desktop-package.py --tester-site --out ../practice-testers
 python3 -I -B -S lab/practice-only/verify-desktop.py ../practice-testers --tester-site
+node tests/mvp-lab-desktop-archive.mjs ../practice-testers --tester-site
 ```
 
-Для конкретной системы добавь `--target linux`, `--target mac` или `--target windows` к обеим командам. В каталоге выдачи ожидаются отдельные архивы и их контрольные файлы.
+Для конкретной системы добавь `--target linux`, `--target mac` или `--target windows` к обеим командам Python. Проверка Node с `--tester-site` требует комплект для трёх платформ и не принимает `--target`. В каталоге выдачи ожидаются отдельные архивы и их контрольные файлы.
 
 | Платформа | Архив | Что должно быть внутри |
 |---|---|---|
@@ -57,6 +58,8 @@ python3 -I -B -S lab/practice-only/verify-desktop.py ../practice-testers --teste
 | Windows x64 | `DAYMAYR-Practice-Testers-Windows-x64.zip` | Каталог `DAYMAYR-Testers/`, `Start.cmd` и инструкция для тестеров |
 
 Проверка отклонит смешанный каталог, неверный комплект и расхождение сайта с содержимым. Для Linux она сверит каталог и текст инструкции. Для macOS дополнительно сверит имя и идентификатор приложения. В файле версии ожидается `"site": "tester"`. В локальном комплекте здесь остаётся число.
+
+Команда с Node проверяет переходы в изолированном Chromium. Понадобятся Playwright и установленный Chrome. [Общий прогон](../../docs/audit/2026-12-31/operations.md) принимает отдельно локальный комплект и комплект для тестеров.
 
 ### Внешняя приёмка перед передачей
 

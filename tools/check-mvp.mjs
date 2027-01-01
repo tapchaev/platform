@@ -6,7 +6,7 @@ import {homedir,tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {buildTrial} from './mvp-preview.mjs'
-import {supplement} from './mvp-supplement.mjs'
+import {completion,supplement} from './mvp-supplement.mjs'
 
 const all=process.argv[2]==='--all'
 if(process.argv.length!==(all?3:2))throw Error('node tools/check-mvp.mjs [--all]')
@@ -102,6 +102,7 @@ try{
     for(const mobile of ['0','1'])browser('mvp-controls',{MOBILE:mobile,CONTROL_REPORT:join(report,'controls-'+mobile+'.json')})
     browser('mvp-performance',{MVP_PERF_OUTPUT:join(report,'performance.json')})
   }
-  const skipped=results.filter(item=>item.skipped).length
-  record((skipped?'Частично':'OK')+' · '+(results.length-skipped)+' пройдено · '+skipped+' пропущено · '+new Date().toISOString()+' · '+report)
+  const {passed,skipped,code}=completion(results,all)
+  record((skipped?'Частично':'OK')+' · '+passed+' пройдено · '+skipped+' пропущено · '+new Date().toISOString()+' · '+report)
+  if(code)process.exitCode=code
 }finally{built.clean()}

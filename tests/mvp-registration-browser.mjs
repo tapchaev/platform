@@ -21,13 +21,18 @@ const db=openBase(':memory:'),pepper=random(),invite=random(),mail=[]
 const settings={campaign:'pilot-2027',invite:inviteDigest(pepper,invite),limit:5}
 const students={pepper:random(),client:'school',secret:random(),
   sendCode:async(to,code)=>{assert.match(to,/@example\.test$/);mail.push({to,code})},
-  fetch:async url=>{
-    if(url.href==='https://oauth.yandex.ru/token')return Response.json({access_token:'local'})
+  fetch:async(url,{body,headers})=>{
+    if(url.href==='https://oauth.yandex.ru/token'){
+      const code=body.get('code')
+      assert.ok(['first','second'].includes(code))
+      return Response.json({access_token:'local-'+code})
+    }
     assert.equal(url.href,'https://login.yandex.ru/info?format=json')
-    return Response.json({client_id:'school',psuid:'local-identity'})
+    assert.match(headers.Authorization,/^OAuth local-(first|second)$/)
+    return Response.json({client_id:'school',psuid:headers.Authorization.slice(6)})
   }}
 const socket=createServer(),errors=[],outside=[],calls=[]
-let api,browser,redirects=0,time=Date.now()
+let api,browser,redirects=0,time=Date.now(),delayConfirmation=false
 const count=()=>db.prepare('SELECT issued FROM tester_counts').get().issued
 try{
   writeFileSync(join(dir,'.first-run'),'students-2027\n')
@@ -54,9 +59,9 @@ try{
       assert.equal(req.headers.referer,undefined)
       const state=new URL(req.url,provider).searchParams.get('state')
       assert.ok(state)
-      const target=site+'/api/login/done?code=ok&amp;state='+encodeURIComponent(state)
+      const target=code=>site+'/api/login/done?code='+code+'&amp;state='+encodeURIComponent(state)
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'})
-      res.end('<a href="'+target+'">Вернуться на сайт</a>')
+      res.end('<a href="'+target('first')+'">Вернуться на сайт</a><a href="'+target('second')+'">Другой ученик</a>')
       return
     }
     // In the released site nginx serves the static guest entry, while the
@@ -68,6 +73,10 @@ try{
       return
     }
     calls.push(req.method+' '+path)
+    if(path==='/api/login/confirm'&&delayConfirmation){
+      delayConfirmation=false
+      time+=61_000
+    }
     if(path==='/api/login'){
       assert.equal(req.headers.origin,site,'Consent must be posted from the course origin')
       // Inspect the redirect from the actual application before it reaches
@@ -136,6 +145,7 @@ try{
     const me=await who(p)
     assert.ok(me.profile&&me.in&&!me.tester)
     assert.equal((await p.request.head(site+'/full/')).status(),401)
+    assert.equal((await p.request.get(site+'/api/lab',{headers:{'X-Profile':me.profile}})).status(),401)
     await p.locator('a[href*="/full/"]:visible').count().then(n=>assert.equal(n,0))
     return me.profile
   }
@@ -153,8 +163,37 @@ try{
     assert.equal(seen.length,count)
     assert.deepEqual(seen.filter(([,visible])=>!visible),[],place+' sign-in control behind the navigation')
   }
+  const saved='cyborg.linux.path.v1'
+  const history=p=>p.evaluate(name=>JSON.parse(localStorage.getItem(name)).history.map(row=>row.id),saved)
+  async function guestLesson(p,id){
+    await p.goto(site+'/')
+    await p.evaluate(([name,id])=>localStorage.setItem(name,JSON.stringify({history:[{id,time:id*1000}],last:id})),[saved,id])
+  }
+  async function yandex(p,identity='first'){
+    await agree(p).check()
+    await p.locator('.ac-yandex').click()
+    await p.waitForURL(u=>u.origin===provider&&u.pathname==='/authorize')
+    await p.getByRole('link',{name:identity==='second'?'Другой ученик':'Вернуться на сайт'}).click()
+  }
   // The first provider can go live while the email domain is still being verified.
   const first=await tab(375)
+  await guestLesson(first,1)
+  // The one-minute window expires after the callback, before confirmation.
+  await first.goto(site+'/#/account?next=/lesson/3')
+  delayConfirmation=true
+  await yandex(first)
+  await first.locator('.carry-note').filter({hasText:'Время входа истекло'}).waitFor()
+  await first.locator('.sc[data-lesson="3"] #sc-in').waitFor()
+  assert.equal(new URL(first.url()).hash,'#/lesson/3')
+  assert.equal(delayConfirmation,false)
+  assert.equal((await who(first)).in,false)
+  assert.deepEqual(await history(first),[1])
+  assert.ok(!calls.includes('PUT /api/progress'))
+  for(const name of ['users','sessions','progress','consents']){
+    assert.equal(students.db.prepare('SELECT count(*) n FROM '+name).get().n,0,name)
+  }
+  assert.equal(count(),0)
+  console.log(engine,'expired login confirmation, lesson 3 and guest progress retained, no session')
   await first.goto(site+'/#/account')
   await first.locator('.ac-yandex').waitFor()
   await checkConsent(first.locator('.ac-student'))
@@ -169,20 +208,56 @@ try{
   await first.keyboard.press('Escape')
   await policy.waitFor({state:'hidden'})
   assert.equal(await agree(first).isChecked(),false)
-  await agree(first).check()
-  await first.locator('.ac-yandex').click()
-  await first.getByRole('link',{name:'Вернуться на сайт'}).click()
+  await yandex(first)
+  await first.getByRole('button',{name:'Перенести в аккаунт'}).click()
   const original=await profile(first)
+  await first.locator('.cb-who .ac-state[data-now="in"]').waitFor()
   const student=students.db.prepare('SELECT id FROM users').get().id
   const confirmations=()=>calls.filter(r=>r==='GET /api/login/confirm').length
   assert.equal(count(),0)
-  assert.equal(redirects,1)
-  assert.equal(confirmations(),1)
-  assert.equal(calls.some(r=>r.includes('/api/email/')),false)
+  assert.equal(redirects,2)
+  assert.equal(confirmations(),2)
   await first.context().close()
+  // Same provider, distinct identities. Declining a later transfer must
+  // preserve the account on the server and the guest's work after logout.
+  async function device(identity,expected,lesson,choice){
+    const p=await tab(375)
+    if(lesson)await guestLesson(p,lesson)
+    await p.goto(site+'/#/account')
+    await yandex(p,identity)
+    if(choice)await p.getByRole('button',{name:choice,exact:true}).click()
+    const owner=await profile(p)
+    await p.locator('.cb-who .ac-state[data-now="in"]').waitFor()
+    assert.deepEqual(await history(p),expected)
+    if(identity==='second'){
+      assert.notEqual(owner,original)
+      assert.equal((await p.request.get(site+'/api/progress',{headers:{'X-Profile':original}})).status(),409)
+    }
+    if(choice==='Не переносить'){
+      await p.getByRole('button',{name:'Выйти',exact:true}).click()
+      const signedOut=p.waitForEvent('load')
+      await p.getByRole('group',{name:'Выход'}).getByRole('button',{name:'Выйти',exact:true}).click()
+      await signedOut
+      await p.waitForURL(site+'/#start')
+      assert.equal((await who(p)).in,false)
+      assert.deepEqual(await history(p),[lesson])
+    }
+    await p.context().close()
+    return owner
+  }
+  const another=await device('second',[2],2,'Перенести в аккаунт')
+  assert.equal(await device('second',[2],1,'Не переносить'),another)
+  assert.equal(await device('first',[1]),original)
+  assert.equal(await device('second',[2]),another)
+  assert.equal(count(),0)
+  assert.equal(students.db.prepare('SELECT count(*) n FROM users').get().n,2)
+  assert.equal(calls.some(r=>r.includes('/api/email/')),false)
+  const signIns=redirects
+  assert.equal(signIns,6)
+  assert.equal(confirmations(),signIns)
   api.close()
   api=start(students)
-  console.log(engine,'Yandex only, basic profile scope, no email requests or tester seats used')
+  console.log(engine,'Yandex only, separate profiles, guest transfer and refusal, clean devices, no email or tester seats used')
   for(const width of [320,375,1440]){
     const p=await tab(width)
     await p.goto(site+'/')
@@ -247,17 +322,12 @@ try{
   const progress=()=>students.db.prepare('SELECT data FROM progress WHERE user=?').get(student)?.data
   const beforeTransfer=progress()
   const y=await tab(375)
-  const saved='cyborg.linux.path.v1'
-  await y.goto(site+'/')
-  await y.evaluate(name=>localStorage.setItem(name,JSON.stringify({history:[{id:1,time:1000}],last:1})),saved)
+  await guestLesson(y,3)
   await y.goto(site+'/#/account')
   await y.locator('.ac-yandex').click()
   await y.locator('#ac-miss').waitFor()
-  assert.equal(redirects,1)
-  await agree(y).check()
-  await y.locator('.ac-yandex').click()
-  await y.waitForURL(u=>u.origin===provider&&u.pathname==='/authorize')
-  await y.getByRole('link',{name:'Вернуться на сайт'}).click()
+  assert.equal(redirects,signIns)
+  await yandex(y)
   const carry=y.getByRole('button',{name:'Перенести в аккаунт',exact:true})
   await carry.waitFor()
   assert.equal(progress(),beforeTransfer,'No change to the saved lessons until the learner confirms')
@@ -266,9 +336,9 @@ try{
   assert.equal((await transfer).status(),200)
   const linked=await profile(y)
   assert.equal(linked,original)
-  assert.deepEqual(JSON.parse(progress()).data[saved].history.map(row=>row.id),[1])
-  assert.equal(redirects,2)
-  assert.equal(confirmations(),2)
+  assert.deepEqual(JSON.parse(progress()).data[saved].history.map(row=>row.id),[1,3])
+  assert.equal(redirects,signIns+1)
+  assert.equal(confirmations(),signIns+1)
   assert.equal(count(),0)
   await y.locator('summary').filter({hasText:'Вход по почте'}).click()
   await y.locator('.ac-mail-consent').check()
@@ -291,7 +361,7 @@ try{
   await submit(second).click()
   assert.equal(await profile(second),linked)
   await second.locator('.cb-who .ac-state[data-now="in"]').waitFor()
-  assert.deepEqual(await second.evaluate(name=>JSON.parse(localStorage.getItem(name)).history.map(row=>row.id),saved),[1])
+  assert.deepEqual(await history(second),[1,3])
   assert.equal(count(),0)
   await second.context().close()
   console.log(engine,'consented transfer, Yandex profile linked by email and restored on a different device OK')
@@ -322,7 +392,7 @@ try{
   await b.waitForURL(u=>u.pathname==='/full/')
   assert.equal(count(),1)
   assert.ok((await who(b)).tester)
-  assert.equal(students.db.prepare('SELECT count(*) n FROM users').get().n,4)
+  assert.equal(students.db.prepare('SELECT count(*) n FROM users').get().n,5)
   assert.deepEqual(outside,[])
   assert.deepEqual(errors,[])
   assert.equal(calls.some(r=>r.includes('/api/order')),false)

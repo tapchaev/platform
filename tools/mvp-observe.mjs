@@ -3,6 +3,8 @@ import {pathToFileURL} from 'node:url'
 import {startPreview} from '../server/account-preview.mjs'
 import {coursePreview} from '../server/course-preview.mjs'
 import {hash,lesson,readPair} from './mvp-edition.mjs'
+import {changes} from './check-changes.mjs'
+export {changes}
 
 // Swap the static handler only. Sessions, purchases and progress always come
 // from the same temporary account service, even when returning to an older pair.
@@ -86,12 +88,6 @@ async function observeOnce(site,expected,{transport=fetch,timeout=3000}={}){
     return !!response
   })
   return checks
-}
-
-export function changes(previous,current){
-  const prior=new Map(previous.map(item=>[item.name,item.ok]))
-  return current.filter(item=>item.ok?prior.get(item.name)===false:prior.get(item.name)!==false)
-    .map(({name,ok,result,ms})=>({name,state:ok?'recovered':'failure',result,ms}))
 }
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){

@@ -28,7 +28,7 @@ function policy(version,text=version==='pilot-1'?testerConsent.text:studentConse
 }
 
 // Use the packager's real file inventory format, with disposable bytes only.
-function release(t,revision='local'){
+function release(t,revision='local',extra){
   const dir=mkdtempSync(join(tmpdir(),'pilot-observe-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const manifest={revision,editions:{free:{edition:'a'.repeat(10),sha256:hash(guest)},
@@ -43,6 +43,7 @@ function release(t,revision='local'){
     write(name+open,shared)
   }
   write('app/full/web'+closed,privateBytes)
+  if(extra)write('app/extra.txt',extra)
   for(const [name,folder] of [['site','public'],['accounts','app']]){
     write(folder+'/.revision',revision+'\n')
     const tree=contents(join(dir,folder))
@@ -146,7 +147,17 @@ test('bounded body and timeout include the period after receiving headers',async
   const report=await observePilot(release(t),'off',{port,timeout:500})
   assert.deepEqual(failures(report),[['ready','timeout'],['profile','invalid'],['pilot-consent','too-large']])
   assert.equal(report.timeoutMs,500)
+  assert.equal(report.checks.find(c=>c.name==='ready').headersReceived,true)
   assert.ok(!JSON.stringify(report).includes(marker))
+})
+
+test('a guest timeout before the first response is distinguishable from a stalled body',async t=>{
+  const {port}=await stand(t,null,{'/healthz':()=>{}})
+  const report=await observePilot(release(t),'off',{port,timeout:500})
+  const health=report.checks.find(c=>c.name==='health')
+  assert.equal(health.result,'timeout')
+  assert.equal(health.headersReceived,false)
+  assert.ok(Date.parse(report.startedAt)<=Date.parse(report.finishedAt))
 })
 
 async function run(...args){
@@ -187,4 +198,44 @@ test('a local build cannot target production or claim an incompatible registrati
   await assert.rejects(observePilot(release(t),'off'),/манифест/)
   await assert.rejects(observePilot(release(t,legacy),'email'),/манифест/)
   assert.equal(blocked.mock.callCount(),0)
+})
+
+test('one failure, no duplicate, then recovery from consecutive reports of the same pilot',async t=>{
+  let ready=true
+  const bundle=release(t),previous=join(bundle,'previous.json')
+  const {port,requests}=await stand(t,{email:false,yandex:true},{'/api/readyz':res=>{
+    res.writeHead(ready?200:503,{'Content-Type':'application/json'})
+    res.end(ready?'{"ok":true}':marker)
+  }})
+  const args=[bundle,'--registration','yandex','--local-port',String(port)]
+  let last
+  for(const [up,states] of [[true,[]],[false,['failure']],[false,[]],[true,['recovered']]]){
+    ready=up
+    const {code,stdout}=await run(...args,...(last?['--previous',previous]:[]))
+    assert.equal(code,up?0:1)
+    assert.ok(!stdout.includes(marker))
+    const report=JSON.parse(stdout)
+    assert.ok(report.startedAt<=report.finishedAt)
+    assert.deepEqual(report.alerts.map(c=>[c.name,c.state]),states.map(s=>['ready',s]))
+    if(last)assert.ok(last.finishedAt<=report.startedAt)
+    writeFileSync(previous,stdout)
+    last=report
+  }
+  const other=await stand(t,{email:false,yandex:true})
+  const seen=requests.length
+  for(const [dir,localPort] of [[bundle,other.port],[release(t,'local','different'),port]]){
+    await assert.rejects(observePilot(dir,'yandex',{port:localPort,previous}))
+  }
+  const first=patch=>[{...last.checks[0],...patch},...last.checks.slice(1)]
+  for(const change of [{local:false},{registration:'both'},{revision:'f'.repeat(40)},
+    {finishedAt:'2099-01-01T10:00:00.000Z'},{checks:[]},{checks:first({ok:'true'})},
+    {ok:false,checks:first({ok:false,result:''})},{ok:false,checks:first({ok:false,result:'http-200'})},
+    {checks:first({headersReceived:false})},{checks:first({expectedStatus:401})},{checks:last.checks.slice(1)}]){
+    writeFileSync(previous,JSON.stringify({...last,...change,private:marker}))
+    const result=await run(...args,'--previous',previous)
+    assert.equal(result.code,2)
+    assert.ok(!JSON.stringify(result).includes(marker))
+  }
+  assert.equal(requests.length,seen)
+  assert.equal(other.requests.length,0)
 })

@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createBackup} from '../school/backup.mjs'
+import {combine,openBase} from '../server/accounts.mjs'
+import {createCourseOutcome} from '../server/course-outcome.mjs'
 import {lessons} from '../lab/pilot/lessons.mjs'
 import {chapters} from '../school/path.mjs'
 import {lessons as networks} from '../school/net/lessons.mjs'
@@ -110,6 +112,27 @@ test('урок, начатый заново, не возвращается к с
 
 const last=id=>'cyborg.linux.vbox.last.v1.'+id,earned=id=>'cyborg.linux.vbox.earned.v1.'+id
 const receipt=(total,time,extra)=>({total,passed:total,time,example:false,...extra})
+test('Связанная Lab сохраняет старую попытку при импорте, а зачёт берёт только из подтверждений своего профиля',t=>{
+  const pass=receipt(9,10),retry=receipt(10,20,{passed:8})
+  const store=memory({[last(49)]:retry}),linked=createBackup(store,order,true)
+  const old=linked.open(file({[last(49)]:pass,[path]:{history:[{id:1,time:8}]}}))
+  assert.ok(linked.add(old))
+  assert.equal(linked.news(old),false)
+  const saved=combine(null,linked.save())
+  const restored=linked.open(saved)
+  assert.deepEqual(restored.data.get(earned(49)),pass)
+  assert.deepEqual(restored.data.get(last(49)),retry)
+  assert.deepEqual([restored.file.works,restored.here.works],[0,0])
+  assert.equal(createBackup(memory(),order).open(saved).file.works,1)
+  const db=openBase(':memory:')
+  t.after(()=>db.close())
+  db.exec("INSERT INTO users VALUES(1,'tester',1,1),(2,'student',1,1)")
+  for(const id of [1,2])db.prepare('INSERT INTO progress VALUES(?,1,1,?)').run(id,saved)
+  const read=createCourseOutcome({db,readVerifiedWorks:id=>id===1?[3]:[]})
+  assert.deepEqual(read(1).practice.ids,[3])
+  assert.deepEqual(read(2).practice.ids,[])
+  for(const id of [1,2])assert.deepEqual(read(id).linux.ids,[1])
+})
 test('зачёт только в last переживает более свежий пример или неудачу с любой стороны',()=>{
   for(const [id,total] of [[3,6],[4,5],[21,6],[35,5],[49,10]]){
     const pass=receipt(id===21||id===35||id===49?total-1:total,10)

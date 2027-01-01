@@ -6,12 +6,14 @@ import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {isDeepStrictEqual} from 'node:util'
 import {studentConsent,testerConsent} from '../school/owner.mjs'
+import {changes} from './check-changes.mjs'
 
-const usage='node tools/pilot-observe.mjs BUNDLE --registration off|email|yandex|both [--local-port PORT]'
+const usage='node tools/pilot-observe.mjs BUNDLE --registration off|email|yandex|both [--local-port PORT] [--previous REPORT.json]'
 const help=[usage,
   'BUNDLE — каталог от tools/tester-package.mjs. Укажи ожидаемые способы обычной регистрации.',
   'off оставляет только приглашения. Режим both ожидает почту и Яндекс ID.',
   'Один гостевой проход по https://cyberobarg.ru. Для локального теста --local-port задаёт порт на 127.0.0.1.',
+  'С --previous сравниваем с предыдущим проходом того же выпуска и режима. Отчёт и события выводятся только в stdout.',
   'Лимит на запрос 5 секунд. Код 0 означает успех, 1 — расхождение или сбой, 2 — неверные параметры или сборку.',
   'Ревизия в отчёте взята из манифеста. Метки контейнеров сверяются отдельно.'
 ].join('\n')
@@ -67,7 +69,7 @@ function samples(bundle,local){
   const open=guest.values().next().value
   const closed=[...privateFiles].find(([id])=>!guest.has(id))?.[1]
   requireBundle(open&&closed&&site.get('web'+open.path)===open.digest&&!site.has('web'+closed.path))
-  return {revision,index:free.sha256,open,closed}
+  return {revision,index:free.sha256,open,closed,trees}
 }
 
 async function inspect(response,path,{type,verify}){
@@ -84,17 +86,37 @@ async function inspect(response,path,{type,verify}){
   return verify(Buffer.concat(chunks))?'ok':'invalid'
 }
 
-export async function observePilot(bundle,registration,{port,timeout=5000}={}){
+function priorChecks(file,{revision,registration,local,timeoutMs,startedAt,target},plan){
+  if(file===undefined)return []
+  const stat=lstatSync(file)
+  if(!stat.isFile()||stat.size>65536)throw Error(usage)
+  const r=JSON.parse(readFileSync(file,'utf8'))
+  const valid=/^(?:ok|invalid|cookie|mime|too-large|network|timeout|http-[1-5]\d\d)$/
+  if(r.target!==target||r.revision!==revision||r.registration!==registration||r.local!==local||r.timeoutMs!==timeoutMs||
+     !(Date.parse(r.startedAt)<=Date.parse(r.finishedAt)&&Date.parse(r.finishedAt)<=Date.parse(startedAt))||
+     !Array.isArray(r.checks)||r.checks.length!==plan.length||r.ok!==r.checks.every(c=>c.ok)||
+     r.checks.some((c,i)=>c.name!==plan[i].name||c.expectedStatus!==plan[i].status||
+       typeof c.result!=='string'||!valid.test(c.result)||c.result==='http-'+c.expectedStatus||c.ok!==(c.result==='ok')||
+       !c.headersReceived&&c.result!=='timeout'&&c.result!=='network'||
+       typeof c.headersReceived!=='boolean'||!Number.isSafeInteger(c.ms)||c.ms<0))throw Error(usage)
+  return r.checks
+}
+
+export async function observePilot(bundle,registration,{port,timeout=5000,previous}={}){
   const local=port!==undefined
   if(!modes.includes(registration)||!Number.isInteger(timeout)||timeout<1||timeout>30000||
      local&&(!Number.isInteger(port)||port<1024||port>65535))throw Error(usage)
   const origin=local?'http://127.0.0.1:'+port:'https://cyberobarg.ru'
-  const {revision,index,open,closed}=samples(bundle,local)
+  const {revision,index,open,closed,trees}=samples(bundle,local)
   requireBundle(revision!==legacy||registration==='off')
+  // Two local bundles can have the same revision, even on different ports.
+  const target=hash(JSON.stringify([origin,trees.site,trees.accounts]))
+  const meta={revision,registration,local,target,timeoutMs:timeout,startedAt:new Date().toISOString()}
   const enabled=registration!=='off',email=['email','both'].includes(registration),yandex=['yandex','both'].includes(registration)
   const me=enabled?{in:false,registration:{email,yandex},tester:false}:{in:false}
-  const checks=[]
-  async function check(name,path,status,options={}){
+  const checks=[],plan=[]
+  const check=(name,path,status,options={})=>plan.push({name,path,status,options})
+  async function run({name,path,status,options}){
     const start=performance.now(),signal=AbortSignal.timeout(timeout)
     let response,result
     try{
@@ -106,7 +128,7 @@ export async function observePilot(bundle,registration,{port,timeout=5000}={}){
     }finally{
       if(response?.body&&!response.bodyUsed)await response.body.cancel().catch(()=>{})
     }
-    checks.push({name,ok:result==='ok',expectedStatus:status,result,ms:Math.round(performance.now()-start)})
+    checks.push({name,ok:result==='ok',expectedStatus:status,result,headersReceived:!!response,ms:Math.round(performance.now()-start)})
   }
   const json=(name,path,verify,status=200)=>check(name,path,status,{type:'application/json',verify:bytes=>verify(JSON.parse(bytes))})
   const head=(name,path,status)=>check(name,path,status,{method:'HEAD'})
@@ -114,41 +136,45 @@ export async function observePilot(bundle,registration,{port,timeout=5000}={}){
     return isDeepStrictEqual(value,{version,text,digest:hash(JSON.stringify({version,text}),'base64url')})
   }
 
-  await check('site','/',200,{type:'text/html',verify:bytes=>hash(bytes)===index})
-  await check('open',open.path,200,{type:'application/json',verify:bytes=>hash(bytes)===open.digest})
-  await head('full','/full/',401)
-  await head('protected','/full'+closed.path,401)
-  await head('public-copy',closed.path,404)
-  await check('health','/healthz',200,{type:'text/plain',verify:bytes=>bytes.toString().trim()==='ok'})
-  await json('ready','/api/readyz',value=>value?.ok===true)
-  await json('profile','/api/me',value=>isDeepStrictEqual(value,me))
+  check('site','/',200,{type:'text/html',verify:bytes=>hash(bytes)===index})
+  check('open',open.path,200,{type:'application/json',verify:bytes=>hash(bytes)===open.digest})
+  head('full','/full/',401)
+  head('protected','/full'+closed.path,401)
+  head('public-copy',closed.path,404)
+  check('health','/healthz',200,{type:'text/plain',verify:bytes=>bytes.toString().trim()==='ok'})
+  json('ready','/api/readyz',value=>value?.ok===true)
+  json('profile','/api/me',value=>isDeepStrictEqual(value,me))
   let pilot
-  await json('pilot-consent','/api/consent',value=>{
+  json('pilot-consent','/api/consent',value=>{
     pilot=value
     return policy(value,testerConsent)
   })
   const student='/api/consent?student=1'
-  if(enabled)await json('student-consent',student,value=>policy(value,studentConsent))
-  else if(revision===legacy)await json('student-consent',student,value=>isDeepStrictEqual(value,pilot))
-  else await check('student-consent',student,404)
-  if(yandex)await json('login','/api/login',value=>value?.error==='consent',403)
-  else await check('login','/api/login',404)
-  await check('order','/api/order',404)
-  await head('install','/install',404)
-  return {ok:checks.every(item=>item.ok),revision,registration,local,timeoutMs:timeout,checks}
+  if(enabled)json('student-consent',student,value=>policy(value,studentConsent))
+  else if(revision===legacy)json('student-consent',student,value=>isDeepStrictEqual(value,pilot))
+  else check('student-consent',student,404)
+  if(yandex)json('login','/api/login',value=>value?.error==='consent',403)
+  else check('login','/api/login',404)
+  check('order','/api/order',404)
+  head('install','/install',404)
+  const prior=priorChecks(previous,meta,plan)
+  for(const item of plan)await run(item)
+  return {ok:checks.every(item=>item.ok),...meta,finishedAt:new Date().toISOString(),checks,alerts:changes(prior,checks)}
 }
 
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
-  const [bundle,flag,mode,local,value,...extra]=process.argv.slice(2)
-  if(bundle==='--help'&&!flag)console.log(help)
+  const args=process.argv.slice(2)
+  if(args.length===1&&args[0]==='--help')console.log(help)
   else try{
+    const previous=args.at(-2)==='--previous'?args.splice(-2)[1]:undefined
+    const [bundle,flag,mode,local,value,...extra]=args
     if(!bundle||flag!=='--registration'||!modes.includes(mode)||extra.length||
        local!==undefined&&(local!=='--local-port'||!/^\d{4,5}$/.test(value)))throw Error(usage)
-    const report=await observePilot(bundle,mode,{port:local?Number(value):undefined})
+    const report=await observePilot(bundle,mode,{port:local?Number(value):undefined,previous})
     console.log(JSON.stringify(report))
     if(!report.ok)process.exitCode=1
   }catch{
-    console.error('Проверь режим регистрации и каталог сборки пилота.\n'+usage)
+    console.error('Проверь режим регистрации, каталог сборки и предыдущий отчёт пилота.\n'+usage)
     process.exitCode=2
   }
 }

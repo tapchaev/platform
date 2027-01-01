@@ -39,7 +39,7 @@
 
 [Репетиция с временными файлами](recovery.md) проходит перезапуск, повтор оплаты и восстановление. Адрес возврата из банка в одной серии фиксирован. При занятом порте запуск отклоняется. Повтор после обрыва использует тот же ключ и исходное тело запроса. Для действующего сервера этот режим выключен.
 
-Этот сценарий запускает `node tools/check-mvp.mjs --all`. Независимый короткий прогон в Chromium выполняет `node tests/mvp-separate-payment-browser.mjs`. Обе команды работают с временными адресами и базами.
+Этот сценарий запускает `node tools/check-mvp.mjs --all`. Независимый короткий прогон в Chromium выполняет `node tests/mvp-separate-payment-browser.mjs`. Обе команды работают с временными адресами и базами. Для полного прогона см. [обязательные материалы](operations.md). Без пары для отката или одного из комплектов Lab запуск с `--all` вернёт код 2 даже при успешной проверке оплаты.
 
 [Локальный банк](../../../server/account-fixture.mjs) имитирует шесть способов. Для подключения подготовлен [адаптер ЮKassa](../../../server/yookassa.mjs) с тестовыми ключами. В режиме [«Умный платёж»](https://yookassa.ru/developers/payment-acceptance/integration-scenarios/smart-payment) выбор происходит на стороне сервиса. В запросе есть `capture: true`, способ заранее не передаётся. Внешний [тестовый магазин](https://yookassa.ru/developers/payment-acceptance/testing-and-going-live/testing) ограничен картой и ЮMoney. Доступность [остальных способов](https://yookassa.ru/developers/payment-acceptance/getting-started/payment-methods), включая СБП, нужно проверять отдельно для выбранного магазина.
 
