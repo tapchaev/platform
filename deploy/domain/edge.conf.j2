@@ -35,6 +35,10 @@ server {
     listen 443 ssl;
     listen 18443 ssl;
     server_name {{ course_domain }} www.{{ course_domain }};
+{% if (pilot_http2 | default(false)) is true and (pilot_release | default(false) | bool)
+      and course_domain == 'cyberobarg.ru' and accounts_port is defined and not (no_accounts | default(false)) %}
+    http2 on;
+{% endif %}
     server_tokens off;
     ssl_certificate /etc/letsencrypt/live/{{ course_domain }}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/{{ course_domain }}/privkey.pem;

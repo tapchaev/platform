@@ -11,13 +11,21 @@ for(const [n,first,second,dir] of [[6,'script.js','analytics.js','js/'],[7,'logo
   const step=lesson.steps[n]
   test('№4 · '+step.name+' · забытая папка не оставляет подсказку к утраченному файлу',()=>{
     const p=practiceSession(4,step.name)
-    p.send('mv '+first+' '+second)
+    const damaged=p.send('mv '+first+' '+second)
+    assert.ok(!damaged.error,'Восстановление уже объяснено над терминалом')
     const error=p.reload()
     assert.equal(error.advanced,0)
     assert.match(error.text,/перезапис|замен|пропал/i)
     assert.ok(error.text.includes(second))
     assert.equal(error.example,undefined)
-    p.click('Вернуть шаг к началу')
+    assert.ok(error.text.includes(first)&&error.text.includes(dir))
+    assert.ok(error.text.length<140)
+    const previous=p.saved()
+    const restored=p.click('Восстановить файлы задания')
+    assert.equal(restored.advanced,0)
+    assert.deepEqual(p.saved().state,previous.start)
+    assert.deepEqual(p.saved().log,previous.log)
+    assert.equal(p.saved().n,n)
     assert.equal(p.send('mv '+first+' '+second+' '+dir).advanced,1)
   })
   test('№4 · '+step.name+' · если у ученика есть копия, откат не требуется',()=>{

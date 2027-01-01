@@ -14,7 +14,7 @@ const createKey=()=> 'CO-'+randomBytes(20).toString('hex').toUpperCase().match(/
 export function requireTesterStorage(db,{fresh=false}={}){
   const has=name=>!!db.prepare("SELECT 1 FROM sqlite_schema WHERE name=? AND type='table'").get(name)
   const grants=has('tester_grants')
-  if(['orders','order_acceptances','refunds'].some(has)||grants!==has('tester_counts')||
+  if(['orders','order_acceptances','refunds','student_store'].some(has)||grants!==has('tester_counts')||
     db.prepare('PRAGMA foreign_key_check').get()||db.prepare('SELECT 1 FROM email_links').get()||
     (!grants?(!fresh||db.prepare('SELECT 1 FROM users').get()):
       db.prepare("SELECT 1 FROM users LEFT JOIN tester_grants ON users.id=tester_grants.user WHERE user IS NULL OR who NOT GLOB 'tester.*'").get()))

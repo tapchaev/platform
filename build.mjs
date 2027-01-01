@@ -11,6 +11,7 @@ import {chapters,minutes,developer} from './school/path.mjs'
 import {buildWeb} from './school/web-build.mjs'
 import {installer} from './lab/installer.mjs'
 import {editCourse} from './school/course-copy.mjs'
+import {materials} from './school/virtualbox/inputs.mjs'
 import {talkMinutes} from './school/talk-time.mjs'
 import {ids as topicIds} from './school/topics/index.mjs'
 import {changes,createChecker,matchesPractice,practiceResponse,terminalReply} from './school/recall.mjs'
@@ -81,7 +82,7 @@ const source = join(dir,'school/platform.html')
 const out = trial?.out||dir
 mkdirSync(out,{recursive:true})
 const output = join(out, 'index.html')
-let html = editCourse(readFileSync(source,'utf8'))
+let html = editCourse(readFileSync(source,'utf8'),editionName?materials:null)
 if(free)html=limitedExport(html)
 function change(marker, value) {
   if (html.split(marker).length !== 2) throw Error('Expected a unique marker: ' + marker)
@@ -213,13 +214,13 @@ const labCards=${JSON.stringify(createLabCards(practice)).replaceAll('<','\\u003
 const reviewBook=(${createReviewBook.toString()})(reviewCards,reviewStore)
 const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(practice.map(practiceTask)).replaceAll('<','\\u003c')},labCards)
 ${editionName?'courseLab.preview=true':''}
-const progressFile=(${createBackup.toString()})(siteStore,schoolPath.order)
+const progressFile=(${createBackup.toString()})(siteStore,schoolPath.order${testers?',true':''})
 const carry=${editionName?'{inLab:false,partner:null,answer(){},async receive(){return null},link:()=>({href:"#/lab"})}':'('+createCarry.toString()+')(window,progressFile,viewSettings.normalize)'}
 ${file('school/carry-ui.js')}
 const carryUI=createCarryUI(P,carry,(...forms)=>strictUI.plural(...forms))
 // The Lab and a saved file have no accounts.
 const account=carry.inLab||!/^https?:$/.test(location.protocol)?null:(${createAccount.toString()})(window,progressFile,{
-  normalize:viewSettings.normalize,erase:eraseRecords,restart:startAgain,bindTab:bindLessonTab,
+  normalize:viewSettings.normalize,pilot:${testers},erase:eraseRecords,restart:startAgain,bindTab:bindLessonTab,
   // The page treats news from the account like news from another tab.
   apply:()=>{for(const key of ['cyborg.linux.path.v1','cyborg.linux.display.v1','cyborg.linux.investigations.v1'])window.dispatchEvent(new StorageEvent('storage',{key}))}
 })
@@ -375,7 +376,7 @@ change('<body><div style="background:#173932;', `<body data-school>
     ${file('school/progress.js')}
     window.linuxPath=createLinuxPath(${JSON.stringify(chapters)},${JSON.stringify(minutes)},{
       getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
-    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)},${JSON.stringify(talk)},${JSON.stringify(developer.flatMap(p=>p.ids))})
+    },${JSON.stringify(Object.fromEntries(vmLessons.map(l=>[l.id,Object.keys(l.checks).length])))},${JSON.stringify(topicIds)},${JSON.stringify(talk)},${JSON.stringify(developer.flatMap(p=>p.ids))}${testers?','+JSON.stringify({free,net:netLessons.map(l=>l.id)}):''})
   </script>
   <div id="school"><template shadowrootmode="open"><style>${styles}</style>${landing}</template></div>
   <div id="lesson-banner" role="navigation" aria-label="Школа инженеров" style="background:#173932;`)

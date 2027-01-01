@@ -23,7 +23,7 @@ function createTesterAccess(React,accountUI,path,edition,tickets){
   function Order(){
     const {search}=yn(),state=accountUI.use(true)
     const target=new URLSearchParams(search).get('next')||saved(),chosen=intent(target)
-    const here=edition==='full',inside=['in','limited'].includes(state.now)
+    const here=edition==='full',inside=['in','limited'].includes(state.now)&&accountUI.tester()
     const [expired,expire]=React.useState(false)
     React.useEffect(()=>{
       if(!['off','late'].includes(state.now))return
@@ -36,6 +36,7 @@ function createTesterAccess(React,accountUI,path,edition,tickets){
         location.replace('/full/#'+(chosen?target:'/courses'))
       }
     },[inside,target])
+    if(state.now==='late'&&accountUI.registration()&&!accountUI.tester())return h(accountUI.SignIn)
     if(state.now==='ask'||['off','late'].includes(state.now)&&!expired)
       return h('section',{className:'ac-page'},h('h1',null,'Доступ к курсу'),
         h('p',{role:'status'},state.now==='ask'?'Заверши перенос прогресса.':'Проверяем профиль…'))
@@ -93,5 +94,5 @@ function createTesterAccess(React,accountUI,path,edition,tickets){
     document.addEventListener('visibilitychange',check)
     window.setInterval(check,10000)
   }
-  return {Order,Locked,LockedLesson,testers:true}
+  return {Order,Locked,LockedLesson,route,testers:true}
 }

@@ -115,3 +115,16 @@ test('в файле курса или на чужом адресе перено�
   assert.deepEqual(carry.link('#/lab'),{href:lab+'/#/lab',target:'_blank',rel:'noopener noreferrer'})
   assert.doesNotMatch(readFileSync(new URL('../deploy/nginx.conf',import.meta.url),'utf8'),/Cross-Origin-Opener-Policy/)
 })
+
+test('связанная Lab · файл сохраняет старую квитанцию, но не обещает зачёт на экране переноса',()=>{
+  const key='cyborg.linux.vbox.last.v1.3',pass={passed:6,total:6,time:10,example:false}
+  const store=memory({...progress,[key]:pass})
+  const normal=createBackup(store,[1,2,3]),tester=createBackup(store,[1,2,3],true)
+  const saved=normal.save(123)
+  assert.equal(tester.save(123),saved)
+  assert.equal(normal.open(saved).file.works,1)
+  const result=tester.open(saved)
+  assert.deepEqual(result.here,{lessons:2,net:0,app:0,works:0})
+  assert.deepEqual(result.file,result.here)
+  assert.deepEqual(result.data.get(key),pass)
+})

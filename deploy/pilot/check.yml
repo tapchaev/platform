@@ -78,16 +78,16 @@
     checksum_algorithm: sha256
   loop: [/etc/daymayr-edge/https.conf, /etc/nginx/conf.d/daymayr-edge.conf]
   register: active_edge
-- name: Store known previous configuration digest
-  vars:
-    pilot_release: false
+- name: Recognize the original listener and both exact pilot configurations
   ansible.builtin.set_fact:
-    no_account_template: "{{ lookup('ansible.builtin.template', 'domain/edge.conf.j2', template_vars={'accounts_port': none, 'no_accounts': true}) | hash('sha256') }}"
+    no_account_template: "{{ lookup('ansible.builtin.template', 'domain/edge.conf.j2', template_vars={'accounts_port': none, 'no_accounts': true, 'pilot_release': false, 'pilot_http2': false}) | hash('sha256') }}"
+    pilot_http1_template: "{{ lookup('ansible.builtin.template', 'domain/edge.conf.j2', template_vars={'pilot_http2': false}) | hash('sha256') }}"
+    pilot_http2_template: "{{ lookup('ansible.builtin.template', 'domain/edge.conf.j2', template_vars={'pilot_http2': true}) | hash('sha256') }}"
 - name: Only update the site's own unmodified HTTPS listener
   ansible.builtin.assert:
     that:
       - item.stat.isreg
-      - item.stat.checksum in [no_account_template, lookup('ansible.builtin.template', 'domain/edge.conf.j2') | hash('sha256')]
+      - item.stat.checksum in [no_account_template, pilot_http1_template, pilot_http2_template]
   loop: "{{ active_edge.results }}"
   loop_control:
     label: "{{ item.item }}"
@@ -104,6 +104,51 @@
       - current.exists and current.container.State.Running
       - previous is match('^[a-f0-9]{40}$')
       - active_edge.results[0].stat.checksum == no_account_template or current.container.Config.Labels.get('com.daymayr.audience') == 'pilot'
+- name: Keep the verified pilot protocol unless a boolean override was supplied
+  vars:
+    was_http2: "{{ active_edge.results[1].stat.checksum == pilot_http2_template }}"
+  ansible.builtin.set_fact:
+    pilot_previous_http2: "{{ was_http2 }}"
+    pilot_http2: "{{ pilot_http2 | default(was_http2) }}"
+- name: Check protocol support when serving or leaving HTTP/2
+  when: pilot_http2 or pilot_previous_http2
+  block:
+    - name: Read the nginx version and build options
+      ansible.builtin.command:
+        argv: [nginx, -V]
+      register: pilot_nginx_build
+      changed_when: false
+      when: pilot_http2
+    - name: Inspect the local HTTPS probe client without blocking a return to HTTP/1.1
+      ansible.builtin.command:
+        argv: [curl, --disable, --version]
+      register: pilot_curl_build
+      changed_when: false
+      failed_when: false
+    - name: Require curl to report the negotiated HTTP version for protocol tests
+      vars:
+        curl_version: "{{ pilot_curl_build.stdout | default('') | regex_search('(?<=curl )[0-9]+[.][0-9]+[.][0-9]+') }}"
+        curl_lines: "{{ (pilot_curl_build.stdout | default('')).splitlines() }}"
+        curl_features: "{{ curl_lines | select('match', '^Features:') | join(' ') }}"
+        curl_protocols: "{{ curl_lines | select('match', '^Protocols:') | join(' ') }}"
+      ansible.builtin.set_fact:
+        pilot_protocol_probe: >-
+          {{ (pilot_curl_build.rc | default(1)) == 0 and
+             curl_version is string and curl_version is version('7.50.0', '>=') and
+             'HTTP2' in curl_features.split() and 'https' in curl_protocols.split() }}
+    - name: Require per-server HTTP/2 support and a working HTTP/2 probe
+      when: pilot_http2
+      vars:
+        pilot_nginx_version: "{{ pilot_nginx_build.stderr | regex_search('(?<=nginx/)[0-9]+[.][0-9]+[.][0-9]+') }}"
+      ansible.builtin.assert:
+        that:
+          - pilot_nginx_version is string and pilot_nginx_version is version('1.25.1', '>=')
+          - "'--with-http_v2_module' in pilot_nginx_build.stderr.split()"
+          - pilot_protocol_probe
+    - name: Report an unavailable protocol check when returning to HTTP/1.1
+      when: not pilot_protocol_probe
+      ansible.builtin.debug:
+        msg: "Local curl cannot verify ALPN. Check the protocol separately after this release or rollback."
 - name: Confirm availability of the supported container service
   community.docker.docker_container_info:
     name: daymayr-accounts
@@ -147,11 +192,19 @@
 - name: Store the previous application revision for the same database
   ansible.builtin.set_fact:
     prior_account_sha: "{{ prior_service.container.Config.Labels['org.opencontainers.image.revision'] if prior_service.exists else '' }}"
+- name: The two sides of a running pilot must be a matched rollback pair
+  ansible.builtin.assert:
+    that: prior_service.exists and previous == prior_account_sha
+  when: current.exists and current.container.Config.Labels.get('com.daymayr.audience') == 'pilot'
+- name: Check optional student registration independently of invitations
+  ansible.builtin.include_tasks: registration-check.yml
 - name: Only accept a separately verified recovery on a fresh stand
   ansible.builtin.include_tasks: restore-check.yml
   when: pilot_recovery is defined
 - name: Verify the previous read-only program and its dedicated data mount
   when: prior_service.exists
+  vars:
+    pilot_key_mounts: "{{ prior_service.container.Mounts | selectattr('Destination','equalto','/run/secrets/accounts.json') | list }}"
   block:
     - ansible.builtin.stat:
         path: "{{ home }}/releases/{{ prior_account_sha }}/server/tester-main.mjs"
@@ -162,6 +215,9 @@
           - previous_program.stat.isreg
           - prior_service.container.Mounts | selectattr('Destination','equalto','/data') | map(attribute='Source') | list == [home ~ '/data']
           - prior_service.container.Mounts | selectattr('Destination','equalto','/app') | map(attribute='Source') | list == [home ~ '/releases/' ~ prior_account_sha]
+          - pilot_key_mounts | length == 1
+          - pilot_key_mounts[0].Source | default('') == home ~ '/keys/accounts.json'
+          - pilot_key_mounts[0].RW | default(true) is sameas false
 - name: Require an existing installation to be ready for the encrypted snapshot
   when: prior_service.exists
   ansible.builtin.uri:

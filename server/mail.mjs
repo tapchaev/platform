@@ -48,7 +48,7 @@ export function createMail({sendCode,demoMail,site,pepper,now}){
     // Reserve the cooldown before yielding to the mail provider. Do not retain
     // either a delivery address or a plain code, even when delivery fails.
     addresses.set(id,{key,n:n+1,until:n?old.until:at+10*minute,next:at+minute})
-    if(!demoMail)try{await sendCode(to,code)}catch{return {status:503}}
+    if(!demoMail)try{await sendCode(to,code)}catch(error){return {status:error?.status===429?429:503}}
     if(addresses.get(id)?.key!==key||at+5*minute<=now())return {status:503}
     records.set(key,{id,session,temporary,expires:at+5*minute,remaining:5,expected:digest(key,code)})
     return {key,...(demoMail?{demoCode:code}:{})}
@@ -65,22 +65,43 @@ export function createMail({sendCode,demoMail,site,pepper,now}){
   return {issue,redeem,signedIn,fresh,prune}
 }
 
-// IAM credentials can be rotated outside the process. This adapter is never
-// wired into a preview, and receipt of a MessageId is not proof of delivery.
+// The file-based adapter still reads an externally rotated token for each request.
 export function postbox({from,tokenFile},send=globalThis.fetch){
   if(!address(from)||typeof tokenFile!=='string'||!tokenFile.startsWith('/'))throw Error('mail sender and token file required')
+  return postboxTransport({from,fetch:send,token:()=>readFileSync(tokenFile,'utf8').trim()})
+}
+
+// Both IAM sources share a fixed destination and identical message validation.
+// A MessageId confirms acceptance by Postbox, not delivery to the mailbox.
+export function postboxTransport({from,fetch,token,invalidate}){
+  const sender=address(from)
+  if(!sender||typeof fetch!=='function'||typeof token!=='function')throw Error('invalid Postbox configuration')
   return async(to,code)=>{
-    if(!address(to)||!/^\d{6}$/.test(code))throw Error('invalid mail request')
-    const iam=readFileSync(tokenFile,'utf8').trim()
-    if(!iam)throw Error('mail unavailable')
+    const recipient=address(to)
+    if(!recipient||typeof code!=='string'||!/^\d{6}$/.test(code))throw Error('invalid mail request')
     const text=Data=>({Data,Charset:'UTF-8'})
-    const message={FromEmailAddress:from,Destination:{ToAddresses:[to]},Content:{Simple:{
+    const message={FromEmailAddress:sender,Destination:{ToAddresses:[recipient]},Content:{Simple:{
       Subject:text('Код для входа в CyberObarg'),
       Body:{Text:text('Код для входа или привязки почты в CyberObarg — '+code+'. Срок действия 5 минут. Никому не передавай этот код. Если ты не запрашивал код, просто проигнорируй письмо.')}
     }}}
-    const response=await send('https://postbox.cloud.yandex.net/v2/email/outbound-emails',{
-      method:'POST',headers:{'Content-Type':'application/json','X-YaCloud-SubjectToken':iam},
-      redirect:'error',signal:AbortSignal.timeout(8000),body:JSON.stringify(message)})
-    if(!response.ok||!(await response.json())?.MessageId)throw Error('mail unavailable')
+    try{
+      const iam=await token()
+      if(typeof iam!=='string'||!/^[!-~]+$/.test(iam))throw Error()
+      const response=await fetch('https://postbox.cloud.yandex.net/v2/email/outbound-emails',{
+        method:'POST',headers:{'Content-Type':'application/json','X-YaCloud-SubjectToken':iam},
+        redirect:'error',signal:AbortSignal.timeout(8000),body:JSON.stringify(message)})
+      if(!response.ok){
+        if(response.status===401||response.status===403)invalidate?.(iam)
+        const quota=response.status===400&&(await response.json())?.Code==='LimitExceededException'
+        if(response.status!==400)await response.body?.cancel()
+        throw Object.assign(Error(),{status:quota?429:response.status})
+      }
+      const id=(await response.json())?.MessageId
+      if(typeof id!=='string'||!id.trim())throw Error()
+    }catch(error){
+      // Transport failures can contain headers, request bodies or local file paths.
+      if(error?.status===429)throw Object.assign(Error('mail rate limit'),{status:429})
+      throw Error('mail unavailable')
+    }
   }
 }

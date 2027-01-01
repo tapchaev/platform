@@ -66,19 +66,28 @@ function PlayTerminal({id,field,prompt,editor,log,error,bad=true,busy,run,comple
     const hidden=box.getBoundingClientRect().top-reply.getBoundingClientRect().top
     if(hidden>0)box.scrollTop-=hidden+8
   },[log,error,empty,prompt,names])
-  // A new line of feedback can push the focused prompt below a small screen.
-  // Move only by that overflow, after the guide has finished its own layout.
+  // Feedback and the on-screen keyboard can both hide the focused prompt.
+  // Wait for layout and move only by the missing height. Ordinary scrolling
+  // stays under the learner's control.
   P.useLayoutEffect(()=>{
-    if(!error&&!empty)return
-    const frame=requestAnimationFrame(()=>{
+    const view=window.visualViewport
+    let frame
+    const reveal=()=>{
+      frame=undefined
       const el=input.current
       if(!el||document.activeElement!==el)return
-      const view=window.visualViewport
       const bottom=view?view.offsetTop+view.height:innerHeight
       const overflow=el.getBoundingClientRect().bottom+12-bottom
       if(overflow>0)window.scrollBy({top:overflow,behavior:'instant'})
-    })
-    return ()=>cancelAnimationFrame(frame)
+    }
+    const schedule=()=>{if(frame===undefined)frame=requestAnimationFrame(reveal)}
+    if(error||empty)schedule()
+    const viewport=view||window
+    viewport.addEventListener('resize',schedule)
+    return ()=>{
+      viewport.removeEventListener('resize',schedule)
+      if(frame!==undefined)cancelAnimationFrame(frame)
+    }
   },[log,error,empty])
   P.useLayoutEffect(()=>{if(matchMedia('(hover:hover)').matches)input.current?.focus({preventScroll:true})},[busy])
   const wrap=id==='sc-in'||id==='sc-check'
@@ -150,7 +159,7 @@ function PlayTerminal({id,field,prompt,editor,log,error,bad=true,busy,run,comple
       run(raw)
     }},
       h('label',{htmlFor:id},editor?editor+' ›':/[$?#] ?$/.test(prompt)?prompt:prompt+'$'),
-      h(wrap?'textarea':'input',{id,rows:wrap?1:undefined,ref:input,placeholder:log.length?'':editors[editor]||(editor?'введи строку расписания':'Команда + Enter'),maxLength:1024,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,enterKeyHint:'go','aria-description':'Нажми Enter, чтобы отправить строку.','aria-label':editors[editor]?editor:editor?'Строка '+editor:'Команда Linux',onKeyDown:key,onInput:()=>{fit();if(names.length)list([]);onEdit?.()}}),
+      h(wrap?'textarea':'input',{id,rows:wrap?1:undefined,ref:input,placeholder:log.length?'':editors[editor]||(editor?'введи строку расписания':'Команда + Enter'),maxLength:1024,autoComplete:'off',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,enterKeyHint:'go','aria-description':'Нажми Enter, чтобы отправить строку.','aria-label':answering?'Ответ на вопрос о замене файла, y или n':editors[editor]?editor:editor?'Строка '+editor:'Команда Linux',onKeyDown:key,onInput:()=>{fit();if(names.length)list([]);onEdit?.()}}),
       // Screen readers and voice control can submit without synthesizing Enter.
       h('button',{type:'submit',className:'ed-sr',tabIndex:-1},'Отправить строку')))
 }
@@ -278,13 +287,39 @@ const playWhy=[[/omitting directory/,'Прочитаем по словам. `omi
   [/missing destination/,'Не хватает второго имени: куда.'],[/missing/,'После команды нужно имя.'],[/cannot overwrite/,'Папку и файл нельзя заменить друг другом. Проверь, что стоит первым, а что вторым.'],[/itself/,'Папку нельзя положить внутрь неё самой.'],[/not empty/,'Там уже есть непустая папка с таким именем.'],[/cd: too many/,'После `cd` нужно одно имя. Если в нём есть пробел, возьми его в кавычки.'],[/command not found/,'Такой команды нет. Проверь буквы.'],[/Is a directory/,'Это папка. Что в ней, покажет `ls`.']]
 const playOther=/^(?:sudo|rm|rmdir|echo|man|nano|vim?|less|more|head|tail|grep|find|tree|history|id|date|df|du|chmod|chown|ln|which|file|stat|wc|sort|apt|help|exit|ls|cd|cat|cp|mv|mkdir|touch|pwd|whoami|hostname)$/
 // The learner may have changed folders or already moved the file.
-function playFileHint(step,{cwd,files,unlisted},{cwd:base,files:before},asked){
+function playFileHint(step,state,start,asked){
+  const example=playFileExample(step,state,start,asked)
+  if(asked||example.recovery||!/(^|&&\s*)(mv|cp) /.test(example.cmd))return example
+  // Check the suggested command in memory, including multi-file moves. A
+  // destination may now be the only copy of a file needed by a later task.
+  const result=playShell(state,example.cmd)
+  if(!result)return example
+  const kept=new Set(Object.values(result.state.files))
+  const lost=Object.keys(state.files).find(path=>state.files[path]&&!kept.has(state.files[path]))
+  if(!lost)return example
+  const free=Object.keys(start.files).find(p=>start.files[p]===state.files[lost]&&!Object.hasOwn(state.files,p))
+  const name=p=>p.startsWith(state.cwd+'/')?p.slice(state.cwd.length+1):p
+  const quote=p=>/^[\w./][\w./-]*$/.test(p)?p:p.includes("'")?'"'+p+'"':"'"+p+"'"
+  if(free){
+    const from=quote(name(lost)),to=quote(name(free)),cmd='mv '+from+' '+to
+    if(playShell(state,cmd)?.state.files[free]===state.files[lost])
+      return {...step,cmd,text:'В `'+name(lost)+'` сейчас другой файл. Сначала верни его на прежнее место.',
+        hint:'Освободи имя, чтобы не потерять файл.',parts:[['mv','перенести'],[from,'что'],[to,'куда вернуть']]}
+  }
+  return {...step,recovery:'Сохрани `'+name(lost)+'` под другим именем. Иначе единственная копия пропадёт.'}
+}
+function playFileExample(step,{cwd,files,unlisted,originals},{cwd:base,files:before},asked){
   const relative=path=>{
     const from=cwd.split('/').filter(Boolean),to=path.split('/').filter(Boolean)
     while(from.length&&from[0]===to[0]){from.shift();to.shift()}
     return '../'.repeat(from.length)+to.join('/')
   }
-  if(asked&&step.decline)return {...step,cmd:'n',text:'Сейчас команда ждёт ответа. Откажись от замены файла.',parts:[['n','нет, оставить файл как есть']]}
+  function quoted(path){
+    path=relative(path).replace(/^-/,'./-')
+    const quote=/^[\w./-]+$/.test(path)?'':path.includes("'")?'"':"'"
+    return quote+path+quote
+  }
+  if(asked&&step.decline)return {...step,cmd:'n',text:'Чтобы оставить файл без изменений, введи латинскую букву `n` и нажми Enter.',parts:null}
   if(step.at){
     if(cwd===step.at&&step.look)return {...step,cmd:'ls',text:step.more,hint:'Команда `ls` покажет файлы в текущей папке.'}
     if(cwd!==base)return {...step,cmd:step.cmd.replace(/^cd /,'cd ~/'),hint:'Начни путь после `cd` с `~/`. Так поиск начнётся в домашней папке.'}
@@ -312,8 +347,17 @@ function playFileHint(step,{cwd,files,unlisted},{cwd:base,files:before},asked){
   }
   if(step.backup){
     const [original,copy]=step.backup
-    if(!Object.hasOwn(files,original)&&files[copy]===null)return {...step,cmd:'cp -r '+relative(copy)+' .',
-      text:'Папка переехала в запас. Верни копию в проект.',hint:'Скопируй папку целиком. Точка означает текущую папку.'}
+    if(!Object.hasOwn(files,original)){
+      const contents=Object.entries(originals||before).filter(([p])=>p.startsWith(original+'/'))
+      const intact=p=>files[p]===null&&contents.length&&contents.every(([k,v])=>files[p+k.slice(original.length)]===v)
+      if(intact(copy))return {...step,cmd:'cp -r '+relative(copy)+' .',
+        text:'Папка переехала в запас. Верни копию в проект.',hint:'Скопируй папку целиком. Точка означает текущую папку.'}
+      const found=Object.keys(files).filter(p=>p!==base&&intact(p)&&!Object.hasOwn(before,p))
+      if(found.length===1)return {...step,cmd:'mv '+quoted(found[0])+' '+relative(original),
+        text:'Папка сохранилась под именем `'+relative(found[0])+'`. Сначала верни её на прежнее место.',
+        hint:'Сначала укажи, где папка сейчас, затем её прежнее имя.'}
+      return {...step,recovery:'Проверь, где исходная папка. Если не находишь её, верни шаг к началу.'}
+    }
     return step
   }
   if(step.listed&&unlisted?.length&&unlisted.length<step.listed.length){
@@ -328,8 +372,7 @@ function playFileHint(step,{cwd,files,unlisted},{cwd:base,files:before},asked){
     if(!target||files[target]===data&&!Object.hasOwn(files,original))continue
     const source=files[original]===data?original:Object.keys(files).find(p=>files[p]===data)
     if(!source||source===target)continue
-    const path=relative(source).replace(/^-/,'./-'),quote=/^[\w./-]+$/.test(path)?'':path.includes("'")?'"':"'"
-    const from=quote+path+quote,to=target.startsWith(base+'/')||price?relative(target):target.replace(/^\/home\/student/,'~')
+    const from=quoted(source),to=target.startsWith(base+'/')||price?relative(target):target.replace(/^\/home\/student/,'~')
     const op=move?'mv':'cp',cmd=op+' '+from+' '+to
     if(cmd===step.cmd)return step
     return {...step,cmd,text:price?step.text:move?'Файл переехал. Перенеси его на нужное место.':'Верни копию файла на прежнее место.',
@@ -346,8 +389,8 @@ function playFileHint(step,{cwd,files,unlisted},{cwd:base,files:before},asked){
   if(step.cmd.startsWith('cp ')&&step.cmd.includes(' && ')){
     const [copy,move]=step.cmd.split(' && '),[photo,original,script,source]=step.want.slice(-4)
     const done=([path,value])=>value===false?!Object.hasOwn(files,path):files[path]===value
-    if(done(photo)&&done(original))return {...step,cmd:move,text:'Снимок на месте. Перенеси `sale.js` из дома в `js`.',hint:'Для переноса нужна `mv`.'}
-    if(done(script)&&done(source))return {...step,cmd:copy,text:'Скрипт на месте. Скопируй `coat.jpg` из дома в `images`.',hint:'Для копии нужна `cp`.'}
+    if(done(photo)&&done(original))return {...step,cmd:move,text:'Снимок на месте. Скрипт `sale.js` нужен в `js`. Дома его остаться не должно.',hint:'Для переноса нужна `mv`.'}
+    if(done(script)&&done(source))return {...step,cmd:copy,text:'Скрипт на месте. Снимок `coat.jpg` нужен и в `images`, и дома.',hint:'Для копии нужна `cp`.'}
   }
   return step
 }
@@ -430,9 +473,9 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
       // An unrecognised reply leaves the file alone. Only an explicit refusal earns credit.
       const yes=/^y/i.test(line),no=/^n(?:o)?$/i.test(line)
       entry={at:asked.ask,cmd:line,ask:true};res={out:'',ok:true,state:yes?asked.yes:asked.state,declined:no?asked.copy:null};ask(null)
-      if(step.decline&&!yes&&!no){
+      if(step.decline&&!yes&&!no&&step.decline.every((path,i)=>asked.copy?.[i]===path)){
         keep({...now,state:res.state,pending:undefined,log:log.concat(entry).slice(-30)})
-        return tell({text:'Файл не заменён. Пока `cp` ждёт разрешения, любая строка считается ответом. Повтори команду и ответь `n`.'})
+        return tell({retry:line==='pwd'?'`pwd`':'ввод',cmd:now.pending})
       }
     }else{
       if(line==='clear'){tell({});return keep({...now,log:[]})}
@@ -477,7 +520,7 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
   function reset(example=false){
     if(changedElsewhere())return
     const clean=example?snapshot:start
-    was(state);ask(null);tell({text:example?'Вернули учебный пример к этому шагу.':'Вернулись к началу шага. Твои предыдущие решения сохранены.'})
+    was(state);ask(null);tell({text:example?'Вернули учебный пример к этому шагу.':restoreFiles?'Файлы восстановлены. Предыдущие задания пройдены.':'Вернулись к началу шага. Твои предыдущие решения сохранены.'})
     keep({n,state:clean,start:clean,log:example?[]:log})
     field.current?.form?.reset()
     field.current?.focus({preventScroll:true})
@@ -489,25 +532,28 @@ function PlayLesson({id,title,finish,bookmark,save,skip,field}){
     target.focus()
     target.dispatchEvent(new Event('input',{bubbles:true}))
   }
-  const repair=playRescue(step,state),damagedStart=repair&&!!playRescue(step,start)
+  const repair=!asked&&playRescue(step,state),damagedStart=repair&&!!playRescue(step,start)
+  const restoreFiles=id===4&&repair&&!step.renameTo&&!damagedStart
   const confirmed=repair&&log.at(-1)?.ask&&/^y/i.test(log.at(-1).cmd)
   const notice=confirmed?'Ответ y разрешил перезапись. Файл заменён.':repair===told.text?'':told.text
-  const choosing=asked&&!step.decline
+  const choosing=asked&&!step.decline?.every((path,i)=>asked.copy?.[i]===path)
   const shown=step&&!choosing&&(step.help==='show'||hint>1)
-  const example=work&&(step?.example||shown&&(different||changed))?workExample(lesson,n,state):
+  const example=told.retry&&step?.decline?
+    {...step,cmd:told.cmd||step.cmd,text:'Файл цел. `cp` приняла '+told.retry+' за ответ. Повтори команду. Когда появится вопрос `overwrite`, введи `n`.',parts:null}:
+    work&&(step?.example||shown&&(different||changed))?workExample(lesson,n,state):
     !work&&step?playFileHint(step,state,snapshot,asked):step
   const link=(text,onClick)=>h('button',{type:'button',className:'sc-hint',onClick},text)
   const first=shown&&!step.form&&!example.recovery&&playExamples(example)[0]
-  const repeat=first&&log.filter(l=>l.cmd&&!l.ask).slice(-2).some(l=>l.cmd===first)
+  const repeat=first&&!step.decline&&log.filter(l=>l.cmd&&!l.ask).slice(-2).some(l=>l.cmd===first)
   return h(PlayScreen,{id,title,step:n,count,hint,name:over?lesson.end[0]:step.name,mood:face[0],word:face[1],
     past:lesson.steps.slice(0,n).map(s=>[s.name+'.',s.text+' `'+s.cmd.replaceAll(s.form?'|':' && ','`, потом `')+'`']),
     view:work?h(WorkPanels,{lesson,state,old}):h('div',{className:'sc-pair'},h(PlayWindow,{place:'Файлы в тренажёре'},h(PlayFolders,{files:state.files,old:old.files,cwd:state.cwd})),h(PlayShop,{page:lesson.page,files:state.files,n})),
     terminal:step?.form?h(WorkForm,{key:n,step,run,field,state,error:told.text,log}):h(PlayTerminal,{id:'sc-in',field,prompt:asked?asked.ask:prompt,answering:!!asked,log,error:notice,bad:!!told.bad,busy:over,run,complete:asked?null:line=>work?workComplete(lesson,line):playComplete(state,line)})},
     over?h(P.Fragment,null,h('p',null,BE(lesson.end[1])),h('button',{type:'button',className:'sc-go',ref:next,onClick:finish},'К самопроверке')):
-    repair?h(P.Fragment,null,h('p',{role:'status'},BE(repair)),
+    repair?h(P.Fragment,null,h('p',{role:'status'},BE(restoreFiles?playRescue(step,state,log.at(-1)?.cmd):repair)),
       damagedStart&&h('p',null,'Вернём данные из примера. Предыдущие шаги останутся пройденными, история команд этого урока очистится.'),
-      link(damagedStart?'Восстановить по примеру':'Вернуть шаг к началу',()=>reset(damagedStart))):
-      h(P.Fragment,null,h('p',null,BE(viewSettings.address(example.text))),
+      link(damagedStart?'Восстановить по примеру':restoreFiles?'Восстановить файлы задания':'Вернуть шаг к началу',()=>reset(damagedStart))):
+      h(P.Fragment,null,!choosing&&h('p',null,BE(viewSettings.address(example.text))),
         !work&&playLost(lesson.page,state.files,n)&&h('p',{className:'sc-outcome'},h('s',null,lesson.page.sizes[1]),' пропали'),
         choosing&&h('p',{className:'sc-alone',role:'status'},BE('Команда ждёт ответа. `y` заменит файл, `n` оставит прежний. Введи одну букву.')),
         !choosing&&step.help==='alone'&&!hint&&h('p',{className:'sc-alone'},'Попробуй самостоятельно.'),

@@ -1,5 +1,5 @@
 // Build the invited cohort exclusively from one Git revision. The application
-// and guest archives are intentionally disjoint. No checkout or external mail.
+// and guest archives are intentionally disjoint. No checkout. Registration needs separate server credentials.
 import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {cpSync,existsSync,mkdirSync,mkdtempSync,lstatSync,readdirSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
@@ -9,7 +9,8 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 
 export const program=[
   'server/tester-main.mjs','server/tester-admin.mjs','server/tester-store.mjs','server/tester-site.mjs','server/testers.mjs','server/accounts.mjs',
-  'server/mail.mjs','server/copy.mjs','server/restore-accounts.mjs','server/course-preview.mjs',
+  'server/student-store.mjs','server/student-config.mjs','server/postbox.mjs','server/mail.mjs',
+  'server/copy.mjs','server/restore-accounts.mjs','server/course-preview.mjs',
   'server/course-outcome.mjs','server/lab-account.mjs','lab/practice-only/desktop/tasks.mjs',
   'school/owner.mjs','school/backup.mjs','school/path.mjs','school/lesson-titles.mjs',
   'school/trial-offer.mjs','school/net/lessons.mjs','school/net/model.mjs','school/net/words.mjs',
@@ -51,9 +52,12 @@ function stage(repo,dest,revision){
   for(const name of program)cpSync(join(repo,name),join(account,name))
   // Check that the isolated program, not the source tree, can serve the pair.
   const check=`import {createTesterSite} from './server/tester-site.mjs'
+    import {studentConfig} from './server/student-config.mjs'
     import {openBase} from './server/accounts.mjs'
     import {randomBytes} from 'node:crypto'
     const db=openBase(':memory:')
+    studentConfig({version:'students-2027',pepper:randomBytes(32).toString('hex'),
+      yandex:{client:randomBytes(16).toString('hex'),secret:randomBytes(24).toString('hex')}})
     const site=createTesterSite({site:'https://cyberobarg.ru',db,pepper:randomBytes(32).toString('hex'),
       settings:{campaign:'pilot-2027',invite:randomBytes(32).toString('hex'),limit:5},free:'free/web',full:'full/web'})
     site.close()

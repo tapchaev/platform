@@ -38,13 +38,24 @@ export function guardLessonTab(win){
 
 // The browser stays the working copy. A local marker binds that copy to the
 // account that opted in. It grants no access: the server checks the cookie.
-export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},every=5000,bindTab=()=>{}}){
+export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},every=5000,bindTab=()=>{},pilot=false}){
   const mark='cyborg.account.v1',parked='cyborg.account.paused.v1'
   const path='cyborg.linux.path.v1',display='cyborg.linux.display.v1',topics='cyborg.linux.topics.v1'
   let state={now:'off'},known=0,sent='',running=null,opening=null,timer=0,profile='',proposed=''
   const heard=new Set()
-  let trialProfile=''
+  let trialProfile='',registration=null,tester=false
   const tell=next=>{state=next;for(const f of heard)f()}
+  // Only /me identifies an invitation. Never derive it from a saved profile,
+  // a course bookmark or a successful progress upload.
+  function access(me){
+    const options=me.registration
+    const next=options?{email:options.email===true,yandex:options.yandex===true}:null
+    const invited=!!(me.in&&me.profile&&(me.tester===true||pilot&&!options&&me.tester===undefined))
+    const changed=tester!==invited||registration?.email!==next?.email||registration?.yandex!==next?.yandex
+    registration=next
+    tester=invited
+    return changed
+  }
   function read(){
     let value
     try{value=win.localStorage.getItem(mark)}catch{return {blocked:true}}
@@ -201,6 +212,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     try{
       const me=await json(await call('GET','me'))
       if(!me.in||me.profile!==profile||!same())return lost()
+      if(access(me))tell({...state})
       if(me.version!==known)await exchange(true)
     }catch{}
   }
@@ -243,6 +255,7 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
       if(same()&&state.now==='off')await begin()
       return state
     }
+    access(me)
     if(!me.in){if(profile)lost();else tell({now:'out',lost:false});return state}
     if(!me.profile)return state
     if(profile&&profile!==me.profile){
@@ -338,5 +351,6 @@ export function createAccount(win,backup,{normalize,erase,apply,restart=()=>{},e
     return true
   }
   return {open,settle,leave,forget,exchange,look,saved,exportProgress,trial:()=>same()?trialProfile:'',href:(next='/profile')=>'/api/login?next='+encodeURIComponent(next),
+    registration:()=>registration,tester:()=>tester&&(state.now==='limited'||state.now==='ask'||['in','late'].includes(state.now)&&!!same()),
     get:()=>state,profile:()=>same()?profile:'',listen:f=>{heard.add(f);return ()=>heard.delete(f)}}
 }

@@ -37,3 +37,6 @@
   no_log: true
 
 - ansible.builtin.import_tasks: ../accounts/prepare.yml
+- name: Install ordinary registration only after backing up the current service
+  when: student_registration
+  ansible.builtin.include_tasks: registration.yml

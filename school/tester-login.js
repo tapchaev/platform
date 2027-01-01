@@ -1,6 +1,6 @@
 // The shared invitation only issues a pending key. No account or session exists
 // until its owner confirms they saved it. The key stays in this screen only.
-function TesterLogin({React,policy,doc,guest,done,signIn=false}){
+function TesterLogin({React,policy,doc,guest,done,student,signIn=false}){
   const h=React.createElement
   const [step,go]=React.useState(signIn?'login':'prepare'),[draft,issue]=React.useState(null)
   const [consent,agree]=React.useState(''),[remember,keep]=React.useState(false),[saved,save]=React.useState(false)
@@ -131,7 +131,10 @@ function TesterLogin({React,policy,doc,guest,done,signIn=false}){
       // A committed profile uses a seat even if the browser refused the cookie.
       const me=await session()
       if(!active())return
-      if(me?.in===true&&me.profile)return done()
+      if(me?.in===true&&me.profile){
+        if(me.tester===true||!student&&!me.registration&&me.tester===undefined)return done()
+        return problem('В браузере открыт другой профиль. Обнови страницу и проверь его перед продолжением.',alert,true)
+      }
       found(true)
       change('login',me?.in===false?
         'Профиль уже создан, но вход не сохранился. Разреши этому сайту сохранять файлы cookie и войди по личному ключу.':
@@ -159,13 +162,12 @@ function TesterLogin({React,policy,doc,guest,done,signIn=false}){
   const reload=()=>quiet('Обновить страницу',()=>location.reload())
   const message=target=>error?.target===target&&h('p',{id:'tester-error',ref:alert,tabIndex:-1,role:'alert'},error.message)
   const enter=h(React.Fragment,null,
-    !login&&h('p',null,'Введи промокод из приглашения. Почта не нужна.'),
+    !login&&h('p',null,'Введи промокод. Почта не нужна.'),
     h('label',{htmlFor:keyId},login?'Личный ключ':'Промокод'),
     h('input',{id:keyId,ref:field,type:'password',readOnly:busy,required:true,dir:'auto',maxLength:128,
       autoComplete:login?'current-password':'off',autoCapitalize:'none',spellCheck:false,
       onChange:()=>warn(null),...invalid(field)}),
     message(field),
-    login&&h('p',{className:'ac-small'},'Общий промокод подходит только для регистрации.'),
     h('label',{className:'ac-agree'},
       h('input',{id:'tester-consent',type:'checkbox',required:true,ref:box,checked:agreed,disabled:busy,
         onChange:e=>{agree(e.target.checked?policy.digest:'');warn(null)},...invalid(box)}),
@@ -174,10 +176,9 @@ function TesterLogin({React,policy,doc,guest,done,signIn=false}){
     h('p',{className:'ac-small tester-policy'},doc('consent','Условия обработки данных')),
     h('label',{className:'ac-agree'},
       h('input',{id:'tester-remember',type:'checkbox',checked:remember,disabled:busy,onChange:e=>keep(e.target.checked)}),
-      h('span',null,'Запомнить вход на этом устройстве',
-        h('small',null,'На 90 дней с продлением. Без галочки — до закрытия браузера, максимум на 12 часов.'))))
+      h('span',null,'Запомнить вход на 90 дней (по желанию)')))
   const confirm=creating&&h(React.Fragment,null,
-    h('p',null,'Сохрани ключ и отметь ниже, что он у тебя. Без ключа после выхода восстановить профиль не получится.'),
+    h('p',null,'Без ключа после выхода восстановить профиль не получится.'),
     h('label',{htmlFor:'tester-key'},'Личный ключ'),
     h('textarea',{id:'tester-key',ref:field,rows:3,readOnly:true,spellCheck:false,dir:'ltr',translate:'no',
       value:draft.key,autoComplete:'off','aria-describedby':'tester-save-hint'}),
@@ -202,10 +203,11 @@ function TesterLogin({React,policy,doc,guest,done,signIn=false}){
       error?.reload?h(React.Fragment,null,message(alert),reload()):
       h('form',{key:step,noValidate:true,method:'post',autoComplete:'off',onSubmit:submit},
         message(alert),
+        !known&&(!creating||error?.target===alert)&&quiet(login?'Создать профиль по промокоду':'Войти по личному ключу',()=>change(login?'prepare':'login')),
         creating?confirm:enter,
         h('button',{type:'submit',className:'tr-go',disabled:busy},busy?'Подожди…':submitLabel),
-        !known&&(!creating||error?.target===alert)&&quiet(login?'Создать профиль по промокоду':'Войти по личному ключу',()=>change(login?'prepare':'login')),
         creating&&quiet('Отменить регистрацию',()=>change('prepare')))),
     h('p',{className:'ac-small ac-links'},doc('privacy','Политика обработки данных'),
+      student&&h('a',{href:student},'Обычный вход и регистрация'),
       h('a',{href:guest},'Продолжить без входа')))
 }

@@ -1,0 +1,114 @@
+---
+# The old invitation-only release has no com.daymayr.students label. Keep
+# whichever mode is running unless ordinary registration is explicitly added.
+- name: Inspect the existing registration mounts without reading credentials
+  vars:
+    student_key_mounts: "{{ prior_service.container.Mounts | selectattr('Destination','equalto','/run/secrets/students.json') | list if prior_service.exists else [] }}"
+  ansible.builtin.set_fact:
+    prior_students: "{{ prior_service.container.Config.Labels.get('com.daymayr.students', 'off') if prior_service.exists else 'off' }}"
+    prior_student_data: "{{ prior_service.container.Mounts | selectattr('Destination','equalto','/students') | map(attribute='Source') | list if prior_service.exists else [] }}"
+    prior_student_keys: "{{ student_key_mounts | map(attribute='Source', default='') | list }}"
+    prior_student_keys_readonly: "{{ not student_key_mounts or student_key_mounts[0].RW | default(true) is sameas false }}"
+- name: Refuse implicit enrollment, a changed directory or a missing provider mount
+  ansible.builtin.assert:
+    that:
+      - student_home == '/opt/daymayr-linux/students'
+      - prior_students in ['off','students-2027']
+      - prior_student_data == ([student_home ~ '/data'] if prior_students == 'students-2027' else [])
+      - prior_student_keys | length == (1 if prior_students == 'students-2027' else 0)
+      - prior_student_keys_readonly
+      - not prior_student_keys or prior_student_keys[0] is match('^/opt/daymayr-linux/students/keys/[0-9a-f]{64}[.]json$')
+      - prior_students == 'off' or (pilot_students | default(true))
+- name: Keep the old credential path for rollback, including a same-version activation
+  ansible.builtin.set_fact:
+    student_registration: "{{ pilot_students | default(prior_students == 'students-2027') }}"
+    prior_student_mounts: "{{ [student_home ~ '/data:/students', prior_student_keys[0] ~ ':/run/secrets/students.json:ro'] if prior_student_keys else [] }}"
+    registration_mounts: []
+    student_providers: {email: false, yandex: false}
+- name: Check the student configuration before changing either service
+  when: student_registration
+  block:
+    - name: Require independent student storage and an already verified pilot
+      ansible.builtin.assert:
+        that:
+          - prior_service.exists
+          - current.exists and current.container.Config.Labels.get('com.daymayr.audience') == 'pilot'
+          - pilot_recovery is not defined
+          - student_config != private_config
+    - name: Validate provider files locally, without sending a code or contacting Yandex
+      ansible.builtin.command:
+        argv: [node, "{{ project }}/deploy/accounts/student-keys.mjs", check, "{{ student_config }}"]
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      register: allowed_login
+    - ansible.builtin.stat:
+        path: "{{ student_config }}/registration.json"
+        checksum_algorithm: sha256
+        get_mime: false
+      delegate_to: localhost
+      become: false
+      register: local_registration
+      no_log: true
+    - ansible.builtin.set_fact:
+        student_providers: "{{ allowed_login.stdout | from_json }}"
+        registration_file: "{{ student_home }}/keys/{{ local_registration.stat.checksum }}.json"
+    - name: Check the database, enrollment permit and credential directory
+      ansible.builtin.stat:
+        path: "{{ student_home }}/{{ item }}"
+        get_checksum: false
+        get_mime: false
+      loop: [data/accounts.db, data/.first-run, keys, data]
+      register: school_files
+    - ansible.builtin.set_fact:
+        student_database: "{{ school_files.results[0].stat }}"
+        student_permit: "{{ school_files.results[1].stat }}"
+    - name: Require a healthy existing database or an explicit first setup
+      ansible.builtin.assert:
+        that:
+          - student_providers.email is boolean and student_providers.yandex is boolean
+          - student_providers.email or student_providers.yandex
+          - local_registration.stat.isreg and local_registration.stat.mode == '0600'
+          - not school_files.results[3].stat.exists or school_files.results[3].stat.isdir
+          - not school_files.results[2].stat.exists or school_files.results[2].stat.isdir
+          - not student_database.exists or (student_database.isreg and student_database.size > 0 and not student_permit.exists)
+          - not student_permit.exists or (student_permit.isreg and prior_students == 'off')
+          - student_database.exists or prior_students == 'off'
+          - student_database.exists or student_permit.exists or not school_files.results[2].stat.exists
+    - name: Verify the previous secret is intact before relying on rollback
+      when: prior_student_keys | length > 0
+      block:
+        - name: Check existing sign-in options without a session or an external provider
+          ansible.builtin.uri:
+            url: http://127.0.0.1:8090/api/me
+            headers: { Host: "{{ course_domain }}" }
+            use_proxy: false
+            use_netrc: false
+            follow_redirects: none
+            status_code: 200
+          register: prior_login
+        - name: Never remove a sign-in option from an existing student
+          ansible.builtin.assert:
+            that:
+              - prior_login.json['in'] == false and prior_login.json.tester == false
+              - prior_login.json.registration.email is boolean
+              - prior_login.json.registration.yandex is boolean
+              - prior_login.json.registration.email or prior_login.json.registration.yandex
+              - not prior_login.json.registration.email or student_providers.email
+              - not prior_login.json.registration.yandex or student_providers.yandex
+              - registration_file == prior_student_keys[0] or (pilot_students | default(false))
+        - ansible.builtin.stat:
+            path: "{{ prior_student_keys[0] }}"
+            checksum_algorithm: sha256
+            get_mime: false
+          register: prior_registration
+          no_log: true
+        - ansible.builtin.assert:
+            that:
+              - prior_registration.stat.isreg
+              - prior_registration.stat.mode == '0400'
+              - prior_registration.stat.checksum ~ '.json' == (prior_student_keys[0] | basename)
+    - ansible.builtin.set_fact:
+        registration_mounts:
+          - "{{ student_home }}/data:/students"
+          - "{{ registration_file }}:/run/secrets/students.json:ro"

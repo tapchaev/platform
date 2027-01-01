@@ -73,13 +73,16 @@ export function openBase(file){
   return db
 }
 
-export function createAccounts({db,site,client,secret,pepper,consent,orders,past,lab,tester,acceptRequest,sendCode,demoMail=false,serveCourse,cookieScope='',sessionChoice=false,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error}){
-  if(!site||(!tester&&(!client||!secret))||!pepper||pepper.length<32)throw Error('site, client, secret and a pepper of 32+ characters are required')
+function accountRoutes({db,site,client,secret,pepper,consent,orders,past,lab,tester,sendCode,demoMail=false,serveCourse,cookieScope='',sessionChoice=false,oauth='https://oauth.yandex.ru',login='https://login.yandex.ru',fetch=globalThis.fetch,now=Date.now,log=console.error},registration,students){
+  if(!site||(!tester&&!(registration?.email&&!client&&!secret)&&(!client||!secret))||!pepper||pepper.length<32)throw Error('site, client, secret and a pepper of 32+ characters are required')
   if(tester&&(orders||client||secret||sendCode||demoMail||!consent||!sessionChoice||!serveCourse||hasOrders(db)))
     throw Error('A tester cohort requires isolated profiles without external providers')
   if(consent!==undefined&&![consent?.version,consent?.text].every(v=>typeof v==='string'&&v.trim()))throw Error('consent version and text required')
   const policy=consent&&{version:consent.version,text:consent.text}
   const mail=createMail({sendCode,demoMail,site,pepper,now})
+  const member=students&&accountRoutes({db:students.db,site,pepper:students.pepper,consent:students.consent,
+    client:students.client,secret:students.secret,sendCode:students.sendCode,fetch:students.fetch,
+    sessionChoice:true,cookieScope,now,log},registration)
   // A change of policy invalidates any outstanding approval, including a legacy login.
   const digest=policy?hash(JSON.stringify(policy)):''
   const binding=browser=>hash(browser+':'+digest)
@@ -106,7 +109,9 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,past
     oldLogins:'DELETE FROM logins WHERE expires<=?',oldSessions:'DELETE FROM sessions WHERE expires<=?'
   }).map(([name,sql])=>[name,db.prepare(sql)]))
 
-  const recovering=()=>!!orders?.recovering?.()||!!tester?.recovering()
+  const studentLock=registration&&!tester&&db.prepare("SELECT 1 FROM sqlite_schema WHERE name='recovery_lock' AND type='table'")
+  const recovering=()=>!!orders?.recovering?.()||!!tester?.recovering()||
+    !!(studentLock&&studentLock.get()&&db.prepare('SELECT 1 FROM recovery_lock').get())
   // Keep the full set of profiles until offline comparison finishes.
   // Expired session and login credentials are still removed immediately.
   function sweep(){
@@ -194,21 +199,40 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,past
     if(person.client_id!==client||typeof person.psuid!=='string'||!person.psuid.trim())throw Error('unexpected identity')
     return createHmac('sha256',pepper).update(person.psuid).digest('base64url')
   }
-  async function finish(req,res,url){
+  // The provider may take seconds to answer. A fresh request from the
+  // browser between identification and login carries its current cookies.
+  // A second tab may have opened a different profile in the meantime.
+  const confirmations=new Map()
+  function cancelLogin(req,res){
+    confirmations.delete(binding(cookies(req)('login')))
+    return move(res,home('/profile','changed'),[cookie('login','',0)])
+  }
+  async function finish(req,res,url,confirming=false){
     const states=url.searchParams.getAll('state'),browser=cookies(req)('login')
-    const row=browser&&states.length===1&&q.finish.get(authKey(states[0]),binding(browser))
+    const key=browser&&binding(browser)
+    const row=confirming?confirmations.get(key):key&&states.length===1&&q.finish.get(authKey(states[0]),key)
+    if(confirming){
+      if(!row||states.length!==1||row.state!==states[0])return move(res,home('/profile','expired'))
+      confirmations.delete(key)
+    }
     if(!row)return move(res,home('/profile','expired'))
     const clear=cookie('login','',0)
     const stop=reason=>move(res,home(row.next,reason),[clear])
     if(row.expires<=now())return stop('expired')
     if(url.searchParams.has('error'))return stop('cancelled')
     const codes=url.searchParams.getAll('code')
-    if(codes.length!==1||!codes[0])return stop('failed')
+    if(!confirming&&(codes.length!==1||!codes[0]))return stop('failed')
     const short=browser.startsWith('short.')
     const value=(short?'short.':'')+token()
     try{
-      const person=await identify(codes[0],row.verifier)
+      const person=confirming?row.person:await identify(codes[0],row.verifier)
       if(row.expires<=now())return stop('expired')
+      if(registration&&!confirming){
+        if(confirmations.size>=5000)return stop('busy')
+        const state=token()
+        confirmations.set(key,{person,state,next:row.next,expires:Math.min(row.expires,now()+minute)})
+        return move(res,site+'/api/login/confirm?state='+state)
+      }
       db.exec('BEGIN IMMEDIATE')
       const old=who(req)
       if(old)q.close.run(old.key)
@@ -332,16 +356,38 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,past
   }
   async function handle(req,res){
     const url=new URL(req.url,'http://x'),at=req.method+' '+url.pathname
+    // Both audiences use a single active browser session. Its database,
+    // never a request parameter, decides which account owns progress.
+    // Protected files and Lab always go through the invitation service.
+    if(member&&url.pathname.startsWith('/api/')){
+      if(at==='GET /api/consent'&&url.search==='?student=1')return member.handle(req,res)
+      if(url.pathname.startsWith('/api/tester/')&&member.signedIn(req))return reply(res,409,{error:'profile'})
+      if(at==='GET /api/login/confirm'||at==='GET /api/login/done'){
+        if(who(req)||member.signedIn(req))return member.cancelLogin(req,res)
+        return member.handle(req,res)
+      }
+      if(['/api/login','/api/email/start','/api/email/verify'].includes(url.pathname)){
+        if(who(req))return reply(res,409,{error:'profile'})
+        return member.handle(req,res)
+      }
+      if(['/api/me','/api/progress','/api/logout','/api/logout-everywhere','/api/forget'].includes(url.pathname)&&!who(req))
+        return member.handle(req,res)
+    }
+    if(studentLock&&recovering())return reply(res,503)
     if(tester&&url.pathname.startsWith('/api/tester/'))return enroll(req,res,url)
     if(mail&&(at==='POST /api/email/start'||at==='POST /api/email/verify'))return email(req,res,at.endsWith('/start'))
-    if(at==='GET /api/healthz')return reply(res,200,{ok:!!db.prepare('SELECT 1 one').get().one})
+    if(at==='GET /api/healthz')return reply(res,200,{ok:!!db.prepare('SELECT 1 one').get().one&&(!member||member.ready())})
     if(at==='GET /api/readyz'){
-      const ok=!recovering()&&!!db.prepare('SELECT 1 one').get().one
+      const ok=!recovering()&&!!db.prepare('SELECT 1 one').get().one&&(!member||member.ready())
       return reply(res,ok?200:503,{ok})
     }
-    if(at==='GET /api/consent')return reply(res,200,policy?{...policy,digest}:null)
+    if(at==='GET /api/consent'){
+      if(tester&&url.search)return reply(res,404)
+      return reply(res,200,policy?{...policy,digest}:null)
+    }
+    if(registration&&client&&at==='GET /api/login/confirm')return finish(req,res,url,true)
     if(at==='GET /api/login'||at==='POST /api/login'||at==='GET /api/login/done'){
-      if(tester)return reply(res,404)
+      if(tester||!client)return reply(res,404)
       if(!policy)return reply(res,503,{error:'consent'})
       if(busy(String(req.headers['x-real-ip']||req.socket.remoteAddress)))return move(res,home('/profile','busy'))
       if(at==='GET /api/login/done')return finish(req,res,url)
@@ -375,12 +421,13 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,past
     if(serveCourse&&!url.pathname.startsWith('/api/'))
       return serveCourse(req,res,url,product=>me?(tester?'open':orders?.access(me.user,product)??'closed'):'guest')
     if(at==='GET /api/me'){
-      if(!me)return reply(res,200,{in:false},cookies(req)('session')?{'Set-Cookie':cookie('session','',0)}:{})
+      const mode=registration?{registration,tester:!!tester&&!!me}:{}
+      if(!me)return reply(res,200,{in:false,...mode},cookies(req)('session')?{'Set-Cookie':cookie('session','',0)}:{})
       const row=q.read.get(me.user),set={}
       // Whoever keeps studying stays signed in.
       const temporary=me.value.startsWith('short.')
       if(!temporary&&me.expires-now()<life-day){q.extend.run(now()+life,me.key);q.seen.run(now(),me.user);set['Set-Cookie']=cookie('session',me.value,life/1000)}
-      return reply(res,200,{in:true,profile:me.profile,...(sessionChoice?{temporary}:{}),...(mail?{emailLinked:!!q.email.get(me.user)}:{}),
+      return reply(res,200,{in:true,...mode,profile:me.profile,...(sessionChoice?{temporary}:{}),...(mail?{emailLinked:!!q.email.get(me.user)}:{}),
         ...(me.trialProfile?{trialProfile:me.trialProfile}:{}),version:row?.version||0,changed:row?.changed||0},set)
     }
     const expected=req.headers['x-profile']
@@ -456,9 +503,7 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,past
     }
     reply(res,404,{error:'address'})
   }
-  const server=createServer({maxHeaderSize:16384,requestTimeout:30000},(req,res)=>{
-    if(acceptRequest&&!acceptRequest(req,res))return
-    handle(req,res).catch(e=>{
+  function failure(req,res,e){
       // Only a disconnected client with a still incomplete HTTP message
       // belongs here. The same code after a complete request is a failure.
       if(e.code==='ECONNRESET'&&!req.complete&&req.destroyed&&res.destroyed){
@@ -468,12 +513,12 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,past
       if(!e.status)log('request failed')
       if(res.headersSent)return res.destroy()
       reply(res,e.status||500,{error:e.status?e.message:'server'},{Connection:'close'})
-    })
-  })
+  }
   const cleanup=setInterval(()=>{try{sweep()}catch{log('cleanup failed')}},day).unref()
   const prune=setInterval(()=>{
     const at=now()
     mail?.prune()
+    for(const [key,row] of confirmations)if(row.expires<=at)confirmations.delete(key)
     for(const [key,v] of visits)if(v.until<=at)visits.delete(key)
   },minute).unref()
   let checking=false
@@ -485,6 +530,27 @@ export function createAccounts({db,site,client,secret,pepper,consent,orders,past
     finally{checking=false}
   }
   const timer=orders&&setInterval(checkOrders,minute).unref()
-  server.once('close',()=>{clearInterval(cleanup);clearInterval(prune);clearInterval(timer)})
+  return {handle,failure,cancelLogin,signedIn:req=>!!who(req),ready:()=>!recovering()&&!!db.prepare('SELECT 1 one').get().one,
+    close(){clearInterval(cleanup);clearInterval(prune);clearInterval(timer);member?.close()}}
+}
+
+export function createAccounts(options){
+  const {students,acceptRequest}=options
+  let registration
+  if(students!==undefined){
+    if(!options.tester||!students?.db||students.db===options.db||students.pepper===options.pepper||
+       !students.consent||students.consent.version===options.consent?.version||students.demoMail||
+       students.orders||students.lab||students.tester||hasOrders(students.db)||
+       !!students.client!==!!students.secret||(students.sendCode!==undefined&&typeof students.sendCode!=='function')||
+       (!students.client&&!students.sendCode))
+      throw Error('Independent student registration required')
+    registration=Object.freeze({email:!!students.sendCode,yandex:!!students.client})
+  }
+  const routes=accountRoutes(options,registration,students)
+  const server=createServer({maxHeaderSize:16384,requestTimeout:30000},(req,res)=>{
+    if(acceptRequest&&!acceptRequest(req,res))return
+    routes.handle(req,res).catch(e=>routes.failure(req,res,e))
+  })
+  server.once('close',routes.close)
   return server
 }

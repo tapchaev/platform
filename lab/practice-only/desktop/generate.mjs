@@ -52,7 +52,7 @@ for(const file of scripts.sort()){
 }
 // A new line inside a here-document may be data, even when it starts with '#'.
 // Approve the exact set above only after checking file, line number and content.
-if(reviewed.length!==181||hash(JSON.stringify(reviewed))!=='1b1553a4520c635d839a5b45881e543f3de2d2897f4536fa223d6b865faaeb6c'){
+if(reviewed.length!==181||hash(JSON.stringify(reviewed))!=='6543d02da6d2964d23866ce38c0a8bfeae518b59371a744d63f5feed7a14ce58'){
   throw Error('Проверь список комментариев в файлах проверок до упаковки.')
 }
 add(pilot+'lessons.mjs','export const lessons='+JSON.stringify(tasks)+'\n')

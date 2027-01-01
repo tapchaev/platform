@@ -269,7 +269,7 @@ export function createNetBook(lessons,store,key='cyborg.linux.net.v1'){
     for(const l of lessons){
       const n=b.steps?.[l.id],t=b.done?.[l.id]
       if(Number.isInteger(n)&&n>0&&(n<l.steps.length||l.network&&n<previousLengths[l.id]))steps[l.id]=Math.min(n,l.steps.length-1)
-      if(Number.isFinite(t)&&t>0)done[l.id]=t
+      if(!Array.isArray(b.done)&&Number.isSafeInteger(t)&&t>0&&t<864e13)done[l.id]=t
     }
     return {steps,done,last:ids.includes(b.last)?b.last:0}
   }

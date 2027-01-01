@@ -3,8 +3,11 @@ function createAccountUI(React,account,owner,amount){
   const h=React.createElement,on=owner.accounts&&!!account
   const div=(className,...children)=>h('div',{className},...children)
   const demoMode=!!owner.demoMail&&location.hostname==='127.0.0.1'
+  const registration=()=>owner.testers&&account?account.registration():null
+  const tester=()=>!!(owner.testers&&account?.tester())
+  const openLesson=next=>/^\/(?:lesson\/[1-4]|net\/[1-3])$/.test(next)
   function Identity(){
-    if(owner.testers&&account?.profile())return h('p',{className:'ob-identity'},'Профиль тестирования · '+account.profile().slice(0,5))
+    if(tester()&&account.profile())return h('p',{className:'ob-identity'},'Профиль тестирования · '+account.profile().slice(0,5))
     const type=demoMode&&account?.trial?.()
     if(!type)return null
     const label=type==='shared'?'Общий пробный Яндекс ID':'Профиль по почте · '+account.profile().slice(0,6)
@@ -15,11 +18,12 @@ function createAccountUI(React,account,owner,amount){
     if((owner.checkout||owner.testers)&&/^\/order\?next=(?:[a-z0-9-]|%2F|%3F|%3D){1,64}$/.test(next||''))return next
     return /^\/(?:[a-z]+(?:\/\d{1,2})?)?$/.test(next||'')?next:'/profile'
   }
-  function returnTo(page){
+  function returnTo(page,mode=''){
     const next=continuation()
-    return '#/'+page+(next==='/profile'?'':'?next='+(next.includes('?')?encodeURIComponent(next):next))
+    const query=next==='/profile'?'':'?next='+(next.includes('?')?encodeURIComponent(next):next)
+    return '#/'+page+query+(mode?(query?'&':'?')+mode:'')
   }
-  const returned=on&&location.hash.match(/[?&]account=(in|expired|cancelled|failed|busy|consent)$/)
+  const returned=on&&location.hash.match(/[?&]account=(in|expired|cancelled|failed|busy|consent|changed)$/)
   // The answer of the sign-in is shown once. A reload must not repeat it.
   const returnKey='cyborg.account.return.v1'
   if(returned){
@@ -36,8 +40,9 @@ function createAccountUI(React,account,owner,amount){
   const arrival=returned?.[1]==='in'&&location.hash.match(/^#\/lesson\/(\d{1,2})$/)
   let awaitingLesson=arrival&&!schoolPath.completedLessons().has(Number(arrival[1]))
   if(awaitingLesson)window.addEventListener('input',()=>{awaitingLesson=false},{once:true})
-  const said={in:'Ты в аккаунте. Прогресс сохраняется сам.',expired:'Вход занял больше десяти минут. Начни его ещё раз.',cancelled:'Вход отменён. Прогресс в этом браузере на месте.',
+  const said={in:'Ты в аккаунте. Прогресс сохраняется сам.',expired:owner.testers?'Время входа истекло. Начни ещё раз.':'Вход занял больше десяти минут. Начни его ещё раз.',cancelled:'Вход отменён. Прогресс в этом браузере на месте.',
     consent:'Текст согласия изменился. Прочитай его ещё раз перед входом.',
+    changed:'Ты уже вошёл в другой вкладке. Оставили открытым тот профиль.',
     failed:'Яндекс не ответил. Попробуй ещё раз через минуту, прогресс на месте.',busy:'Слишком много попыток входа. Подожди десять минут.'}
   function use(wanted){
     React.useEffect(()=>{if(on)account.open(wanted)},[])
@@ -119,7 +124,7 @@ function createAccountUI(React,account,owner,amount){
       if(!await account.leave(anyway,everywhere))go('stuck')
     }
     const exit=inside&&h('button',{type:'button',ref:focus,className:'tr-calm',onClick:()=>go('ask')},'Выйти')
-    const order=owner.testers?inside&&!limited&&location.pathname==='/'&&h('a',{className:'tr-quiet ob-account-link',href:'/full/#/courses'},'Открыть полный курс'):
+    const order=owner.testers?tester()&&inside&&!limited&&location.pathname==='/'&&h('a',{className:'tr-quiet ob-account-link',href:'/full/#/courses'},'Открыть полный курс'):
       owner.checkout&&!limited&&h('a',{className:'tr-quiet ob-account-link',href:'/#/order'},inside?'Мой заказ':'Условия покупки')
     const stuck=step==='stuck',lose=stuck&&!limited
     const prompt=stuck?(limited?'Не удалось выйти.':'Последние шаги ещё не в аккаунте.'):'Выйти из аккаунта?'
@@ -133,7 +138,7 @@ function createAccountUI(React,account,owner,amount){
       !step&&(inside&&order?div('ob-account-actions',order,exit):exit||order),
       inside&&!!step&&h('div',{className:'tr-found',role:'group','aria-label':'Выход'},
         h('p',null,h('b',null,prompt)),h('p',null,detail),
-        owner.testers&&h('p',null,'Проверь, что личный ключ сохранён. Без него снова войти не получится.'),
+        tester()&&h('p',null,'Проверь, что личный ключ сохранён. Без него снова войти не получится.'),
         div('tr-move-act',h('button',{type:'button',ref:focus,className:'tr-quiet',disabled:step==='leaving',onClick:stay},'Остаться'),
           h('button',{type:'button',className:'tr-calm'+(lose?' tr-erase':''),disabled:step==='leaving',onClick:()=>leave(lose)},lose?'Выйти и потерять':step==='leaving'?(limited?'Выхожу…':'Сохраняю…'):'Выйти'),
           h('button',{type:'button',className:'tr-calm',disabled:step==='leaving',onClick:()=>leave(step==='stuck',true)},'Выйти на всех устройствах'))))
@@ -154,7 +159,8 @@ function createAccountUI(React,account,owner,amount){
       finally{wait(false)}
     }
     return h(strictUI.Row,{name:'Прогресс в аккаунте',act:'Получить копию'},
-      h('p',null,owner.testers?'Файл содержит имя и учебные результаты. В него не входят личный ключ и зачёты Lab. Сохрани файл на своём устройстве.':'Файл содержит имя и учебные результаты. Сохрани его на своём устройстве. Заказ и файлы сервера в него не входят.'),
+      h('p',null,'Файл содержит имя и учебные результаты. Сохрани его на своём устройстве.',
+        tester()?' В него не входят личный ключ и зачёты Lab.':!owner.testers&&' Заказ и файлы сервера в него не входят.'),
       div('tr-move-act',h('button',{type:'button',className:'tr-calm','aria-disabled':busy,onClick:save},busy?'Готовим копию…':'Сохранить в файл')),
       h('p',{role:'status',className:'tr-move-note'},note))
   }
@@ -172,34 +178,36 @@ function createAccountUI(React,account,owner,amount){
           'Удаление не подтверждено. Проверь связь и войди снова.')
       }
     }
-    return h(React.Fragment,null,owner.emailLogin&&state.now==='in'&&h(LinkEmail),h(Export),
+    const invited=tester(),email=owner.testers?!invited&&registration()?.email:owner.emailLogin
+    return h(React.Fragment,null,email&&state.now==='in'&&h(LinkEmail,{key:account.profile()}),h(Export),
       owner.checkout&&state.now==='in'&&h(PreviousLessons,{React,account,key:account.profile()}),
-      (owner.checkout||owner.testers)&&state.now==='in'&&account.trial?.()!=='shared'&&
+      (owner.checkout||invited)&&state.now==='in'&&account.trial?.()!=='shared'&&
         h(LabProgress,{React,account,key:'lab-'+account.profile()}),
       h(strictUI.Row,{name:'Аккаунт',act:'Удалить'},
       h('p',null,h('b',null,'Удалить аккаунт и прогресс?')),
-      h('p',null,(owner.testers?'Личный ключ перестанет работать, результаты и зачёты Lab удалятся. Новое место в группе автоматически не выдаётся.':demoMode?'Если есть хотя бы один учебный заказ, даже отменённый, профиль останется до остановки стенда. Удалить можно только профиль без заказов.':'Если есть заказ, для удаления напиши в поддержку.')+' Удалённый аккаунт восстановить нельзя. Если ты не перенёс гостевой прогресс, после удаления он вернётся в браузер.'),
+      h('p',null,(invited?'Личный ключ перестанет работать, результаты и зачёты Lab удалятся. Новое место в группе автоматически не выдаётся.':owner.testers?'Сохранённые в аккаунте результаты удалятся.':demoMode?'Если есть хотя бы один учебный заказ, даже отменённый, профиль останется до остановки стенда. Удалить можно только профиль без заказов.':'Если есть заказ, для удаления напиши в поддержку.')+' Удалённый аккаунт восстановить нельзя. Если ты не перенёс гостевой прогресс, после удаления он вернётся в браузер.'),
       div('tr-move-act',h('button',{type:'button',className:'tr-calm tr-erase',disabled:busy,onClick:remove},'Удалить')),
       failed&&h('p',{role:'alert'},failed)))
   }
-  function usePolicy(){
+  function usePolicy(student=false){
     const [policy,setPolicy]=React.useState(undefined)
     React.useEffect(()=>{
       if(!on)return
       let active=true
-      fetch('/api/consent',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject())
-        .then(value=>{if(active)setPolicy(value?.digest?value:false)}).catch(()=>{if(active)setPolicy(false)})
+      fetch(student?'/api/consent?student=1':'/api/consent',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject())
+        .then(value=>{if(active)setPolicy(value?.version&&value?.digest&&value?.text?value:false)}).catch(()=>{if(active)setPolicy(false)})
       return ()=>{active=false}
-    },[])
+    },[student])
     return policy
   }
   function LinkEmail(){
-    const policy=usePolicy(),[me,setMe]=React.useState(),[agreed,agree]=React.useState(false),box=React.useRef(null)
+    const policy=usePolicy(!!registration()),[me,setMe]=React.useState(),[agreed,agree]=React.useState(false),box=React.useRef(null)
     React.useEffect(()=>{
       let active=true
       fetch('/api/me',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(user=>{
         const local=JSON.parse(localStorage.getItem('cyborg.account.v1')||'null')
-        if(active)setMe(user.in&&user.profile&&local?.profile===user.profile?user:false)
+        if(active)setMe(user.in&&user.profile&&local?.profile===user.profile&&
+          (!owner.testers||user.tester===false&&user.registration?.email)?user:false)
       }).catch(()=>{if(active)setMe(false)})
       return ()=>{active=false}
     },[])
@@ -208,17 +216,21 @@ function createAccountUI(React,account,owner,amount){
       me===false||policy===false?h('p',{role:'alert'},'Обнови страницу и проверь, что ты в своём аккаунте.'):
       !me||!policy?h('p',{role:'status'},'Проверяем профиль…'):
       h(React.Fragment,null,
-        h('p',null,'Добавь второй способ входа в этот аккаунт. Прогресс и заказы останутся на месте.'),
+        h('p',null,owner.testers?'Привяжи почту в течение 15 минут после входа. Прогресс останется в этом же аккаунте.':'Добавь второй способ входа в этот аккаунт. Прогресс и заказы останутся на месте.'),
         h('p',null,policy.text),
-        h('label',{className:'cb-check'},h('input',{type:'checkbox',className:'ac-mail-consent',ref:box,checked:agreed,onChange:e=>agree(e.target.checked)}),'Даю согласие на обработку данных'),
+        h('label',{className:'cb-check'},h('input',{type:'checkbox',className:'ac-mail-consent',ref:box,required:true,checked:agreed,onChange:e=>agree(e.target.checked)}),'Даю согласие на обработку данных'),
         h(MailForm,{profile:me.profile,policy,allowed:()=>{if(!agreed)box.current.focus();return agreed},
           done:()=>setMe({...me,emailLinked:true})})))
   }
   function MailForm({profile,policy,allowed,remember=false,lock,done}){
     const link=!!profile,demo=demoMode&&!owner.separateInbox
+    const yandex=registration()?.yandex??true
     const [email,address]=React.useState(''),[code,digits]=React.useState(''),[sent,issue]=React.useState(null)
     const [busy,wait]=React.useState(false),[error,warn]=React.useState(''),[left,count]=React.useState(0)
-    const field=React.useRef(null),until=React.useRef(0)
+    const field=React.useRef(null),until=React.useRef(0),pending=React.useRef(null)
+    // A reply from the previous form must not navigate away from a key,
+    // a different profile or a lesson opened while verification was pending.
+    React.useEffect(()=>()=>pending.current?.abort(),[])
     // On a short screen the keyboard may open a moment after focus. Keep
     // the field and the code above it together when the viewport shrinks.
     React.useEffect(()=>{
@@ -240,7 +252,13 @@ function createAccountUI(React,account,owner,amount){
     React.useEffect(()=>{
       if(!sent||busy||!field.current)return
       field.current.focus({preventScroll:true})
-      field.current.scrollIntoView({block:'center'})
+      if(!owner.testers||!field.current.getBoundingClientRect){
+        field.current.scrollIntoView({block:'center'})
+        return
+      }
+      const {top,bottom}=field.current.getBoundingClientRect()
+      const visible=Math.min(window.visualViewport?.height||innerHeight,document.querySelector('#root .tr-tabs')?.getBoundingClientRect().top||innerHeight)
+      if(top<100||bottom+76>visible)field.current.scrollIntoView({block:'center'})
     },[sent,busy])
     function showEntry(event){
       const email=event.currentTarget
@@ -259,37 +277,46 @@ function createAccountUI(React,account,owner,amount){
       return warn('Обнови страницу и проверь, вошёл ли ты в аккаунт. Если вход не выполнен, через минуту запроси новый код.')
     }
     async function submit(verify){
-      if(busy)return
+      if(busy||pending.current)return
       if(!allowed()){warn(link?'Сначала подтверди согласие на обработку данных.':'');return}
       const destination=email.trim()
       if(demoMode&&!/^[^@\s]+@example\.test$/i.test(destination))return warn('На стенде укажи адрес вида learner@example.test.')
+      const request=new AbortController()
+      pending.current=request
       wait(true);warn('');lock?.(true)
       let keep=!!sent
       try{
         const r=await fetch('/api/email/'+(verify?'verify':'start'),{method:'POST',cache:'no-store',
           headers:{'Content-Type':'application/json',...(link?{'X-Profile':profile}:{})},
           body:JSON.stringify(verify?{code}:{email:destination,consent:policy.version,digest:policy.digest,remember,link}),
-          signal:AbortSignal.timeout(15000)})
+          signal:AbortSignal.any([request.signal,AbortSignal.timeout(15000)])})
+        if(request.signal.aborted)return
         if(!r.ok){
           if(verify)digits('')
           if(verify&&r.status>=500)return uncertain()
           return warn(({400:verify?'Код неверный или устарел. Проверь шесть цифр или запроси новый код.':'Проверь адрес почты.',
-            403:link?'Войди через Яндекс ID заново и подтверди привязку в течение 15 минут.':'Обнови страницу и подтверди согласие ещё раз.',404:'Вход по почте сейчас недоступен. Попробуй позже.',409:link?'Этот адрес или профиль уже связан с другой учётной записью. Войди прежним способом и проверь «Мой прогресс».':'В этом браузере уже есть открытый профиль. Обнови страницу и проверь «Мой прогресс».',
+            403:link?'Войди заново и подтверди привязку в течение 15 минут.':'Обнови страницу и подтверди согласие ещё раз.',404:'Вход по почте сейчас недоступен. Попробуй позже.',409:link?'Этот адрес или профиль уже связан с другой учётной записью. Войди прежним способом и проверь «Мой прогресс».':'В этом браузере уже есть открытый профиль. Обнови страницу и проверь «Мой прогресс».',
             429:'Слишком много попыток. Подожди и попробуй позже.',503:'Вход по почте временно недоступен.'})[r.status]||'Проверь соединение и попробуй ещё раз.')
         }
         const data=await r.json()
+        if(request.signal.aborted)return
         if(!data.ok||verify&&data.linked!==link)throw Error('response')
         if(verify){done();return}
         keep=true;until.current=Date.now()+60000;count(60);digits('')
         issue({destination,demoCode:demo&&/^\d{6}$/.test(data.demoCode)?data.demoCode:''})
-      }catch{if(verify)uncertain();else warn('Не удалось получить ответ. Проверь связь и повтори попытку через минуту.')}
-      finally{wait(false);lock?.(keep)}
+      }catch{
+        if(request.signal.aborted)return
+        if(verify)uncertain();else warn('Не удалось получить ответ. Проверь связь и повтори попытку через минуту.')
+      }finally{
+        pending.current=null
+        if(!request.signal.aborted){wait(false);lock?.(keep)}
+      }
     }
     return h('form',{className:'ac-mail',onSubmit:e=>{e.preventDefault();submit(!!sent)}},
-      !sent&&h('label',{htmlFor:'ac-email'},link?'Электронная почта':demo?'Почта для входа по коду':'Вход по коду из письма'),
+      !sent&&h('label',{htmlFor:'ac-email'},link||owner.testers?'Электронная почта':demo?'Почта для входа по коду':'Вход по коду из письма'),
       !sent&&h('input',{id:'ac-email',type:'email',autoComplete:'email',autoCapitalize:'none',spellCheck:false,required:true,onFocus:showEntry,
-        maxLength:254,value:email,placeholder:demo?'learner@example.test':undefined,readOnly:busy,onChange:e=>{address(e.target.value);warn('')},'aria-describedby':link?'ac-help':'ac-help ac-link-info'}),
-      !sent&&h('p',{id:'ac-help'},owner.separateInbox?'Используй адрес на example.test. Код придёт в отдельный тестовый ящик.':demo?'Придумай адрес на example.test. Код появится здесь, письмо не уйдёт.':
+        maxLength:254,value:email,placeholder:demo?'learner@example.test':undefined,readOnly:busy,onChange:e=>{address(e.target.value);warn('')},'aria-describedby':link||!yandex?'ac-help':'ac-help ac-link-info'}),
+      !sent&&!owner.testers&&h('p',{id:'ac-help'},owner.separateInbox?'Используй адрес на example.test. Код придёт в отдельный тестовый ящик.':demo?'Придумай адрес на example.test. Код появится здесь, письмо не уйдёт.':
         'Пришлём одноразовый код. В базе аккаунтов хранится только отпечаток адреса.'),
       sent&&h('p',{role:'status',id:'ac-sent'},demo?'Тестовый код ':'Код отправлен на '+sent.destination+'. ',
         sent.demoCode&&h('output',null,sent.demoCode),sent.demoCode?'. Действует 5 минут.':'Действует 5 минут.'),
@@ -299,9 +326,10 @@ function createAccountUI(React,account,owner,amount){
         readOnly:busy,value:code,onChange:e=>{digits(e.target.value.replace(/\D/g,'').slice(0,6));warn('')}}),
       error&&h('p',{role:'alert',id:'ac-mail-error'},error),
       h('button',{className:'tr-calm',type:'submit',disabled:busy},busy?'Подожди…':sent?link?'Привязать почту':'Войти по коду':'Получить код'),
-      !link&&!sent&&h('p',{id:'ac-link-info'},demo?'Уже есть заказ? Войди прежним способом. Привязать почту можно в «Моём прогрессе».':'Уже учишься через Яндекс ID? Сначала привяжи почту в «Моём прогрессе», чтобы не создать второй профиль.'),
+      !sent&&owner.testers&&h('p',{id:'ac-help'},'Код из письма действует 5 минут.'),
+      !link&&!sent&&yandex&&h('p',{id:'ac-link-info'},demo?'Уже есть заказ? Войди прежним способом. Привязать почту можно в «Моём прогрессе».':'Уже учишься через Яндекс ID? Сначала привяжи почту в «Моём прогрессе», чтобы не создать второй профиль.'),
       sent&&h('button',{className:'tr-quiet',type:'button',disabled:busy||!!left,onClick:()=>submit(false)},left?'Повтор через '+left+' с':'Получить новый код'),
-      sent&&h('button',{className:'tr-quiet',type:'button',disabled:busy,onClick:()=>{issue(null);lock?.(false);digits('');warn('');requestAnimationFrame(()=>document.getElementById('ac-email')?.focus())}},link?'Изменить адрес':'Изменить способ входа'))
+      sent&&h('button',{className:'tr-quiet',type:'button',disabled:busy,onClick:()=>{issue(null);lock?.(false);digits('');warn('');requestAnimationFrame(()=>document.getElementById('ac-email')?.focus())}},link||!yandex?'Изменить адрес':'Изменить способ входа'))
   }
   // Reading the policy must not consume an OTP attempt or clear a form.
   // No address, code or consent is persisted to keep this screen open.
@@ -315,20 +343,8 @@ function createAccountUI(React,account,owner,amount){
     return h('dialog',{className:'ac-law',ref,'aria-labelledby':'ac-document',onClose:close},
       h(page==='privacy'?Privacy:Consent,{dismiss:()=>ref.current.close()}))
   }
-  // A page of its own: one decision, and the consent is a separate act.
-  function SignIn(){
-    const state=use(true),[agreed,agree]=React.useState(false),[miss,say]=React.useState(false),box=React.useRef(null)
-    const policy=usePolicy(),[remember,setRemember]=React.useState(false),[challenge,lock]=React.useState(false)
-    const [page,show]=React.useState('')
-    const doc=(name,caption)=>h('a',{href:returnTo(name),'aria-haspopup':'dialog',onClick:e=>{
-      if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return
-      e.preventDefault()
-      show(name)
-    }},caption)
-    const next=continuation()
-    const guest=owner.testers?(/^\/(?:lesson\/[1-4]|net\/[1-3])$/.test(next)?'#'+next:next.startsWith('/net')?'#/net':'#/courses'):
-      /^\/(?:lesson|app|net)\/[1-9]\d?$/.test(next)?'#'+next:next.split('?')[0]==='/order'?'#/courses':'#/profile'
-    const inside=['in','late'].includes(state.now)
+  function useAccess(){
+    const state=use(true)
     const [checking,wait]=React.useState(on)
     React.useEffect(()=>{
       if(!on)return
@@ -336,71 +352,108 @@ function createAccountUI(React,account,owner,amount){
       account.open(true).finally(()=>{if(active)wait(false)})
       return ()=>{active=false}
     },[])
+    return checking&&state.now==='off'?null:state
+  }
+  // Determine the entry point after /me. Switching forms remounts Entry so a
+  // student consent, typed code or in-flight policy can never follow a key.
+  function SignIn(){
+    const state=useAccess(),{pathname,search}=yn()
+    if(!state||state.now==='ask')return h('section',{className:'ac-page'},
+      h('p',{role:'status'},state?'Заверши перенос прогресса.':'Проверяем вход…'))
+    const providers=registration(),next=continuation(),login=new URLSearchParams(search).get('login')
+    const signIn=login==='key'||!providers&&login==='1'||pathname==='/account'&&next.split('?')[0]==='/order'
+    const invited=owner.testers&&(!providers||pathname==='/order'||signIn)
+    const inside=['in','late','limited'].includes(state.now)
+    if(inside&&invited&&providers&&!tester())return h('section',{className:'ac-page'},
+      h('h1',null,'Ты уже в аккаунте'),
+      h('p',null,'Здесь доступны открытые занятия. Чтобы войти по приглашению или личному ключу, сначала выйди из текущего аккаунта в «Моём прогрессе».'),
+      h('a',{className:'tr-go',href:'#/profile?leave=1'},'Перейти к выходу'),
+      h('a',{className:'tr-quiet',href:'#/courses'},'К открытым занятиям'))
+    if(state.now==='limited')return h('section',{className:'ac-page'},h('h1',null,'Вход с ограничениями'),
+      h('p',{role:'alert'},limitedText),h('a',{className:'tr-go',href:'#/profile'},'К профилю'))
+    if(!on||state.now==='off'||inside)return h('section',{className:'ac-page'},h('h1',null,inside?'Ты уже в аккаунте':'Вход сейчас недоступен'),
+      h('p',{className:'tr-lead'},inside?'Прогресс сохраняется сам.':'Прогресс в этом браузере на месте, учиться можно без входа.'),
+      h('a',{className:'tr-go',href:inside&&tester()?'/full/#/courses':providers?'#/courses':'#/'},'Учиться'))
+    const student=providers&&!invited
+    const destination=student&&!openLesson(next)&&!['/courses','/net','/review'].includes(next)?'/profile':next
+    return h(Entry,{key:invited?signIn?'key':'invite':'account',providers,invited,signIn,next:destination})
+  }
+  function Entry({providers,invited,signIn,next}){
+    const student=!!providers&&!invited
+    const policy=usePolicy(student),[agreed,agree]=React.useState(false),[miss,say]=React.useState(false),box=React.useRef(null)
+    const [remember,setRemember]=React.useState(false),[challenge,lock]=React.useState(false)
+    const [page,show]=React.useState('')
+    const mode=invited&&providers?(signIn?'login=key':'tester=1'):''
+    const doc=(name,caption)=>h('a',{href:returnTo(name,mode),'aria-haspopup':'dialog',onClick:e=>{
+      if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return
+      e.preventDefault()
+      show(name)
+    }},caption)
+    const guest=owner.testers?(openLesson(next)?'#'+next:next.startsWith('/net')?'#/net':'#/courses'):
+      /^\/(?:lesson|app|net)\/[1-9]\d?$/.test(next)?'#'+next:next.split('?')[0]==='/order'?'#/courses':'#/profile'
+    const details=page&&h(Details,{page,close:()=>show('')})
     function consentNeeded(){
       say(true)
       box.current.focus({preventScroll:true})
       box.current.scrollIntoView({block:'center'})
     }
-    if(checking&&state.now==='off')return h('section',{className:'ac-page'},h('p',{role:'status'},'Проверяем вход…'))
-    if(state.now==='limited')return h('section',{className:'ac-page'},h('h1',null,'Вход с ограничениями'),
-      h('p',{role:'alert'},limitedText),h('a',{className:'tr-go',href:'#/profile'},'К профилю'))
-    if(!on||state.now==='off'||inside)return h('section',{className:'ac-page'},h('h1',null,inside?'Ты уже в аккаунте':'Вход сейчас недоступен'),
-      h('p',{className:'tr-lead'},inside?'Прогресс сохраняется сам.':'Прогресс в этом браузере на месте, учиться можно без входа.'),h('a',{className:'tr-go',href:inside&&owner.testers?'/full/#/courses':'#/'},'Учиться'))
-    const signIn=new URLSearchParams(location.hash.split('?')[1]).get('login')==='key'||
-      location.hash.startsWith('#/account?')&&next.split('?')[0]==='/order'
-    if(owner.testers)return h(React.Fragment,null,
-      h(TesterLogin,{React,policy,doc,guest,signIn,key:String(signIn),done:()=>{
-        const order=location.hash.split('?')[0]==='#/order'
-        const to=order?location.hash.slice(1):next
-        if(order||to.split('?')[0]==='/order'){
-          history.replaceState(history.state,'','#'+to+(to.includes('?')?'&':'?')+'account=in')
-          location.reload()
-        }else location.replace('/full/#'+(to==='/profile'?'/courses':to)+'?account=in')
-      }}),page&&h(Details,{page,close:()=>show('')}))
-    return h('section',{className:'ac-page ac-entry'},
-      h('h1',null,owner.emailLogin?'Вход и регистрация':'Продолжай с любого устройства'),
-      !demoMode&&h('p',{className:'tr-lead'},'Войди один раз здесь и один раз на другом устройстве. Гостевой прогресс можно перенести по желанию.'),
+    function resume(to){
+      history.replaceState(history.state,'','#'+to+(to.includes('?')?'&':'?')+'account=in')
+      location.reload()
+    }
+    if(invited)return h(React.Fragment,null,
+      h(TesterLogin,{React,policy,doc,guest,signIn,student:providers&&(openLesson(next)?returnTo('account'):'#/account'),done:()=>{
+        if(location.hash.split('?')[0]==='#/order')return resume(location.hash.slice(1))
+        if(next.split('?')[0]==='/order')return resume(next)
+        location.replace('/full/#'+(next==='/profile'?'/courses':next)+'?account=in')
+      }}),details)
+    const email=providers?.email??owner.emailLogin,yandex=providers?.yandex??true
+    const rememberChoice=h('label',{className:'ac-agree'},h('input',{type:'checkbox',name:'remember',value:'yes',checked:remember,disabled:challenge,onChange:e=>setRemember(e.target.checked)}),
+      h('span',null,student?'Запомнить вход на 90 дней (по желанию)':demoMode?'Запомнить здесь до остановки стенда':'Запомнить вход на 90 дней с продлением. Без галочки вход действует до закрытия браузера, максимум 12 часов.'))
+    return h('section',{className:'ac-page ac-entry'+(student?' ac-student':'')},
+      h('h1',null,student||email?'Вход и регистрация':'Продолжай с любого устройства'),
+      student?h(React.Fragment,null,
+        h('p',{className:'ac-small'},'Первый вход создаёт аккаунт.'),
+        h('p',{className:'ac-small ac-links'},h('a',{href:'#/order?login=key'+(openLesson(next)?'&next='+next:'')},'Вход для тестеров'))):
       demoMode?h('p',{className:'ac-small'},owner.separateInbox?'Проверка входа на тестовом профиле. ':'Яндекс ID откроет общий профиль. ',
         policy&&!challenge&&h('button',{type:'button',className:'tr-quiet ac-skip',onClick:()=>{
           const field=document.getElementById('ac-email')
           field?.focus({preventScroll:true})
           field?.scrollIntoView({block:'center'})
         }},'Свой профиль по почте')):
-      h('ul',{className:'tr-works'},h('li',null,'Сохраняем прогресс и имя, которым ты назовёшься в курсе'),h('li',null,'Не получаем от Яндекса почту, телефон и пароль'),h('li',null,'Аккаунт без заказов можно удалить в Кабинете. Если есть заказ, обратись в поддержку.')),
-      policy&&h('p',{className:'ac-policy'},policy.text),
-      h('label',{className:'ac-agree'},h('input',{type:'checkbox',ref:box,checked:agreed,'aria-invalid':miss||undefined,'aria-describedby':miss?'ac-miss':undefined,onChange:e=>{agree(e.target.checked);say(false)}}),
-        h('span',null,'Мне есть 14 лет, и я даю ',doc('consent','согласие на обработку данных'))),
+      h(React.Fragment,null,
+        h('p',{className:'tr-lead'},'Войди один раз здесь и один раз на другом устройстве. Гостевой прогресс можно перенести по желанию.'),
+        h('ul',{className:'tr-works'},h('li',null,'Сохраняем прогресс и имя, которым ты назовёшься в курсе'),h('li',null,'Не получаем от Яндекса почту, телефон и пароль'),h('li',null,'Аккаунт без заказов можно удалить в Кабинете. Если есть заказ, обратись в поддержку.'))),
+      policy&&!student&&h('p',{className:'ac-policy'},policy.text),
+      policy&&h('label',{className:'ac-agree'},h('input',{type:'checkbox',ref:box,required:true,checked:agreed,'aria-invalid':miss||undefined,'aria-describedby':miss?'ac-miss':undefined,onChange:e=>{agree(e.target.checked);say(false)}}),
+        student?h('span',null,policy.text,' ',doc('consent','Условия')):h('span',null,'Мне есть 14 лет, и я даю ',doc('consent','согласие на обработку данных'))),
       miss&&h('p',{id:'ac-miss',role:'alert',className:'nt-miss'},'Чтобы войти, подтверди согласие на обработку данных.'),
       policy===false?h('p',{role:'alert'},'Не удалось загрузить согласие. Обнови страницу или продолжай без входа.'):
         policy===undefined?h('p',{role:'status'},'Загружаем условия входа…'):
-        h('form',{method:'post',action:account.href(next),onSubmit:e=>{
+        !yandex?rememberChoice:h('form',{method:'post',action:account.href(next),onSubmit:e=>{
           if(!agreed){e.preventDefault();consentNeeded();return}
           try{
             if(/^\/lesson\/\d{1,2}$/.test(next))sessionStorage.setItem(returnKey,next)
             else sessionStorage.removeItem(returnKey)
           }catch{}
         }},
-          h('input',{type:'hidden',name:'consent',value:policy.version}),
-          h('input',{type:'hidden',name:'digest',value:policy.digest}),
-          h('label',{className:'ac-agree'},h('input',{type:'checkbox',name:'remember',value:'yes',checked:remember,disabled:challenge,onChange:e=>setRemember(e.target.checked)}),
-            h('span',null,demoMode?'Запомнить здесь до остановки стенда':'Запомнить вход на 90 дней с продлением. Без галочки вход действует до закрытия браузера, максимум 12 часов.')),
+          h('input',{type:'hidden',name:'consent',value:policy.version,disabled:!agreed}),
+          h('input',{type:'hidden',name:'digest',value:policy.digest,disabled:!agreed}),
+          rememberChoice,
           h('button',{className:'ac-yandex',type:'submit',disabled:challenge},h('i',{'aria-hidden':true},'Я'),'Войти с Яндекс ID')),
-      owner.emailLogin&&policy&&h(MailForm,{policy,remember,lock,allowed:()=>{
+      email&&policy&&h(MailForm,{policy,remember,lock,allowed:()=>{
         if(!agreed)consentNeeded()
         return agreed
-      },done:()=>{
-        history.replaceState(history.state,'','#'+next+(next.includes('?')?'&':'?')+'account=in')
-        location.reload()
-      }}),
+      },done:()=>resume(next)}),
       h('p',{className:'ac-small ac-links'},doc('privacy','Политика обработки данных'),h('a',{href:guest},'Продолжить без входа')),
-      page&&h(Details,{page,close:()=>show('')}))
+      details)
   }
   const text=(...rows)=>rows.map((row,i)=>Array.isArray(row)?h('ul',{key:i},row.map(x=>h('li',{key:x},x))):row.startsWith('# ')?h('h2',{key:i},row.slice(2)):h('p',{key:i},row))
   const kept=[owner.emailLogin?'номер ученика по отпечатку идентификатора Яндекса или адреса почты':'номер ученика: необратимый отпечаток идентификатора, который Яндекс выдаёт только для этого сайта','имя, которое ты вводишь в курсе, если вводишь','прогресс: пройденные уроки, ответы на вопросы, результаты проверок и время этих событий','технические отметки входа: отпечаток сессии и срок её действия']
   if(owner.emailLogin)kept.push('отпечаток адреса, если ты выбрал вход по почте. Для отправки кода адрес передаётся почтовой службе. Сам адрес в базе аккаунтов не хранится')
   const deals=['если ты оформил заказ, его номер, состав курса, принятые условия, сумма и даты операций']
-  const back=dismiss=>dismiss?h('div',{className:'ac-law-head'},h('button',{className:'tr-quiet',type:'button',onClick:dismiss},'← Вход')):
-    h('a',{className:'co-back',href:returnTo('account')},'← Вход')
+  const back=(dismiss,destination=returnTo('account'))=>dismiss?h('div',{className:'ac-law-head'},h('button',{className:'tr-quiet',type:'button',onClick:dismiss},'← Вход')):
+    h('a',{className:'co-back',href:destination},'← Вход')
   const heading=(dismiss,title)=>h(dismiss?'h2':'h1',{id:'ac-document'},title)
   function TrialPolicy({title,dismiss}){
     const policy=usePolicy()
@@ -414,14 +467,41 @@ function createAccountUI(React,account,owner,amount){
       'Писем и запросов в Яндекс или банк нет. Деньги не списываются.'))
   }
   const who=owner.name+', физическое лицо, адрес для обращений: '+owner.email
-  function TesterPolicy({dismiss,title}){
-    const policy=usePolicy()
+  function PilotPolicy({dismiss,title}){
+    const state=useAccess(),{pathname,search}=yn(),params=new URLSearchParams(search)
+    if(!state)return h('section',{className:'ac-page'},h('p',{role:'status'},'Загружаем условия…'))
+    if(state.now==='off'||['in','late'].includes(state.now)&&!tester()&&!registration())
+      return h('section',{className:'ac-page'},back(dismiss),h('p',{role:'alert'},'Не удалось получить условия. Обнови страницу.'))
+    const key=params.get('login')==='key',order=continuation().split('?')[0]==='/order'
+    if(!registration()||tester()||pathname==='/order'||order||key||!dismiss&&params.get('tester')==='1')
+      return h(TesterPolicy,{dismiss,title,destination:registration()&&!order?returnTo('order',key?'login=key':''):returnTo('account')})
+    return h(StudentPolicy,{dismiss,title})
+  }
+  function StudentPolicy({dismiss,title}){
+    const policy=usePolicy(true),{email,yandex}=registration()
     return h('section',{className:'ac-page ac-text'},back(dismiss),heading(dismiss,title),
+      policy?h('p',null,policy.text):h('p',{role:'status'},policy===false?'Не удалось получить условия. Обнови страницу.':'Загружаем условия…'),
+      ...text(owner.name+' · cyberobarg.ru. Действует с '+owner.since+'. Связаться с нами можно по адресу '+owner.email+'.',
+        '# Зачем нужен аккаунт',
+        'Вход добровольный. Как гость ты можешь проходить открытые занятия в этом браузере. Перенос гостевого прогресса в аккаунт ты подтверждаешь отдельно.',
+        'С твоего согласия сохраняем выбранное имя, настройки, ответы на задания, время и результаты занятий, чтобы ты мог продолжить на другом устройстве.',
+        '# Как устроен вход',
+        ...(email?['Для отправки одноразового кода передаём адрес почтовой службе. Код действует 5 минут. В базе аккаунтов хранится только отпечаток адреса.']:[]),
+        ...(yandex?['При входе через Яндекс ID сохраняем отпечаток идентификатора. Пароль, телефон и почту из профиля Яндекса не получаем. Временная запись для входа действует 10 минут.']:[]),
+        'На сервере хранятся дата и версия согласия, отпечаток сеанса и срок его действия. Файл cookie сохраняет вход до закрытия браузера, максимум на 12 часов. Если выбрать «Запомнить вход», срок составит 90 дней с продлением.',
+        '# Как управлять данными',
+        'Аккаунт и прогресс хранятся до удаления или трёх лет без входа. Защищённые резервные копии хранятся до 14 дней.',
+        'Скачать копию прогресса и удалить аккаунт можно в «Моём прогрессе». Чтобы отозвать согласие, удали аккаунт или напиши нам.'))
+  }
+  function TesterPolicy({dismiss,title,destination}){
+    const policy=usePolicy()
+    return h('section',{className:'ac-page ac-text'},back(dismiss,destination),heading(dismiss,title),
       policy?h('p',null,policy.text):h('p',{role:'status'},policy===false?'Не удалось получить условия. Обнови страницу.':'Загружаем условия…'),
       ...text(owner.name+' · cyberobarg.ru. Действует с '+owner.since+'. Связаться с нами можно по адресу '+owner.email+'.',
         '# Профиль тестирования',
         'Вход добровольный. Как гость ты можешь заниматься без регистрации. Твой прогресс хранится на этом устройстве, пока ты сам не решишь перенести его в профиль.',
         'Для входа нужен личный ключ. Его отпечаток, срок сеанса, дата и версия согласия хранятся на сервере. Для входа в том же браузере используется служебный cookie. Общий код не открывает твой профиль.',
+        'Без отметки «Запомнить вход» сеанс длится до закрытия браузера, максимум 12 часов. С отметкой вход сохраняется на 90 дней и продлевается, пока ты занимаешься.',
         '# Что сохраняет курс',
         'В профиль попадают выбранное имя, если укажешь его, настройки, ответы на задания, время и результаты занятий. Выбери псевдоним. Не вводи настоящие пароли, данные других людей или рабочие секреты.',
         'После привязки Lab сохраняются сведения об установке, номере задания, выполненных пунктах и решении проверяющего. Можно отключить Lab в разделе «Мой прогресс».',
@@ -429,7 +509,7 @@ function createAccountUI(React,account,owner,amount){
         'Профиль и прогресс хранятся до удаления или трёх лет без входа. Защищённые резервные копии хранятся до 14 дней. Экспорт и удаление профиля доступны в разделе «Мой прогресс». Чтобы отозвать согласие, удали профиль или напиши нам. Не присылай свой личный ключ.'))
   }
   function Privacy({dismiss}={}){
-    if(owner.testers)return h(TesterPolicy,{title:'Политика обработки данных',dismiss})
+    if(owner.testers)return h(PilotPolicy,{title:'Политика обработки данных',dismiss})
     if(demoMode)return h(TrialPolicy,{title:'Политика обработки данных',dismiss})
     if(!on)return h('section',{className:'ac-page ac-text'},h('h1',null,'Что с твоими данными'),...text(
       'Аккаунтов на сайте пока нет. Имя и прогресс лежат только в твоём браузере, на сервер они не уходят.',
@@ -447,7 +527,7 @@ function createAccountUI(React,account,owner,amount){
       '# Твои права','Узнать, что о тебе хранится, исправить это, отозвать согласие и удалить данные. Быстрее всего в «Моём прогрессе», строка «Аккаунт». Или напиши на '+owner.email+', ответ придёт в течение десяти рабочих дней. Жалобу можно подать в Роскомнадзор.'))
   }
   function Consent({dismiss}={}){
-    if(owner.testers)return h(TesterPolicy,{title:'Согласие на обработку данных',dismiss})
+    if(owner.testers)return h(PilotPolicy,{title:'Согласие на обработку данных',dismiss})
     if(demoMode)return h(TrialPolicy,{title:'Согласие на обработку данных',dismiss})
     return h('section',{className:'ac-page ac-text'},back(dismiss),heading(dismiss,'Согласие на обработку данных'),...text(
       'Я свободно, своей волей и в своём интересе даю согласие оператору ('+who+') на обработку моих персональных данных на сайте cyberobarg.ru.',
@@ -455,5 +535,5 @@ function createAccountUI(React,account,owner,amount){
       '# Что с ними делают','Записывают, хранят, обновляют, читают, копируют в резерв и удаляют. Для входа через Яндекс ID используем сервис Яндекса.',
       '# Срок','Пока существует аккаунт. Согласие можно отозвать в любой момент: удалить аккаунт в «Моём прогрессе» или написать на '+owner.email+'. Если есть заказ, для удаления нужно обратиться в поддержку.'))
   }
-  return {on,checkout:!!owner.checkout,testers:!!owner.testers,returned:!!returned,mail:owner.email,Door,Identity,Saved,Status,Settings,SignIn,Privacy,Consent,use}
+  return {on,checkout:!!owner.checkout,testers:!!owner.testers,registration,tester,returned:!!returned,mail:owner.email,Door,Identity,Saved,Status,Settings,SignIn,Privacy,Consent,use}
 }

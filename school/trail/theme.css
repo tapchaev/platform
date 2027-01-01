@@ -1,7 +1,7 @@
 /* One colour, one meaning. Orange: you are here, press this. Green: passed.
    The school is always dark, the terminal is one step darker. */
-@font-face{font-family:Sign;src:url(TRAIL_SIGN_CYR) format('woff2');font-weight:400 800;size-adjust:78%;unicode-range:U+0400-04FF}
-@font-face{font-family:Sign;src:url(TRAIL_SIGN_LAT) format('woff2');font-weight:400 800;size-adjust:78%}
+@font-face{font-display:swap;font-family:Sign;src:url(TRAIL_SIGN_CYR) format('woff2');font-weight:400 800;size-adjust:78%;unicode-range:U+0400-04FF}
+@font-face{font-display:swap;font-family:Sign;src:url(TRAIL_SIGN_LAT) format('woff2');font-weight:400 800;size-adjust:78%}
 :root{
   --fog:#091419;--snow:#11232a;--ink:#e9f2f2;--soft:#a3b9be;--rule-2:#233b43;--trail:#79e0b6;--trail-bg:#173c33;
   --jacket:#ff7430;--jacket-hi:#ff8a4f;--on-jacket:#1f0d02;--night:#0b1a20;--night-2:#142a32;--moon:#e8f3f3;--mist:#9db7bc;--mint:#86ecc4;

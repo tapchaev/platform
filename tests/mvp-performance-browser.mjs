@@ -41,6 +41,9 @@ async function paidCookies(open,site,jump){
 async function measureNetwork(p,{kbps,latency,cpu}){
   const bad=[]
   p.on('response',r=>{if(r.status()>=400)bad.push([new URL(r.url()).pathname,r.status()])})
+  p.on('requestfailed',r=>{
+    if(r.resourceType()==='font')bad.push([new URL(r.url()).pathname,r.failure()?.errorText])
+  })
   p.setDefaultTimeout(75000)
   const session=await p.context().newCDPSession(p)
   await session.send('Network.enable')

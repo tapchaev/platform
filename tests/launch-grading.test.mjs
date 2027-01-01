@@ -2,7 +2,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {readFileSync,writeFileSync,mkdtempSync,rmSync,mkdirSync,copyFileSync,utimesSync,chmodSync,linkSync,symlinkSync} from 'node:fs'
+import {statSync,readFileSync,writeFileSync,mkdtempSync,rmSync,mkdirSync,copyFileSync,utimesSync,chmodSync,linkSync,symlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,dirname} from 'node:path'
 import {runInNewContext} from 'node:vm'
@@ -157,9 +157,16 @@ test('29 · комментарии и пять заголовков не под�
  put('istore/server_monitor.sh','echo "--disk --mem --output --help"\n')
  put('istore/file_stats.sh','wc -l "$1"\n')
  assert.deepEqual(check(),['script','options','stats'])
- put('my_report.txt','Проверка дисков\n/: 20%\nПроверка памяти\nRAM: 70%\nCPU\nLoad average (1 мин): 0.4\nПроверка сервисов\n[OK] ssh — активен\nТоп-5\nstudent 41 1.2 bash\n')
+ const readings='Проверка дисков\n/: 20%\nПроверка памяти\nRAM: 70%\nCPU\nLoad average (1 мин): 0.4\nПроверка сервисов\n[OK] ssh — активен\n'
+ put('my_report.txt',readings+'Топ-5\nstudent 41 1.2 bash\n')
+ assert.deepEqual(check(),['script','options','stats'])
+ const report=readings+'[OK] cron — активен\nТоп-5\n'
+ const top='USER PID %MEM COMMAND\nstudent 41 1.2 bash\nstudent 63 0.9 top\nroot 17 0.7 sshd\nroot 11 0.3 cron\nroot 1 0.1 init\n'
+ put('my_report.txt',report+top)
  assert.deepEqual(check(),['script','options','report','stats'])
- put('my_report.txt','Проверка дисков\n/: 20%\nПроверка памяти\nRAM: 70%\nCPU\nКоличество ядер: 2\nПроверка сервисов\n[OK] ssh — активен\nТоп-5\nИТОГО: 2 предупреждения!\n')
+ put('my_report.txt',report.replace('Load average (1 мин): 0.4','Количество ядер: 2')+top)
+ assert.ok(!check().includes('report'))
+ put('my_report.txt',report+'ИТОГО: 2 предупреждения!\n')
  assert.ok(!check().includes('report'))
 })
 
@@ -182,6 +189,20 @@ test('46 · нужны два замера, включая данные ЦП д�
  const recency=(n,time)=>utimesSync(join(cwd,name(n)),time,time)
  recency(1,100); recency(2,101)
  assert.deepEqual(check(),complete)
+ // A repeat may leave several final reports. Keep looking for the original.
+ put(name(3),full)
+ recency(3,102)
+ assert.deepEqual(check(),complete)
+ put(name(1),full)
+ recency(1,100)
+ assert.ok(!check().includes('sections'),'две копии итоговых настроек не показывают состояние до работы')
+ put(name(1),full.replace('mail.daymayr.test','mail-01'))
+ recency(1,100)
+ assert.ok(!check().includes('sections'),'обе записи уже по Москве')
+ put(name(1),full.replace('mail.daymayr.test','mail-01').replace('Europe/Moscow','Etc/UTC'))
+ recency(1,100)
+ assert.deepEqual(check(),complete)
+ rmSync(join(cwd,name(3)))
  // Earlier local time, later actual report. A note in another section does not count.
  put(name(1),full.replace('Europe/Moscow','Часовой пояс — Europe/Moscow'))
  put(name(2),full.replace('mail.daymayr.test','mail-01').replace('Europe/Moscow','UTC')+'\nmail.daymayr.test Europe/Moscow\n')
@@ -626,6 +647,23 @@ test('9 · блокировка нужна настоящая: был парол
  put('shadow','root:*:1::::::\n');assert.deepEqual(check(),[])
 })
 
+test('49 · оба числа сверяются с базой, переносы, отступы и конец строки допустимы',()=>{
+ const script=read('scripts/check49.sh')
+ const counter=script.slice(script.indexOf('# Оба запроса'),script.indexOf('# Пароль базы'))
+ const ok=(first,second='Всего визитов: 13</p>',middle='12',after='13')=>execFileSync('/bin/bash',['--noprofile','--norc'],{
+  input:counter+'\nexit 0\n',encoding:'utf8',env:{PATH:process.env.PATH,before:'11',middle,after,first,second}
+ }).trim()==='counter'
+ for(const html of ['Всего визитов: 12</p>','Всего визитов: 12 \n</p>','Всего визитов:\n 12','<p>Всего визитов: 12']){
+  assert.ok(ok(html),html)
+ }
+ assert.ok(ok('Всего визитов: 12','Всего визитов: 13 \n</p>'))
+ for(const bad of ['Всего визитов: 120</p>','Всего визитов: 12.5','Всего визитов: 12x','Всего визитов: 12 3</p>','12']){
+  assert.equal(ok(bad),false,bad)
+ }
+ assert.equal(ok('Всего визитов: 12','Всего визитов: 130'),false)
+ assert.equal(ok('Всего визитов: 12','Всего визитов: 12','12','12'),false)
+})
+
 test('49 · пароль из примера и открытый файл не проходят, свой пароль с правами 640 проходит',async()=>{
  const script=readFileSync(new URL('../lab/pilot/scripts/check49.sh',import.meta.url),'utf8')
  const part=script.slice(script.indexOf('app=/var/www'),script.indexOf('# Есть журналы'))
@@ -709,17 +747,37 @@ test('17 · ночная ротация журналов не портит ве�
  assert.ok(!run().includes('clean'))
 })
 
-test('22 · шлюз в сводке можно назвать словом default или адресом',t=>{
+test('22 · в сводке нужны точные адреса клиента, шлюза и действительный порт LISTEN',t=>{
  const {put,probe}=sandbox(t,'22-client-01')
  const ok=text=>{
   put('summary.txt',text)
   return probe('ip(){ echo "default via 10.0.2.2 dev enp0s3"; }; getent(){ :; }; dig(){ :; }',s=>s.replaceAll('/tmp/network_summary.txt','summary.txt')).includes('summary')
  }
- assert.equal(ok('192.168.56.20/24\ndefault via 10.0.2.2\nLISTEN 0 128\n'),true)
- assert.equal(ok('192.168.56.20/24\nШлюз 10.0.2.2\nLISTEN 0 128\n'),true)
- assert.equal(ok('192.168.56.20/24\nLISTEN 0 128\n'),false)
- assert.equal(ok('default via 10.0.2.2\nLISTEN 0 128\n'),false)
+ const addresses='inet 192.168.56.20/24\ndefault via 10.0.2.2 dev enp0s3\n'
+ const port='LISTEN 0 128 127.0.0.1:22 0.0.0.0:*\n'
+ for(const local of ['[::]:443','*:8080','0.0.0.0:80','127.0.0.53%lo:53']){
+  assert.equal(ok(addresses+'tcp LISTEN 0 128 '+local+' *:*\n'),true,local)
+ }
+ assert.equal(ok('192.168.56.20/24\nШлюз 10.0.2.2\n'+port),true)
+ assert.equal(ok('192.168.56.20/24\n'+port),false)
+ assert.equal(ok('default via 10.0.2.2\n'+port),false)
+ for(const wrong of ['192.168.56.200','1192.168.56.20','192.168.56.2']){
+  assert.equal(ok(addresses.replace('192.168.56.20',wrong)+port),false,wrong)
+ }
+ for(const wrong of ['10.0.2.20','10.0.2.99','110.0.2.2','']){
+  assert.equal(ok(addresses.replace('10.0.2.2',wrong)+port),false,wrong)
+ }
+ for(const wrong of ['LISTEN','LISTEN 0 128','LISTEN 0 128 *:0 *:*','LISTEN 0 128 *:65536 *:*','NOTLISTEN 0 128 *:22 *:*','LISTEN 0 128 *:* 127.0.0.1:80']){
+  assert.equal(ok(addresses+wrong),false,wrong)
+ }
  assert.equal(ok(''),false)
+})
+
+test('22 и 25 · при неудаче видны проверяемые условия, при успехе замечания нет',async()=>{
+ assert.match((await hints(22,'route')).details?.summary||'',/192\.168\.56\.20.*шлюз.*LISTEN/)
+ assert.equal((await hints(22,'route\nsummary')).details?.summary,undefined)
+ assert.match((await hints(25,'tool')).details?.credentials||'',/три.*600/)
+ assert.equal((await hints(25,'tool\ncredentials')).details?.credentials,undefined)
 })
 
 test('25 · отказ в совместной записи исключает только design из новой попытки',async()=>{
@@ -758,6 +816,34 @@ test('25 · старая квитанция сохраняется отдель�
  }
 })
 
+test('25 · принимаются только обычные файлы трёх ролей с правами 600',t=>{
+ const {probe,put,cwd}=sandbox(t,'25-client')
+ const roles=['manager','designer1','accountant']
+ const path=r=>join(cwd,'.daymayr-smb',r)
+ for(const r of roles){
+  put('.daymayr-smb/'+r,'fixture')
+  chmodSync(path(r),0o600)
+ }
+ // Match GNU stat on every development host. No real share or role is used.
+ const check=()=>probe(`smbclient(){ return 1; }
+ stat(){
+  [[ $1 == -c && $2 == %a ]] || return 1
+  case "$3" in
+   ${roles.map(r=>r+') echo '+(statSync(path(r)).mode&0o7777).toString(8)+';;').join(' ')}
+  esac
+ }
+ cat(){ echo stub; }`,s=>s,{PATH:'/no-external-commands'}).includes('credentials')
+ assert.equal(check(),true)
+ for(const r of roles){
+  chmodSync(path(r),0o644)
+  assert.equal(check(),false,r)
+  chmodSync(path(r),0o600)
+ }
+ rmSync(path('manager'))
+ symlinkSync('accountant',path('manager'))
+ assert.equal(check(),false)
+})
+
 test('25 · проверка прав между загрузкой и удалением по SMB, без второй учётки',async t=>{
  const {checkResult}=await import('../lab/pilot/grading.mjs')
  const lesson=lessons.find(x=>x.n===25),keys=Object.keys(lesson.checks)
@@ -765,7 +851,8 @@ test('25 · проверка прав между загрузкой и удал�
  for(const role of ['manager','designer1','accountant'])put('.daymayr-smb/'+role,'stub')
  const good='designer1:designers:-rw-rw----',locked='designer1:designers:-rw-r-----'
  // No external commands. The client, server and cleanup share only the random name.
- const stubs=`cat(){ echo mock-uuid; }
+ const stubs=`stat(){ echo 600; }
+cat(){ echo mock-uuid; }
 grep(){ read -r line && [[ $line == NT_STATUS_ACCESS_DENIED ]]; }
 smbclient(){
  case "$*" in
@@ -1016,4 +1103,22 @@ test('48 · параметр считает строки в incoming, а не ф
  }
  for(const cmd of ['ls /var/videoarchive/incoming | wc -l','ls -1 /var/videoarchive/incoming/|wc --lines','find /var/videoarchive/incoming -type f | wc -l'])assert.ok(ok(cmd),cmd)
  for(const cmd of ['ls /var/videoarchive/incoming-old | wc -l','ls /var/videoarchive/incoming | wc -lc','ls /var/videoarchive/incoming | wc --words'])assert.ok(!ok(cmd),cmd)
+})
+
+test('38 · student видит учебную копию fstab при закрытой маске подготовки',t=>{
+ const {cwd}=sandbox(t,38)
+ // Only emulate fixture creation inside a private directory. No image, mount or privileges.
+ const script=read('scripts/prepare38.sh').replace('d=/var/lib/daymayr','d="$PWD/fixture"')
+ assert.doesNotMatch(script,/\/var\/lib\//)
+ const run=()=>execFileSync('/bin/bash',['--noprofile','--norc'],{
+   input:'umask 077\ntruncate(){ : > "$3"; }\nmkfs.ext4(){ :; }\n'+script,cwd,timeout:3000,
+   env:{PATH:process.env.PATH,HOME:cwd,LC_ALL:'C'},encoding:'utf8'
+ })
+ run()
+ const path=join(cwd,'fixture/fstab.38')
+ assert.match(readFileSync(path,'utf8'),/defualts,loop,nofail/)
+ assert.equal(statSync(path).mode&0o777,0o644)
+ writeFileSync(path,'already fixed')
+ assert.throws(run,e=>e.status===40)
+ assert.equal(readFileSync(path,'utf8'),'already fixed')
 })

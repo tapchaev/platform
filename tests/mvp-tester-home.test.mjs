@@ -69,11 +69,12 @@ test('Вариант Б. Первый переход ведёт к пробе. �
     assert.match(page.landing,/312 фото для магазина Амины/)
   }
   assert.match(guest.landing,/class="trial-lead" href="\/#\/order">Получить доступ/)
-  assert.match(guest.landing,/class="tr-in" href="\/#\/account\?login=key">Войти/)
+  assert.match(guest.landing,/class="tr-in" href="\/#\/account\?login=1">Войти/)
   assert.ok(guest.landing.includes('href="/#/account?login=key">Войти по ключу</a>'))
   assert.ok(guest.landing.includes('href="/#/account?login=key">войди по нему</a>'))
   assert.match(readable(guest.landing),/4 урока Linux 3 по сетям 4 коротких задания/)
   assert.match(readable(guest.landing),/Тестовая группа рассчитана на пять человек/)
+  assert.doesNotMatch(readable(guest.landing),/Для регистрации нужен промокод/)
   assert.match(member.landing,/class="trial-lead" href="#\/courses">К программе/)
   assert.match(readable(member.landing),/Все 67 занятий открыты/)
   assert.ok(!/href="\/?#\/(?:account|order)|Получить доступ|код группы/i.test(member.landing+member.logic))
@@ -154,6 +155,23 @@ test('Продолжение после уроков 1–4 ведёт в сет�
     assert.ok(links.includes('href="'+(id>3?'/#/order?next=%2Fnet%2F':'#/net/')+id+'"'))
   }
   assert.equal((links.match(/Получить доступ/g)??[]).length,12)
+})
+
+test('Битая запись о сетях не ведёт к приглашению вместо открытого урока',()=>{
+  const start=slice(guest.logic,'function linuxStart()','const entry = zahod.createEntries')
+  const passed=slice(guest.logic,'function netDone()','function program(c)')
+  const path={pilot:{net:networks.map(l=>l.id)},start:()=>({href:'#/net/3'}),completedLessons:()=>new Set([1,2,3,4])}
+  const go=done=>script(passed+start+'\nreturn [linuxStart().href,netDone()]',{
+    window:{linuxPath:path},localStorage:{getItem:key=>{assert.equal(key,'cyborg.linux.net.v1');return JSON.stringify({done})}}
+  })
+  for(const time of [0,null,'3',-1,true,1.3,864e13,{},[]]){
+    assert.deepEqual(go({1:1,2:2,3:time}),['#/net/3',[1,2]])
+  }
+  for(const falseKey of ['03','3.0','3e0',' 3','16']){
+    assert.deepEqual(go({1:1,2:2,[falseKey]:3}),['#/net/3',[1,2]])
+  }
+  assert.deepEqual(go([null,1,2,3]),['#/net/1',[]])
+  assert.deepEqual(go({1:1,2:2,3:3}),['/#/order',[1,2,3]])
 })
 
 test('Обычная учебная сборка сохраняет исходные варианты. Смешанная разметка отклоняется',()=>{

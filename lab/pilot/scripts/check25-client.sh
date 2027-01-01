@@ -8,7 +8,10 @@ command -v smbclient >/dev/null || exit 0
 echo tool
 smbclient -t 3 -N -U '%' "$host/public" -c 'ls' >/dev/null 2>&1 && echo guest
 cd "$HOME/.daymayr-smb" || exit 0
-for role in manager designer1 accountant; do test -s "$role" || exit 0; done
+for role in manager designer1 accountant; do
+ [[ -f $role && ! -L $role && -s $role ]] || exit 0
+ [[ $(stat -c %a "$role") == 600 ]] || exit 0
+done
 echo credentials
 ok(){
  local testfile=${3:-daymayr-test-$(cat /proc/sys/kernel/random/uuid).txt}

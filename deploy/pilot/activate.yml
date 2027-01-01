@@ -32,7 +32,7 @@
   register: route_template
 - name: Validate and activate with the existing atomic fallback
   ansible.builtin.include_tasks: https.yml
-  when: route_template.changed or active_edge.results[1].stat.checksum != (lookup('ansible.builtin.template', 'domain/edge.conf.j2') | hash('sha256'))
+  when: route_template.changed or active_edge.results[1].stat.checksum != (pilot_http2_template if pilot_http2 else pilot_http1_template)
 - name: Verify guest boundaries through the public origin without creating profiles
   ansible.builtin.uri:
     url: "https://{{ course_domain }}/{{ item.path }}"
@@ -48,9 +48,24 @@
     - {path: api/readyz, status: 200}
     - {path: api/me, status: 200}
     - {path: full/, status: 401, method: HEAD}
-    - {path: api/login, status: 404}
+    - {path: api/login, status: "{{ 403 if student_providers.yandex else 404 }}"}
+    - {path: 'api/consent?student=1', status: "{{ 200 if student_registration else 404 }}"}
     - {path: api/order, status: 404}
     - {path: install, status: 404}
+- name: Check which options the public sign-in form can actually discover
+  ansible.builtin.uri:
+    url: "https://{{ course_domain }}/api/me"
+    use_proxy: false
+    follow_redirects: none
+    status_code: 200
+  register: guest_account
+  delegate_to: localhost
+  become: false
+- ansible.builtin.assert:
+    that:
+      - guest_account.json['in'] == false
+      - guest_account.json.registration | default({}) == (student_providers if student_registration else {})
+      - not student_registration or guest_account.json.tester == false
 - name: Match the public landing page to the guest build
   ansible.builtin.uri:
     url: "https://{{ course_domain }}/"

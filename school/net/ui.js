@@ -10,6 +10,14 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
   const who=(lesson,at)=>lesson.scheme?.nodes.find(n=>n.ns===at)?.name||(at?{kassa:'Касса',site:'Сервер сайта'}[at]||at:course.machine)
   const roomy=()=>matchMedia('(hover:hover) and (min-width:761px)').matches
   const nextLesson=course.key==='app'?(b=book.read())=>lessons.find(l=>!b.done[l.id])?.id||0:book.next
+  const pilot=typeof schoolPath!=='undefined'&&schoolPath.pilot
+  function continuation(next){
+    if(!pilot||next&&!lessons.find(l=>l.id===next)?.locked)return
+    const step=schoolPath.pilotStep()
+    if(step)return [step.href,step.cta]
+    const id=schoolPath.nextId()
+    return ['#/lesson/'+id,'Linux · Урок '+schoolPath.label(id)]
+  }
 
   function Layers({ids}){
     return h('div',{className:'nt-layers',role:'img','aria-label':'Слои OSI в этом уроке: '+ids.map(n=>n+', '+layers[n-1][0].toLowerCase()).join('; ')},
@@ -495,13 +503,14 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
   function Course(){
     const b=book.read(),next=book.next(b),count=Object.keys(b.done).length,started=count||Object.keys(b.steps).length
     const limited=lessons.some(l=>l.locked),locked=lessons.find(l=>l.id===next)?.locked
+    const onward=continuation(next)
     const action=locked?'Доступ к уроку ':started?'Продолжить урок ':'Начать урок '
     const note=limited?'Первые 3 урока из 15 бесплатно':count?'Пройдено '+count+' из '+lessons.length:lessons.length+' уроков, около '+hours+' часов'
     return div('tr-path nx-course',
       h(strictUI.Top,{at:'net',scene:strictUI.scene(6),name:'Сети руками',
         text:'Проведи заказ от кассы DAYMAYR до сервера. Найди, где теряется связь.',
-        href:next?'#/net/'+next:'#networks',go:next?action+place(next):'Поломки сети',note}),
-      h(Rows,{b,next}),
+        href:onward?onward[0]:next?'#/net/'+next:'#networks',go:onward?onward[1]:next?action+place(next):'Поломки сети',note}),
+      h(Rows,{b,next:onward?0:next}),
       div('tr-more nt-more',
         h('a',{href:'#networks'},h('b',null,'Поломки сети'),h('span',null,limited?'Шесть сбоев магазина входят в полный курс.':'Шесть сбоев магазина. Причину ищешь без подсказки, какая команда нужна.')),
         h('a',{href:'#/courses'},h('b',null,'Курс Linux'),h('span',null,'49 уроков, от первой команды до работающего магазина.'))))
@@ -526,8 +535,10 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
     if(id===10&&!passed[8])return 'Чтобы проверить подключение, после `nc -v -w3` укажи имя сервера и порт. На ответ даётся три секунды.'
   }
   function finishLinks(lesson,next){
-    const full=next?[course.root+'/'+next,titled(next)]:course.beyond
+    const onward=continuation(next)
+    const full=onward||(next?[course.root+'/'+next,titled(next)]:course.beyond)
     const list=[course.list,'Все уроки']
+    if(pilot?.free||onward&&course.key==='app')return [full,list]
     if(course.key==='app'&&!next&&typeof schoolPath!=='undefined'&&schoolPath.completedLessons().has(49)){
       const done=schoolPath.completedLessons()
       const onward=done.size===schoolPath.order.length?['#/project','К магазину Амины']:
@@ -544,7 +555,7 @@ function createNetUI(React,{lessons,place,...lab},{run,begin,advance,seat,explai
       const {done}=book.read()
       const id=route.ids.slice(at+1).find(id=>!done[id])
       if(id)return [[shortLink(chapter,id),titled(id)],linuxLink(chapter,true),tipFor(id,done)]
-      return [linuxLink(chapter,true),chapter===4&&place(next)>3?[full[0],'Сети по порядку · урок '+place(next)]:allNet]
+      return [linuxLink(chapter,true),onward||(chapter===4&&place(next)>3?[full[0],'Сети по порядку · урок '+place(next)]:allNet)]
     }
     if(lesson.id===3)return [full,linuxLink(4,false)]
     if(lesson.id===6)return [full,['#/lesson/45','Диагностика сети в Linux']]

@@ -75,3 +75,19 @@ test('пример всех шагов работает в исходном со
     assert.equal(JSON.stringify(s),before)
   }
 })
+
+test('ошибка записи в конце цепочки не меняет модель и не засчитывает ожидаемый отказ',()=>{
+  for(const [no,n] of [[5,14],[6,8],[7,9],[8,2],[16,2]]){
+    const l=models[ids[no-1]],i=n-1,start=workState(l,i),cmd=l.steps[i].cmd
+    for(const tail of ['ls (','ls |','| bad','ls | | wc','echo >','ls | && echo ok','ls )','ls >>','ls > | wc']){
+      const line=cmd+' && '+tail
+      const result=workRun(l,i,start,line)
+      assert.equal(result.passed,false,line)
+      assert.equal(result.bad,true,line)
+      assert.deepEqual(result.state,start,line)
+      assert.equal(result.out,'',line)
+    }
+    const quoted=workRun({...l,run:(state,line)=>({out:line})},i,start,`echo 'a && (x) | y >'`)
+    assert.equal(quoted.out,`echo 'a && (x) | y >'`)
+  }
+})

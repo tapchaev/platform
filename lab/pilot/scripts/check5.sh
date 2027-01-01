@@ -5,9 +5,9 @@ p=/home/d.ivanov/catalog
 workdir(){
   asroot -u d.ivanov find "$1" -maxdepth 0 -type d -readable -writable -executable -print | grep -Fxq -- "$1"
 }
-# Все три каталога доступны владельцу
+# Пользователю d.ivanov доступны catalog, projects, images и styles
 ( workdir "$p" && for d in projects styles images; do workdir "$p/$d" || exit 1; done ) && echo dirs
-# В site1 есть index.html, site2 пуст
+# Обе папки сайтов доступны. В site1 есть index.html, site2 пуст
 ( workdir "$p/projects/site1" && asroot -u d.ivanov test -f "$p/projects/site1/index.html" &&
   workdir "$p/projects/site2" &&
   entry=$(asroot -u d.ivanov find "$p/projects/site2" -mindepth 1 -printf x -quit) && [[ -z $entry ]] ) && echo sites

@@ -1,0 +1,49 @@
+---
+- name: Keep ordinary profiles and archives separate from the five invitations
+  ansible.builtin.file:
+    path: "{{ student_home }}/{{ item.name }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "0700"
+  loop:
+    - {name: data, owner: "{{ account_id }}"}
+    - {name: keys, owner: root}
+    - {name: backups, owner: root}
+- name: Install only the public encryption certificate
+  ansible.builtin.copy:
+    src: "{{ private_config }}/backup.crt"
+    dest: "{{ student_home }}/keys/backup.crt"
+    mode: "0400"
+- name: Supply a one-time permit only for a new student volume
+  when: not student_database.exists and not student_permit.exists
+  ansible.builtin.copy:
+    content: "students-2027\n"
+    dest: "{{ student_home }}/data/.first-run"
+    owner: "{{ account_id }}"
+    group: "{{ account_id }}"
+    mode: "0400"
+    force: false
+- name: Install the provider settings outside the course and its release directories
+  ansible.builtin.copy:
+    src: "{{ student_config }}/registration.json"
+    dest: "{{ registration_file }}"
+    owner: "{{ account_id }}"
+    group: "{{ account_id }}"
+    mode: "0400"
+    force: false
+  no_log: true
+- name: Refuse changed settings or a damaged staged file
+  ansible.builtin.stat:
+    path: "{{ registration_file }}"
+    checksum_algorithm: sha256
+    get_mime: false
+  no_log: true
+  register: installed_registration
+- ansible.builtin.assert:
+    that:
+      - installed_registration.stat.isreg
+      - installed_registration.stat.uid == account_id
+      - installed_registration.stat.mode == '0400'
+      - installed_registration.stat.checksum == local_registration.stat.checksum
+  no_log: true

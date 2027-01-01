@@ -16,8 +16,12 @@ export function trialLab(file,free,testers=false){
     'const limited='+Boolean(free),
     'const pilot='+Boolean(testers),
     section('  const byID=id=>','  const requirements='),
-    section('  const key=id=>','  function saveCredit('),
-    section('  function useReceipt(','  const plan=createPracticePlan('),
+    // In the tester edition the account server owns VM results. Legacy receipts
+    // are for the unlinked trial only, even when both share one browser.
+    testers?"const changed='daymayr:vm-report',useReceipt=()=>null,passedAt=()=>0,credited=()=>false":[
+      section('  const key=id=>','  function saveCredit('),
+      section('  function useReceipt(','  const plan=createPracticePlan(')
+    ].join('\n'),
     section('  const practiceMode=params=>','  // A direct visit')
   ].join('\n')
   if(/\b(?:fetch|XMLHttpRequest|WebSocket|postMessage|setItem|removeItem|clear|carryUI|location)\b|https?:|iframe/i.test(common))
@@ -30,7 +34,9 @@ function createCourseLab(React,path,work,labCards){
   /* read-only helpers */
   if(limited)work=work.filter(t=>t.id===3||t.id===4)
   const requirements='Терминал имитирует Linux в браузере.'
-  const howToLaunch=pilot?'На сайте можно прочитать задание. Для проверки на ВМ свяжи Lab с аккаунтом в разделе «Мой прогресс».':'Подключение к серверу и новая проверка недоступны.'
+  const howToLaunch=!pilot?'Подключение к серверу и новая проверка недоступны.':
+    limited?'Прочитай задание без входа. Для проверки на ВМ сначала войди в профиль по личному ключу или создай профиль по приглашению.':
+    'Для проверки на ВМ свяжи Lab с аккаунтом в разделе «Мой прогресс».'
   const meta={
     train:{title:'Тренировки',name:'Тренировка с Асланом',label:'Тренировка',action:'К тренировке',success:'Тренировка пройдена',what:'Разбери задачу с Асланом и сверься с критериями.'},
     exam:{title:'Зачёты',name:'Самостоятельный зачёт',label:'Зачёт',action:'Задание зачёта',success:'Зачёт сдан',what:'Решение выбираешь сам. В задании перечислены условия зачёта.'},
@@ -43,6 +49,7 @@ function createCourseLab(React,path,work,labCards){
   const total=list=>list.filter(t=>credited(t.id)).length
   const lesson=id=>'#/lesson/'+id
   const target=id=>byID(id)?href(byID(id)):lesson(id)
+  const access=id=>'/#'+checkoutUI.route(target(id).slice(1))
   const url=kind=>'#/courses?kind='+kind
   const closed=id=>limited&&Number.isInteger(id)&&id>4&&path.order.includes(id)
   const locked=(id,asWork=true)=>h(checkoutUI.Locked,{section:'lesson',id,next:'/lesson/'+id+(asWork?'?lab=1':'')})
@@ -78,25 +85,33 @@ function createCourseLab(React,path,work,labCards){
     const receipt=useReceipt(id)
     const task=byID(id)
     if(!task)return closed(id)?locked(id):null
-    const card=labCards.find(c=>c.lesson===id),request=homework(id)?.request
+    const card=labCards.find(c=>c.lesson===id),{request,inputs}=homework(id)||{}
+    const hasData=inputs?.text.length||inputs?.samples.length
+    const directions=task.conditions||task.guide?.steps||[]
     // The exported course caps every article at 54vh. Use normal page flow
     // here so mobile readers can scroll straight through the entire rubric.
     const gap='clamp(16px,2.5vw,32px)'
     return h('div',{className:'sp sp-practice sp-brief',style:{gridColumn:'1 / -1',padding:gap}},
       h('div',{style:{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:12}},
-        h('div',null,h('small',null,'Урок '+task.no+' · '+info(id).label),h('h1',{key:id,ref:focusTask,tabIndex:-1},duty(id).title)),
+        h('div',null,h('small',null,'Урок '+task.no+' · '+info(id).label+(task.ids.length===1?' · '+task.ids[0]:'')),h('h1',{key:id,ref:focusTask,tabIndex:-1},duty(id).title)),
         link(lesson(id),'Вернуться к уроку '+task.no,'sp-cta')),
       h('small',{style:{marginBlock:gap}},requirements,' ',howToLaunch),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,24rem),1fr))',gap}},
         h('div',null,h('h2',null,'Цель задания'),h('p',null,task.goal),
-          ...[...task.conditions||[],...task.guide?.steps||[]].map((line,i)=>h('p',{key:i},line)),children,
-          request&&h('details',null,h('summary',{style:{cursor:'pointer',paddingBlock:10}},'Заявка магазина'),h('p',null,request))),
+          task.ids.length>1&&h('p',null,'Вверху терминала можно переключаться между ВМ. Нужны '+task.ids.join(' и ')+'.'),
+          ...[...inputs?.before||[],...directions].map((line,i)=>h('p',{key:i},line.replace('нажми здесь','в Lab нажми'))),children,
+          (hasData||request)&&h('details',{key:id,style:{overflowWrap:'anywhere'}},
+            h('summary',{style:{cursor:'pointer',paddingBlock:12,minHeight:44}},hasData?inputs.title||'Что понадобится':'Заявка магазина'),
+            ...inputs?.text.map((line,i)=>h('p',{key:'p'+i,style:{whiteSpace:'pre-wrap'}},line))||[],
+            ...inputs?.samples.map((sample,i)=>h('pre',{key:'s'+i,style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:1.55,fontSize:15}},sample))||[],
+            request&&h('p',null,request))),
         h('div',null,h('h2',null,'Критерии проверки'),
           h('ol',{style:{paddingInlineStart:'1.4em'}},...Object.entries(card?.checks||{}).map(([key,text])=>
             h('li',{key,style:{marginBlock:6}},text,!receipt?.example&&receipt?.failed?.includes(key)&&h('strong',null,' · Повтори этот пункт')))),
-          h('h2',null,'Прежние результаты'),
-          h('p',null,credited(id)?info(id).success:kind(id)==='train'?'Результатов пока нет.':'Зачёта пока нет.'),
-          receipt&&h('p',null,receipt.example?'Пример проверки · ':'Последняя попытка · ',receipt.passed+' из '+receipt.total),
+          h('h2',null,pilot?'Попытки и зачёты':'Прежние результаты'),
+          !pilot&&h('p',null,credited(id)?info(id).success:kind(id)==='train'?'Результатов пока нет.':'Зачёта пока нет.'),
+          !pilot&&receipt&&h('p',null,receipt.example?'Пример проверки · ':'Последняя попытка · ',receipt.passed+' из '+receipt.total),
+          pilot&&limited?h('p',null,'Для отправки работы из Lab нужен профиль. ',link(access(id),'Войти или создать профиль')):
           pilot?h('p',null,'В Lab выбери работу №'+task.no+'. Отправленные попытки и зачёты смотри в разделе ',link('#/profile','«Мой прогресс»'),'.'):
             h('p',null,'Если у тебя есть практикум DAYMAYR, найди там «Урок №'+task.no+'». Результат проверки хранится отдельно от курса.'),
           link('#/lab','Мой сервер','sp-text'))))
@@ -125,7 +140,7 @@ function createCourseLab(React,path,work,labCards){
               count>0&&h('span',null,'Пройдено ранее · '+count+' из '+g.tasks.length))
           })))))
   }
-  return {LabRoute,Launch,Workspace,Practice,Infrastructure,groups,kind,info,duty,total,url,href:target,closed,
+  return {pilot,limited,access,LabRoute,Launch,Workspace,Practice,Infrastructure,groups,kind,info,duty,total,url,href:target,closed,
     useReceipt,changed,passedAt,credited,finished:credited,served:()=>total(work),supports:id=>!!byID(id),
     matches:(id,q,extra=[])=>match(byID(id),q,[...extra,info(id)?.name,info(id)?.title]),
     local:false,canInstall:false,requirements,howToLaunch,instructions:(id,source)=>source,

@@ -54,6 +54,23 @@ test('финал рисуется для каждого из 49 уроков, в
   const serverOnly=flat(Finish({id:49}))
   assert.match(serverOnly,/Работа на сервере зачтена/)
   assert.doesNotMatch(serverOnly,/Самопроверка.*сдана|Пример решения самопроверки/)
+
+  // An account may already have confirmed the work on a different device.
+  path.completedLessons=()=>new Set(order)
+  path.after=()=>11
+  Object.assign(courseLab,{pilot:true,limited:false,preview:true,howToLaunch:'Подключи Lab к профилю.',access:id=>'/#/order?next=/lesson/'+id+'%3Flab%3D1'})
+  sure.clear()
+  for(const id of [3,4]){
+    const page=Finish({id})
+    assert.match(flat(page),/Уроки главы пройдены/)
+    assert.doesNotMatch(flat(page),/без подтверждения|зачёт .*выключены|Работа на сервере зачтена/)
+    assert.match(flat(page),/Зачёты за работы на ВМ/)
+    assert.deepEqual(links(page),['#/lesson/'+id+'?lab=1','#/profile'])
+  }
+  courseLab.limited=true
+  const guest=Finish({id:4})
+  assert.doesNotMatch(flat(guest),/без подтверждения|Урок 11|выключены/)
+  assert.deepEqual(links(guest),['#/lesson/4?lab=1','/#/order?next=/lesson/4%3Flab%3D1'])
 })
 test('на экране урока одно дело: самопроверка ждёт конца разбора или явного выбора',()=>{
   const page=read('index.html')

@@ -1,4 +1,5 @@
 import {statSync} from 'node:fs'
+import {requireStudentSnapshot,requireStudentStorage} from './student-store.mjs'
 import {requireTesterStorage} from './testers.mjs'
 
 // Stream ordered rows so progress files are never collected in memory.
@@ -102,4 +103,25 @@ export function restoreTesters({db,latest}){
     }
     db.exec('DELETE FROM sessions; DELETE FROM logins; DELETE FROM recovery_lock; COMMIT')
   }finally{if(db.isTransaction)db.exec('ROLLBACK')}
+}
+
+// Offline only. Open the locked copy with openBase to restore WAL mode first.
+// The operator supplies an independently verified, current read-only reference.
+export function restoreStudents({db,latest,pepper,client}){
+  if(!latest||db===latest||sameFile(db,latest))throw Error('Independent student reference required')
+  const config={pepper,client}
+  latest.exec('BEGIN')
+  try{
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      requireStudentSnapshot(db,config)
+      requireStudentStorage(latest,config)
+      for(const base of [db,latest]){
+        if(base.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')throw Error('Invalid student database')
+      }
+      compare(db,latest,'student identity settings','SELECT id,client,proof FROM student_store ORDER BY id')
+      compareProfiles(db,latest)
+      db.exec('DELETE FROM sessions; DELETE FROM logins; DELETE FROM recovery_lock; COMMIT')
+    }finally{if(db.isTransaction)db.exec('ROLLBACK')}
+  }finally{latest.exec('ROLLBACK')}
 }

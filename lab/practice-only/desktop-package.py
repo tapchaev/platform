@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import runpy
 import select
 import shutil
@@ -14,6 +15,7 @@ import stat
 import subprocess
 import tarfile
 import tempfile
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 BASE = runpy.run_path(str(HERE.parent/'package-local.py'))
@@ -24,10 +26,16 @@ MAC = 'DAYMAYR-Practice-Mac-arm64.dmg'
 LINUX = 'DAYMAYR-Practice-Linux-x64.tar.gz'
 TESTER_LINUX = 'DAYMAYR-Practice-Testers-Linux-x64.tar.gz'
 TESTER_MAC = 'DAYMAYR-Practice-Testers-Mac-arm64.dmg'
+WINDOWS = 'DAYMAYR-Practice-Windows-x64.zip'
+TESTER_WINDOWS = 'DAYMAYR-Practice-Testers-Windows-x64.zip'
 RELEASE = json.loads((HERE.parent/'pilot/version.json').read_text())
 HELPER = 'lab/pilot/bin/lab-tool'
 LICENSES = {'licenses/'+name+'.txt' for name in ('go', 'iso9660@v0.4.0', 'go-qcow2reader@v0.8.0', 'crypto@v0.62.0')}
 MIN_OS = '13.5'
+WIN_BIN = {'runtime/node.exe', HELPER+'.exe'}
+WIN_EXTRA = LICENSES | WIN_BIN | {'runtime/LICENSE', 'licenses/sys@v0.51.0.txt'}
+# From the pinned Node.js v24.24.0 win-x64.zip in lab/package-local.py.
+WIN_NODE_SHA256 = '48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e'
 
 
 def check(ok, message):
@@ -43,7 +51,7 @@ def port(value):
 
 
 def archive_names(site):
-    return (TESTER_LINUX, TESTER_MAC) if site == 'tester' else (LINUX, MAC)
+    return (TESTER_LINUX, TESTER_MAC, TESTER_WINDOWS) if site == 'tester' else (LINUX, MAC, WINDOWS)
 
 
 def linux_root(site):
@@ -97,10 +105,10 @@ def stage(root, cache, target, site_port):
     match(inventory(root), files)
     BASE['runtime'](cache, root/'runtime', archive, checksum)
     BASE['tool'](root, goos, arch)
-    additions = LICENSES | {'runtime/LICENSE', 'runtime/node', HELPER}
+    additions = WIN_EXTRA if goos == 'windows' else LICENSES | {'runtime/LICENSE', 'runtime/node', HELPER}
     for path in additions:
         files[path] = BASE['sha'](root/path)
-    for path in ('runtime/node', HELPER):
+    for path in (WIN_BIN if goos == 'windows' else ('runtime/node', HELPER)):
         check((root/path).stat().st_mode & stat.S_IXUSR, 'Not executable '+path)
     match(inventory(root), files)
     return files
@@ -167,22 +175,35 @@ def smoke(node, root):
             process.stdout.close()
 
 
-def instructions(site):
+def instructions(site, *, windows=False):
+    system = 'Windows x64' if windows else 'Linux x64'
     if site == 'tester':
-        title = 'Практикум DAYMAYR · версия для тестеров · Linux x64'
+        title = 'Практикум DAYMAYR · версия для тестеров · '+system
+        when = 'До проверки работы' if windows else 'Для отправки результатов'
         course = ('Программа курса открывается на https://cyberobarg.ru/full/#/courses\n'
                   'Профиль доступен на https://cyberobarg.ru/full/#/profile\n'
-                  'Для отправки результатов выбери «Аккаунт Lab» и следуй инструкции на экране. '
+                  f'{when} выбери «Аккаунт Lab» и следуй инструкции на экране. '
                   'Без привязки проверка остаётся локальной.')
     else:
-        title = 'Практикум DAYMAYR · локальная проверка для Linux x64'
+        title = 'Практикум DAYMAYR · локальная проверка для '+system
         course = ('Уроки открываются в отдельном учебном сайте http://127.0.0.1:'+str(site)+'/ '
                   'Его запускают отдельно. В архиве только практикум.')
-    return (f'{title}\n\n'
-              f'Распакуй папку {linux_root(site)} и выполни в ней ./start.sh от обычного пользователя. '
+    launch = (f'Распакуй папку {linux_root(site)} и выполни в ней ./start.sh от обычного пользователя. ')
+    setup = 'Для терминала нужен подготовленный учебный стенд с VirtualBox 7.2. '
+    if windows:
+        launch = ('Кандидат для проверки на Windows 11 x64 с процессором Intel или AMD. '
+                  'Для Windows на ARM эта версия не подходит.\n'
+                  'Для серверных заданий заранее подготовь VirtualBox 7.2.x.\n'
+                  'В Проводнике выбери «Извлечь все» и укажи короткий путь на локальном диске. '
+                  f'Открой папку {linux_root(site)} и дважды нажми Start.cmd от обычного пользователя.\n'
+                  'Сообщение «Extract the entire ZIP» означает, что Lab не нашла нужные файлы. '
+                  'Извлеки весь архив и открой Start.cmd в распакованной папке.\n'
+                  'Если Windows блокирует запуск, остановись и напиши ведущему в закрытый чат. '
+                  'Не отключай защиту, не публикуй ссылку на архив и не пересылай личный ключ или код привязки.\n')
+        setup = ''
+    return (f'{title}\n\n'+launch+
               'Оставь окно открытым. Если браузер не открылся, перейди на http://127.0.0.1:58618/\n'
-              f'{course}\n'
-              'Для терминала нужен подготовленный учебный стенд с VirtualBox 7.2. '
+              f'{course}\n{setup}'
               'Подготовка машин потребует места на диске и доступа в интернет. '
               'Запускай их только на компьютере, где тебе разрешено работать.\n'
               'Перед выходом сохрани файлы и выключи учебные машины через «Управление серверами». '
@@ -198,7 +219,7 @@ def linux(temp, cache, out, site):
     (root/'README.txt').write_text(instructions(site), encoding='utf8')
     files['README.txt'] = BASE['sha'](root/'README.txt')
     match(inventory(root), files)
-    linux_name, _ = archive_names(site)
+    linux_name = archive_names(site)[0]
     archive = temp/linux_name
     with archive.open('xb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0) as zipped:
         with tarfile.open(fileobj=zipped, mode='w|', format=tarfile.USTAR_FORMAT) as tar:
@@ -212,6 +233,86 @@ def linux(temp, cache, out, site):
     call('/bin/sh', '-n', root/'start.sh')
     smoke('node', root)
     shutil.copyfile(archive, out/linux_name)
+    return files
+
+
+def win_text(site):
+    command = (HERE/'launcher/Start.cmd').read_text(encoding='ascii')
+    return {'Start.cmd': command.replace('\n','\r\n').encode('ascii'),
+            'README.txt': instructions(site, windows=True).replace('\n','\r\n').encode('utf-8-sig')}
+
+
+def check_pe(data):
+    """Check PE signature, IMAGE_FILE_MACHINE_AMD64 and PE32+ without executing the file."""
+    header = int.from_bytes(data[60:64], 'little')
+    check(data[:2] == b'MZ' and header >= 64 and
+          data[header:header+6] == b'PE\x00\x00\x64\x86' and
+          data[header+24:header+26] == b'\x0b\x02', 'Expected a Windows x64 executable')
+
+
+def check_windows_paths(names):
+    """Every path component must have one spelling and one role in Explorer."""
+    seen = {}
+    for name in names:
+        parts = name.split('/')
+        for i, part in enumerate(parts):
+            stem = part.partition('.')[0].rstrip(' ').upper()
+            check(part and not part.endswith((' ', '.')) and
+                  not re.search(r'[\x00-\x1f<>:"\\|?*]', part) and
+                  not re.fullmatch(r'CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]', stem),
+                  'Invalid Windows path '+repr(name))
+            prefix = '/'.join(parts[:i+1])
+            key = prefix.casefold()
+            directory = i < len(parts)-1
+            check(key not in seen or (directory and seen[key] == prefix),
+                  'Ambiguous Windows path '+repr(name))
+            seen[key] = prefix if directory else None
+
+
+def verify_windows(archive, expected, site):
+    # ZIP entries below must match this set byte for byte, including case.
+    check_windows_paths(expected)
+    actual = {}
+    prefix = linux_root(site)+'/'
+    with zipfile.ZipFile(archive) as package:
+        check(not package.comment and len(package.infolist()) == len(expected), 'Check ZIP entries')
+        check(sum(m.file_size for m in package.infolist()) <= 256 * 1024**2, 'Unexpected ZIP size')
+        for item in package.infolist():
+            check(item.filename.startswith(prefix) and item.orig_filename == item.filename and
+                  item.create_system == 3 and item.external_attr == (stat.S_IFREG | 0o644) << 16 and
+                  item.compress_type == zipfile.ZIP_DEFLATED and not (item.flag_bits & 1),
+                  'Unexpected ZIP entry')
+            name = item.filename[len(prefix):]
+            check(name in expected and name not in actual, 'Check Windows file '+name)
+            data = package.read(item)
+            if name in WIN_BIN:
+                check_pe(data)
+            actual[name] = hashlib.sha256(data).hexdigest()
+            if name == 'runtime/node.exe':
+                check(actual[name] == WIN_NODE_SHA256, 'Check Windows runtime')
+    match(actual, expected)
+
+
+def windows(temp, cache, out, site):
+    root = temp/linux_root(site)
+    files = stage(root, cache, 'Windows-x64', site)
+    for name, data in win_text(site).items():
+        (root/name).write_bytes(data)
+        files[name] = hashlib.sha256(data).hexdigest()
+    match(inventory(root), files)
+    check_windows_paths(files)
+    archive = temp/archive_names(site)[2]
+    with zipfile.ZipFile(archive, 'x') as package:
+        for name in sorted(files):
+            entry = zipfile.ZipInfo(root.name+'/'+name)
+            entry.create_system = 3
+            entry.external_attr = (stat.S_IFREG | 0o644) << 16
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            with package.open(entry, 'w') as dst, (root/name).open('rb') as src:
+                shutil.copyfileobj(src, dst)
+    verify_windows(archive, files, site)
+    smoke('node', root)
+    shutil.copyfile(archive, out/archive.name)
     return files
 
 
@@ -232,7 +333,7 @@ def verify_mac(app, expected):
 
 def mac(temp, cache, out, site):
     folder = temp/'image'
-    _, mac_name = archive_names(site)
+    mac_name = archive_names(site)[1]
     title = app_name(site)
     app = folder/(title+'.app')
     contents = app/'Contents'
@@ -299,15 +400,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--cache', type=Path, default=Path.home()/'.cache/daymayr-build')
     site_args(parser, port)
-    parser.add_argument('--target', choices=('linux','mac','all'), default='all')
+    parser.add_argument('--target', choices=('linux','mac','windows','all'), default='all')
     parser.add_argument('--out', type=Path, required=True, help='new output folder')
     opts = parser.parse_args()
     os.environ.update(GOTOOLCHAIN='local', GOPROXY='off', GOWORK='off')
     out = opts.out.expanduser().absolute()
     out.mkdir(parents=True, exist_ok=False)
     sums = []
-    linux_name, mac_name = archive_names(opts.site_port)
-    for key, name, builder in [('linux', linux_name, linux), ('mac', mac_name, mac)]:
+    for name, builder in zip(archive_names(opts.site_port), (linux, mac, windows), strict=True):
+        key = builder.__name__
         if opts.target in (key, 'all'):
             with tempfile.TemporaryDirectory(prefix='daymayr-practice-') as tmp:
                 files = builder(Path(tmp).resolve(), opts.cache.resolve(), out, opts.site_port)

@@ -177,9 +177,59 @@ try{
   }
   const profile=async p=>await p.evaluate(async()=>(await (await fetch('/api/me',{cache:'no-store'})).json()).profile)
   const first=await page(320,690),p=first
+  async function computers(page,member){
+    const buttons=page.locator('#pick button')
+    assert.deepEqual(await buttons.allTextContents(),['Mac M1 и новее','Linux x64','Windows x64','Телефон или планшет'])
+    const grid=await buttons.evaluateAll(list=>list.map(b=>{const r=b.getBoundingClientRect();return [r.top,r.width,r.height]}))
+    if(page.viewportSize().width<=560){
+      assert.equal(grid[0][0],grid[1][0])
+      assert.equal(grid[2][0],grid[3][0])
+      assert.ok(grid[2][0]>grid[0][0]&&grid.every(([,w,h])=>Math.abs(w-grid[0][1])<=1&&h>=44))
+    }
+    for(const [id,words,dest] of [['mac','Mac с Intel','#/lab'],['linux','Debian','#/lab'],['win','Windows 11','#/lab'],['phone','телефоне','#/lesson/1']]){
+      await page.locator('#pick [data-pc='+id+']').click()
+      assert.ok((await page.locator('#works').textContent()).includes(words))
+      assert.equal(await page.locator('#works a').getAttribute('href'),dest)
+    }
+    const support=page.locator('.asked details').filter({hasText:'Куда писать'})
+    await support.locator('summary').click()
+    assert.match(await support.innerText(),/чат[еа] группы/)
+    assert.match(await support.locator('a').getAttribute('href'),/^mailto:/)
+    await layout(page,member?'help-profile':'help-guest')
+    await support.locator('summary').click()
+    await page.evaluate(()=>window.scrollTo(0,0))
+  }
+  // The account form must remain usable while every web font is still
+  // downloading. A stalled font used to leave invisible mobile copy.
+  const slow=await page(375,812)
+  let release,count=0
+  const hold=new Promise(resolve=>{release=resolve})
+  const faces=[]
+  await slow.route(/\.woff2(?:\?|$)/,async route=>{
+    count++
+    await hold
+    await route.continue()
+  })
+  try{
+    await slow.goto(site+'/#/order',{waitUntil:'domcontentloaded'})
+    const promo=slow.locator('#tester-promo')
+    await promo.waitFor()
+    await promo.fill('sample')
+    assert.equal(await promo.inputValue(),'sample')
+    faces.push(...await slow.evaluate(()=>[...document.fonts].map(f=>[f.family,f.display])))
+    await slow.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth+1)
+  }finally{
+    release()
+    await slow.evaluate(()=>document.fonts.ready)
+    await slow.context().close()
+  }
+  assert.ok(count>0&&faces.length>0)
+  assert.deepEqual(faces.filter(([,mode])=>mode!=='swap'),[])
+  console.log(engine,'tester input usable with fonts pending',count)
   await p.goto(site+'/')
   await p.getByRole('link',{name:'Получить доступ',exact:true}).first().waitFor()
   await layout(p,'guest')
+  await computers(p,false)
   const faq=p.locator('details').filter({hasText:'Как открыть все 67 занятий?'})
   await faq.locator('summary').click()
   await faq.getByRole('link',{name:'войди по нему'}).click()
@@ -196,6 +246,9 @@ try{
   const k=await create(p,p.url().slice(site.length))
   const id=await profile(p)
   assert.ok(id)
+  await p.goto(site+'/full/')
+  await p.locator('#pick button').first().waitFor({state:'attached'})
+  await computers(p,true)
   await p.goto(site+'/full/#/profile')
   await p.locator('.cb-who .ac-state[data-now="in"]').waitFor()
   assert.deepEqual(savedIds(),legacy)
@@ -236,8 +289,29 @@ try{
   console.log(engine,'shared invite to separate profile, second browser, lesson 47, bound Lab and pending task OK')
   for(let i=1;i<5;i++){
     const user=await page(i===1?390:850)
-    const token=await create(user,i===1?'/#/order?next=%2Fnet%2F9':'/#/account',i===2)
+    let path=i===1?'/#/order?next=%2Fnet%2F9':'/#/account'
+    if(i>2){
+      await user.goto(site+'/#/lesson/'+i+'?lab=1')
+      const task=user.locator('.vm-room')
+      await task.locator('summary').waitFor()
+      assert.equal(await task.locator('details').count(),1)
+      const enter=task.getByRole('link',{name:'Войти или создать профиль'})
+      path=await enter.getAttribute('href')
+      assert.equal(path,'/#/order?next=/lesson/'+i+'%3Flab%3D1')
+      await enter.press('Enter')
+      await user.locator('#tester-promo').waitFor()
+    }
+    const token=await create(user,path,i===2)
     if(i===1)await user.waitForURL(u=>u.hash.startsWith('#/net/9'))
+    if(i>2){
+      await user.waitForURL(u=>u.hash==='#/lesson/'+i+'?lab=1')
+      const task=user.locator('.vm-room')
+      await task.locator('a[href="#/profile"]').waitFor()
+      await task.locator('summary').press('Enter')
+      await task.locator('details[open] pre').first().waitFor()
+      assert.equal(await task.locator('details').count(),1)
+      assert.match(await task.innerText(),i===3?/DB_HOST=localhost/:/photo3\.gif/)
+    }
     assert.notEqual(await profile(user),id)
     assert.deepEqual(await localIds(user),[])
     assert.ok(token!==k)

@@ -22,6 +22,19 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 | Собрать приложение | [Mac](../lab/mac/README.md) требует Swift, Go и Python 3. Для остальных локальных пакетов см. [сборку и проверки](../lab/pilot/README.md). |
 | Выпустить релиз | На Mac выпуска нужны Ansible, `ansible-galaxy collection install -r deploy/requirements.yml`, разрешённый SSH-доступ и локальный inventory. На сервере используются Docker и Nginx. Клонирование не выдаёт доступа к production. |
 
+## Проверить выпуск без подключения к серверу
+
+Для тестов пилота нужны Node.js 24, OpenSSL с поддержкой CMS и Python из окружения Ansible с PyYAML. В этом же окружении должны быть доступны команды `ansible-playbook` и `node`. В активированном окружении проверь импорт, затем выполни команды из корня проекта.
+
+```sh
+python3 -IB -c 'import ansible, yaml'
+python3 -IB tests/mvp-registration-deploy.py
+python3 -IB tests/mvp-pilot-http2.py
+python3 -IB tests/mvp-pilot-archive.py
+```
+
+Первая проверка использует временные настройки [двух способов входа](../deploy/accounts/REGISTRATION.md). Вторая сверяет шаблоны Nginx и условия включения HTTP/2. Третья проверяет [перенос зашифрованного файла](../deploy/pilot/ARCHIVE.md) через Ansible с локальным источником. Закрытый инвентарь, ключи операторов и рабочие профили не нужны. При нескольких установках Python подставь в команды путь к интерпретатору Ansible из `ansible --version`.
+
 ## Навыки для Codex
 
 Начни с просмотра. [Установщик](../tools/setup_skills.py) использует Python 3.9+ и curl 7.71+. Без `--install` он читает только локальные пути. Клонирование не включает автоматическую установку.

@@ -10,6 +10,8 @@
     course_domain: cyberobarg.ru
     secure: true
     private_config: "{{ lookup('ansible.builtin.env', 'HOME') }}/cyberobarg-keys/pilot-2027"
+    student_config: "{{ lookup('ansible.builtin.env', 'HOME') }}/cyberobarg-keys/students-2027"
+    student_home: /opt/daymayr-linux/students
     web_port: 8081
     web_image: nginx@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     release_root: /opt/daymayr-linux/releases
@@ -20,9 +22,14 @@
     lab: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (project | quote) ~ ' show ' ~ revision ~ ':lab/release.json') | from_json }}"
     lab_files: "{{ project }}/output/release/{{ lab.version }}"
   tasks:
-    - name: Check release and port
+    - name: Check pilot flags, release and port before contacting services
       ansible.builtin.assert:
         that:
+          - pilot_audit_only is boolean
+          - pilot_students is not defined or (pilot_students is boolean and (pilot_release | bool))
+          - student_mounts is not defined
+          - pilot_http2 is not defined or pilot_http2 is boolean
+          - not (pilot_audit_only or (pilot_http2 | default(false))) or (pilot_release | bool)
           - revision is match('^[a-f0-9]{40}$')
           - web_port | int >= 1024 and web_port | int <= 65535
     - name: Identify any existing course container
@@ -33,7 +40,6 @@
       ansible.builtin.assert:
         that:
           - (pilot_release | bool) == (pilot_bundle is defined)
-          - (pilot_release | bool) or not (pilot_audit_only | bool)
           - pilot_recovery is not defined or (pilot_release | bool)
           - not current.exists or current.container.Config.Labels.get('com.daymayr.audience', 'regular') != 'pilot' or pilot_release | default(false)
     - name: Do not replace an unrelated container
@@ -48,7 +54,7 @@
       when: pilot_release | bool
     - name: End read-only preflight before any write
       ansible.builtin.meta: end_host
-      when: pilot_audit_only | bool
+      when: pilot_audit_only
     - name: Check whether this release has already been unpacked
       ansible.builtin.stat:
         path: "{{ release_root }}/{{ revision }}/.ready"
@@ -179,6 +185,8 @@
       block:
         - name: Make the protected service ready before switching the static site
           ansible.builtin.include_tasks: accounts/start.yml
+          vars:
+            student_mounts: "{{ registration_mounts }}"
           when: pilot_release | bool
         - ansible.builtin.include_tasks: container.yml
           vars:
@@ -214,10 +222,44 @@
         - name: Validate the pair end to end through HTTPS
           ansible.builtin.include_tasks: pilot/activate.yml
           when: pilot_release | bool
+        - name: Verify the selected protocol on the pilot listener
+          vars:
+            expect_http2: "{{ pilot_http2 }}"
+          block: &pilot_protocol_test
+            - name: Check TLS negotiation and HTTP/1.1 compatibility on the local HTTPS port
+              when: (pilot_release | bool) and (pilot_http2 or pilot_previous_http2) and pilot_protocol_probe
+              ansible.builtin.command:
+                argv:
+                  - curl
+                  - --disable
+                  - --silent
+                  - --show-error
+                  - --noproxy
+                  - "{{ course_domain }}"
+                  - --resolve
+                  - "{{ course_domain }}:18443:127.0.0.1"
+                  - --max-time
+                  - "5"
+                  - "{{ item }}"
+                  - --output
+                  - /dev/null
+                  - --write-out
+                  - "%{http_version} %{http_code}"
+                  - "https://{{ course_domain }}:18443/healthz"
+              loop: ["--http2", "--http1.1"]
+              register: pilot_tls_probe
+              changed_when: false
+              until: pilot_tls_probe.rc == 0 and pilot_tls_probe.stdout == ('2 200' if expect_http2 and item == '--http2' else '1.1 200')
+              retries: 2
+              delay: 1
       rescue:
         - name: Return to the previous listener and application when applicable
           when: pilot_release | bool
           ansible.builtin.include_tasks: pilot/rollback.yml
+        - name: Verify the original protocol after the listener and containers are restored
+          vars:
+            expect_http2: "{{ pilot_previous_http2 }}"
+          block: *pilot_protocol_test
         - name: Restore previously running version
           ansible.builtin.include_tasks: container.yml
           vars:

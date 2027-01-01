@@ -25,12 +25,14 @@
       PORT: "8090"
       BASE: /data/accounts.db
       SECRETS: /run/secrets/accounts.json
+      REGISTRATION: "{{ 'students-2027' if student_mounts | default([]) else 'off' }}"
     # Only the web server of this host may talk to it.
     published_ports: ["127.0.0.1:{{ accounts_port }}:8090"]
-    volumes: "{{ accounts_volumes + (mail_volumes if accounts_mail | bool else []) }}"
+    volumes: "{{ accounts_volumes + (mail_volumes if accounts_mail | bool else []) + (student_mounts | default([])) }}"
     labels:
       org.opencontainers.image.revision: "{{ accounts_revision | default(revision) }}"
       com.daymayr.service: accounts
+      com.daymayr.students: "{{ 'students-2027' if student_mounts | default([]) else 'off' }}"
       com.daymayr.audience: "{{ 'pilot' if pilot_release | default(false) else 'regular' }}"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/api/healthz"]

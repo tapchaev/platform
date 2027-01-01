@@ -46,7 +46,12 @@ function lesson(id,name){
       for(let i=0;i<(expected.length||3)&&screen.props.step===bookmark;i++){
         const {cmd,parts}=shown(),line=cmd.split(' && ')[0]
         if(expected.length)assert.equal(cmd,expected[i])
-        if(step.parts||!step.at&&cmd.startsWith('cd '))assert.ok(parts,cmd)
+        // The confirmation is one letter. It has a direct instruction instead
+        // of a second breakdown of the original cp command.
+        if(step.decline&&cmd==='n'){
+          assert.match(this.text(),/латинскую букву `n`.*Enter/)
+          assert.equal(parts,null)
+        }else if(step.parts||!step.at&&cmd.startsWith('cd '))assert.ok(parts,cmd)
         if(parts)assert.equal(parts.map(([word])=>word).join(' '),cmd)
         send(line)
         assert.notEqual(screen.props.terminal.props.log.at(-1).bad,true,line)

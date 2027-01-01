@@ -17,6 +17,7 @@ import {playLessons} from '../school/play-lessons.mjs'
 import {workshops} from '../school/workshops/index.mjs'
 import {lessons as tasks} from '../lab/pilot/lessons.mjs'
 import {practiceTask} from '../school/virtualbox/formats.mjs'
+import {materials} from '../school/virtualbox/inputs.mjs'
 import {createLabCards} from '../school/review/lab-cards.mjs'
 import {cards} from '../school/review/cards.mjs'
 import {netCards} from '../school/net/cards.mjs'
@@ -28,7 +29,7 @@ import {thoughts} from '../school/trail/thoughts.mjs'
 import {scenes} from '../school/story/scenes.mjs'
 import {freedom} from '../school/trail/freedom.mjs'
 const source=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
-const linux=readLessons(editCourse(source('school/platform.html')))
+const linux=readLessons(editCourse(source('school/platform.html'),materials))
 const order=chapters.flatMap(c=>c.ids)
 const freeIDs=[1,2,3,4],openNet=[1,2,3],openReview=new Set([...freeIDs,...openNet.map(id=>'net-'+id)])
 const review=[...cards,...netCards,...appCards]

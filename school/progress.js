@@ -1,6 +1,7 @@
-function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes,dev=[]){
+function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=minutes,dev=[],pilot){
   const key='cyborg.linux.path.v1',first='cyborg.linux.first.v1'
   const order=chapters.flatMap(c=>c.ids)
+  const open=pilot?.free?chapters[0].ids:order
   // The whole lesson with the work on a server, and its part in the browser.
   const time=ids=>ids.reduce((n,id)=>n+minutes[id],0)
   const talkTime=ids=>ids.reduce((n,id)=>n+talk[id],0)
@@ -182,6 +183,8 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function results(){
     const times=new Map()
     collect(times,profile?.history??initialSave().history)
+    // Pilot Lab results are confirmed independently in the profile.
+    if(pilot)return chronological(times)
     for(const id of order){
       const time=passedAt(id)
       if(validTime(time)&&time<(times.get(id)??Infinity))times.set(id,time)
@@ -198,7 +201,7 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   // The student follows either the whole course or the shorter road for people who
   // write code. Once that road is finished, the rest of the course opens after it.
   const ways=['all','dev']
-  const onRoute=()=>dev.length>0&&(profile?progress:read(key)).route==='dev'
+  const onRoute=()=>!pilot?.free&&dev.length>0&&(profile?progress:read(key)).route==='dev'
   const ahead=(list,id,free)=>list.slice(list.indexOf(id)+1).find(free)??list.find(free)
   function mine(){
     const done=completedLessons(),short=onRoute(),ids=short?dev:order,n=ids.filter(id=>done.has(id)).length
@@ -225,27 +228,50 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function nextFrom(done,{place}){
     const free=i=>!done.has(i)
     if(onRoute()&&dev.some(free))return dev.find(free)
-    const from=order.includes(place)?place:order.find(i=>done.has(i))
-    return order.slice(Math.max(order.indexOf(from),0)).find(free)??order.find(free)
+    const from=open.includes(place)?place:open.find(i=>done.has(i))
+    return open.slice(Math.max(open.indexOf(from),0)).find(free)??open.find(free)
   }
   function nextId(){
     return nextFrom(completedLessons(),profile?progress:read(key))
   }
-  // До загрузки курса на главной ещё нет appUI. Читаем те же отметки
-  // трёх уроков, сохраняя числовые ID и зачёты Linux отдельно.
+  // The landing page runs before netUI and appUI. These books use stable IDs,
+  // but the network lesson number displayed to the learner follows the syllabus.
+  function browserLesson(key,ids){
+    const {done,steps}=read('cyborg.linux.'+key+'.v1')
+    const index=ids.findIndex(i=>Array.isArray(done)||!validTime(done?.[i]))
+    if(index<0)return
+    const id=ids[index]
+    return {[key]:index+1,href:'#/'+key+'/'+id,begun:Number.isInteger(steps?.[id])&&steps[id]>0,continue:true,finished:false}
+  }
   function appAfter(id){
     if(!onRoute()||id!==undefined&&!dev.includes(id))return
     const linux=completedLessons()
     if(!dev.every(id=>linux.has(id)))return
-    const {done,steps}=read('cyborg.linux.app.v1')
-    const app=[1,2,3].find(i=>!Number.isFinite(done?.[i])||done[i]<=0)
-    if(app)return {app,href:'#/app/'+app,begun:Number.isInteger(steps?.[app])&&steps[app]>0,continue:true,finished:linux.size===order.length}
+    const app=browserLesson('app',[1,2,3])
+    if(app)return {...app,finished:!pilot&&linux.size===order.length}
+  }
+  // A developer can do the application first. Any remaining Linux and
+  // network lessons still count towards the same pilot programme.
+  function pilotStep(){
+    const short=appAfter()
+    if(!short&&nextId())return
+    const ids=pilot.free?pilot.net.slice(0,3):pilot.net
+    const net=!short&&browserLesson('net',ids)
+    if(net)return {...net,cta:'Сети · Урок '+net.net+' из '+ids.length,
+      title:'Сети руками',note:'Проследи путь заказа от кассы до сервера.'}
+    if(pilot.free)return {order:true,href:'/#/order?next=/lesson/'+order[open.length],continue:true,finished:false,
+      cta:'Получить доступ к уроку 5',title:'Все 7 открытых уроков пройдены',note:'Войди по личному ключу или создай профиль по приглашению.'}
+    const app=short||browserLesson('app',[1,2,3])
+    if(app)return {...app,cta:'Своё приложение · Урок '+app.app+' из 3',
+      title:'Своё приложение на сервере',note:'Запусти службу на Python, вынеси настройки в отдельный файл и подключи Nginx.'}
+    return {profile:true,href:'#/profile',continue:true,finished:true,cta:'Сверить 47 работ в профиле',
+      title:'Все 67 занятий в браузере пройдены',note:'Для завершения курса нужны подтверждения 47 работ. Открой «Практику на сервере» в профиле.'}
   }
   // One rule for every «Дальше» button: the next lesson that is not finished yet.
   function after(id){
     const done=completedLessons(),rest=i=>i!==id&&!done.has(i)
     if(onRoute()&&dev.some(rest))return ahead(dev,id,rest)
-    return missed(id,done)??ahead(order,id,rest)
+    return missed(id,done)??ahead(open,id,rest)
   }
   function setPlace(id){
     if(!order.includes(id))return
@@ -258,8 +284,8 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
     persist()
   }
   function start(){
-    const app=appAfter()
-    if(app)return app
+    const part=pilot?pilotStep():appAfter()
+    if(part)return part
     if(profile){
       const id=nextId()
       return {href:id?'#/lesson/'+id:'#/courses',begun:!!id&&!!answered(id,profile),continue:!!(completedLessons().size||onRoute()||order.some(id=>answered(id,profile))),finished:!id}
@@ -283,6 +309,6 @@ function createLinuxPath(chapters,minutes,store,criteria={},rewritten=[],talk=mi
   function completedLessons(){
     return new Set(results().map(entry=>entry.id))
   }
-  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,appAfter,setPlace,setRoute,mine,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
+  return {completedLessons,results,usePractice:lookup=>{passedAt=lookup},initialize,sync,restart,nextId,after,appAfter,pilot,pilotStep,setPlace,setRoute,mine,place,label,dev,chapters,order,minutes,talk,number,pad,time,talkTime,format,chapterOf,forTicket,start,toggle,
     checked:id=>progress.checked?.includes(id),saved:()=>available,solved:id=>!!medals[id-1],updateMedals:m=>{medals=m.slice()}}
 }

@@ -119,11 +119,11 @@ try{
 
   // Keep the shipped lock, retention policy and CMS command unchanged.
   // Point the template at the private directory and the local copy process.
-  const invocation='docker exec daymayr-accounts node server/copy.mjs /data/accounts.db /data/copy.db'
+  const invocation='docker exec daymayr-accounts node server/copy.mjs "$volume/accounts.db" "$volume/copy.db"'
   const template=readFileSync(file('deploy/accounts/backup.sh.j2'),'utf8')
   assert.ok(template.includes('home={{ home }}')&&template.includes(invocation))
   const takeCopy='"$DRILL_NODE" "$DRILL_COPY" "$home/data/accounts.db" "$home/data/copy.db"'
-  const script=template.replace('home={{ home }}','home="$DRILL_HOME"').replace(invocation,takeCopy)
+  const script=template.replace('home={{ home }}','home="$DRILL_HOME"').replace(invocation,takeCopy).replace(/^mode=\$\(docker exec .*$/m,'mode=off')
   assert.ok(!/docker|\{\{|\{%/.test(script))
   for(const [name,days] of [['old.cms',16],['old.part',3],['recent.part',0]]){
     const path=join(backups,'accounts-'+name)

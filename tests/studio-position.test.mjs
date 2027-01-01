@@ -101,3 +101,17 @@ test('Сайт и урок без шагов не открывают и не п�
   assert.equal(open(storage,3,true,0).step,undefined)
   assert.equal(open(storage).step,2)
 })
+
+test('темп тестера не добавляет обратно уроки из-за отсутствия локальных квитанций',()=>{
+  const React={createElement:(type,props,...kids)=>({type,props,kids}),useState:fn=>[fn(),()=>{}]}
+  const path={order:[1,2,3,4],chapters:[{ticket:1}],solved:()=>false,time:ids=>ids.length*10,format:n=>n+' мин'}
+  const lab={pilot:true,supports:id=>id>2,finished:()=>false}
+  const make=new Function('courseLab','strictUI',source+'\nreturn createStudio')(lab,{Row:'row',plural:()=>''})
+  const estimate=done=>JSON.stringify(make(React,path).Pace({done}))
+  const complete=estimate(()=>true)
+  assert.doesNotMatch(complete,/займут ещё|работы на сервере и заявки/)
+  assert.match(complete,/Уроки Linux в браузере пройдены/)
+  assert.match(estimate(id=>id<4),/10 мин/)
+  lab.pilot=false
+  assert.match(estimate(()=>true),/займут ещё 45 мин/)
+})

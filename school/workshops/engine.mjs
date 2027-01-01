@@ -33,6 +33,22 @@ export function workRun(lesson,n,initial,line){
     else commands[commands.length-1]+=(commands.at(-1)?' ':'')+word
   }
   if(commands.includes('')||commands.length>8)return {state,passed:false,bad:true,out:'',advice:'Вводи по одной команде. По обе стороны от «&&» нужна команда.'}
+  // Parse the whole input before the first change. A later *runtime* error
+  // still leaves earlier work in place. Quoted patterns and form fields are data.
+  if(!step.form)for(const cmd of commands){
+    const plain=cmd.replace(/"[^"]*"|'[^']*'|\\./g,'x').replace(/\$\([^()]+\)/g,'x')
+    if(/[()]/.test(plain))return {state,passed:false,bad:true,out:'',advice:'Проверь скобки. Если они входят в текст для поиска, возьми его в кавычки. Команда не запускалась.'}
+    // Keep compound operators (>> or >&) intact. A separate > cannot
+    // supply the filename for the preceding redirection.
+    if(!/[|<>]/.test(plain))continue
+    const tokens=plain.match(/<<<?|<>|>>|>\||[<>]&|&>>?|\|[|&]|[|&;<>]|[^\s|&;<>]+/g)
+    if(tokens.some((token,i)=>{
+      const next=tokens[i+1]
+      if(/[<>]/.test(token))return !next||/^[|&;<>]/.test(next)
+      if(token.startsWith('|'))return !i||!next||/^[|;]/.test(next)||next==='&'
+    }))
+      return {state,passed:false,bad:true,out:'',advice:'Проверь запись. С обеих сторон от | нужна команда, после перенаправления — имя файла. Ничего не изменилось.'}
+  }
   for(const cmd of commands){
     // Editors share the model with the shell, but only a form can submit its fields.
     const res=lesson.run(state,cmd,!!step.form,step)

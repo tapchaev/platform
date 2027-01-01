@@ -41,9 +41,12 @@ function createStudio(React,path){
     const {daily,days}=mode
     // The plan has total lesson minutes, not separate theory/lab estimates.
     // Keep the full budget until both parts are finished; never guess a split.
-    const pending=practices.filter(id=>!courseLab.finished(id))
+    const pilot=courseLab.pilot
+    const pending=pilot?[]:practices.filter(id=>!courseLab.finished(id))
     const left=time(order.filter(id=>!done(id)||pending.includes(id)))+
-      chapters.filter(c=>c.ticket&&!path.solved(c.ticket)).length*25
+      (pilot?0:chapters.filter(c=>c.ticket&&!path.solved(c.ticket)).length*25)
+    const tasks=pilot?'Оставшиеся уроки Linux':'Разборы, работы на сервере и заявки'
+    const complete=pilot?'Уроки Linux в браузере пройдены.':'Уроки, работы на серверах и заявки пройдены.'
     const weekly=daily*days
     function choice(label,key,values){
       return h('label',null,small(label),h('select',{value:mode[key],onChange:e=>{
@@ -54,8 +57,8 @@ function createStudio(React,path){
     }
     return h(strictUI.Row,{name:'Темп',value:format(daily)+' в день, '+days+' '+strictUI.plural(days,'день','дня','дней')+' в неделю',act:'Изменить'},
       box('sp-line',choice('На занятие','daily',[60,90,100,120]),choice('Дней в неделю','days',[5,6,7])),
-      h('p',{'aria-live':'polite'},left?'Разборы, работы на сервере и заявки займут ещё '+format(left)+'. При твоём темпе это около '+Math.ceil(left/weekly)+' нед.':'Уроки, работы на серверах и заявки пройдены.'),
-      h('p',null,'Это с запасом: целые уроки, заявки по 25 минут и повторы.'),
+      h('p',{'aria-live':'polite'},left?tasks+' займут ещё '+format(left)+'. При твоём темпе это около '+Math.ceil(left/weekly)+' нед.':complete),
+      h('p',null,pilot?'Время рассчитано по целым урокам Linux. Сети, приложение, заявки и работы на ВМ в оценку не входят.':'Это с запасом: целые уроки, заявки по 25 минут и повторы.'),
       pending.includes(9)&&small('Отдельно оставь время на установку FreePBX в уроке 45. На тестовом Mac она заняла 2 ч 32 мин.'))
   }
   const practices=order.filter(courseLab.supports)
@@ -65,15 +68,17 @@ function createStudio(React,path){
     courseLab.useReceipt()
     const completed=path.completedLessons(),done=id=>completed.has(id),n=completed.size
     const all=courses.flatMap(c=>c.lessons)
-    const next=all.find(item=>item.id===path.nextId())
+    const id=path.nextId(),next=all.find(item=>item.id===id)
     const store=shopUI.current()
     const remaining=practices.filter(i=>!courseLab.finished(i))
     const pending=chapters.find(x=>x.ticket&&!path.solved(x.ticket))?.ticket
-    const active=next?path.chapterOf(next.id):chapters.at(-1)
+    const active=next?path.chapterOf(next.id):path.pilot?.free?chapters[0]:chapters.at(-1)
     const c=mode==='chapter'?chapters[Number(params.id)-1]:active
     // After the last lesson: what can be done in the browser comes first, the server stays a choice.
-    const app=mode==='home'&&path.appAfter()
-    const extra=app?{app:app.app,title:'Своё приложение на сервере',note:'В трёх уроках запустишь службу на Python, вынесешь настройки в отдельный файл и подключишь Nginx.',
+    const part=mode==='home'&&path.pilot&&path.pilotStep()
+    const app=mode==='home'&&!path.pilot&&path.appAfter()
+    const extra=part?{...part,tag:path.pilot.free?'Без входа':part.profile?'Мой прогресс':'Linux · '+path.mine().text}:
+      app?{app:app.app,title:'Своё приложение на сервере',note:'В трёх уроках запустишь службу на Python, вынесешь настройки в отдельный файл и подключишь Nginx.',
       href:app.href,cta:(app.begun?'Продолжить урок ':'Начать урок ')+app.app+' из 3',tag:'Linux для разработчика · '+path.mine().text}:
       mode==='home'&&!next&&{...pending?
       {title:'Ты на вершине',note:'Все 49 уроков позади, теперь путь выбираешь ты. А у Амины осталась заявка: «'+tasks[pending-1]+'». Разберёшься?',href:ticket(pending),cta:'Открыть заявку'}:
@@ -327,7 +332,9 @@ function createStudio(React,path){
   }
   // Every lesson ends the same way: one button for the next step, the other way on is quiet.
   function Next({id,skip,quiet,className='tr-go'}){
-    const app=path.appAfter(id)
+    const part=path.pilot&&path.pilotStep()
+    if(part)return link(part.href,part.cta,className)
+    const app=!path.pilot&&path.appAfter(id)
     if(app)return link(app.href,'Своё приложение · Урок '+app.app+' из 3',className)
     const next=path.after(id)
     return link(next?lesson(next):'#/project',!next?'К магазину Амины':(path.label(next)<path.label(id)?'К пропущенному уроку ':skip?'Пропустить, к уроку ':quiet?'Дальше, к уроку ':'Дальше · Урок ')+path.label(next),className)

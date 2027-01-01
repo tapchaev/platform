@@ -8,18 +8,20 @@ import {lessons} from '../lab/pilot/lessons.mjs'
 import {practiceTask} from '../school/virtualbox/formats.mjs'
 import {trialLab} from '../school/virtualbox/trial.mjs'
 import {createLabCards} from '../school/review/lab-cards.mjs'
+import {readLessons,editCourse} from '../school/course-copy.mjs'
+import {materials} from '../school/virtualbox/inputs.mjs'
 import {chapters} from '../school/path.mjs'
 
 const file=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const path={order:chapters.flatMap(c=>c.ids),nextId:()=>3}
 const work=lessons.map(practiceTask),cards=createLabCards(lessons)
-const source=free=>trialLab(file,free)
+const source=(free,pilot=false)=>trialLab(file,free,pilot)
 const prefix='cyborg.linux.vbox.'
 const last=id=>prefix+'last.v1.'+id
 const earned=id=>prefix+'earned.v1.'+id
 const pass=(total,time=1234)=>({passed:total,total,time,example:false})
 
-function setup(free,{records={},ox,all=false}={}){
+function setup(free,{records={},ox,all=false,pilot=false}={}){
   const events=new Set(),reads=[]
   const window={
     addEventListener:type=>events.add(type),
@@ -41,11 +43,11 @@ function setup(free,{records={},ox,all=false}={}){
   }
   let query=''
   const globals={
-    window,I_:()=>[new URLSearchParams(query)],checkoutUI:{Locked:'locked'},
+    window,I_:()=>[new URLSearchParams(query)],checkoutUI:{Locked:'locked',route:next=>'/order?next='+encodeURIComponent(next).replaceAll('%2F','/')},
     localStorage:{getItem:key=>{reads.push(key);return JSON.stringify(records[key]??null)}}
   }
   if(ox)globals.ox=ox
-  const create=runInNewContext(source(free)+'\ncreateCourseLab',globals)
+  const create=runInNewContext(source(free,pilot)+'\ncreateCourseLab',globals)
   const lab=create(React,path,work.slice(0,free&&!all?2:47),cards.slice(0,free&&!all?2:47))
   const render=(component,props={},search='')=>{
     query=search
@@ -212,4 +214,51 @@ test('Зачёт и последняя попытка независимы, пр
   assert.equal(lab.served(),5)
   assert.equal(setup(true,{records}).lab.served(),2)
   assert.equal(setup(false,{records}).lab.served(),5)
+})
+
+test('У тестеров старый отчёт на этом устройстве не даёт ни урок, ни результат Lab',()=>{
+  const records={[last(3)]:pass(6),[earned(4)]:pass(5)}
+  for(const free of [false,true]){
+    const {lab,render,reads}=setup(free,{pilot:true,records})
+    assert.equal(lab.pilot,true)
+    assert.equal(lab.limited,free)
+    for(const id of [3,4]){
+      assert.equal(lab.useReceipt(id),null)
+      assert.equal(lab.credited(id),false)
+      assert.equal(lab.passedAt(id),0)
+      const card=render(lab.Practice,{id})
+      assert.doesNotMatch(JSON.stringify(card),/Повтори этот пункт|Зачёт сдан|Пройдено ранее/)
+      const target=free?'/#/order?next=/lesson/'+id+'%3Flab%3D1':'#/profile'
+      assert.ok(JSON.stringify(card).includes('"href":'+JSON.stringify(target)))
+    }
+    assert.equal(lab.served(),0)
+    assert.deepEqual(reads,[])
+  }
+})
+
+test('Ограничения дисковых работ видны до первой команды, у зачёта нет разбора ответа',()=>{
+  const ox=readLessons(editCourse(file('school/platform.html'),materials))
+  const {lab,render}=setup(false,{pilot:true,ox})
+  for(const task of work.filter(t=>t.no>=35&&t.no<=42)){
+    const card=JSON.stringify(render(lab.Practice,{id:task.id}))
+    const limit=card.indexOf('снимок выключенной учебной ВМ ')
+    assert.ok(limit>0&&limit<card.indexOf('"details"'),'№'+task.no)
+    if(task.conditions){
+      assert.ok(limit<card.indexOf(task.conditions[0]),'№'+task.no)
+      for(const line of task.guide?.steps||[])assert.ok(!card.includes(line))
+      assert.doesNotMatch(card,/sudo bash|sudo mount/)
+    }
+    if(task.no===42)assert.match(card,/setup\.sh/)
+    assert.equal(card.match(/"details"/g)?.length,1)
+  }
+})
+
+test('№17 и 23 · важная оговорка до раскрытия примеров и входных данных',()=>{
+  const ox=readLessons(editCourse(file('school/platform.html'),materials))
+  const {lab,render}=setup(false,{pilot:true,ox})
+  for(const [id,warning] of [[17,'сохрани прежние журналы'],[37,'разреши SSH до включения UFW']]){
+    const card=JSON.stringify(render(lab.Practice,{id}))
+    assert.equal(card.split(warning).length,2)
+    assert.ok(card.indexOf(warning)<card.indexOf('"details"'))
+  }
 })

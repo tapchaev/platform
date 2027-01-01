@@ -2,13 +2,21 @@ import {createAccounts} from './accounts.mjs'
 import {createLabAccount} from './lab-account.mjs'
 import {createTesters} from './testers.mjs'
 import {coursePreview} from './course-preview.mjs'
-import {testerConsent} from '../school/owner.mjs'
+import {requireStudentStorage} from './student-store.mjs'
+import {testerConsent,studentConsent} from '../school/owner.mjs'
 
-// One origin and one isolated cohort database. No merchant, simulated
-// provider, billing or reading of previous students' personal archives.
-export function createTesterSite({site,free,full,db,pepper,settings,now=Date.now}){
+// One origin. Only the invitation database can authorize course files or Lab.
+// A separately enabled student database is limited to open lessons and sync.
+export function createTesterSite({site,free,full,db,pepper,settings,students,now=Date.now}){
   if(site!=='https://cyberobarg.ru'&&!/^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(site))
     throw Error('Invalid tester origin')
+  if(students!==undefined){
+    if(!students||students.db===db||students.pepper===pepper||students.demoMail||
+       !Object.keys(students).every(key=>['db','pepper','client','secret','sendCode','fetch'].includes(key))||
+       site.startsWith('https:')&&students.fetch!==undefined)throw Error('Invalid student service')
+    requireStudentStorage(students.db,students)
+    students={...students,consent:studentConsent}
+  }
   const {serve}=coursePreview({free,full,testers:true})
   const tester=createTesters({db,pepper,settings,now})
   const lab=createLabAccount({db,now,access:tester.active})
@@ -29,5 +37,5 @@ export function createTesterSite({site,free,full,db,pepper,settings,now=Date.now
     }
     return true
   }
-  return createAccounts({db,site,tester,lab,pepper,now,sessionChoice:true,consent:testerConsent,serveCourse:serve,acceptRequest})
+  return createAccounts({db,site,tester,lab,students,pepper,now,sessionChoice:true,consent:testerConsent,serveCourse:serve,acceptRequest})
 }

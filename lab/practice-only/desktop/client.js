@@ -13,9 +13,19 @@ function openPractice({site,agent,web,protocol,tasks,version,build}){
   const issues={
     'LAB-SERVICE':'Совместимая служба Lab не запущена. Открой эту версию приложения.',
     'LAB-VBOX':'Нужен подготовленный стенд с VirtualBox. Задание доступно по ссылке на сайт.',
+    'LAB-ARCH':'Проверь компьютер. Для этой проверки нужны Windows x64 или Linux x64 на Intel или AMD либо Mac с чипом Apple. Задание можно прочитать на сайте.',
+    'LAB-FILES':'Не удалось проверить комплект Lab. Распакуй его полностью в локальную папку и запусти снова.',
+    'LAB-INSTALL':'Открой VirtualBox. Если программа не установлена, обратись к ведущему за помощью с установкой.',
+    'LAB-RELEASE':'Проверь номер версии VirtualBox в окне «О программе». Для проверки нужна программа версии 7.2.x.',
+    'LAB-DAEMON':'Служба VirtualBox не отвечает. Открой программу под своим обычным пользователем и повтори подключение.',
+    'LAB-DRIVER':'В Linux недоступен драйвер VirtualBox. Попроси ведущего проверить установку.',
     'LAB-APP':'Не удалось связаться с приложением. Открой DAYMAYR Lab и повтори попытку.',
     'LAB-TIMEOUT':'Стенд не отвечает. Проверь, что приложение открыто.'
   }
+  const diagnosis=new Map([
+    ['unsupported','LAB-ARCH'],['package','LAB-FILES'],['virtualbox','LAB-INSTALL'],
+    ['version','LAB-RELEASE'],['service','LAB-DAEMON'],['driver','LAB-DRIVER']
+  ])
   let issue
   function clearSupport(){
     issue=null
@@ -186,16 +196,22 @@ function openPractice({site,agent,web,protocol,tasks,version,build}){
     $('connect').disabled=true
     clearTimeout(timer)
     report('Проверяю подключение к Lab…')
+    // The host check and two VirtualBox queries can take 5 + 10 + 10 seconds.
+    const slow=setTimeout(()=>{
+      if(id===attempt)report('Проверяю подключение к Lab. Это может занять до 30 секунд.')
+    },3000)
     try{
-      const response=await fetch('/lab-status',{signal:AbortSignal.timeout(6500),redirect:'error',cache:'no-store'})
+      const response=await fetch('/lab-status',{signal:AbortSignal.timeout(30000),redirect:'error',cache:'no-store'})
       if(!response.ok)throw Error()
       const state=await response.json()
       if(id!==attempt)return
       if(state.agent!==true||state.protocol!==protocol)return unavailable('LAB-SERVICE')
-      if(state.virtualbox!==true)return unavailable('LAB-VBOX')
+      if(state.virtualbox!==true)return unavailable(diagnosis.get(state.diagnosis)||'LAB-VBOX')
       panel=frame('embed','Управление практикой','#lesson')
       watchdog(id,9000)
-    }catch{if(id===attempt)unavailable('LAB-APP')}
+    }catch(error){
+      if(id===attempt)unavailable(error.name==='TimeoutError'?'LAB-TIMEOUT':'LAB-APP')
+    }finally{clearTimeout(slow)}
   }
   function openConsole(id){
     if(!(selected.projectIds||selected.ids).includes(id))return

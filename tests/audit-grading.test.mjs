@@ -42,13 +42,15 @@ test('16 · кодировка HTTP имеет приоритет над meta, �
  assert.ok(!check('<meta charset="UTF-8">Другая страница'))
 })
 test('29 · не запускаем чужой файл и замечаем ложное предупреждение при работающем SSH',t=>{
+ const top='\nТоп-5\nuser 24 bash 1.2%\nuser 28 top 1.0%\nroot 12 sshd 0.4%\nroot 13 cron 0.1%\nroot 1 init 0.1%\n'
  const report=msg=>run(t,`
  asroot(){ [[ $1 == awk ]] && "$@"; }; active(){ [[ $1 == ssh ]]; }
  has(){ grep -E -- "$1" "$2" >/dev/null; }
- `+read(29).replaceAll('/tmp/my_report.txt','my_report.txt'),cwd=>writeFileSync(join(cwd,'my_report.txt'),'Проверка дисков\n/: 20%\nПроверка памяти\nRAM: 30%\nCPU\nLoad average: 0.01\nПроверка сервисов\n'+msg+'\nТоп-5\nuser 24 bash 1.2%\n')).includes('report')
- assert.ok(!report('[ВНИМАНИЕ] sshd — НЕ активен'))
- assert.ok(!report('[ВНИМАНИЕ] ssh — остановлен (inactive)'))
- assert.ok(report('[OK] ssh — активен (active)'))
+ `+read(29).replaceAll('/tmp/my_report.txt','my_report.txt'),cwd=>writeFileSync(join(cwd,'my_report.txt'),'Проверка дисков\n/: 20%\nПроверка памяти\nRAM: 30%\nCPU\nLoad average: 0.01\nПроверка сервисов\n'+msg+top)).includes('report')
+ const cron='\n[OK] cron — активен (active)'
+ assert.ok(!report('[ВНИМАНИЕ] sshd — НЕ активен'+cron))
+ assert.ok(!report('[ВНИМАНИЕ] ssh — остановлен (inactive)'+cron))
+ assert.ok(report('[OK] ssh — активен (active)'+cron))
  assert.ok(report('[OK] ssh — активен\n[ВНИМАНИЕ] cron — остановлен (inactive)'))
 })
 test('43 · опечатка в contact.html подсказывает путь, не добавляя критериев',async()=>{

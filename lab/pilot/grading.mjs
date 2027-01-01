@@ -62,7 +62,9 @@ export async function checkResult(lesson,exec=guest,request=fetch){
  }
  if(lesson.n===17&&passed.has('archive')&&!passed.has('warnings'))details.warnings='Не нашёл этих строк в журналах Nginx. Ночью сервер убирает старый access.log. Если строк с WARNING там уже нет, снова запиши access.log из первого шага и собери ~/warnings.log заново.'
  if(lesson.n===19&&!passed.has('archive'))details.archive='В data/archive нужны отдельные файлы с датой 2024-01-15. Ссылка меняется вместе с оригиналом. Скопируй каждый исходник из data/raw и сверь копию с ним через cmp.'
+ if(lesson.n===22&&passed.has('route')&&!passed.has('summary'))details.summary='Сверь в /tmp/network_summary.txt адрес клиента 192.168.56.20, адрес шлюза по умолчанию и строки LISTEN с номерами портов.'
  if(lesson.n===25){
+  if(passed.has('tool')&&!passed.has('credentials'))details.credentials='Проверь три файла в ~/.daymayr-smb на client-01. Каждый должен быть непустым, с правами 600. Ссылки не подходят.'
   if(passed.has('design')&&(passed.has('own-files')||!passed.has('team-files')||!passed.has('rw2'))){
    passed.delete('design')
    details.design=passed.has('rw2')

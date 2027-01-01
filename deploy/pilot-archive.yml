@@ -1,0 +1,168 @@
+---
+# Manually export exactly one finished, encrypted snapshot. Never run on rollout.
+- name: Save one selected CMS on the controller
+  hosts: course
+  gather_facts: false
+  vars:
+    archive_path: "/opt/daymayr-linux/{{ archive_store }}/backups/{{ archive_name }}"
+  tasks:
+    - name: Require an explicit store, exact basename and private local destination
+      ansible.builtin.assert:
+        that:
+          - not ansible_check_mode and ansible_play_hosts_all | length == 1
+          - archive_store is defined and archive_store in ['pilot', 'students']
+          - archive_name is defined and archive_name is string
+          - archive_name is match('^accounts-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}[.]cms\Z')
+          - archive_path == '/opt/daymayr-linux/' ~ archive_store ~ '/backups/' ~ archive_name
+          - archive_dest is defined and archive_dest is string and archive_dest is match('^/')
+          - archive_dest == archive_dest | realpath
+
+    - name: Verify controller ownership, permissions and absence of Git metadata
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        expand_argument_vars: false
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -I
+          - -c
+          - |
+            import os, pathlib, stat, sys
+            folder = pathlib.Path(sys.argv[1])
+            info = folder.lstat()
+            assert folder.is_dir() and info.st_uid == os.geteuid() and stat.S_IMODE(info.st_mode) == 0o700
+            assert '.git' not in folder.parts
+            assert not any(os.path.lexists(p / '.git') for p in [folder, *folder.parents])
+            assert not os.path.lexists(folder / sys.argv[2])
+          - "{{ archive_dest }}"
+          - "{{ archive_name }}"
+      changed_when: false
+
+    - name: Reject links in the remote path
+      ansible.builtin.command:
+        argv: [realpath, "{{ archive_path }}"]
+      register: resolved
+      changed_when: false
+      failed_when: resolved.rc != 0 or resolved.stdout != archive_path
+
+    - name: Require a private source directory and a single finished regular file
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      loop: ["{{ archive_path | dirname }}", "{{ archive_path }}"]
+      register: source_info
+
+    - name: Reject unowned, shared or unfinished files before reading their content
+      ansible.builtin.assert:
+        that:
+          - source_info.results[0].stat.exists and source_info.results[1].stat.exists
+          - source_info.results[0].stat.isdir and source_info.results[0].stat.uid == 0
+          - source_info.results[0].stat.mode == '0700'
+          - source_info.results[1].stat.isreg and source_info.results[1].stat.uid == 0
+          - source_info.results[1].stat.mode == '0600' and source_info.results[1].stat.nlink == 1
+          - source_info.results[1].stat.size > 0
+
+    - name: Measure source before transfer
+      ansible.builtin.stat: &measure
+        path: "{{ archive_path }}"
+        follow: false
+        checksum_algorithm: sha256
+        get_mime: false
+        get_attributes: false
+      register: before
+
+    - name: Confirm the measured file is the selected source
+      ansible.builtin.assert:
+        that:
+          - before.stat.isreg and before.stat.checksum is defined
+          - source_info.results[1].stat[item] == before.stat[item]
+      loop: &identity [dev, inode, uid, mode, nlink, size, mtime, ctime]
+
+    - name: Reserve a private staging file on the same local filesystem
+      delegate_to: localhost
+      become: false
+      ansible.builtin.tempfile:
+        path: "{{ archive_dest }}"
+        state: file
+        prefix: .archive-
+        suffix: .part
+      register: stage
+
+    - name: Confine fetch and cleanup to the private staging file
+      ansible.builtin.assert:
+        that:
+          - stage.path | dirname == archive_dest
+          - stage.path | basename is match('^[.]archive-[a-z0-9_]+[.]part\Z')
+          - stage.path == stage.path | realpath
+
+    - block:
+        - name: Fetch into staging only
+          ansible.builtin.fetch:
+            src: "{{ archive_path }}"
+            dest: "{{ stage.path }}"
+            flat: true
+            validate_checksum: true
+
+        - name: Measure source again
+          ansible.builtin.stat: *measure
+          register: after
+
+        - name: Verify size, SHA-256, ownership and file identity across transfer
+          ansible.builtin.assert:
+            that:
+              - before.stat.checksum == after.stat.checksum
+              - before.stat[item] == after.stat[item]
+          loop: *identity
+
+        - name: Verify the encrypted copy and publish without replacing any existing path
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            expand_argument_vars: false
+            argv:
+              - "{{ ansible_playbook_python }}"
+              - -I
+              - -c
+              - |
+                import hashlib, os, pathlib, stat, subprocess, sys
+                part = pathlib.Path(sys.argv[1])
+                assert part.parent == pathlib.Path(sys.argv[5]).resolve(strict=True)
+                with open(os.open(part, os.O_RDONLY | os.O_NOFOLLOW), 'rb') as f:
+                    info = os.fstat(f.fileno())
+                    assert stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.geteuid()
+                    assert info.st_size == int(sys.argv[3])
+                    os.fchmod(f.fileno(), 0o600)
+                    # Streaming CMS EnvelopedData emitted by backup.sh.j2 (not a plaintext CMS Data object).
+                    assert f.read(13) == bytes.fromhex('308006092a864886f70d010703')
+                    f.seek(0)
+                    digest = hashlib.sha256()
+                    for chunk in iter(lambda: f.read(1048576), b''):
+                        digest.update(chunk)
+                    assert digest.hexdigest() == sys.argv[4]
+                    f.seek(0)
+                    subprocess.run(['openssl','cms','-cmsout','-noout','-inform','DER'], stdin=f, check=True)
+                    folder = part.parent.lstat()
+                    assert folder.st_uid == os.geteuid() and stat.S_IMODE(folder.st_mode) == 0o700
+                    assert not any(os.path.lexists(p / '.git') for p in part.parents)
+                    assert os.path.samestat(info, part.lstat())
+                    os.link(part, part.parent / sys.argv[2], follow_symlinks=False)
+              - "{{ stage.path }}"
+              - "{{ archive_name }}"
+              - "{{ before.stat.size }}"
+              - "{{ before.stat.checksum }}"
+              - "{{ archive_dest }}"
+          changed_when: true
+      always:
+        - name: Remove the temporary copy even after a failed transfer
+          delegate_to: localhost
+          become: false
+          ansible.builtin.command:
+            expand_argument_vars: false
+            argv: [rm, -f, --, "{{ stage.path }}"]
+
+    - name: Receipt for this copy only
+      ansible.builtin.debug:
+        msg: "{{ archive_store }} {{ archive_name }} {{ before.stat.size }} bytes SHA-256 {{ before.stat.checksum }}"

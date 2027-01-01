@@ -25,7 +25,8 @@ first=$(visit); middle=$(count); second=$(visit); after=$(count)
 # На странице HTTPS заголовок магазина и коллекция
 ( [[ $first == *'<h1>DAYMAYR Boutique</h1>'* && $first == *'Осенняя коллекция'* && $first != *'Ошибка БД'* && $first != *'<title>PHP '* && $first != *'<h1>Configuration</h1>' ]] ) >/dev/null 2>&1 && echo shop
 # Оба запроса записались в БД, счётчик на странице растёт
-( [[ $before =~ ^[0-9]+$ && $middle =~ ^[0-9]+$ && $after =~ ^[0-9]+$ && $first == *"Всего визитов: $middle<"* && $second == *"Всего визитов: $after<"* ]] && ((middle>before && after>middle)) ) >/dev/null 2>&1 && echo counter
+visits(){ local pattern="Всего визитов:[[:space:]]*$2[[:space:]]*(<|$)"; [[ $1 =~ $pattern ]]; }
+( [[ $before =~ ^[0-9]+$ && $middle =~ ^[0-9]+$ && $after =~ ^[0-9]+$ ]] && ((middle>before && after>middle)) && visits "$first" "$middle" && visits "$second" "$after" ) >/dev/null 2>&1 && echo counter
 # Пароль базы свой, посторонние его не читают
 app=/var/www/daymayr/index.php
 # Whoever may write to the folder can replace any file in it, even a read-only one.

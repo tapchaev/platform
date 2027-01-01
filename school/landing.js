@@ -247,7 +247,14 @@ function releaseBranch() {
   })
 }
 function netDone(){
-  try{return Object.keys(JSON.parse(localStorage.getItem('cyborg.linux.net.v1'))?.done||{}).map(Number)}catch{return []}
+  try{
+    const done=JSON.parse(localStorage.getItem('cyborg.linux.net.v1'))?.done
+    if(!done||typeof done!=='object'||Array.isArray(done))return []
+    // The guest action is drawn before the network book loads. Read the
+    // same canonical lesson IDs and timestamps as createNetBook.
+    const ids=window.linuxPath?.pilot?.net||Object.keys(done).map(Number).filter(n=>Number.isSafeInteger(n)&&n>0)
+    return ids.filter(id=>Number.isSafeInteger(done[id])&&done[id]>0&&done[id]<864e13)
+  }catch{return []}
 }
 function program(c) {
   if(c.lab){

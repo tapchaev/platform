@@ -41,10 +41,17 @@ await preview(async({open,url})=>{
             break
           case '3/11':
             await send(t.cmd,'pwd')
-            await say(/ответь/)
+            // Keep the correction next to the example, once. A mistyped
+            // answer is not proof of a deliberate refusal.
+            await title(p,t.name)
+            assert.match(await p.locator('.sc-instruction').innerText(),/Файл цел\. cp приняла pwd за ответ\. Повтори команду\..*overwrite.*введи n/)
+            assert.equal(await p.locator('.sc-cmd').innerText(),t.cmd)
+            assert.equal(await p.locator('.sc-term [role=status]').innerText(),'')
             await send(t.cmd)
             await reload(t.name)
+            assert.equal(await p.locator('.sc-cmd').innerText(),'n')
             await send('n')
+            await title(p,models[3].steps[i+1].name)
             break
           case '4/6':
             await send('mv script.js analitics.js js/',t.cmd)

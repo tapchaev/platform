@@ -14,3 +14,23 @@ jobs:
         with:
           node-version: 24
       - run: node --test tests/*.test.mjs
+      - name: Rebuild the tracked site without cached assets
+        run: |
+          saved=$(mktemp -d)
+          mv index.html web "$saved/"
+          node build.mjs
+          mv "$saved/web/files" web/
+          # web-build checks committed gzip/Brotli contents and mvp-ci-release
+          # checks the rebuild. Compressor versions can change the encoded bytes.
+          git diff --exit-code --stat HEAD -- index.html web/ ':!web/*.gz' ':!web/*.br'
+          paths=$(git ls-files --deleted --others -- index.html web/)
+          if [[ -n "$paths" ]]; then
+            printf 'Missing or extra build files\n%s\n' "$paths"
+            exit 1
+          fi
+      - name: Verify the guest and full pilot archives, profiles and recovery
+        run: |
+          node tools/tester-package.mjs "$RUNNER_TEMP/pilot" "$GITHUB_SHA"
+          PILOT_DIR="$RUNNER_TEMP/pilot/app" node --test --test-concurrency=1 \
+            tests/mvp-ci-release.test.mjs tests/mvp-testers-parallel.mjs tests/mvp-testers-drill.mjs \
+            tests/mvp-students-drill.mjs

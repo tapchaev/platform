@@ -16,7 +16,7 @@ export const practice = [
     goal: "Разработчик зайдёт под d.ivanov. Подготовь ему папки для двух сайтов и проверь, виден ли скрытый снимок.",
     steps: ["Начни под student в /home/student. Если учётки d.ivanov ещё нет, создай её. Переключись на d.ivanov, как в первом шаге домашки. Теперь твоя домашняя папка — /home/d.ivanov.", "Создай /home/d.ivanov/catalog, а в ней projects, images и styles. В projects заведи site1 с файлом index.html и пустую site2. В каждой из шести папок d.ivanov нужны права на вход, просмотр списка файлов и создание файлов.", "В images создай .hidden_image.png с точкой в начале имени. Проверь дерево и вернись к student."],
     command: "sudo -u d.ivanov ls -la /home/d.ivanov/catalog/images",
-    checks: {"user":"Есть d.ivanov с правильной домашней папкой","dirs":"Все три каталога доступны владельцу","sites":"В site1 есть index.html, site2 пуст","hidden":"На месте .hidden_image.png"},
+    checks: {"user":"Есть d.ivanov с правильной домашней папкой","dirs":"Пользователю d.ivanov доступны catalog, projects, images и styles","sites":"Обе папки сайтов доступны. В site1 есть index.html, site2 пуст","hidden":"На месте .hidden_image.png"},
     scripts: ["check5"]
   },
   {
@@ -26,7 +26,7 @@ export const practice = [
     goal: "Подключи скрипт и второй путь к конфигурации.",
     steps: ["Подготовь исполняемый /usr/local/bin/backup_script и /srv/data/data.conf по условию урока.","В /srv/data создай символьную ссылку backup и жёсткую data.conf.backup. Обе жёсткие ссылки используют одни данные.","Скопируй data.conf в data.conf.bak. Сравни номера inode у всех трёх имён. У отдельной копии номер должен отличаться."],
     command: "ls -li /srv/data",
-    checks: {"script":"Исходный скрипт исполняемый и проходит проверку синтаксиса","soft":"backup разрешается в нужный скрипт","data":"В data.conf заданы каталог и срок хранения","hard":"У двух обычных файлов совпадают устройство и inode","copy":"data.conf.bak хранит те же настройки в отдельном файле"},
+    checks: {"script":"Исходный скрипт исполняемый и проходит проверку синтаксиса","soft":"Ссылка backup ведёт к backup_script","data":"В data.conf заданы каталог и срок хранения","hard":"У двух обычных файлов совпадают устройство и inode","copy":"data.conf.bak хранит те же настройки в отдельном файле"},
     scripts: ["check6"]
   },
   {

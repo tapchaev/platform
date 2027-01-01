@@ -17,7 +17,8 @@
         - ansible.builtin.include_tasks: "{{ playbook_dir }}/accounts/container.yml"
           vars:
             accounts_revision: "{{ prior_account_sha }}"
-          when: prior_service.exists and prior_account_sha != revision
+            student_mounts: "{{ prior_student_mounts }}"
+          when: prior_service.exists and (prior_account_sha != revision or prior_student_mounts != registration_mounts)
         - name: Verify the previous account service can still serve the same cohort
           ansible.builtin.uri:
             url: http://127.0.0.1:8090/api/readyz

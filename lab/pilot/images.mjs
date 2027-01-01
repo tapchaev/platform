@@ -1,7 +1,6 @@
 import {mkdtemp,open,rm,rename} from 'node:fs/promises'
 import path from 'node:path'
 import {spawn} from 'node:child_process'
-import {once} from 'node:events'
 import {pipeline} from 'node:stream/promises'
 import {media} from './media.mjs'
 import {bundled,helper,host,root,vbox} from './platform.mjs'
@@ -18,15 +17,26 @@ export async function expandedSize(image){
   return size
  }finally{await fd.close()}
 }
-export async function expand(image,dst,progress=()=>{}){
+export async function expand(image,dst,progress=()=>{},launch=spawn){
  const size=await expandedSize(image)
- const opts={windowsHide:true,timeout:900000}
- const reader=spawn(bundled?helper:'go',bundled?[image]:['run','-mod=readonly','.',image],{
-  ...opts,cwd:bundled?root:path.join(root,'disk'),stdio:['ignore','pipe','ignore']})
- const writer=spawn(vbox,['convertfromraw','stdin',dst,String(size),'--format','VDI'],{...opts,stdio:['pipe','ignore','ignore']})
+ const opts={windowsHide:true,shell:false,timeout:900000}
+ const children=[],closed=[]
+ function start(...args){
+  const child=launch(...args)
+  children.push(child)
+  closed.push(new Promise(resolve=>{
+   let failed=false
+   child.on('error',()=>{failed=true})
+   child.once('close',code=>resolve(!failed&&code===0))
+  }))
+  return child
+ }
  let bytes=0,stamp=0
  try{
-  const [[read],[write]]=await Promise.all([once(reader,'exit'),once(writer,'exit'),
+  const reader=start(bundled?helper:'go',bundled?[image]:['run','-mod=readonly','.',image],{
+   ...opts,cwd:bundled?root:path.join(root,'disk'),stdio:['ignore','pipe','ignore']})
+  const writer=start(vbox,['convertfromraw','stdin',dst,String(size),'--format','VDI'],{...opts,stdio:['pipe','ignore','ignore']})
+  await Promise.all([...closed.map(done=>done.then(ok=>{if(!ok)throw Error()})),
    pipeline(reader.stdout,async function*(body){
     for await(const chunk of body){
      bytes+=chunk.length
@@ -37,9 +47,12 @@ export async function expand(image,dst,progress=()=>{}){
      yield chunk
     }
    },writer.stdin)])
-  if(read!==0||write!==0||bytes!==size)throw Error()
+  if(bytes!==size)throw Error()
  }catch{
-  reader.kill();writer.kill()
+  // Windows can keep the temporary VDI locked until both processes close.
+  // A failure spawning the second process must also reap the first.
+  for(const child of children)if(child.exitCode===null&&child.signalCode===null)child.kill()
+  await Promise.all(closed)
   throw Error(bundled?'Не получилось подготовить диск. Проверь свободное место и повтори запуск.':'Проверь свободное место и наличие Go. В готовой сборке программа подготовки дисков уже есть.')
  }
 }

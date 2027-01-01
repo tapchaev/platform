@@ -32,7 +32,7 @@ export const playLessons={
         hint:'Команда та же, что создала `daymayr_project`. После неё четыре имени.',want:['src','assets','docs','backups'].map(d=>[project+'/'+d,null])},
       {name:'Папки внутри папки',help:'goal',text:'Дизайнер просит `images` и `styles` внутри `assets`. Заходить туда не нужно: путь `assets/images` значит «`images` внутри `assets`».',cmd:'mkdir assets/images assets/styles',
         hint:'Снова `mkdir`, а вместо имён два пути.',want:['images','styles'].map(d=>[project+'/assets/'+d,null])},
-      {name:'Файл для разработчика',help:'show',text:'Разработчику нужен `main.js` в `src`. Команда `touch` создаёт пустой файл. Если он уже есть, текст сохранится. Набери `touch sr` и нажми Tab. Терминал допишет `src/`. Имя файла набери сам.',cmd:'touch src/main.js',parts:[['touch','создать файл'],['src/main.js','где и с каким именем']],want:[[project+'/src/main.js','','Для кода нужна пустая заготовка. Верни шаг к началу и создай её через `touch`.']]},
+      {name:'Файл для разработчика',help:'show',text:'Разработчику нужен `main.js` в `src`. Команда `touch` создаёт пустой файл. Если он уже есть, текст сохранится. Набери `touch sr` и нажми Tab. Терминал допишет `src/`. Без Tab введи путь целиком.',cmd:'touch src/main.js',parts:[['touch','создать файл'],['src/main.js','где и с каким именем']],want:[[project+'/src/main.js','','Для кода нужна пустая заготовка. Верни шаг к началу и создай её через `touch`.']]},
       {name:'Логотип',help:'show',text:'Он лежит дома, а страница ждёт его в `assets/images`. Команда `mv` переносит файл: сначала что, потом куда. Волна `~` значит «дом».',cmd:'mv ~/logo.png assets/images/',parts:[['mv','перенести'],['~/logo.png','что'],['assets/images/','куда']],
         want:[[project+'/assets/images/logo.png',logo],[home+'/logo.png',false,'Логотип теперь в двух местах. Перенеси домашний файл в `assets/images/` через `mv`. Он заменит свою копию.']]},
       {name:'Текст страницы',help:'show',text:'Логотип на месте. Заметки Амины нужны и странице, и ей самой, поэтому берём `cp`: она делает копию. Страница ждёт файл с именем `project_brief.txt`.',cmd:'cp ~/notes.txt docs/project_brief.txt',parts:[['cp','скопировать'],['~/notes.txt','что'],['docs/project_brief.txt','куда и под каким именем']],
@@ -47,7 +47,7 @@ export const playLessons={
         hint:'Заметки лежат в `~/notes.txt`, а страница читает `docs/project_brief.txt`.',want:[[brief,notes],[home+'/notes.txt',notes,'В `~/notes.txt` должны остаться исходные заметки Амины. Верни шаг к началу и скопируй их из дома в `docs`.']]},
       {name:'Размеры пропали',reserve,help:'alone',text:'Старые заметки заменили текст с размерами. Обычная `cp` делает это без вопроса, а `cp -i` ждёт твоего `y`. Корзины здесь нет. Верни размеры от 46 до 56 из запаса.',cmd:'cp backups/docs/project_brief.txt docs/',
         hint:'Файл с размерами уцелел в запасе. Скопируй его обратно в `docs`.',want:[[brief,sizes],[project+'/backups/docs/project_brief.txt',sizes,'Страница цела, но запаса больше нет. Скопируй файл обратно в `backups/docs`.']]},
-      {name:'Чтобы не повторилось',reserve:keepBoth,help:'show',text:'С флагом `-i` команда спросит, можно ли заменить файл. Ответь на вопрос `n`, это «нет». Если после обновления страницы вместо вопроса видишь `$`, повтори команду.',cmd:'cp -i ~/notes.txt docs/project_brief.txt',decline:[home+'/notes.txt',brief],parts:[['cp -i','скопировать, но сначала спросить'],['~/notes.txt','что'],['docs/project_brief.txt','куда']],
+      {name:'Чтобы не повторилось',reserve:keepBoth,help:'show',text:'Флаг `-i` включает вопрос о замене файла. Выполни команду и откажись от замены.',cmd:'cp -i ~/notes.txt docs/project_brief.txt',decline:[home+'/notes.txt',brief],parts:[['cp -i','скопировать, но сначала спросить'],['~/notes.txt','что'],['docs/project_brief.txt','куда']],
         more:'Теперь ещё раз `cp -i`, а на вопрос ответь `n`.',want:[[brief,sizes,'Файл заменён, размеры снова пропали. Верни шаг к началу.'],[home+'/notes.txt',notes,'Заметки Амины изменились. Верни шаг к началу и проверь порядок имён.']]},
       {name:'Снимок куртки',reserve:keepBoth,help:'alone',text:'Дизайнер прислал `jacket.jpg`, он лежит дома. Поставь снимок на страницу. Дома он тоже должен остаться.',cmd:'cp ~/jacket.jpg assets/images/',set:{[home+'/jacket.jpg']:jacket},
         hint:'Нужна копия. Место на странице подписано: `assets/images`.',want:[[project+'/assets/images/jacket.jpg',jacket],[home+'/jacket.jpg',jacket,'Снимок на странице, но дома его больше нет. Нужны оба.']]},
@@ -66,7 +66,7 @@ export const playLessons={
       {name:'Ошибка разработчика',help:'show',text:'`.css` — это стили, внешний вид страницы. Она ждёт их в папке `css`. Разработчик набрал эту команду, и файл исчез. Повтори за ним, выясним куда.',cmd:'mv main.css css',renameTo:sale+'/css',
         parts:[['mv','переместить или переименовать'],['main.css','файл со стилями'],['css','имя, которое дали файлу']],want:[[sale+'/main.css',false],[sale+'/css',css,'Здесь нужна именно эта ошибка. Верни шаг к началу и повтори команду точно.']]},
       {name:'Куда делся файл',help:'goal',text:'`main.css` пропал, зато появился `css`. Папка или файл? Команда `cat` выводит текст файла. Загляни внутрь. Если это стили, увидим правило для кнопки `.buy`.',cmd:'cat css',
-        hint:'Текст файла печатает `cat`. Дай ей новое имя файла.',see:[css],read:sale+'/css',more:'Прочитай сам файл `css`. Если он переехал, верни шаг к началу.'},
+        hint:'Текст файла печатает `cat`. Дай ей новое имя файла.',see:[css],read:sale+'/css',want:[[sale+'/css',css,'Верни стили в файл `css`, затем прочитай его.']],more:'Прочитай сам файл `css`. Если он переехал, верни шаг к началу.'},
       {name:'Верни имя',help:'goal',text:'Видишь `.buy`? Это и есть наши стили. Папки не было, поэтому файл получил имя `css`. Верни ему прежнее имя `main.css`.',cmd:'mv css main.css',
         hint:'Папки `css` не было, и `mv` дала файлу такое имя. Значит, ею же можно вернуть старое.',want:[[sale+'/main.css',css],[sale+'/css',false]]},
       {name:'Сначала папки',help:'goal',text:'Если имя свободно, `mv` переименует файл. Если это имя другого файла, `mv` может его заменить. Странице нужны папки `css`, `js` и `images`. Заведи все три.',cmd:'mkdir css js images',
@@ -99,9 +99,16 @@ export function playShell(state,line){
     else delete result.changed
     return result
   }
+  // Check all segments before executing the first, even after a failing command.
+  function tokenize(part){
+    if(/[;|<>`$&\\]/.test(part)||/[()]/.test(part.replace(/"[^"]*"|'[^']*'/g,'')))return null
+    const tokens=part.match(/"[^"]*"|'[^']*'|[^\s'"]+/g)
+    const spaced=part.trim().replace(/"[^"]*"|'[^']*'|\s+/g,x=>x.trim()?x:' ')
+    return tokens?.join(' ')===spaced?tokens:null
+  }
   const parts=line.split(/\s*&&\s*/)
   if(parts.length>1){
-    if(parts.some(part=>!part.trim())||parts.length>8)return null
+    if(parts.length>8||parts.some(part=>!tokenize(part)))return null
     let all={out:'',ok:true,state,seen:[]}
     for(const [i,part] of parts.entries()){
       const res=playShell(all.state,part)
@@ -111,7 +118,8 @@ export function playShell(state,line){
     }
     return partial(all)
   }
-  if(/[;|<>`$&\\]/.test(line))return null
+  const tokens=tokenize(line)
+  if(!tokens)return null
   const {cwd}=state,files={...state.files},home='/home/student'
   const path=arg=>{const out=[];for(const part of arg.replace(/^(?!\/)/,cwd+'/').split('/'))if(part==='..')out.pop();else if(part&&part!=='.')out.push(part);return '/'+out.join('/')}
   const has=p=>Object.hasOwn(files,p),dir=p=>p==='/'||p==='/home'||has(p)&&files[p]===null,base=p=>p.split('/').pop(),up=p=>p.slice(0,p.lastIndexOf('/'))||'/'
@@ -128,9 +136,6 @@ export function playShell(state,line){
     })
     return found.length?found:[w]
   }
-  // Only whole words may be quoted. Don't turn incomplete input into filenames.
-  const tokens=line.match(/"[^"]*"|'[^']*'|[^\s'"]+/g)||[]
-  if(tokens.join(' ')!==line.trim().replace(/"[^"]*"|'[^']*'|\s+/g,x=>x.trim()?x:' '))return null
   const words=tokens.flatMap(w=>/^(["']).*\1$/.test(w)?[w.slice(1,-1)]:brace(w).map(x=>x.replace(/^~(?=\/|$)/,home)).flatMap(glob))
   const [cmd,...rest]=words,flags=rest.filter(w=>/^-./.test(w)).map(w=>w.slice(1)).join(''),args=rest.filter(w=>!/^-./.test(w))
   const allowed={pwd:'',ls:'R1la',cd:'',cat:'',mkdir:'p',touch:'',mv:'if',cp:'rRaif',whoami:'',hostname:''}[cmd]
@@ -189,7 +194,11 @@ export function playShell(state,line){
   if(cmd==='cat'){
     if(args.some(arg=>/^(?:JPEG|PNG) · /.test(files[path(arg)])))return null
     const out=args.map(arg=>{const why=wrong(arg)||dir(path(arg))&&'Is a directory';if(why)errors.push(1);return why?`cat: ${arg}: ${why}`:files[path(arg)]})
-    return say(out.filter(Boolean).join('\n'),{ok:!errors.length,seen:args.filter(arg=>!wrong(arg)&&typeof files[path(arg)]==='string').map(path)})
+    // A later command can move or overwrite a file. Keep its exact contents
+    // at the time it was read, separate from the names listed by ls.
+    const seen=args.filter(arg=>!wrong(arg)&&typeof files[path(arg)]==='string')
+      .map(arg=>({path:path(arg),text:files[path(arg)]}))
+    return say(out.filter(Boolean).join('\n'),{ok:!errors.length,seen})
   }
   if(cmd==='mkdir'||cmd==='touch'){
     for(const arg of args){
@@ -250,7 +259,7 @@ export function playShell(state,line){
 }
 // Steps 10 and 11 deliberately change the page. Every later task still
 // depends on both files, even when the learner is busy copying pictures.
-export function playRescue(step,state){
+export function playRescue(step,state,line=''){
   if(step?.renameTo&&state.files[step.renameTo]===null)return 'Папка `css` уже есть. В этом случае `mv` переносит файл внутрь. Чтобы повторить ошибку разработчика, вернись к примеру без этой папки.'
   if(!step?.want||!state.files)return ''
   // A move may have overwritten another required file. A renamed copy is
@@ -260,27 +269,39 @@ export function playRescue(step,state){
   const missingFile=()=>{
     if(!lost)return ''
     const name=lost[0].split('/').pop()
-    const reason=step.cmd.startsWith('mv ')?' Если после двух имён не указать папку, второе имя может оказаться именем файла для замены.':''
-    return 'Исходное содержимое `'+name+'` пропало.'+reason+' Копии не осталось. Восстанови данные этого шага.'
+    const [op,first,second,folder]=step.cmd.split(' ')
+    const [move,from,to,extra]=line.trim().split(/\s+/)
+    if(op==='mv'&&folder&&move==='mv'&&!extra&&to===name&&
+       (from===first&&to===second||from===second&&to===first))
+      return '`mv` заменил `'+to+'` файлом `'+from+'`. В конце команды пропущена папка `'+folder+'`.'
+    return 'Прежнее содержимое `'+name+'` потеряно. Копии в тренажёре нет.'
   }
   if(!step.reserve)return missingFile()
   const {original,backup,expected,both}=step.reserve
   const files=state.files,pageOK=files[original]===expected,copyOK=files[backup]===expected
-  const source=copyOK?backup:original,target=copyOK?original:backup
+  const source=copyOK?backup:original,target=!pageOK?original:backup
   const folder=target.slice(0,target.lastIndexOf('/'))
   const relative=p=>p.startsWith(state.cwd+'/')?p.slice(state.cwd.length+1):p.replace(/^\/home\/student\//,'~/')
-  if(files[folder]!==null)return 'Папки `'+relative(folder)+'` на месте нет. Сначала верни её или восстанови этот шаг. Пока папки нет, копировать файл туда нельзя.'
-  if(files[target]===null)return 'По пути `'+relative(target)+'` теперь папка. Верни имя файлу или восстанови этот шаг.'
+  for(const path of [original,backup]){
+    const parent=path.slice(0,path.lastIndexOf('/'))
+    if(files[parent]!==null)return 'Папки `'+relative(parent)+'` на месте нет. Сначала верни её или восстанови этот шаг.'
+    if(files[path]===null)return 'По пути `'+relative(path)+'` теперь папка. Верни имя файлу или восстанови этот шаг.'
+  }
   if(copyOK&&(!both||pageOK)){
     // Either copy can overwrite the notes while both size lists stay intact.
     const note=step.want?.find(([path])=>path===step.reserve.notes)
-    if(!note||files[note[0]]===note[1])return missingFile()
+    if(!note||files[note[0]]===note[1]||remaining.includes(note[1]))return missingFile()
     if(!step.decline&&files[note[0]]===expected)return 'Порядок перепутан. В `~/notes.txt` теперь текст с размерами вместо заметок Амины. Верни шаг к началу. Сначала укажи, что копировать, потом куда.'
     return note[2]
   }
-  if(!copyOK&&!pageOK)return 'Размеры пропали из обеих версий. Копировать между ними уже бесполезно. Восстанови учебные данные этого шага.'
+  if(!remaining.includes(expected))return 'Размеры пропали из обеих версий. Копировать между ними уже бесполезно. Восстанови учебные данные этого шага.'
   if(files[target]&&remaining.indexOf(files[target])===remaining.lastIndexOf(files[target]))
     return 'В `'+relative(target)+'` теперь единственный экземпляр другого файла. Если вернуть размеры поверх него, этот файл пропадёт. Сначала перенеси его на своё место или восстанови этот шаг.'
+  if(!copyOK&&!pageOK){
+    const spare=Object.keys(files).find(key=>files[key]===expected)
+    const path=spare.startsWith(state.cwd+'/')?relative(spare).replace(/^-/,'./-'):spare,quote=path.includes("'")?'"':"'"
+    return 'Размеры сохранились в другой копии. Верни их на страницу командой `cp '+quote+path+quote+' '+relative(original)+'`.'
+  }
   const why=copyOK?'На странице нет размеров. Они остались в запасе.':'В копии нет размеров. Пока оригинал цел, верни их в запас.'
   return why+' Выполни `cp '+relative(source)+' '+relative(folder)+'/`.'
 }
@@ -297,6 +318,7 @@ export function playMissing(step,state,out='',seen=[],declined){
   for(const [path,value,say] of step.want||[]){
     const has=Object.hasOwn(state.files,path),now=state.files[path]
     const right=value===false?!has:value===true?typeof now==='string':has&&now===value
+    if(!right&&path===step.reserve?.notes&&Object.values(state.files).includes(value))return 'Копия заметок сохранилась. Верни её в `~/notes.txt`.'
     if(!right)return say||(value===null?'Пока нет папки '+look(path)+'.':value===false?'На старом месте ещё лежит '+look(path)+'.':has?'В файле '+look(path)+' пока не тот текст.':'Пока нет файла '+look(path)+'.')
   }
   if(step.backup){
@@ -313,12 +335,14 @@ export function playMissing(step,state,out='',seen=[],declined){
   }
   if(step.decline&&!step.decline.every((name,i)=>name===declined?.[i]))return step.more
   if(step.at&&state.cwd!==step.at)return 'Осталось зайти в '+look(step.at)+'.'
-  if(step.read&&!seen.includes(step.read)){
-    if(!step.original)return step.more
+  if(step.read&&!seen.some(v=>v.path===step.read&&v.text===state.files[step.read]&&step.see.every(s=>v.text.includes(s)))){
+    const other=seen.some(v=>v.path&&v.path!==step.read&&step.see.every(s=>v.text.includes(s)))
+    const wrong=other?'Текст совпал, но ты читаешь другой файл. ':''
+    if(!step.original)return wrong?wrong+'Проверь `css`.':step.more
     const here=state.cwd.split('/').filter(Boolean),folder=step.read.split('/').filter(Boolean).slice(0,-1)
     while(here.length&&here[0]===folder[0]){here.shift();folder.shift()}
     const path=[...here.map(()=>'..'),...folder].join('/')
-    const prefix=seen.includes(step.original)?'Ты прочитал оригинал. ':''
+    const prefix=seen.some(v=>v.path===step.original)?'Ты прочитал оригинал. ':wrong
     return prefix+(path?step.more.replace('backups/docs',path):'Ты в папке с копией. После `cat` напиши имя файла из списка.')
   }
   if(step.listed){
@@ -334,7 +358,7 @@ export function playMissing(step,state,out='',seen=[],declined){
 // What most likely went wrong, in plain words. Empty when there is nothing special to say.
 export function playAdvice(step,state,line,res){
   const home='/home/student',words=line.trim().split(/\s+/),cmd=words[0],args=words.slice(1).filter(w=>w[0]!=='-'),back=' Нажми «Вернуть шаг к началу» и попробуй ещё раз.'
-  if(res.ok&&step.original&&res.seen?.some(path=>path===step.original||path===step.read))
+  if(res.ok&&step.read&&res.seen?.some(v=>v.path))
     return playMissing(step,res.state,res.out,res.seen)
   if(res.changed){
     const remaining=playMissing(step,res.state,res.out,res.seen)
@@ -358,15 +382,16 @@ export function playAdvice(step,state,line,res){
   }
   // A tree can contain several correctly named files at the wrong depth.
   // Let playMissing describe the missing folder instead of guessing a rename.
-  if(step.backup)return ''
+  if(step.backup||cmd==='cp'&&step.cmd.startsWith('mv '))return ''
   const split=p=>[p.slice(0,p.lastIndexOf('/')),p.slice(p.lastIndexOf('/')+1)],files=res.state.files
   for(const made of Object.keys(files).filter(p=>!Object.hasOwn(state.files,p)&&files[p]!==null))for(const [path,value] of step.want||[]){
     if(value===false||value===null||typeof files[path]==='string'&&(value===true||files[path]===value))continue
     const [dir,name]=split(made),[needDir,need]=split(path)
     // A requested filename is not a mistaken directory. Let the step explain what is missing.
-    if(step.want.some(w=>w[0]===made))continue
+    if(step.want.some(w=>w[0]===made)||typeof value==='string'&&value!==files[made])continue
     if(dir===needDir&&name!==need)return 'Папка верная, но файл лёг под именем `'+name+'`, а нужен `'+need+'`. Новое имя пишут в конце пути.'
-    if(name!==need&&dir===split(needDir)[0]&&!args.some(a=>split('/'+a)[1]===name&&a!==args.at(-1)))return 'Папки `'+name+'` нет, поэтому файл просто получил такое имя.'+back
+    if(name!==need&&dir===split(needDir)[0]&&!args.some(a=>split('/'+a)[1]===name&&a!==args.at(-1)))return 'Папки `'+name+'` нет, поэтому файл просто получил такое имя.'+
+      (cmd==='mv'&&value===files[made]&&files[needDir]===null?' Перенеси его в `'+needDir.split('/').pop()+'/` под именем `'+need+'`.':back)
   }
   return ''
 }

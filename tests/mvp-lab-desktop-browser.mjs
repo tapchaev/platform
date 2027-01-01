@@ -18,6 +18,14 @@ const stage=fileURLToPath(new URL('../lab/practice-only/desktop/stage.py',import
 const web='http://127.0.0.1:59010',agent='http://127.0.0.1:59011',site='http://127.0.0.1:4173'
 const logs=[],unexpected=[],operations=[],calls=[]
 let browser,ready=false,receipt=null,passed=4,failure='LAB-SERVICE'
+const diagnostics=[
+  ['LAB-ARCH','Windows x64','unsupported'],
+  ['LAB-FILES','комплект Lab','package'],
+  ['LAB-INSTALL','Открой VirtualBox','virtualbox'],
+  ['LAB-RELEASE','версии 7.2','version'],
+  ['LAB-DAEMON','Служба VirtualBox','service'],
+  ['LAB-DRIVER','драйвер','driver']
+]
 try{
   execFileSync('python3',['-I','-B','-S',stage,folder,'--site-port','4173','--web-port','59010','--agent-port','59011'],{cwd:home,env})
   const read=name=>readFileSync(join(folder,name))
@@ -69,8 +77,9 @@ try{
     if(url===web+'/lab-status'){
       const privateText='Fake Person · /home/test/private · example@example.test · terminal output · 192.0.2.8'
       if(!ready&&failure==='LAB-APP')return respond(privateText)
+      const diagnosis=diagnostics.find(([code])=>code===failure)?.[2]
       return route.fulfill({json:{agent:true,protocol:!ready&&failure==='LAB-SERVICE'?privateText:protocol,
-        virtualbox:ready||failure!=='LAB-VBOX',diagnosis:privateText,version:privateText,build:privateText}})
+        virtualbox:ready||(!diagnosis&&failure!=='LAB-VBOX'),diagnosis:diagnosis||privateText,version:privateText,build:privateText}})
     }
     if(url===agent+'/embed/'+work.n){
       if(!ready&&failure==='LAB-TIMEOUT')return respond('<!doctype html><html lang="ru"><title>Имитация паузы</title><body><main>Ожидание</main></body></html>')
@@ -220,7 +229,28 @@ try{
   const support=id('support'),examples=[]
   const getCopies=()=>page.evaluate(()=>window.testCopies)
   assert(await support.isHidden())
-  for(const [code,reason] of [['LAB-SERVICE','Совместимая служба'],['LAB-VBOX','VirtualBox'],['LAB-APP','Не удалось связаться'],['LAB-TIMEOUT','Стенд не отвечает']]){
+  // Keep the first status request pending while host checks are still running.
+  await page.evaluate(()=>{
+    const request=window.fetch,timeout=AbortSignal.timeout
+    AbortSignal.timeout=ms=>{window.statusLimit=ms;return timeout.call(AbortSignal,ms)}
+    window.fetch=(url,options)=>{
+      if(url!=='/lab-status')return request(url,options)
+      window.fetch=request
+      AbortSignal.timeout=timeout
+      return new Promise((resolve,reject)=>{
+        window.finishDiagnosis=()=>reject(new DOMException('Test timeout','TimeoutError'))
+      })
+    }
+  })
+  await id('connect').click()
+  assert.equal(await page.evaluate(()=>window.statusLimit),30000)
+  await id('message').getByText('до 30 секунд',{exact:false}).waitFor({timeout:5500})
+  assert(await id('connect').isDisabled())
+  await page.evaluate(()=>window.finishDiagnosis())
+  await id('message').getByText('Стенд не отвечает',{exact:false}).waitFor()
+  assert.equal(await page.locator('iframe').count(),0)
+  assert(await id('connect').isEnabled())
+  for(const [code,reason] of [['LAB-SERVICE','Совместимая служба'],['LAB-VBOX','VirtualBox'],...diagnostics,['LAB-APP','Не удалось связаться'],['LAB-TIMEOUT','Стенд не отвечает']]){
     failure=code
     await page.evaluate(shorten=>{window.shortenWatchdog=shorten},code==='LAB-TIMEOUT')
     await page.setViewportSize({width:320,height:680})

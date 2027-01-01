@@ -82,7 +82,7 @@ export function readCourse(html){
   const data=JSON.parse(raw.replace(/\\([\\$`])/g,'$1'))
   return {data,start,end:end+2}
 }
-export function editCourse(html){
+export function editCourse(html,materials){
   const {data,start,end}=readCourse(html)
   for(const [key,lesson] of Object.entries(data)){
     const id=Number(key)
@@ -123,6 +123,8 @@ export function editCourse(html){
     askForRest(lesson)
     const exercise=changes[id]||familiar[id]
     if(exercise)lesson.output=exercise.output
+    // Keep input files with their lesson so a first visit never downloads all 47.
+    if(materials&&lesson.homework)lesson.homework.inputs=materials(id,lesson.brief)
   }
   const updated=new Set()
   const before=html.slice(0,start).replace(/(\{id:(\d+),title:)"([^"]*)"(?=,task:)/g,(entry,prefix,id)=>{

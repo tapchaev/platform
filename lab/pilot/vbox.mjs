@@ -4,7 +4,7 @@ import os from 'node:os'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {execFile} from 'node:child_process'
 import {AsyncLocalStorage} from 'node:async_hooks'
-import {host,root,vbox,bundled,helper,valueOf as field,guestType,isChild,readyOnHost} from './platform.mjs'
+import {host,root,vbox,bundled,helper,valueOf as field,guestType,isChild,readyOnHost,windowsPath,windowsVBox} from './platform.mjs'
 import {prepareTemplate} from './images.mjs'
 export {root,vbox}
 process.umask(0o077)
@@ -31,15 +31,21 @@ export function run(file,args,{input,timeout=30000,maxBuffer=1024*1024}={}){
   p.stdin?.end(input)
  })
 }
+const executeVBox=(args,timeout)=>run(vbox,args,{timeout})
+const invokeVBox=host.win?windowsVBox(host.supported&&bundled&&windowsPath(dir)&&helper,executeVBox):executeVBox
+let windowsService=false
 export async function vb(...args){
  // VirtualBox may still hold the medium or session lock just after cloning.
  const setup=['modifyvm','modifymedium','storagectl','storageattach'].includes(args[0])
  for(let attempt=0;;attempt++){
   try{
    const timeout=['showvminfo','list','--version'].includes(args[0])?10000:180000
-   return await callService(args[0],()=>run(vbox,args,{timeout}))
+   const output=await callService(args[0],()=>invokeVBox(args,timeout))
+   if(host.win&&args[0]==='list'&&args[1]==='vms')windowsService=true
+   return output
   }
   catch(e){
+   if(host.win&&args[0]==='list'&&args[1]==='vms')windowsService=false
    if(!setup)throw e
    const locked=/locked for a session|being unlocked|locked for (read|writ)|VBOX_E_OBJECT_IN_USE|VERR_SHARING_VIOLATION|VBOX_E_INVALID_OBJECT_STATE|E_ACCESSDENIED|VBOX_E_INVALID_VM_STATE/i.test(e.message)
    if(locked&&attempt<3){await new Promise(r=>setTimeout(r,500*(attempt+1)));continue}
@@ -70,12 +76,12 @@ export async function inspect(m){
  try{
   const args=['showvminfo',rec.uuid,'--machinereadable']
   info=stopScope.getStore()===m.id
-   ?await callService('showvminfo',()=>run(vbox,args,{timeout:10000}),true)
+   ?await callService('showvminfo',()=>invokeVBox(args,10000),true)
    :await readMachineInfo(()=>vb(...args))
  }
  catch(err){if(!rec.ready&&/VBOX_E_OBJECT_NOT_FOUND|Could not find|не найдена/i.test(err.message))return {state:'unfinished',rec};throw err}
  const cfg=field(info,'CfgFile')
- if(!cfg||!isChild(await fs.realpath(vmroot),await fs.realpath(cfg))||field(info,'UUID')!==rec.uuid)throw Error('ВМ находится за пределами лаборатории.')
+ if(!cfg||host.win&&!windowsPath(cfg)||!isChild(await fs.realpath(vmroot),await fs.realpath(cfg))||field(info,'UUID')!==rec.uuid)throw Error('ВМ находится за пределами лаборатории.')
  return {state:rec.ready?field(info,'VMState'):'unfinished',rec,info,registered:true}
 }
 const sshPort=m=>String(secondary.has(m.id)?m.forward[0][0]:m.port)
@@ -307,4 +313,10 @@ export async function terminal(m){
  }
  await run('/usr/bin/open',['-a','Terminal',seed(m)+'/shell.command'])
 }
-export const version=()=>vb('--version')
+export async function version(){
+ const release=await vb('--version')
+ // A direct agent request may precede the catalogue's /lab-status check.
+ // Verify the service before creating a registry or preparing a disk.
+ if(host.win&&!windowsService)await vb('list','vms')
+ return release
+}

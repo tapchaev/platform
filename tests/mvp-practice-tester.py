@@ -46,8 +46,8 @@ class Testers(unittest.TestCase):
                         BUILD['STAGE'](Path(root), site)
 
     def test_names_and_identity(self):
-        self.assertEqual(LOCAL, ('DAYMAYR-Practice-Linux-x64.tar.gz', 'DAYMAYR-Practice-Mac-arm64.dmg'))
-        self.assertEqual(TESTING, ('DAYMAYR-Practice-Testers-Linux-x64.tar.gz','DAYMAYR-Practice-Testers-Mac-arm64.dmg'))
+        self.assertEqual(LOCAL, ('DAYMAYR-Practice-Linux-x64.tar.gz', 'DAYMAYR-Practice-Mac-arm64.dmg', 'DAYMAYR-Practice-Windows-x64.zip'))
+        self.assertEqual(TESTING, ('DAYMAYR-Practice-Testers-Linux-x64.tar.gz','DAYMAYR-Practice-Testers-Mac-arm64.dmg','DAYMAYR-Practice-Testers-Windows-x64.zip'))
         for site, other in [('tester', 4173), (4173,'tester')]:
             name = BUILD['app_name'](site)
             info = dict(CFBundleName=name, CFBundleDisplayName=name, CFBundleIdentifier=BUILD['app_id'](site))

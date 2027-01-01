@@ -3,7 +3,7 @@
 // For cards, exam questions and the last try on a server the most recent answer wins.
 // The file is untrusted, so only known keys pass, and free text from the
 // incident simulators (which build HTML from it) is never taken from a file.
-export function createBackup(store,order){
+export function createBackup(store,order,linkedLab=false){
   const app='cyborg-obarg-progress',version=1,limit=2e6
   const path='cyborg.linux.path.v1',net='cyborg.linux.net.v1',own='cyborg.linux.app.v1',first='cyborg.linux.first.v1'
   const cases=['cyborg.linux.investigations.v1','cyborg.network.investigations.v2']
@@ -114,7 +114,7 @@ export function createBackup(store,order){
   const passed=(key,get)=>Object.keys(clean(key,get(key)).done).length
   const display='cyborg.linux.display.v1'
   const describe=(get,all)=>({lessons:finished(get),net:passed(net,get),app:passed(own,get),
-    works:workIds(all).filter(id=>credit(id,get(earned(id)),get(last(id)))).length})
+    works:linkedLab?0:workIds(all).filter(id=>credit(id,get(earned(id)),get(last(id)))).length})
   function save(now=Date.now()){
     const data={}
     for(const key of keys()){

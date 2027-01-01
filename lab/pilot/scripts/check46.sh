@@ -7,7 +7,7 @@ fi
 # filename order. A filename is a tie-breaker on coarse filesystems.
 shopt -s nullglob
 latest=
-previous=
+reports=()
 newer(){
   [[ -z $2 || $1 -nt $2 || ( ! $2 -nt $1 && $1 > $2 ) ]]
 }
@@ -15,17 +15,13 @@ for f in audit/audit_report_*.txt; do
   [[ -f $f && -s $f && ! -L $f ]] || continue
   stamp=$(printf '%s' "$f" | tr -cd '0-9')
   [[ $stamp =~ ^[0-9]{14}$ ]] || continue
-  if newer "$f" "$latest"; then
-    previous=$latest
-    latest=$f
-  elif newer "$f" "$previous"; then
-    previous=$f
-  fi
+  reports+=("$f")
+  if newer "$f" "$latest"; then latest=$f; fi
 done
-[[ -n $previous ]] && echo reports
+(( ${#reports[@]} > 1 )) && echo reports
 [[ $(hostname) == mail.daymayr.test ]] && echo hostname
 [[ $(timedatectl show -p Timezone --value) == Europe/Moscow ]] && echo tz
-[[ -n $previous ]] || exit 0
+(( ${#reports[@]} > 1 )) || exit 0
 # Check for readings in each section, allowing the ARM guest to omit model name.
 readings(){
   awk '
@@ -46,7 +42,22 @@ readings(){
     END{for(i=1;i<=7;i++) if(!ok[i])exit 1}
   ' "$1"
 }
-readings "$previous" && readings "$latest" && echo sections
+# After a retry, the original report need not be the second newest file.
+original(){
+  awk '
+    /Имя хоста/ {part=1}
+    /IP-адреса|Версия ОС|Процессор|Оперативная память|Дисковое пространство|Uptime и нагрузка/ {part=0}
+    part && /^[[:space:]]*(Имя хоста[[:space:]]*(:|=|—|-)[[:space:]]*)?mail-01[[:space:]]*$/ {host=1}
+    part && /^[[:space:]]*((Часовой пояс|Time zone|Timezone)[[:space:]]*(:|=|—|-)[[:space:]]*)?(Etc\/)?UTC[[:space:]]*$/ {zone=1}
+    END {exit !(host&&zone)}
+  ' "$1"
+}
+if readings "$latest"; then
+  for f in "${reports[@]}"; do
+    [[ $f != "$latest" ]] || continue
+    if original "$f" && readings "$f"; then echo sections; break; fi
+  done
+fi
 awk '
   /Имя хоста/ {part=1}
   /IP-адреса|Версия ОС|Процессор|Оперативная память|Дисковое пространство|Uptime и нагрузка/ {part=0}

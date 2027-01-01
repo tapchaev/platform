@@ -228,6 +228,12 @@ func helper(args []string) {
 	var err error
 	var offline bool
 	switch {
+	case len(args) == 2 && args[0] == "host" && args[1] == "windows-x64":
+		var architecture string
+		architecture, err = windowsHost()
+		if err == nil {
+			fmt.Println(architecture)
+		}
 	case len(args) == 2 && args[0] == "key":
 		err = makeKey(args[1])
 	case len(args) == 4 && args[0] == "seed":

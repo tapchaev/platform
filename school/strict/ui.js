@@ -12,6 +12,7 @@ function chapterOutcome(c,number,freedom){
 }
 function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,developer,freeTasks,lessonGoals}){
   const h=React.createElement,{chapters,order,number,pad,format,chapterOf}=path
+  const guest=path.pilot?.free
   const div=(className,...children)=>h('div',{className},...children)
   const a=(href,className,...children)=>h('a',{href,className},...children)
   const section=id=>sections.find(s=>s[0]===id)[3]
@@ -76,7 +77,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
       h('header',{className:'tr-head'+(over?' tr-over':'')},
         h('a',{href:'#start',className:'tr-logo','aria-label':'CyberObarg, на главную'},brand,h('span',null,'CyberObarg')),
         h('nav',{className:'tr-nav','aria-label':'Разделы курса'},...links(false)),
-        accountUI.on&&state.now!=='ask'&&!inside&&h('a',{href:accountUI.testers?'#/account?login=key':'#/account',className:'tr-in','aria-current':section==='account'?'page':undefined},'Войти'),
+        accountUI.on&&state.now!=='ask'&&!inside&&h('a',{href:accountUI.testers?'#/account?login=1':'#/account',className:'tr-in','aria-current':section==='account'?'page':undefined},'Войти'),
         inside?h(Me,{name,count,state,here}):h('a',{href:'#/profile',className:'tr-me','aria-label':(name||'Мой прогресс')+', '+count+' уроков'+(name?'. Мой прогресс':''),'aria-current':here==='profile'?'page':undefined},
           h('span',{className:'tr-ava','aria-hidden':true,'data-initial':Array.from(name||'Я')[0].toUpperCase()}),
           h('span',{className:'tr-who'},h('b',null,name||'Мой прогресс'),' ',h('small',null,count)))),
@@ -109,7 +110,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
           h('small',null,here?'Ты здесь':done(id)?('Пройден'):format(path.talk[id])))
       }),
       c.ticket&&!path.mine().dev&&h('li',{key:'ticket',className:path.solved(c.ticket)?'done':''},
-        a('#linux-lab/'+c.ticket,'','Заявка Амины'),h('small',null,path.solved(c.ticket)?'Решена':'Сбой чинишь в браузере'))))
+        a('#linux-lab/'+c.ticket,'','Заявка Амины'),h('small',null,guest?'По приглашению':path.solved(c.ticket)?'Решена':'Сбой чинишь в браузере'))))
   }
   // A quiet moment between chapters: what was gained, seen from the next slope.
   function Freed({c,done}){
@@ -139,6 +140,7 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
           h('p',{className:'tr-goal'},aim),
           div('tr-act',a(extra?extra.href:'#/lesson/'+id,'tr-go',extra?extra.cta:lessonCall(id,choices)),
             !extra&&h('span',null,format(path.talk[id])+', прямо в браузере'+(path.talk[id]>=60?'. Можно с привалами, место сохранится':''))),
+          guest&&extra?.net&&a('/#/order?next=/lesson/'+order[4],'tr-quiet tr-level','Войти к уроку 5 по Linux'),
           !!extra?.server&&a('#/courses?kind=left','tr-quiet tr-level','Осталось сделать на сервере: '+extra.server+' '+plural(extra.server,'задание','задания','заданий')),
           n===0&&!extra&&!started&&!dev&&a('#/level','tr-quiet tr-level','Терминал уже знаком? Выбери свой уровень'),
           n===0&&!extra&&started&&id!==1&&!dev&&a('#/lesson/1','tr-quiet tr-level','Начать с самого начала, с урока 1')),
@@ -151,10 +153,10 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
             n>0&&viewSettings.needsName()&&a('#/register?next=%2F','tr-quiet','Подскажи, как к тебе обращаться'))),
         !dev&&!extra?.app&&h(FreeModule,{done}),
         h('section',{className:'tr-more'},
-          a('#/net','',h('b',null,'Второй курс: сети руками'),h('span',null,netUI.total+' уроков с нуля. Видишь, как летят пакеты, собираешь сеть и чинишь её.')),
-          a('#linux-lab','',h('b',null,'Заявки Амины'),h('span',null,'Шесть сбоев магазина. Причину находишь и чинишь прямо в браузере.')),
+          a('#/net','',h('b',null,'Второй курс: сети руками'),h('span',null,guest?'Первые три урока открыты без входа.':netUI.total+' уроков с нуля. Видишь, как летят пакеты, собираешь сеть и чинишь её.')),
+          a('#linux-lab','',h('b',null,'Заявки Амины'),h('span',null,guest?'Шесть сбоев магазина доступны по приглашению.':'Шесть сбоев магазина. Причину находишь и чинишь прямо в браузере.')),
           dev?a('#/courses','',h('b',null,'Полный курс Linux'),h('span',null,'49 уроков по порядку, если захочешь глубже: диски, почта, мониторинг.')):
-            a('#/dev','',h('b',null,'Linux для разработчика'),h('span',null,'Уже пишешь код? Короткий маршрут из '+path.dev.length+' уроков: от прав на файлы до запуска сайта.'))),
+            a('#/dev','',h('b',null,'Linux для разработчика'),h('span',null,guest?'Маршрут из '+path.dev.length+' уроков по приглашению.':'Уже пишешь код? Короткий маршрут из '+path.dev.length+' уроков: от прав на файлы до запуска сайта.'))),
         h(reviewUI.GraduateEntry)))
   }
 
@@ -187,13 +189,17 @@ function createStrictUI(React,path,freedom,thoughts,{sections,brandMark,develope
   /* Откуда начать, если опыт уже есть. */
   function Level(){
     const go=id=>e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;path.setPlace(id)}
-    const pick=(id,name,text)=>h('a',{key:id,href:'#/',onClick:go(id)},h('small',null,'Урок '+number(id)),h('b',null,name),h('span',null,text))
+    function pick(id,name,text){
+      const closed=guest&&courseLab.closed(id)
+      return h('a',{key:id,href:closed?'/#/order?next=/lesson/'+id:'#/',onClick:closed?undefined:go(id)},
+        h('small',null,'Урок '+number(id)+(closed?' · По приглашению':'')),h('b',null,name),h('span',null,text))
+    }
     return h(Frame,{section:'home'},div('co-heading',h('h1',null,'Откуда начнём?')),
-      h('p',{className:'tr-lead'},'Выбери, что ближе. Все уроки открыты, поэтому вернуться назад можно в любой момент.'),
+      h('p',{className:'tr-lead'},guest?'Без входа доступны первые 4 урока Linux и 3 урока по сетям.':'Выбери, что ближе. Все уроки открыты, поэтому вернуться назад можно в любой момент.'),
       div('tr-pick',
         pick(1,'Терминал вижу впервые','Начнём с одной команды, это 18 минут.'),
         pick(order[3],'Знаю cd, ls и mkdir','Соберёшь каталог магазина. Если не получится, рядом урок 3 с объяснениями.'),
-        h('a',{key:'dev',href:'#/dev'},h('small',null,'Маршрут из '+path.dev.length+' уроков'),h('b',null,'Пишу код, сервер не настраивал'),h('span',null,'Права, пакеты, Nginx, журналы, SSH, копии. В конце свой сайт на своём сервере. Нужны только cd, ls и mkdir.')),
+        h('a',{key:'dev',href:'#/dev'},h('small',null,'Маршрут из '+path.dev.length+' уроков'+(guest?' · По приглашению':'')),h('b',null,'Пишу код, сервер не настраивал'),h('span',null,'Права, пакеты, Nginx, журналы, SSH, копии. В конце свой сайт на своём сервере. Нужны только cd, ls и mkdir.')),
         pick(order[12],'Есть опыт настройки серверов','Глава «'+chapters[3].title+'»: пакеты, службы и Nginx.')))
   }
 
