@@ -74,6 +74,9 @@ if(editionName){
 const free=editionName==='free',accessible=new Set([1,2,3,4])
 const publicPart=data=>free?Object.fromEntries(Object.entries(data).filter(([id])=>accessible.has(+id))):data
 const recallData=publicPart({...changes,...familiar}),practice=free?vmLessons.filter(item=>accessible.has(item.id)):vmLessons
+// Only the regular course with integrated Lab uses follow-up prompts after grading.
+const practiceCards=createLabCards(practice)
+const rubrics=editionName?practiceCards.map(({id,lesson,checks})=>({id,lesson,checks})):practiceCards
 const courseWorkshops=free?{}:workshops
 const review=free?freeReview(file):null
 const chapterThoughts=free?thoughts.map(([heading,body],i)=>[heading,i===0?body:'']):thoughts
@@ -210,7 +213,7 @@ const labInventory=${JSON.stringify(editionName?{}:{
   machines:machines.map(({id,title,os,ram,size,ip,port})=>({id,title,os,ram,size,ip,port})),
   company:company.map(({id,role,checks})=>({id,role,services:Object.values(checks)}))
 }).replaceAll('<','\\u003c')}
-const labCards=${JSON.stringify(createLabCards(practice)).replaceAll('<','\\u003c')}
+const labCards=${JSON.stringify(rubrics).replaceAll('<','\\u003c')}
 const reviewBook=(${createReviewBook.toString()})(reviewCards,reviewStore)
 const courseLab=createCourseLab(P,schoolPath,${JSON.stringify(practice.map(practiceTask)).replaceAll('<','\\u003c')},labCards)
 ${editionName?'courseLab.preview=true':''}

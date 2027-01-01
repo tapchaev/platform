@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {ascentBundle} from '../school/ascent/build.mjs'
 
 const text=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 
@@ -42,6 +43,18 @@ test('У помощника Lab, сборки и образов есть зак�
   assert.match(text('deploy/requirements.yml'),/name: community\.docker\s+version: \d+\.\d+\.\d+/)
 })
 
+test('Шрифт девиза остаётся полным, если меняется надпись',()=>{
+  const base64=name=>readFileSync(new URL('../assets/ascent/'+name+'.woff2',import.meta.url)).toString('base64')
+  const compact=base64('motto'),full=base64('serif')
+  assert.ok(compact.length<full.length/4)
+  const style=word=>ascentBundle(name=>name==='school/landing.html'?
+    '<div class="ridge-motto"><h2>Инженерия <em>'+word+'</em></h2></div>':text(name)).styles
+  const motto=style('вечна.'),other=style('жива.')
+  assert.ok(motto.includes(compact)&&!motto.includes(full))
+  assert.ok(other.includes(full)&&!other.includes(compact))
+  assert.ok(style('вечна.</em> <em>Навсегда.').includes(full))
+})
+
 test('В исходном дереве есть уведомления о правах на шрифты и терминал',()=>{
   const webFiles=JSON.parse(text('web/.generated.json'))
   const course=text('web/assets/'+webFiles.find(name=>name.startsWith('course-')))
@@ -59,7 +72,9 @@ test('В исходном дереве есть уведомления о пра
   }
   const fonts=webFiles.filter(f=>f.endsWith('.woff2')).map(f=>readFileSync(new URL('../web/assets/'+f,import.meta.url)))
   assert.equal(fonts.length,5)
-  for(const name of ['ascent/serif','ascent/golos-text-latin','ascent/golos-text-cyrillic','trail/geologica-lat','trail/geologica-cyr']){
+  const subset=readFileSync(new URL('../assets/ascent/motto.woff2',import.meta.url))
+  const script=fonts.some(f=>subset.equals(f))?'ascent/motto':'ascent/serif'
+  for(const name of [script,'ascent/golos-text-latin','ascent/golos-text-cyrillic','trail/geologica-lat','trail/geologica-cyr']){
     const bytes=readFileSync(new URL('../assets/'+name+'.woff2',import.meta.url))
     assert.ok(fonts.some(b=>bytes.equals(b)),name)
     assert.ok(offline.includes('data:font/woff2;base64,'+bytes.toString('base64')),name)

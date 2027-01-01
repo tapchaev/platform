@@ -40,6 +40,8 @@ test('All 250 VM checks match the rubric used in practice and review',()=>{
   }
   assert.deepEqual(work.at(-1).projectIds,['final-01','net-01','pbx-01','monitor-01'])
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  const offlineCards=JSON.parse(html.split('const labCards=')[1].split('\n')[0])
+  assert.deepEqual(offlineCards,JSON.parse(JSON.stringify(cards)),'The regular course with integrated Lab still needs its targeted feedback')
   const bundle=JSON.parse(html.split('const courseLab=createCourseLab(P,schoolPath,')[1].split(',labCards)')[0])
   assert.deepEqual(bundle,JSON.parse(JSON.stringify(work)))
 })

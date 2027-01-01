@@ -8,7 +8,10 @@ export function ascentBundle(file) {
     readFileSync(new URL('../../assets/ascent/'+name,import.meta.url)).toString('base64')
   const textures = ['map','trailhead','foot','bridge','aslan',...Array.from({length:13},(_,i)=>'chapter-'+(i+3))].map(name=>
     '--ridge-'+name+':url('+embed(name+'.webp')+');').join('')
-  const fonts=part('fonts.css').replace(/url\(assets\/ascent\/([^)]+)\)/g,
+  // Cormorant is only used for this word. Keep the original font for any other motto.
+  const heading=file('school/landing.html').match(/class="ridge-motto">\s*<h2>[^<]*<em>([^<]*)<\/em>\s*<\/h2>/)?.[1]
+  const motto=heading==='вечна.'?'motto.woff2':'serif.woff2'
+  const fonts=part('fonts.css').replace('serif.woff2',motto).replace(/url\(assets\/ascent\/([^)]+)\)/g,
     (_,name)=>'url('+embed(name,'font/woff2')+')')
   const code='const ascentUI=(React=>{\n'+part('entry.js')+'\n})(P)'
   return {

@@ -7,14 +7,13 @@ import {runInNewContext} from 'node:vm'
 import {lessons} from '../lab/pilot/lessons.mjs'
 import {practiceTask} from '../school/virtualbox/formats.mjs'
 import {trialLab} from '../school/virtualbox/trial.mjs'
-import {createLabCards} from '../school/review/lab-cards.mjs'
 import {readLessons,editCourse} from '../school/course-copy.mjs'
 import {materials} from '../school/virtualbox/inputs.mjs'
 import {chapters} from '../school/path.mjs'
 
 const file=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 const path={order:chapters.flatMap(c=>c.ids),nextId:()=>3}
-const work=lessons.map(practiceTask),cards=createLabCards(lessons)
+const work=lessons.map(practiceTask),cards=lessons.map(({id,checks})=>({id:'lab-'+id,lesson:id,checks}))
 const source=(free,pilot=false)=>trialLab(file,free,pilot)
 const prefix='cyborg.linux.vbox.'
 const last=id=>prefix+'last.v1.'+id

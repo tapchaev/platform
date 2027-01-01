@@ -161,7 +161,9 @@ for(const e of [free,full]){
     const expectedCards=review.filter(c=>!e.limited||openReview.has(c.lesson))
     same(jsonAfter(e.assessment,'const reviewCards='),expectedCards,'Question bank')
     for(const bank of [expectedCards,pick(recall,e),fullLpicBank])assert.ok(!course.includes(json(bank)),'Duplicated assessment payload')
-    same(jsonAfter(course,'const labCards='),createLabCards(selected),'Rubrics and follow-up questions')
+    // Web editions show the full rubric. The regular course with integrated Lab also uses feedback after a VM attempt.
+    const expectedRubrics=selected.map(({id,checks})=>({id:'lab-'+id,lesson:id,checks}))
+    same(jsonAfter(course,'const labCards='),expectedRubrics,'All checks in order, without the offline feedback deck')
     same(jsonAfter(course,'const courseLab=createCourseLab(P,schoolPath,',',labCards)'),selected.map(practiceTask),'Practice tasks')
     if(e.limited)assert.ok(!course.includes('const lpicBank=')&&!e.assessment.includes('const lpicBank='))
     else same(jsonAfter(e.assessment,'const lpicBank='),fullLpicBank,'LPIC bank')
