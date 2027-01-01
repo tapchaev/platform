@@ -4,9 +4,10 @@ import {setImmediate as flush} from 'node:timers/promises'
 import {assessmentGate} from '../school/web-assessment.mjs'
 
 // Control render, effect and the network clock independently.
-function fixture(load){
+function fixture(load,navigation='navigate'){
   let input,effect
   const doc={addEventListener:(_,fn)=>{input=fn},removeEventListener(){}}
+  doc.defaultView={performance:{getEntriesByType:()=>[{type:navigation}]}}
   const events=[]
   const React={
     createElement:type=>type,
@@ -46,6 +47,31 @@ test('Уход до отказа сервера не сохраняет ошиб
   assert.deepEqual(calls,[0,1])
   assert.deepEqual(view.events,['install','update'])
   assert.equal(view.draw(),view.check)
+})
+
+test('Быстрый возврат не наследует ещё не завершившийся запрос покинутого раздела',async()=>{
+  const first=Promise.withResolvers(),calls=[]
+  const view=fixture(n=>{calls.push(n);return n===0?first.promise:Promise.resolve({})})
+  view.draw()
+  view.subscribe()()
+  view.draw()
+  view.subscribe()
+  await flush()
+  first.resolve({})
+  await flush()
+  assert.deepEqual(calls,[0,1])
+  assert.deepEqual(view.events,['install','update'])
+})
+
+test('После обновления страницы обходим сохранённый отказ модуля лишь при первом сбое',async()=>{
+  const calls=[]
+  const view=fixture(async n=>{calls.push(n);if(n===0)throw Error('cached');return {}},'reload')
+  view.draw()
+  view.subscribe()
+  await flush()
+  assert.equal(calls.length,2)
+  assert.ok(calls[1]>1)
+  assert.deepEqual(view.events,['install','update'])
 })
 
 test('Две подписки на одну самопроверку запрашивают модуль один раз',async()=>{

@@ -26,6 +26,10 @@ test('Прогресс в каталоге совпадает с полной к
       assert.deepEqual(index.read().done,book.read().done)
     }
     for(raw of [undefined,null,'broken','[]','null','0','{"last":999,"done":{"1":0,"2":-1,"3":"7","99":123}}'])check()
+    for(const done of [[null,1,1,1],{1:0.5,2:864e13,3:864e13-1}]){
+      raw=JSON.stringify({done})
+      check()
+    }
     for(const {id:last} of lessons)for(let count=0;count<=lessons.length;count++){
       raw=JSON.stringify({last,done:Object.fromEntries(lessons.slice(0,count).map(({id})=>[id,123]))})
       check()
@@ -49,15 +53,31 @@ test('Выделенный модуль сетей допустим только
     const lessons=[]
     for(let i=1;i<=(kind==='full'?49:4);i++)lessons.push(asset('lesson-'+i,'json','{"brief":"Цель","dialogue":[],"project":"Проверка"}'))
     if(kind==='full')lessons.push(asset('lesson-11','js','export default 1'))
-    const route=mode==='old'?'':asset('network','js','export const lessons=[]')
+    const split=mode.startsWith('views')
+    const route=mode==='old'||split&&kind==='free'?'':asset('network','js','export const lessons=[]')
     const wrong='assets/network-00000000000000000000.js'
-    const course=asset('course','js',JSON.stringify([...lessons,mode==='course'?wrong:route]))
+    const views=split?asset('views','js',JSON.stringify([mode==='views-network'?wrong:route,mode==='views-lesson'?lessons.pop():''])):''
+    const page=mode==='views-course'?'assets/views-00000000000000000000.js':views
+    const links=[...lessons,split?page:mode==='course'?wrong:route]
+    if(mode==='views-stray')links.push(wrong)
+    if(mode==='views-duplicate')links.push(route)
+    const course=asset('course','js',JSON.stringify(links))
     const preload=mode==='html'?wrong:route
     writeFileSync(join(root,'.generated.json'),JSON.stringify(files))
-    writeFileSync(join(root,'index.html'),'<meta name="course-edition" content="0000000000"><meta name="course-access" content="'+kind+'"><meta name="course-offer" content="'+trialTag+'">'+JSON.stringify([school,course,preload]))
+    writeFileSync(join(root,'index.html'),'<meta name="course-edition" content="0000000000"><meta name="course-access" content="'+kind+'"><meta name="course-offer" content="'+trialTag+'">'+JSON.stringify([school,course,preload,mode==='views-html'?'':views]))
     return readEdition(root,kind)
   }
-  for(const kind of ['free','full'])assert.ok(inspect(kind,'old'))
+  for(const kind of ['free','full']){
+    // A rollback may switch the web layout without changing the course edition.
+    const previous=inspect(kind,'old'),current=inspect(kind,'views')
+    assert.equal(current.id,previous.id)
+    assert.notEqual(current.index,previous.index)
+    assert.notEqual(current.course,previous.course)
+    for(const mode of ['views-course','views-html'])assert.throws(()=>inspect(kind,mode),/Stale views links/)
+    for(const mode of ['views-network','views-stray'])assert.throws(()=>inspect(kind,mode),/Stale network links/)
+    assert.throws(()=>inspect(kind,'views-lesson'),/Stale course links/)
+  }
+  assert.throws(()=>inspect('full','views-duplicate'),/Stale network links/)
   assert.ok(inspect('full','ok'))
   for(const mode of ['course','html'])assert.throws(()=>inspect('full',mode),/Stale network links/)
   assert.throws(()=>inspect('free','ok'),/Stale network links/)

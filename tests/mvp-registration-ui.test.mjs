@@ -43,6 +43,7 @@ function page(me=guest,hash='#/account'){
     source+'\nreturn {createAccountUI,createTesterAccess}')(...Object.values(context))
   let slots,index,instances=new Map()
   const React={
+    createContext:value=>({value}),useContext:context=>context.value,
     createElement:(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)}),
     useState(initial){
       const hooks=slots,i=index++

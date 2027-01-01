@@ -101,9 +101,16 @@ function createAccountUI(React,account,owner,amount){
     if(/^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent))return h(React.Fragment,null,'Результат сохранён в этом браузере. Safari может стереть его, если не заходить неделю. ',h('a',{href:'#/profile'},'Сохранить файл прогресса'))
     return 'Результат сохранён в этом браузере.'
   }
+  // A slow profile can show Status before the cabinet arrives. Keep the
+  // same exit in flight while one instance replaces the other on this route.
+  const exitStep=React.createContext(null)
+  function ProfileScope({children}){
+    const value=React.useState('')
+    return h(exitStep.Provider,{value},children)
+  }
   // The first line of the Cabinet: where the progress is, and the way in or out.
   function Status(){
-    const state=use(true),[step,go]=React.useState('')
+    const state=use(true),local=React.useState(''),[step,go]=React.useContext(exitStep)||local
     const focus=React.useRef(null),previous=React.useRef('')
     React.useLayoutEffect(()=>{
       if(step==='ask'||step==='stuck'||!step&&previous.current)focus.current?.focus({preventScroll:true})
@@ -111,7 +118,7 @@ function createAccountUI(React,account,owner,amount){
     },[step])
     const limited=state.now==='limited',inside=limited||['in','late'].includes(state.now),{search}=yn()
     // «Выйти» of the header leads here, where the same question is asked.
-    React.useEffect(()=>{if(/[?&]leave=1\b/.test(search))go('ask')},[search])
+    React.useEffect(()=>{if(/[?&]leave=1\b/.test(search)&&!step)go('ask')},[search])
     const stay=()=>{go('');if(search)location.replace('#/profile')}
     const text=limited?limitedText:state.full?'Недостаточно места в браузере. Освободи место и обнови страницу.':
       state.now==='in'&&!account.saved()?'Прогресс пока в браузере. Сохраняем в аккаунте':
@@ -126,10 +133,12 @@ function createAccountUI(React,account,owner,amount){
     const exit=inside&&h('button',{type:'button',ref:focus,className:'tr-calm',onClick:()=>go('ask')},'Выйти')
     const order=owner.testers?tester()&&inside&&!limited&&location.pathname==='/'&&h('a',{className:'tr-quiet ob-account-link',href:'/full/#/courses'},'Открыть полный курс'):
       owner.checkout&&!limited&&h('a',{className:'tr-quiet ob-account-link',href:'/#/order'},inside?'Мой заказ':'Условия покупки')
-    const stuck=step==='stuck',lose=stuck&&!limited
-    const prompt=stuck?(limited?'Не удалось выйти.':'Последние шаги ещё не в аккаунте.'):'Выйти из аккаунта?'
-    const detail=limited?(stuck?'Проверь связь и повтори выход.':'Эти шаги в аккаунт не переносились.'):
-      stuck?'Проверь связь. Выход требует ответа сервера. Если выйти без сохранения, последние шаги пропадут.':'Прогресс останется в аккаунте.'
+    // A failed logout can follow a successful save. Only offer to discard
+    // progress if the current copy differs from the last acknowledged one.
+    const stuck=step==='stuck',lose=stuck&&!limited&&!account.saved()
+    const prompt=!stuck?'Выйти из аккаунта?':lose?'Последние шаги ещё не в аккаунте.':'Не удалось выйти.'
+    const detail=lose?'Проверь связь. Выход требует ответа сервера. Если выйти без сохранения, последние шаги пропадут.':
+      stuck?'Проверь связь и повтори выход.':limited?'Эти шаги в аккаунт не переносились.':'Прогресс останется в аккаунте.'
     return h(React.Fragment,null,
       inside&&h(Identity),
       h('p',{className:'ac-state','data-now':state.now,role:'status'},text),
@@ -141,7 +150,7 @@ function createAccountUI(React,account,owner,amount){
         tester()&&h('p',null,'Проверь, что личный ключ сохранён. Без него снова войти не получится.'),
         div('tr-move-act',h('button',{type:'button',ref:focus,className:'tr-quiet',disabled:step==='leaving',onClick:stay},'Остаться'),
           h('button',{type:'button',className:'tr-calm'+(lose?' tr-erase':''),disabled:step==='leaving',onClick:()=>leave(lose)},lose?'Выйти и потерять':step==='leaving'?(limited?'Выхожу…':'Сохраняю…'):'Выйти'),
-          h('button',{type:'button',className:'tr-calm',disabled:step==='leaving',onClick:()=>leave(step==='stuck',true)},'Выйти на всех устройствах'))))
+          h('button',{type:'button',className:'tr-calm',disabled:step==='leaving',onClick:()=>leave(lose,true)},'Выйти на всех устройствах'))))
   }
   function Export(){
     const [busy,wait]=React.useState(false),[note,say]=React.useState('')
@@ -535,5 +544,5 @@ function createAccountUI(React,account,owner,amount){
       '# Что с ними делают','Записывают, хранят, обновляют, читают, копируют в резерв и удаляют. Для входа через Яндекс ID используем сервис Яндекса.',
       '# Срок','Пока существует аккаунт. Согласие можно отозвать в любой момент: удалить аккаунт в «Моём прогрессе» или написать на '+owner.email+'. Если есть заказ, для удаления нужно обратиться в поддержку.'))
   }
-  return {on,checkout:!!owner.checkout,testers:!!owner.testers,registration,tester,returned:!!returned,mail:owner.email,Door,Identity,Saved,Status,Settings,SignIn,Privacy,Consent,use}
+  return {on,checkout:!!owner.checkout,testers:!!owner.testers,registration,tester,returned:!!returned,mail:owner.email,ProfileScope,Door,Identity,Saved,Status,Settings,SignIn,Privacy,Consent,use}
 }

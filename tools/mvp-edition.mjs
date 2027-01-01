@@ -4,7 +4,7 @@ import {lstatSync,readFileSync,readdirSync,realpathSync,writeFileSync} from 'nod
 import {dirname,join} from 'node:path'
 import {trialTag} from '../school/trial-offer.mjs'
 
-const asset=/^(?:(?:course|school|network|landing|assessment)-[a-f0-9]{20}\.js|lesson-\d+-[a-f0-9]{20}\.(?:json|js)|(?:art|tree|tree-mobile)-[a-f0-9]{20}\.(?:png|webp)|font-[a-f0-9]{20}\.woff2)$/
+const asset=/^(?:(?:course|school|network|landing|assessment|views)-[a-f0-9]{20}\.js|lesson-\d+-[a-f0-9]{20}\.(?:json|js)|(?:art|tree|tree-mobile)-[a-f0-9]{20}\.(?:png|webp)|font-[a-f0-9]{20}\.woff2)$/
 export const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
 export const lesson=value=>typeof value?.brief==='string'&&Array.isArray(value.dialogue)&&typeof value.project==='string'
 export function readEdition(directory,kind){
@@ -22,19 +22,23 @@ export function readEdition(directory,kind){
     kind==='free'&&names.some(name=>/^lesson-\d+-.+\.js$/.test(name)))throw Error('Incorrect '+kind+' course edition')
   if(new Set(names).size!==names.length)throw Error('Duplicate asset')
   const referenced=new Set(),routes=new Set()
+  const views=names.find(name=>typeof name==='string'&&name.startsWith('views-'))
   for(const name of names){
     if(typeof name!=='string'||!asset.test(name))throw Error('Unknown asset')
     const bytes=readFileSync(join(directory,'assets',name))
     if(!name.includes('-'+hash(bytes).slice(0,20)+'.'))throw Error('Stale asset')
     if(name.endsWith('.json')&&!lesson(JSON.parse(bytes)))throw Error('Invalid lesson')
-    if(name.startsWith('course-')){
-      // Check the actual links without executing either release's scripts.
-      for(const file of bytes.toString().match(/network-[a-f0-9]{20}\.js\b/g)??[])routes.add(file)
-      for(const file of bytes.toString().match(/lesson-\d+-[a-f0-9]{20}\.(?:json|js)\b/g)??[])referenced.add(file)
+    const main=name.startsWith('course-')
+    if(main||name===views){
+      const text=bytes.toString(),links=text.match(/network-[a-f0-9]{20}\.js\b/g)??[]
+      // Once views owns the import, even a matching link in course is unexpected.
+      if(views&&main&&links.length)throw Error('Stale network links')
+      for(const file of links)routes.add(file)
+      if(main)for(const file of text.match(/lesson-\d+-[a-f0-9]{20}\.(?:json|js)\b/g)??[])referenced.add(file)
     }
   }
   // Older pairs used an embedded model. Only the complete edition can
-  // name an external model, which both the entry page and course must use.
+  // name an external model, which both the entry page and its routing module must use.
   const network=names.filter(name=>name.startsWith('network-'))
   const preloads=new Set(html.match(/network-[a-f0-9]{20}\.js\b/g)??[])
   if(network.length>(kind==='full'?1:0)||
@@ -60,6 +64,7 @@ export function readEdition(directory,kind){
   }
   optionalModule('landing',school)
   optionalModule('assessment',course)
+  optionalModule('views',course)
   if(kind==='full')only('lesson-11','js')
   const shared=[1,2,3,4].map(id=>only('lesson-'+id,'json'))
   const rehearsal=html.includes('<meta name="course-rehearsal" content="separate">')

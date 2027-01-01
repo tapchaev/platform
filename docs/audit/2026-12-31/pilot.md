@@ -49,8 +49,11 @@ for engine in chromium webkit firefox
 do
   PILOT_DIR="$out/app" PILOT_AXE=1 CHAT_BROWSER="$engine" node tests/mvp-testers-browser.mjs
   PILOT_DIR="$out/app" CHAT_BROWSER="$engine" node tests/mvp-registration-browser.mjs
+  PILOT_DIR="$out/app" CHAT_BROWSER="$engine" node tests/mvp-views-pilot-browser.mjs
 done
 ```
+
+[Проверка разделов](../../../tests/mvp-views-pilot-browser.mjs) нужна для новых пакетов с отдельным модулем `views`. Её запускают на локальной копии с временными профилями. Для старого пакета при сверке отката используй тесты его ревизии.
 
 [Сборщик](../../../tools/tester-package.mjs) извлекает указанный коммит, запускает сборку дважды и проверяет состав редакций. В архиве сайта только общие ресурсы и гостевая версия. Закрытая часть доступна через сервис профилей на том же домене. Ранее опубликованные установщики сохраняются отдельно от раздачи пилота. Сборка для реальных продаж запрещена до закрытия условий [готовности](readiness.md).
 

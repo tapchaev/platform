@@ -13,7 +13,7 @@ export function networkIndex(lessons,store,key){
     const done={}
     for(const id of ids){
       const time=data?.done?.[id]
-      if(Number.isFinite(time)&&time>0)done[id]=time
+      if(!Array.isArray(data?.done)&&Number.isSafeInteger(time)&&time>0&&time<864e13)done[id]=time
     }
     return {done,last:ids.includes(data?.last)?data.last:0}
   }

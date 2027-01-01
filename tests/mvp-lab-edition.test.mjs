@@ -113,7 +113,7 @@ function checkTree(root,count){
   }
   checkText('index.html')
   for(const name of assets){
-    assert.match(name,/^(?:(?:tree(?:-mobile)?|art)-[a-f0-9]{20}\.(?:webp|png)|font-[a-f0-9]{20}\.woff2|(?:course|school|network|landing|assessment)-[a-f0-9]{20}\.js|lesson-[1-9]\d?-[a-f0-9]{20}\.(?:js|json))$/)
+    assert.match(name,/^(?:(?:tree(?:-mobile)?|art)-[a-f0-9]{20}\.(?:webp|png)|font-[a-f0-9]{20}\.woff2|(?:course|school|network|landing|assessment|views)-[a-f0-9]{20}\.js|lesson-[1-9]\d?-[a-f0-9]{20}\.(?:js|json))$/)
     const lesson=name.match(/^lesson-(\d+)-[a-f0-9]{20}\.json$/)
     if(lesson)ids.push(Number(lesson[1]))
     expected.push(name)

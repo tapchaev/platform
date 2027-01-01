@@ -1,6 +1,7 @@
 // Produce an HTTP edition from exactly the same document as the offline edition.
 // The exporter is pinned by stable markers, so an upstream change fails at build time.
 import {createHash} from 'node:crypto'
+import {splitViews} from './web-views.mjs'
 import {splitLanding} from './web-landing.mjs'
 import {splitAssessment} from './web-assessment.mjs'
 import {splitNetworks} from './net/web.mjs'
@@ -34,7 +35,16 @@ function LinuxRoute({courses}){
       controller.abort()
     },30000)
     const chapter=workshopFiles[id]
-    const loadedChapter=chapter&&!workshopLessons[id]?(early?.model||import(attempt?chapter+'?retry='+attempt:chapter)).then(mod=>{
+    function loadChapter(){
+      if(early?.model)return early.model
+      // Two lessons may share a module. A cancelled visit must not lend
+      // its still-pending or failed import to the next lesson.
+      const tries=window.chapterTries??=new Map()
+      const n=tries.get(chapter)||0
+      tries.set(chapter,n+1)
+      return import(n?chapter+'?retry='+n:chapter)
+    }
+    const loadedChapter=chapter&&!workshopLessons[id]?loadChapter().then(mod=>{
       if(!live)return
       Object.assign(workshopLessons,mod.default())
       if(!workshopLessons[id])throw Error('Missing workshop')
@@ -113,6 +123,7 @@ function startWeb(course,direct){
       const controller=new AbortController()
       const request=fetch(url,{signal:controller.signal})
       const model=chapter&&import('./'+chapter)
+      if(chapter)window.chapterTries=new Map([['./'+chapter.slice('assets/'.length),1]])
       // Observe early rejections. LinuxRoute uses the original promises
       // for its usual error message and fresh retry, even without HTTP cache.
       request.catch(()=>{})
@@ -200,7 +211,7 @@ export function buildWeb(html,dir,out=dir,workshops={},expected=Array.from({leng
     const name=stem+'-'+digest(data)+'.'+ext
     const target=join(folder,name)
     const packed=ext==='js'||ext==='json'
-    const entry=stem==='school'||stem==='course'||stem==='network'||stem==='landing'||stem==='assessment'
+    const entry=stem==='school'||stem==='course'||stem==='network'||stem==='landing'||stem==='assessment'||stem==='views'
     if(!generated.has(name)&&(entry||!existsSync(target)||packed&&(!existsSync(target+'.gz')||!existsSync(target+'.br')))){
       if(packed)textFiles(target,data,entry)
       else put(target,data)
@@ -271,24 +282,32 @@ export function buildWeb(html,dir,out=dir,workshops={},expected=Array.from({leng
     for(const id of ids)workshopFiles[id]='./'+url.slice('assets/'.length)
     js=once(js,'Object.assign(workshopLessons,('+code+')())','')
   }
-  js=once(js,'const workshopLessons={}','const workshopLessons={},workshopFiles='+JSON.stringify(workshopFiles))
   js=once(js,'function LinuxRoute({courses}) {',LinuxRoute.toString()+'\nfunction LoadedLesson({courses}) {')
   js=once(js,'function thumb(id){','const previews='+JSON.stringify(previews)+';function thumb(id){')
   js=once(js,"'data-story-thumb':id,src:scene(id).src","'data-story-thumb':id,src:previews[scene(id).src]||scene(id).src")
   const sheet=html.match(/<style>(\s*body\[data-school\] \{margin:0[\s\S]*?)<\/style>/)
   if(!sheet)throw Error('Missing course styles')
   const rules=cssRules(sheet[1])
-  js='document.getElementById("course-tokens").insertAdjacentHTML("afterend","<style>"+'+JSON.stringify(rules.filter(x=>!shared.test(x)).join('\n'))+'+"</style>");\n'+js
-  html=html.replace(sheet[0],()=>'<style id="course-tokens">'+rules.filter(x=>shared.test(x)).join('\n')+'</style>')
   const free=html.includes('<meta name="course-access" content="free">')
   const full=html.includes('<meta name="course-access" content="full">')
-  let preload=''
+  if(!free&&!full)js='document.getElementById("course-tokens").insertAdjacentHTML("afterend","<style>"+'+JSON.stringify(rules.filter(x=>!shared.test(x)).join('\n'))+'+"</style>");\n'+js
+  html=html.replace(sheet[0],()=>'<style id="course-tokens">'+rules.filter(x=>shared.test(x)).join('\n')+'</style>')
+  let preload='',focus=''
   if(full)({js,preload}=splitNetworks(js,asset))
   if(free||full){
+    // Leave global defaults in the shell. Attach the reader rules at the
+    // same position before rendering any course screen, including archives.
+    const chat=html.match(/<style rel="stylesheet" crossorigin>(\.chat\{[\s\S]*?):root\{/i)
+    if(!chat)throw Error('Missing course reader styles')
+    html=once(html,chat[0],'<style id="reader-style"></style><style rel="stylesheet" crossorigin>:root{')
+    js='document.getElementById("reader-style").textContent='+JSON.stringify(chat[1])+';\n'+js
     const parts=splitAssessment(js,asset,free)
-    js=parts.js
-    preload+=parts.preload
+    const views=splitViews(parts.js,asset,free,rules.filter(x=>!shared.test(x)),cssRules,workshopFiles)
+    js=views.js
+    focus=views.focus
+    preload+=parts.preload+views.preload
   }
+  js=once(js,'const workshopLessons={}','const workshopLessons={},workshopFiles='+JSON.stringify(workshopFiles))
   const course=asset('course','js',js)
   const resume=free?'('+resumePreview.toString()+')(window);':''
   html=once(html,module[0],`<script>${resume}
@@ -315,7 +334,14 @@ export function buildWeb(html,dir,out=dir,workshops={},expected=Array.from({leng
   if(!opening)throw Error('Missing landing script')
   let early=opening[2]
   if(free||full){
-    const parts=splitLanding(early,asset,free&&!html.includes('<meta name="course-pilot" content="invite">'))
+    // The inert starter and repair templates are used only by the landing
+    // module. Keep the actual landing form and shadow root in the document.
+    const start=html.indexOf('<div id="'+(free?'zahod':'netlab')+'" hidden><template>')
+    const end=html.indexOf('</template></div>\n  <div id="lesson-banner"',start)
+    if(start<0||end<=start)throw Error('Missing landing templates')
+    const templates=html.slice(start,end)
+    html=html.slice(0,start)+html.slice(end)
+    const parts=splitLanding(early,asset,free&&!html.includes('<meta name="course-pilot" content="invite">'),templates,focus)
     early=parts.early
     // In a slow connection the declarative shadow tree is visible before
     // school.js. Prevent implicit GET submissions until a handler is installed.

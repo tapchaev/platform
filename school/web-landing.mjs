@@ -16,6 +16,7 @@ export function startLanding(url,host,root,persona,load=path=>import(path),env=w
   if(form){
     form.onsubmit=event=>{
       event.preventDefault()
+      if(broken){broken.focus();return}
       submitted=true
       button.textContent='Загрузка…'
     }
@@ -44,6 +45,7 @@ export function startLanding(url,host,root,persona,load=path=>import(path),env=w
   }
   async function select(){
     broken?.remove()
+    broken=null
     reset()
     if(course()){
       stop()
@@ -84,7 +86,7 @@ export function startLanding(url,host,root,persona,load=path=>import(path),env=w
   select()
 }
 
-export function splitLanding(source,asset,free){
+export function splitLanding(source,asset,free,templates='',focus=''){
   function at(marker){
     const i=source.indexOf(marker)
     if(i<0||source.lastIndexOf(marker)!==i)throw Error('Missing or repeated landing marker '+marker)
@@ -94,7 +96,9 @@ export function splitLanding(source,asset,free){
   const end=source.length-4
   const price=free?at('window.coursePrice='):end
   if(!source.endsWith('})()')||!(after<host&&host<ready&&ready<price&&price<=end))throw Error('Unexpected landing order')
-  const welcome='export default function showLanding(host,root,persona){\n'+source.slice(after,host)+source.slice(ready,price)+'\n}'
+  const restore=templates?'const holder=document.createElement("template")\n'+
+    'holder.innerHTML='+JSON.stringify(templates)+'\nroot.append(holder.content)\n':''
+  const welcome='export default function showLanding(host,root,persona){\n'+restore+focus+source.slice(after,host)+source.slice(ready,price)+'\n}'
   const link=asset('landing','js',welcome)
   const early=source.slice(0,after)+source.slice(host,ready)+source.slice(price,end)+
     '\n;('+startLanding.toString()+')('+JSON.stringify('./'+link.slice('assets/'.length))+',host,root,persona)})()'

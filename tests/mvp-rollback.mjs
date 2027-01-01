@@ -127,6 +127,8 @@ test('OPS-02 · выпуск и откат с действующими прав�
   assert.throws(()=>app.switchTo({free:previous.full,full:previous.free}))
   assert.throws(()=>app.switchTo({free:previous.free,full:current.full}))
   assert.deepEqual(app.release(),before)
+  // The course edition labels alone cannot distinguish different web builds.
+  await verify(current,previous,'open')
   app.switchTo(previous)
   await verify(previous,current,'open')
   app.switchTo(current)

@@ -22,9 +22,13 @@ try{
   const {manifest:expected,guest,paid}=readPair(pair),root=dirname(dirname(pair.free))
   for(const [web,edition] of [[pair.free,guest],[pair.full,paid]]){
     assert.equal(edition.rehearsal,true)
-    const source=readFileSync(join(web,edition.course),'utf8')
-    assert.doesNotMatch(source,/order\/simulate/)
-    assert.match(source,/_test\/bank/)
+    const scripts=JSON.parse(readFileSync(join(web,'.generated.json'))).filter(name=>name.endsWith('.js'))
+    const bank=scripts.filter(name=>{
+      const source=readFileSync(join(web,'assets',name),'utf8')
+      assert.ok(!source.includes('order/simulate'),'Inline bank in separate build '+name)
+      return source.includes('_test/bank')
+    })
+    assert.deepEqual(bank,[scripts.find(name=>name.startsWith('views-'))||edition.course.slice(7)])
   }
   await assert.rejects(previewMvp({editions:pair}),/Separate bank/)
   const admission=assess(root)

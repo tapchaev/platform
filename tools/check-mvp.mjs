@@ -56,7 +56,7 @@ function check(engine){
   try{
     for(const spec of ['account-auth','account-email','account-sync','account-order','account-preview',
       'mvp-profile','mvp-shared','mvp-paid','mvp-reorder','mvp-pricing','mvp-separate-payment','mvp-network-module',
-      'mvp-entry-modules','mvp-early','mvp-year','mvp-past','mvp-lab-progress'])browser(spec,settings)
+      'mvp-entry-modules','mvp-views','mvp-early','mvp-year','mvp-past','mvp-lab-progress'])browser(spec,settings)
     if(engine!=='chromium'){
       browser('mvp-edition',settings)
       browser('mvp-checkout-a11y',{...settings,MVP_SHOTS:join(report,'account-'+engine)})

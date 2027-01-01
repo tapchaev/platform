@@ -68,13 +68,18 @@ function readEdition(variable,limited){
   assert.equal(questions.length,1,variable+' deferred assessments')
   assert.ok(text.get(course[0]).includes(questions[0].slice(7)))
   assert.ok(text.get('index.html').includes(questions[0]))
+  const extra=byPrefix('views')
+  assert.equal(extra.length,1,variable+' deferred screens')
+  const views=text.get(extra[0])
+  assert.ok(text.get(course[0]).includes(extra[0].slice(7)))
+  assert.ok(text.get('index.html').includes(extra[0]))
   const network=byPrefix('network')
   assert.equal(network.length,limited?0:1,variable+' deferred network lessons')
   if(!limited){
-    assert.ok(text.get(course[0]).includes(network[0].slice(7)))
+    assert.ok(views.includes(network[0].slice(7)))
     assert.ok(text.get('index.html').includes(network[0]))
   }
-  return {root,limited,files,text,entries,course:text.get(course[0]),assessment:text.get(questions[0]),network:text.get(network[0]),ids:limited?freeIDs:order,
+  return {root,limited,files,text,entries,views,course:text.get(course[0]),assessment:text.get(questions[0]),network:text.get(network[0]),ids:limited?freeIDs:order,
     normalized:[...text].map(([key,v])=>[key,normalized(v)])}
 }
 const free=readEdition('MVP_FREE_WEB',true),full=readEdition('MVP_FULL_WEB',false)
@@ -96,7 +101,7 @@ for(const e of [free,full]){
     const names=JSON.parse(text.get('.generated.json'))
     const expected=['.generated.json','index.html','index.html.br','index.html.gz']
     for(const name of names){
-      assert.match(name,/^(?:(?:course|school|network|landing|assessment)-[a-f0-9]{20}\.js|lesson-\d+-[a-f0-9]{20}\.(?:json|js)|(?:art|tree|tree-mobile)-[a-f0-9]{20}\.(?:png|webp)|font-[a-f0-9]{20}\.woff2)$/)
+      assert.match(name,/^(?:(?:course|school|network|landing|assessment|views)-[a-f0-9]{20}\.js|lesson-\d+-[a-f0-9]{20}\.(?:json|js)|(?:art|tree|tree-mobile)-[a-f0-9]{20}\.(?:png|webp)|font-[a-f0-9]{20}\.woff2)$/)
       const key='assets/'+name
       expected.push(key)
       if(/\.(?:json|js)$/.test(name))expected.push(key+'.br',key+'.gz')
@@ -130,8 +135,15 @@ for(const e of [free,full]){
       assert.equal(index[id].project,linux[id].project)
       expectedNames.push(name)
     }
-    const modelIDs=e.limited?[]:expectedIDs.filter(id=>!freeIDs.includes(id))
+    const modelIDs=e.limited?[]:expectedIDs.filter(id=>id>2)
     assert.deepEqual(Object.keys(filesByLesson).map(Number),modelIDs)
+    if(!e.limited){
+      assert.equal(filesByLesson[3],filesByLesson[4])
+      const path='assets/'+filesByLesson[3].slice(2)
+      assert.match(path,/^assets\/lesson-3-[0-9a-f]{20}\.js$/)
+      expectedNames.push(path)
+      same(jsonAfter(text.get(path),'const playLessons='),pick(playLessons,e),'Guided lessons')
+    }
     if(!e.limited)for(const model of chapterData){
       const urls=new Set(Object.keys(model.data).map(id=>filesByLesson[id]))
       assert.equal(urls.size,1)
@@ -152,8 +164,11 @@ for(const e of [free,full]){
       }else assert.equal(row.command,row.id===1?'hostname':'pwd')
     }
     same(jsonAfter(e.assessment,'const recallTasks='),pick(recall,e),'Recall data')
-    assert.ok(course.includes(json(pick(first,e))),'First tasks')
-    same(jsonAfter(course,'const playLessons='),pick(playLessons,e),'Guided lessons')
+    same(jsonAfter(e.assessment,'const firstTasks='),pick(first,e),'First tasks')
+    const entry=jsonAfter(course,'const recallFirst=(()=>{\n  const tasks=',",done=new Set(),key='cyborg.recall.first'")
+    same(Object.keys(entry),Object.keys(pick(first,e)),'First checkpoints')
+    for(const [id,task] of Object.entries(entry))same(task,['3','10'].includes(id)?first[id]:{},'Initial checkpoint '+id)
+    same(jsonAfter(course,'const playLessons='),e.limited?pick(playLessons,e):{},'Embedded guided lessons')
   })
 
   test(label+' версия содержит только положенные работы, проверки, вопросы и разборы ошибок',t=>{
@@ -161,10 +176,13 @@ for(const e of [free,full]){
     const expectedCards=review.filter(c=>!e.limited||openReview.has(c.lesson))
     same(jsonAfter(e.assessment,'const reviewCards='),expectedCards,'Question bank')
     for(const bank of [expectedCards,pick(recall,e),fullLpicBank])assert.ok(!course.includes(json(bank)),'Duplicated assessment payload')
-    // Web editions show the full rubric. The regular course with integrated Lab also uses feedback after a VM attempt.
-    const expectedRubrics=selected.map(({id,checks})=>({id:'lab-'+id,lesson:id,checks}))
-    same(jsonAfter(course,'const labCards='),expectedRubrics,'All checks in order, without the offline feedback deck')
-    same(jsonAfter(course,'const courseLab=createCourseLab(P,schoolPath,',',labCards)'),selected.map(practiceTask),'Practice tasks')
+    const cards=selected.map(({id,checks})=>({id:'lab-'+id,lesson:id,checks}))
+    const work=selected.map(practiceTask)
+    same(jsonAfter(e.views,'const labCards='),cards,'All checks in order, without the offline feedback deck')
+    same(jsonAfter(e.views,'const practiceTasks='),work,'Practice tasks')
+    same(jsonAfter(course,'const labCards='),cards.map(({lesson,checks})=>({lesson,
+      checks:Object.fromEntries(Object.keys(checks).map(key=>[key,true]))})),'Receipt keys on entry')
+    same(jsonAfter(course,'const workIndex='),work.map(({id,no,kind,count})=>({id,no,kind,count})),'Task totals on entry')
     if(e.limited)assert.ok(!course.includes('const lpicBank=')&&!e.assessment.includes('const lpicBank='))
     else same(jsonAfter(e.assessment,'const lpicBank='),fullLpicBank,'LPIC bank')
     t.diagnostic(expectedCards.length+' вопросов для повторения, '+(e.limited?0:fullLpicBank.length)+' экзаменационных, '+'работ — '+selected.length+', критериев — '+selected.reduce((sum,t)=>sum+Object.keys(t.checks).length,0))
@@ -182,13 +200,13 @@ function literal(v){
 test('Сети и приложение включают только разрешённые упражнения и названия остальных занятий',()=>{
   const header=t=>({id:t.id,title:t.title,minutes:t.minutes,stepCount:t.steps.length,locked:true})
   const filtered=net.map(t=>openNet.includes(t.id)?t:header(t))
-  assert.ok(free.course.includes('const lessons='+literal(filtered)+',place='),'Network lessons 1–3 and locked index')
-  assert.ok(free.course.includes('const lessons='+json(apps.map(header))+'\n'),'Locked application index')
+  assert.ok(free.views.includes('const lessons='+literal(filtered)+',place='),'Network lessons 1–3 and locked index')
+  assert.ok(free.views.includes('const lessons='+json(apps.map(header))+'\n'),'Locked application index')
   for(const name of ['school/net/lessons.mjs','school/net/protocols.mjs','school/app/lessons.mjs','school/app/words.mjs']){
     const module=source(name).replace(/^export /gm,'').replace(/^import .*\n/gm,'')
     assert.ok(full.network.includes(module),name+' missing in full')
-    assert.ok(!full.course.includes(module),name+' loaded twice')
-    assert.ok(!free.course.includes(module),name+' leaked into free')
+    assert.ok(!full.course.includes(module)&&!full.views.includes(module),name+' loaded twice')
+    assert.ok(!free.course.includes(module)&&!free.views.includes(module),name+' leaked into free')
   }
   for(const name of ['school/linux-stand.js','school/studio-stand.js','school/linux-lab.js','school/network.js']){
     const module=source(name)
@@ -199,13 +217,13 @@ test('Сети и приложение включают только разре�
 
 test('Иллюстрации, подписи и этапы чтения доступны только для разрешённых уроков',t=>{
   for(const e of [free,full]){
-    const story=jsonAfter(e.course,'const boutiqueStory=createBoutiqueStory(P,schoolPath,',')\n')
-    const stages=jsonAfter(e.course,'const readerStages=',';\n')
-    const thumbnails=jsonAfter(e.course,'const previews=',';function thumb(id){')
+    const story=jsonAfter(e.views,'const boutiqueStory=createBoutiqueStory(P,schoolPath,',')\n')
+    const stages=jsonAfter(e.views,'const readerStages=',';\n')
+    const thumbnails=jsonAfter(e.views,'const previews=',';function thumb(id){')
     assert.deepEqual(Object.keys(story.lessons).map(Number),[...e.ids].sort((a,b)=>a-b))
     assert.deepEqual(Object.keys(stages).map(Number),e.ids.map((_,i)=>i+1).slice(2))
     if(e.limited)for(const id of Object.keys(stages)){
-      same(stages[id],jsonAfter(full.course,'const readerStages=',';\n')[id],'Changed reading stages '+id)
+      same(stages[id],jsonAfter(full.views,'const readerStages=',';\n')[id],'Changed reading stages '+id)
     }
     let paidArt=0
     for(const [id,scene] of Object.entries(story.lessons)){
