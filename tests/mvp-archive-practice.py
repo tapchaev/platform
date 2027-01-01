@@ -17,6 +17,7 @@ SHA = hashlib.sha256(b'data').hexdigest()
 RES = 'Contents/Resources/'
 BUILD = VERIFY['BUILD']
 WIN_HELPER = HELPER+'.exe'
+COMPARE = runpy.run_path(str(Path(__file__).resolve().parents[1]/'tools/check-lab-archives.py'))['compare']
 
 
 def pe():
@@ -43,6 +44,9 @@ class Practice(unittest.TestCase):
         path = self.root/(target+'.files.json')
         path.write_bytes((json.dumps(files, indent=2, sort_keys=True)+'\n').encode())
         sources = self.tester if site == 'tester' else self.sources
+        if target == LINUX:
+            with patch('subprocess.run', side_effect=self.offline_build):
+                return VERIFY['manifest'](self.root, target, sources, site)
         return VERIFY['manifest'](self.root, target, sources, site)
 
     def windows(self, site):
@@ -58,26 +62,68 @@ class Practice(unittest.TestCase):
         self.assertTrue(check)
         for flag in ('-trimpath', '-buildvcs=false', '-mod=readonly', '-ldflags=-s -w'):
             self.assertIn(flag, command)
-        for key, value in dict(GOOS='windows', GOARCH='amd64', CGO_ENABLED='0', GOWORK='off',
+        path = Path(command[command.index('-o')+1])
+        target = {'lab-tool': 'linux', 'lab-tool.exe': 'windows'}[path.name]
+        for key, value in dict(GOOS=target, GOARCH='amd64', GOAMD64='v1', CGO_ENABLED='0', GOWORK='off',
                                GOPROXY='off', GOSUMDB='off', GOTOOLCHAIN='local',
                                GONOPROXY='none', GOFLAGS='').items():
             self.assertEqual(env[key], value, key)
-        Path(command[command.index('-o')+1]).write_bytes(pe())
+        path.write_bytes(pe() if target == 'windows' else b'compiled linux helper')
 
     def linux(self):
         return {**self.sources, **{p: SHA for p in VERIFY['LICENSES']},
-                'runtime/LICENSE': SHA, 'runtime/node': SHA, HELPER: SHA, 'README.txt': SHA,
+                'runtime/LICENSE': SHA, 'runtime/node': BUILD['LINUX_NODE_SHA256'],
+                HELPER: hashlib.sha256(b'compiled linux helper').hexdigest(),
+                'README.txt': hashlib.sha256(BUILD['instructions'](4173).encode()).hexdigest(),
                 'start.sh': VERIFY['sha'](VERIFY['HERE']/'launcher/start.sh')}
 
     def mac(self):
         resources = {RES+p: v for p, v in self.linux().items() if p not in ('runtime/node', 'README.txt', 'start.sh')}
         resources[RES+HELPER] = 'link ../../../../Helpers/lab-tool'
-        return {**resources, **{'Contents/'+p: SHA for p in ('Helpers/node', 'Helpers/lab-tool',
-                'MacOS/Daymayr', '_CodeSignature/CodeResources', 'Resources/Lab.icns', 'Info.plist')}}
+        return {**resources, 'Contents/Info.plist': hashlib.sha256(BUILD['app_plist'](4173)).hexdigest(),
+                **{'Contents/'+p: SHA for p in ('Helpers/node', 'Helpers/lab-tool',
+                'MacOS/Daymayr', '_CodeSignature/CodeResources', 'Resources/Lab.icns')}}
 
     def test_exact_sets(self):
         self.assertEqual(len(self.manifest(LINUX, self.linux())), 127)
         self.assertEqual(len(self.manifest(MAC, self.mac())), 130)
+
+    def test_linux_build_inputs(self):
+        for key in ('runtime/node', HELPER, 'README.txt'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                self.manifest(LINUX, {**self.linux(), key: '0'*64})
+        with self.assertRaisesRegex(ValueError, 'README.txt'):
+            self.manifest(LINUX, self.linux(), 4183)
+
+    def test_missing_runtime_cannot_download_during_packaging(self):
+        base = BUILD['BASE']
+        for target in ('Linux-x64', 'Windows-x64', 'Mac-Apple-Silicon'):
+            _, _, archive, _, checksum = base['TARGETS'][target]
+            with self.subTest(target=target), patch('subprocess.run', side_effect=AssertionError('unexpected fetch')):
+                with self.assertRaisesRegex(ValueError, 'Bad checksum'):
+                    base['runtime'](self.root, self.root/'runtime', archive, checksum, download=False)
+                self.assertFalse((self.root/'runtime').exists())
+
+    def test_mac_info_digest(self):
+        with self.assertRaisesRegex(ValueError, 'Info.plist'):
+            self.manifest(MAC, {**self.mac(), 'Contents/Info.plist': '0'*64})
+
+    def test_compare_distributions(self):
+        packages = {}
+        for site in (4173, 'tester'):
+            linux = {**self.linux(), **(self.tester if site == 'tester' else self.sources)}
+            linux['README.txt'] = hashlib.sha256(BUILD['instructions'](site).encode()).hexdigest()
+            packages['linux', site] = linux
+            packages['windows', site] = {**self.windows(site), 'runtime/LICENSE': '1'*64}
+        COMPARE(packages)
+        with self.assertRaisesRegex(ValueError, 'editions'):
+            COMPARE({**packages, ('linux', 'tester'): packages['linux', 4173]})
+        with self.assertRaisesRegex(ValueError, 'editions'):
+            COMPARE({**packages, ('windows', 'tester'): {**packages['windows', 'tester'], WIN_HELPER: '0'*64}})
+        for site in (4173, 'tester'):
+            packages['linux', site]['lab/pilot/course.mjs'] = SHA
+        with self.assertRaisesRegex(ValueError, 'platforms'):
+            COMPARE(packages)
 
     def test_windows_manifest_and_launcher(self):
         build = VERIFY['BUILD']

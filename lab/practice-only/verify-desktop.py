@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import plistlib
 import re
 import runpy
 import subprocess
@@ -56,13 +55,13 @@ def sources(port):
     return files
 
 
-def windows_helper_digest():
-    """Rebuild only the helper, with local Go and cached dependencies. Never run the EXE."""
-    env = dict(os.environ, GOOS='windows', GOARCH='amd64', GOAMD64='v1', CGO_ENABLED='0',
+def helper_digest(target):
+    """Rebuild the expected helper from this checkout, without running either binary."""
+    env = dict(os.environ, GOOS=target, GOARCH='amd64', GOAMD64='v1', CGO_ENABLED='0',
                GOENV='off', GOFLAGS='', GOWORK='off', GOTOOLCHAIN='local',
                GOPROXY='off', GONOPROXY='none', GOSUMDB='off', GOVCS='*:off')
     with tempfile.TemporaryDirectory(prefix='daymayr-helper-') as tmp:
-        helper = Path(tmp)/'lab-tool.exe'
+        helper = Path(tmp)/('lab-tool.exe' if target == 'windows' else 'lab-tool')
         subprocess.run(['go', 'build', '-mod=readonly', '-trimpath', '-buildvcs=false',
                         '-ldflags=-s -w', '-o', str(helper), '.'],
                        cwd=BUILD['BASE']['DISK'], env=env, check=True)
@@ -76,26 +75,25 @@ def manifest(root, archive, files, port=4173):
     check(isinstance(actual, dict) and raw == (json.dumps(actual, indent=2, sort_keys=True)+'\n').encode(),
           'Expected a canonical manifest without duplicate names')
     extra = LICENSES | {'runtime/LICENSE'}
+    site = 'tester' if archive in BUILD['archive_names']('tester') else port
     if archive in (BUILD['WINDOWS'], BUILD['TESTER_WINDOWS']):
-        site = 'tester' if archive == BUILD['TESTER_WINDOWS'] else port
         fixed = {**files, **{name: hashlib.sha256(data).hexdigest()
                            for name, data in BUILD['win_text'](site).items()}}
         fixed['runtime/node.exe'] = BUILD['WIN_NODE_SHA256']
-        fixed[HELPER+'.exe'] = windows_helper_digest()
+        fixed[HELPER+'.exe'] = helper_digest('windows')
         extra = BUILD['WIN_EXTRA'] - BUILD['WIN_BIN']
         count = 128
     elif archive in (LINUX, BUILD['TESTER_LINUX']):
-        fixed = {**files, 'start.sh': sha(HERE/'launcher/start.sh')}
-        extra |= {'runtime/node', HELPER, 'README.txt'}
-        if archive == BUILD['TESTER_LINUX']:
-            extra.remove('README.txt')
-            fixed['README.txt'] = hashlib.sha256(BUILD['instructions']('tester').encode()).hexdigest()
+        fixed = {**files, 'start.sh': sha(HERE/'launcher/start.sh'),
+                 'runtime/node': BUILD['LINUX_NODE_SHA256'], HELPER: helper_digest('linux'),
+                 'README.txt': hashlib.sha256(BUILD['instructions'](site).encode()).hexdigest()}
         count = 127
     else:
         fixed = {RES+name: digest for name, digest in files.items()}
         fixed[RES+HELPER] = 'link ../../../../Helpers/lab-tool'
+        fixed['Contents/Info.plist'] = hashlib.sha256(BUILD['app_plist'](site)).hexdigest()
         extra = {RES+k for k in extra} | EXECUTABLES | {
-            'Contents/Info.plist', 'Contents/_CodeSignature/CodeResources', RES+'Lab.icns'}
+            'Contents/_CodeSignature/CodeResources', RES+'Lab.icns'}
         count = 130
     for name in sorted(extra):
         digest = actual.get(name)
@@ -113,10 +111,7 @@ def check_mac_modes(app):
 
 
 def check_app_info(raw, site):
-    info = plistlib.loads(raw)
-    title = BUILD['app_name'](site)
-    check(isinstance(info, dict) and info.get('CFBundleName') == info.get('CFBundleDisplayName') == title
-          and info.get('CFBundleIdentifier') == BUILD['app_id'](site), 'Wrong practice edition')
+    check(raw == BUILD['app_plist'](site), 'Unexpected practice Info.plist')
 
 
 def verify_mac(dmg, files, site=None):
@@ -158,11 +153,11 @@ def main():
             BUILD['verify_windows'](root/name, files, opts.site_port)
         else:
             verify_mac(root/name, files, opts.site_port)
-        print(name, '·', len(files), 'entries · 3 executables · OK', flush=True)
+        print(name, '·', len(files), 'entries · OK', flush=True)
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, plistlib.InvalidFileException, tarfile.TarError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         sys.exit('Practice verification failed: '+str(error))

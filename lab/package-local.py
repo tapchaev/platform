@@ -32,10 +32,10 @@ def sha(path):
             h.update(chunk)
     return h.hexdigest()
 
-def runtime(cache, folder, archive, expected):
+def cached_runtime(cache, archive, expected, *, download=True):
     name = f'node-{VERSION}-{archive}'
     src = cache / name
-    if not src.is_file():
+    if not src.is_file() and download:
         with tempfile.TemporaryDirectory(dir=cache) as tmp:
             download = Path(tmp) / 'node'
             subprocess.run(['curl', '-fsSL', '--proto', '=https', '--proto-redir', '=https',
@@ -43,8 +43,13 @@ def runtime(cache, folder, archive, expected):
             if sha(download) != expected:
                 raise ValueError(f'Bad checksum for {name}')
             download.replace(src)
-    if sha(src) != expected:
+    if not src.is_file() or src.is_symlink() or sha(src) != expected:
         raise ValueError(f'Bad checksum for {name}')
+    return src
+
+def runtime(cache, folder, archive, expected, *, download=True):
+    src = cached_runtime(cache, archive, expected, download=download)
+    name = src.name
     folder.mkdir()
     if name.endswith('.zip'):
         node = folder / 'node.exe'
